@@ -21,7 +21,12 @@ class Firmware:
         self.cs = Cs(CS_ARCH_ARM, CS_MODE_THUMB)
 
     def words(self, address, count):
-        return struct.unpack_from('<' + 'I' * count, self.data, address - BASE)
+        if count < 0:
+            raise struct.error('word count must be nonnegative')
+        offset = address - BASE
+        if offset < 0 or offset + 4 * count > len(self.data):
+            raise struct.error('word range is outside the firmware image')
+        return struct.unpack_from('<' + 'I' * count, self.data, offset)
 
     def instructions(self, address, size):
         return self.cs.disasm(self.data[address-BASE:address-BASE+size], address)
