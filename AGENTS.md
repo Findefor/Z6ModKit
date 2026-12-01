@@ -1,0 +1,56 @@
+# Z6ModKit research workflow
+
+Start with [STATUS.md](docs/STATUS.md) for the current question and run status,
+[RESEARCH.md](docs/RESEARCH.md) for evidence, and [CONTRIBUTING.md](CONTRIBUTING.md)
+for evidence tags and publication rules. Use the local audit when available.
+
+- Target Nikon Z6 II C1.62 and C1.70. Verify module hashes, addresses, and
+  conclusions per version. Record load base and distinguish file offsets from
+  runtime addresses. Keep external Z30, Z7 II, and stabilization findings as
+  candidates with source URL, commit SHA, transferable method, and the Z6 II
+  check still needed. Search results can add candidates to review.
+- Keep execution offline. Do not discover or connect cameras, use USB/PTP,
+  send service commands, or write firmware. Hardware experiments require a
+  separate, specific user task.
+- Define a question and a discriminating prediction. Run the smallest control
+  and negative control that can resolve it. Review the actual code and results
+  before accepting a substantive conclusion or analyzer change.
+- Use one substantial research step per branch and future PR. Record it in an
+  [experiment card](docs/experiments/TEMPLATE.md) and update the status page.
+  Minor editorial changes need no card. Apply the relevant evidence tags from
+  CONTRIBUTING and record the hypothesis outcome separately. Keep negative
+  results and name the earlier claim when correcting it.
+- Finish with a supported or refuted result in the tested scope, a reproducible
+  negative result, or the concrete reason the question remains open. Record the
+  limits, changed files, commands and actual outcomes, and the next question.
+  Stage selected paths, verify the diff, commit locally, and prepare the PR
+  scope by inspecting every outgoing commit. Get explicit authorization before
+  push, public PR creation, merge, or changes to GitHub settings.
+
+## Checks from the repository root
+
+Use the existing analysis environment with the pinned packages in
+[requirements.txt](requirements.txt). Use `.venv/bin/python` below or
+`work/.venv/bin/python` in a checkout that already uses that location.
+
+```sh
+.venv/bin/python -m pip check
+.venv/bin/python scripts/check_repository.py --with-dependencies
+.venv/bin/python -m unittest discover -s tests
+.venv/bin/python scripts/fw_inspect.py --help
+.venv/bin/python scripts/analyze_ptp.py --help
+```
+
+GitHub Actions runs these on public inputs. To replay the selected firmware
+experiment locally, supply the exact masters as documented in the
+[MIPU → AVC card](docs/experiments/mipu-avc-frame-identity.md).
+
+```sh
+.venv/bin/python scripts/replay_mipu_surface.py \
+  --source-162 work/analysis/Z6_2_0162/eg1850_mas_0162a.bin \
+  --master-170 work/analysis/Z6_2_0170/eg1850_mas_01700.bin
+```
+
+Record `PASS`, `FAIL`, or `BLOCKED` for each requested build. Inspect a changed
+field and explain it before changing the reference. Keep firmware, keys, dumps,
+and private notes local.

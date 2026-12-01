@@ -16,6 +16,7 @@ N-Log 10 бит на карту пока не доказана; готовой �
 
 - [Detailed research report](docs/RESEARCH.md): methods, addresses, findings,
   limitations, and open questions.
+- [Research status](docs/STATUS.md): current question and latest verified checks.
 - [Contributing](CONTRIBUTING.md): how to reproduce results and submit evidence.
 - [Board-photo comparison](docs/BOARD_MAP.md): package scale, inspection targets,
   and firmware-to-pin constraints; no physical charger identification yet.

@@ -140,6 +140,12 @@ def inspect(image, version, allocation, instance, profile, pooled):
                 plane_registers=[hex(bank+0x488), hex(bank+0x498)], shared_Y_C=list(map(hex, planes)))
 
 
+def inspect_build(image, version):
+    return [inspect(image, version, address, instance, profile, pooled)
+            for profile in ('N-Log', 'HLG') for instance in (0, 1)
+            for address in (0x60000001, 0x62000001) for pooled in (False, True)]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('source_162', nargs='?', type=Path, default=C162_PACKAGE)
@@ -150,9 +156,7 @@ def main():
     results = {}
     for version, path in [('C1.62', args.source_162), ('C1.70', args.master_170)]:
         image = load_master(path, version)
-        results[version] = [inspect(image, version, address, instance, profile, pooled)
-                            for profile in ('N-Log', 'HLG') for instance in (0, 1)
-                            for address in (0x60000001, 0x62000001) for pooled in (False, True)]
+        results[version] = inspect_build(image, version)
     assert results['C1.62'] == results['C1.70']
     print(json.dumps(results, indent=2))
 
