@@ -1,0 +1,25 @@
+{
+  "tools_revision": "9d04b16ddb178d5d86254ed8cbb1784e1f668a26",
+  "master_sha256": {
+    "C1.62": "cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b",
+    "C1.70": "bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4"
+  },
+  "cases": [
+    {"mode": "0x17", "pooled": false, "instance": 0, "iip_source_node": "01", "plane_registers": ["0x20380488", "0x20380498"], "shared_Y_C": ["0x60000200", "0x60d12040"]},
+    {"mode": "0x17", "pooled": true,  "instance": 0, "iip_source_node": "01", "plane_registers": ["0x20380488", "0x20380498"], "shared_Y_C": ["0x60000200", "0x60d12040"]},
+    {"mode": "0x17", "pooled": false, "instance": 0, "iip_source_node": "01", "plane_registers": ["0x20380488", "0x20380498"], "shared_Y_C": ["0x62000200", "0x62d12040"]},
+    {"mode": "0x17", "pooled": true,  "instance": 0, "iip_source_node": "01", "plane_registers": ["0x20380488", "0x20380498"], "shared_Y_C": ["0x62000200", "0x62d12040"]},
+    {"mode": "0x17", "pooled": false, "instance": 1, "iip_source_node": "01", "plane_registers": ["0x203c0488", "0x203c0498"], "shared_Y_C": ["0x60000200", "0x60d12040"]},
+    {"mode": "0x17", "pooled": true,  "instance": 1, "iip_source_node": "01", "plane_registers": ["0x203c0488", "0x203c0498"], "shared_Y_C": ["0x60000200", "0x60d12040"]},
+    {"mode": "0x17", "pooled": false, "instance": 1, "iip_source_node": "01", "plane_registers": ["0x203c0488", "0x203c0498"], "shared_Y_C": ["0x62000200", "0x62d12040"]},
+    {"mode": "0x17", "pooled": true,  "instance": 1, "iip_source_node": "01", "plane_registers": ["0x203c0488", "0x203c0498"], "shared_Y_C": ["0x62000200", "0x62d12040"]},
+    {"mode": "0x1b", "pooled": false, "instance": 0, "iip_source_node": "01", "plane_registers": ["0x20380488", "0x20380498"], "shared_Y_C": ["0x60000200", "0x60d12040"]},
+    {"mode": "0x1b", "pooled": true,  "instance": 0, "iip_source_node": "01", "plane_registers": ["0x20380488", "0x20380498"], "shared_Y_C": ["0x60000200", "0x60d12040"]},
+    {"mode": "0x1b", "pooled": false, "instance": 0, "iip_source_node": "01", "plane_registers": ["0x20380488", "0x20380498"], "shared_Y_C": ["0x62000200", "0x62d12040"]},
+    {"mode": "0x1b", "pooled": true,  "instance": 0, "iip_source_node": "01", "plane_registers": ["0x20380488", "0x20380498"], "shared_Y_C": ["0x62000200", "0x62d12040"]},
+    {"mode": "0x1b", "pooled": false, "instance": 1, "iip_source_node": "01", "plane_registers": ["0x203c0488", "0x203c0498"], "shared_Y_C": ["0x60000200", "0x60d12040"]},
+    {"mode": "0x1b", "pooled": true,  "instance": 1, "iip_source_node": "01", "plane_registers": ["0x203c0488", "0x203c0498"], "shared_Y_C": ["0x60000200", "0x60d12040"]},
+    {"mode": "0x1b", "pooled": false, "instance": 1, "iip_source_node": "01", "plane_registers": ["0x203c0488", "0x203c0498"], "shared_Y_C": ["0x62000200", "0x62d12040"]},
+    {"mode": "0x1b", "pooled": true,  "instance": 1, "iip_source_node": "01", "plane_registers": ["0x203c0488", "0x203c0498"], "shared_Y_C": ["0x62000200", "0x62d12040"]}
+  ]
+}

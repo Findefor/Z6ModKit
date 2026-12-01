@@ -36,6 +36,8 @@ jobs:
         run: python -m pip check
       - name: Check public files and dependency execution
         run: python scripts/check_repository.py --with-dependencies
+      - name: Test inspection and replay checks with synthetic inputs
+        run: python -m unittest discover -s tests
       - name: Check command-line entry points without firmware
         run: |
           python scripts/fw_inspect.py --help

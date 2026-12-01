@@ -60,6 +60,7 @@ Run the same public checks as GitHub Actions from the repository root:
 ```sh
 .venv/bin/python -m pip check
 .venv/bin/python scripts/check_repository.py --with-dependencies
+.venv/bin/python -m unittest discover -s tests
 .venv/bin/python scripts/fw_inspect.py --help
 .venv/bin/python scripts/analyze_ptp.py --help
 ```
@@ -69,9 +70,10 @@ checker uses Git's tracked-file list, so stage intended new public files with
 `git add` before checking them locally. It checks Python syntax, JSON parsing,
 local document link destinations, and prohibited input/generated filenames.
 The dependency check decodes and executes one synthetic Thumb instruction.
-CI does not contain firmware or rerun firmware-dependent research; affected
-experiments still need the documented local inputs and report review below.
-These checks do not replace reviewing content and attachments for private data.
+The tests cover address translation, exact-byte references, input rejection,
+and a changed plane in a synthetic report. Run firmware-dependent checks
+locally using the inputs and commands in the [experiment card](docs/experiments/mipu-avc-frame-identity.md).
+Review content and attachments for private data before sharing them.
 
 - Keep changes focused and preserve offline execution. Do not add automatic
   device discovery, USB/PTP access, firmware flashing, or hidden network calls
@@ -91,6 +93,11 @@ These checks do not replace reviewing content and attachments for private data.
 - Explain in the pull request what changed, why it matters, what ran, and what
   is still unverified. Correct or supersede old claims explicitly instead of
   leaving contradictory statements in different reports.
+
+Start from [STATUS.md](docs/STATUS.md) and keep one substantial research step
+per branch and pull request. Use the [experiment template](docs/experiments/TEMPLATE.md)
+to record substantive results and reproducible negative outcomes. Review the
+staged diff and every outgoing commit, including intermediate versions of files.
 
 ## What may be shared
 
