@@ -23,10 +23,23 @@ class FirmwareBufferTests(unittest.TestCase):
         self.firmware.data = bytes.fromhex('a0 79 56 34 12 b0 78 56 34 12')
         self.assertEqual(self.firmware.refs(0x12345678), [0x10020006])
 
-    def test_words_translate_virtual_addresses_and_require_a_full_word(self):
+    def test_words_rejects_address_below_base(self):
+        with self.assertRaises(struct.error):
+            self.firmware.words(0x1001fffc, 1)
+
+    def test_words_reads_last_full_word(self):
         self.assertEqual(self.firmware.words(0x10020006, 1), (0x12345678,))
+
+    def test_words_rejects_read_past_end(self):
         with self.assertRaises(struct.error):
             self.firmware.words(0x10020007, 1)
+
+    def test_words_rejects_negative_count(self):
+        with self.assertRaises(struct.error):
+            self.firmware.words(0x10020000, -1)
+
+    def test_words_accepts_zero_count_at_buffer_end(self):
+        self.assertEqual(self.firmware.words(0x1002000a, 0), ())
 
 
 class ReplayTests(unittest.TestCase):
