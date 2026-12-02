@@ -408,6 +408,219 @@ dependency and tracked-file checks, all 8 unit tests and both tool help
 commands passed from this checkout.
 [Public check commands](../../CONTRIBUTING.md#code-and-report-changes)
 
+### Per-job F1 completion and resource release
+
+2 December 2026. Starting point `243ae1b`. The question is whether the job
+completion that loads the original request also changes readiness or ownership
+of its selected Y/C slot. The paired replay starts from one card request.
+The control removes one required IIP channel status and uses the same
+mailbox handoff, clock checkpoint and idle IRQ. Each run verifies its master
+against the hash above and executes at load base `0x10020000`.
+[Completion probe](../../scripts/trace_iip_completion.py)
+
+```sh
+work/.venv/bin/python -B scripts/trace_mipu_wait.py C1.70 work/analysis/Z6_2_0170/eg1850_mas_01700.bin --iip-completion
+work/.venv/bin/python -B scripts/trace_mipu_wait.py C1.62 work/analysis/Z6_2_0162/eg1850_mas_0162a.bin --iip-completion
+```
+
+| Landmark, runtime address | C1.70 | C1.62 |
+| --- | --- | --- |
+| Card request builder / OS send boundary | `102BB60E` / `101048DC` | `102BB25A` / `101048A8` |
+| OS receive boundary / native queue handler | `1010471C` / `103B457C` | `101046E8` / `103B3820` |
+| Queue task / IIP job 0, RAM | `C1D503E0` / `C1D523C0` | `C1D4D960` / `C1D4F940` |
+| Worker wait call / direct F1 dispatch | `103B6F42` / `103B6F5A` | `103B61E6` / `103B61FE` |
+| F1 handler / original request load | `1038AF44` / `1038AF5E` | `1038A230` / `1038A24A` |
+| Scheduler idle IRQ flag setter / forward F1 with request | `1038B02C` / `1038AFB6` | `1038A318` / `1038A2A2` |
+| Translate callback / branch to original image callback | `103B4698` / `103B4708` | `103B393C` / `103B39AC` |
+| Image callback / companion flag setter | `102646CC` / `1026495E` | `10264590` / `10264822` |
+
+**Request provenance.** The original card builder creates opcode
+`0x42193009` in packet `0x20005790` and reaches the OS send boundary
+with that pointer. The model puts that exact pointer into the original
+receive output. Native code unwraps it, allocates the IIP ports and binds
+the request bank and the IIP job's port list. The request names card input
+`0x20005000`. Its `+0x738` and frame `+0xA8` at `0x200044A8` identify
+slot `0x20006400` and the modeled Y/C planes `0x50C6CC00` / `0x514B5300`.
+The native slot acquisition put the pool list count at `1`.
+
+The earlier queue-delivery assumption for F1 is withdrawn. The worker
+calls F1 directly with `BLX` after returning from its event wait. The
+kernel result is `0` and `job+0x40` is `0` on this branch. The callback
+arguments are event `0x421930F1` and job index `0`. The index is distinct
+from the kernel result and there is no separate status argument. The
+scheduler handler loads the bank's original request and holds it in `R8`
+through cleanup. It forwards `0x421930F1` and that request to the registered
+translator, which then calls the packet's original image callback with
+`0x42193009` and `0x20005000`. The replay observes direct calls throughout
+this completion path. The earlier card submission is the only modeled
+mailbox transfer.
+
+**Two native waits.** The worker waits indefinitely for all of `0x1E2`
+on its own handle `0x01000003`. Supplying `0xF1` at MMIO `0x2010001C`
+lets the original IRQ setter finish the wait. The last active job then
+enters a second, indefinite wait for mask `0x2` on the scheduler idle
+handle `0x01000004`. In both runs the model advances the clock to tick 1000
+and supplies `1` at MMIO `0x20100018`. The original idle callback sets the
+scheduler bit. In the complete case the native code makes the task runnable
+and the saved F1 handler resumes.
+
+With channel `0x38` omitted, raw status `0x71` produces only `0xE2`. The
+same task stays queued with the original request and port claims
+intact. The idle IRQ sets its own group's bit, while the job remains
+parked on the other handle. `0xFFCE0000` stays in the pending result word
+and the native timer list has no deadline for that task. No F1 dispatch,
+scheduler release or image `0x200` post occurs in this control. This scope
+covers the stock indefinite wait and one missing channel.
+
+**Write classification.** The replay follows native F1 handling through
+return. The table shows the first affected port word, the job index bit and
+the original request pointer. It also gives the adjacent native use of
+each structure.
+
+| State and first observed change | C1.70 PC / field | C1.62 PC / field | Consumer or use |
+| --- | --- | --- | --- |
+| IIP port claims, `0x011E → 0` | `1038ADCE` / `C1D5222C` | `1038A0BA` / `C1D4F7AC` | The resource allocator tests the port masks at `1038B66A` / `1038A956`. |
+| Active IIP job indices, `1 → 0` | `1038AED8` / `C1D52228` | `1038A1C4` / `C1D4F7A8` | `1038AD36` / `1038A022` tests whether any job remains. The allocator tests availability at `1038C046` / `1038B332`. |
+| Scheduler request pointer, `0x20005790 → 0` | `1035D300` / `C1D52070` | `1035C3A8` / `C1D4F5F0` | The F1 handler took the pointer from this field before clearing the scheduler record. The original pointer still reaches the callback from `R8`. |
+| Image companion flags, `0 → 0x200` | `101111C4` / `20002014` | `10111190` / `20002014` | The card caller waits on `0x200` at `1026A548` / `1026A40C` and explicitly clears it at `1026A550` / `1026A414`. The firmware handle fields are `C18647D8` / `C1864360`. |
+
+The first three writes release IIP scheduling resources. The last signals a
+card caller. Across both replays the watched frame and slot fields, both
+plane pointers and frame-pool fields retain their original values. The pool
+list count remains `1`. No change to Y/C readiness, release of the frame
+owner or return of the slot to the frame pool was observed through callback
+return. The downstream card caller overwrites the wait result before its
+next store at `1026A554` / `1026A418`. Its continuation with the same
+request and slot remains open.
+
+**Model and stubs.** The initial synthetic slot and port probe follow the
+preceding replay. The model resets the probe's resource claims before the
+original receiver allocates ports for this request. The mailbox handle is
+uninitialized in this setup. The original send and receive wrappers carry
+the same packet through the modeled transfer. The single CPU advances
+original kernel services via `SVC #6` and bypasses ready-list switches and
+single-thread locks. The harness resumes only the task made runnable by
+original code. The clock and MMIO IRQ statuses are fixture inputs. The
+scheduler record clear is observed at its store PC and checked at return.
+Watching the whole clear with a Unicorn write hook changed its last byte
+in a synthetic control, so the final replay keeps that range outside the
+write hook. Physical processing and encoded samples remain outside this
+model.
+
+**Result.** `emulated` with `static` consumer checks. `PASS` for C1.70 and
+C1.62. The tested completion reaches job resource release and an image
+notification after the required channel statuses and idle acknowledgment.
+A direct change to this Y/C slot through F1 callback return is refuted in
+the tested scope. The first state change on the receiving frame path remains
+`unverified`.
+
+The registration, event-object, image-wait and F1 replays all passed on
+both builds. The shared-surface baseline passed 16 cases per build. The
+tracked-file and dependency checks, all 8 unit tests and the CLI help
+commands also passed.
+[Public check commands](../../CONTRIBUTING.md#code-and-report-changes)
+
+### Card caller input-address guard
+
+2 December 2026. Starting point `24386a8`. The question is whether the
+post-wait store tracks the selected output slot or another part of the same
+request. On each independently verified master, the original card caller
+submits one request and waits. Both runs deliver the required channel IRQ.
+The control omits the later idle IRQ and advances the same timer to the
+card wait's deadline. Addresses below are runtime addresses at `0x10020000`.
+[Card wait probe](../../scripts/trace_card_wait.py)
+
+```sh
+work/.venv/bin/python -B scripts/trace_mipu_wait.py C1.70 work/analysis/Z6_2_0170/eg1850_mas_01700.bin --card-wait-field
+work/.venv/bin/python -B scripts/trace_mipu_wait.py C1.62 work/analysis/Z6_2_0162/eg1850_mas_0162a.bin --card-wait-field
+```
+
+| Landmark, runtime address | C1.70 | C1.62 |
+| --- | --- | --- |
+| Card caller entry / load of image-group address into `R5` | `1026A490` / `1026A4DC` | `1026A354` / `1026A3A0` |
+| Image state in `R5` / its `+0x68` field, RAM | `C186483C` / `C18648A4` | `C18643C4` / `C186442C` |
+| Remember input address / clear it | `1026A52A` / `1026A554` | `1026A3EE` / `1026A418` |
+| Reader load / equality branch | `1026A076` / `1026A07C` | `10269F3A` / `10269F40` |
+| Slot-list count store / store of selected slot in card input | `1034C05C` / `10264E98` | `1034B138` / `10264D5C` |
+| Card input / emitted request / receiving IIP job, RAM | `C235F334` / `C235FAC4` / `C1D523C0` | `C235C6F4` / `C235CE84` / `C1D4F940` |
+| First F1 call / request load | `103B6F5A` / `1038AF5E` | `103B61FE` / `1038A24A` |
+| Companion handle, RAM | `C18647D8` | `C1864360` |
+| Image callback posts `0x200` / card wait / explicit clear | `1026495E` / `1026A548` / `1026A550` | `10264822` / `1026A40C` / `1026A414` |
+
+**Field and consumer.** The function first loads the frame context from
+the task argument's `+0xC` into `R4`. On the tested branch it replaces `R5`
+with the literal address of the image companion handle plus `0x64`. Before
+sending the request it follows the pointer at `frame+0x94` and stores the
+word at `+0x2C`, the input Y base `0x60000200`, into `[R5+0x68]`. The
+post-wait instruction stores the four-byte `SB` value, which the caller
+set to zero before submitting.
+On both paths the field changes `0x60000200 → 0`.
+
+The nearby reader derives the same base from the image context plus
+`0x80`. Its mode `0x12` branch compares the candidate input Y base to the
+remembered address. Equality makes it retry with a bounded delay before
+its own submission. In each replay an isolated execution of the reader's
+base selection and comparison observes equality while the address is held,
+and inequality after the clear. This check stops at the comparison and
+issues no second request. The field tracks the caller's input address
+during its wait. The reader uses it as an address-conflict check.
+
+**Request and output slot.** Before the wait, the original card caller
+removes the selected card slot from the list at `pool+0x70` and stores it in
+the card input's `+0x738`. The native count store changes `1 → 0` at
+`C235EC88` on C1.70 or `C235C048` on C1.62. Frame `+0xA8` still points
+to slot `0x20006400`. Its Y/C bases are `0x50C6CC00` / `0x514B5300`.
+The caller supplies that same card input in the packet at the original OS
+send boundary. The receiver binds it to IIP job 0. Terminal `0x15` in that
+job's native list holds both output planes. The list removal and this IIP
+handoff precede the wait. The post-wait store leaves the slot, the output
+planes and the watched pool fields unchanged. The replay observes no
+additional submission through the caller's return.
+
+**Notification and expiry.** The image setter and card waiter resolve
+to handle `0x01000001` and object `0x20002000` in the model. The initial
+pattern is zero in both runs. The card waits for all of mask `0x200`
+with options `0` and timeout `1000`. The original wait preserves the flag.
+The tested caller issues an explicit clear of `0x200` after the wrapper
+returns in both cases. With a saved `0x200` at entry, the same native
+initial bit test would return immediately, so that case would need
+separate provenance for the retained bit.
+
+| From the same submitted request | Native IIP path | Card wait and continuation |
+| --- | --- | --- |
+| Required channels, then idle IRQ at modeled tick 500 | The worker exits its channel wait, calls F1 directly, loads the request, resumes from idle wait and forwards the same request. The image callback posts `0x200`. | The kernel writes success `0` and the wrapper returns `1`. The explicit clear changes the event pattern `0x200 → 0`. The caller clears the input-address field and returns `0`. |
+| Required channels, idle IRQ omitted | The worker again calls F1 directly and loads the same request. It stays parked on the scheduler idle group. The image callback is unreached. | At tick 999 the card task is still queued. At tick 1000 the native timer makes it runnable with `0xFFCE0000` and the wrapper returns `0`. The explicit clear leaves the zero event pattern in place. The caller clears the input-address field and returns `0`. |
+
+The job worker's direct F1 call carries its index and the scheduler reads
+the request bank. The modeled mailbox carries the initial `0x42193009`
+packet from the card caller to the IIP request receiver. These are separate
+steps in the same execution. The card caller overwrites the wait result
+before clearing the flag and address. The address clear therefore records
+the end of the caller's wait window, including expiry while IIP is still
+parked. It provides no evidence of output readiness or pool return.
+
+**Model and stubs.** The fixtures supply the caller's task argument, tile
+controls, input descriptor pointer and the same acquired slot as the
+preceding replay. The model accepts the original captured mailbox payload,
+models scheduling with two task records and stacks, and bypasses ready-list
+and single-thread lock calls. `SVC #6` invokes original event services.
+The original code manages the queue links, timer expiry, result and flag
+stores. The harness advances the clock and supplies RAM-backed IRQ status.
+It preserves the submitted request, job and slot across the waits. Physical
+IIP completion and frame generations are outside the observation.
+
+**Result.** `emulated` with `static` consumer checks. `PASS` on both
+builds. The field's input-address role is supported. A slot ownership or
+readiness interpretation of this store is refuted in the tested scope.
+The native path from that IIP output slot to a later ready-state write
+or AVC submission remains `unverified`.
+
+The registration, event-object, image-wait, F1 and card-wait replays passed
+on both masters. The shared-surface baseline passed all 16 cases per build.
+The tracked-file and dependency checks, all 8 unit tests and the CLI help
+commands passed.
+[Public check commands](../../CONTRIBUTING.md#code-and-report-changes)
+
 ## Evidence and limits
 
 `emulated` and `static` evidence supports the individual completion and
@@ -420,8 +633,8 @@ actual samples and the file's encoded bit depth require other evidence.
 
 ## Next step
 
-Start at the per-job `0x421930F1` callback's original request load
-`1038AF5E` on C1.70. Continue with the same frame and slot from the
-per-job positive control and watch the first store that changes ready
-state or ownership. Compare with the corresponding case without IIP
-job completion. Verify the matched C1.62 path starting at `1038A24A`.
+Trace the conditions that lead from the selected IIP output slot to the
+AVC-side frame read at `1026B224` on C1.70 and `1026B0E8` on C1.62.
+Those are static candidates that read `frame+0xA8` before submission.
+Track the first readiness or ownership change for the same slot along the
+actual producer path.

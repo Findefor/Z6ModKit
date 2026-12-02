@@ -47,6 +47,8 @@
 !/scripts/trace_mipu_registration.py
 !/scripts/trace_mipu_wait.py
 !/scripts/trace_mipu_image_wait.py
+!/scripts/trace_iip_completion.py
+!/scripts/trace_card_wait.py
 !/scripts/replay_mipu_surface.py
 !/scripts/trace_display_curves.py
 !/scripts/check_nlog_tables.py

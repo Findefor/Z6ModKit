@@ -425,8 +425,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('version', choices=SITES)
     parser.add_argument('master', type=Path)
-    parser.add_argument('--image-followup', action='store_true',
+    replay = parser.add_mutually_exclusive_group()
+    replay.add_argument('--image-followup', action='store_true',
                         help='trace the image task through its wait for IIP flag 0x2')
+    replay.add_argument('--iip-completion', action='store_true',
+                        help='follow the original IIP worker completion and compare one missing channel')
+    replay.add_argument('--card-wait-field', action='store_true',
+                        help='compare the card caller input-address guard after notification and expiry')
     args = parser.parse_args()
     if not __debug__:
         parser.error('run without Python optimization to keep trace assertions enabled')
@@ -437,6 +442,20 @@ def main():
         report = inspect_followup(data, args.version)
         print(json.dumps(format_hex(report), indent=2))
         print(f'PASS {args.version} image event source, timeout and caller continuation')
+        return
+    if args.iip_completion:
+        from trace_iip_completion import inspect_completion
+
+        report = inspect_completion(data, args.version)
+        print(json.dumps(format_hex(report), indent=2))
+        print(f'PASS {args.version} IIP completion, scheduler release and slot-state control')
+        return
+    if args.card_wait_field:
+        from trace_card_wait import inspect_card_wait
+
+        report = inspect_card_wait(data, args.version)
+        print(json.dumps(format_hex(report), indent=2))
+        print(f'PASS {args.version} card input-address guard on notification and timeout')
         return
     report = {'card_job': inspect(data, args.version, False), 'same_mask_control': inspect(data, args.version, True)}
     print(json.dumps(format_hex(report), indent=2))
