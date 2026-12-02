@@ -65,7 +65,7 @@ def register_card_receiver(trace, version):
     return task, handler
 
 
-def receive_card_packet(trace, version, receiver, send_args, bank):
+def receive_card_packet(trace, version, receiver, send_args, bank, *, reset_probe_claims=True):
     task, handler = receiver
     queue, packet = send_args
     reg, wait = REGISTRATION[version], SITES[version]
@@ -78,8 +78,11 @@ def receive_card_packet(trace, version, receiver, send_args, bank):
     port_claims = word(trace, ALLOCATOR[version] + 0x428)
     probe_claims = trace.unpack(port_claims, '19H')
     idle_claims = (0,) * 19
-    assert any(probe_claims)
-    trace.put(port_claims, '19H', *idle_claims)
+    if reset_probe_claims:
+        assert any(probe_claims)
+        trace.put(port_claims, '19H', *idle_claims)
+    else:
+        assert probe_claims == idle_claims
     trace.run(reg.task_receive, task, stop=reg.os_receive)
     receive_queue, output, after_receive = registers(trace.cpu, R0, R1, LR)
     assert receive_queue == queue and after_receive & 1
@@ -92,7 +95,7 @@ def receive_card_packet(trace, version, receiver, send_args, bank):
     return {'packet': packet, 'words': words, 'builder': trace.s.package_job,
             'send': (reg.os_send, queue, packet), 'receive': (reg.os_receive, task, output, handler),
             'activation_boundary': (wait.activate_task, *registers(trace.cpu, R0, R1)),
-            'fixture_port_claim_reset': (port_claims, probe_claims, idle_claims)}, mmio_and_mail
+            'fixture_port_claim_reset': (port_claims, probe_claims, idle_claims) if reset_probe_claims else None}, mmio_and_mail
 
 
 def deliver_card_request(trace, version, wait, card, bank):
@@ -290,12 +293,12 @@ def exercise(trace, version, flags, card, job, bank, driver, message, stimuli, m
 
 
 @contextmanager
-def completion_fixture(data, version):
+def completion_fixture(data, version, *, prepare_card=build_card_slot, event_capacity=8):
     wait, reg, sites = SITES[version], REGISTRATION[version], F1[version]
     trace = WaitTrace(data, BUILDS[version][1])
     initialise(trace, reg)
-    card = build_card_slot(trace, version)
-    flags = NativeFlags(trace, wait)
+    card = prepare_card(trace, version)
+    flags = NativeFlags(trace, wait, event_capacity)
     bind_devices(trace, reg, MIPU[version])
     for address, length in wait.image_creators:
         trace.run(address, stop=address + length)

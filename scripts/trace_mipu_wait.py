@@ -91,9 +91,11 @@ class WaitTrace(RegistrationTrace):
 class NativeFlags:
     """Use the original ARM kernel services with a single modeled CPU and task."""
 
-    def __init__(self, trace, sites):
+    def __init__(self, trace, sites, capacity=8):
         self.trace = trace
         self.calls = []
+        self.capacity = capacity
+        assert 0 < capacity <= (TASK - EVENT_POOL) // 0x20
         cpu = trace.cpu
         # The SVC vector, selector jump table and the event-service table are in ROM.
         vector = word(trace, 0x10100024)
@@ -105,7 +107,7 @@ class NativeFlags:
 
         # Model only kernel bootstrap storage. The native free-list loop and
         # create service build and allocate all event objects and handles.
-        for address, value in ((sites.pool_state, 8), (sites.pool_state + 4, EVENT_POOL),
+        for address, value in ((sites.pool_state, capacity), (sites.pool_state + 4, EVENT_POOL),
                                (sites.namespace + 8, RAM + 0x2a00),
                                (sites.names + 0x14, RAM + 0x2b00),
                                (sites.current, TASK), (sites.current + 0x10, TASK)):
@@ -136,7 +138,7 @@ class NativeFlags:
 
     def object(self, handle):
         index = (handle & 0xffff) - 1
-        assert 0 <= index < 8
+        assert 0 <= index < self.capacity
         address = EVENT_POOL + index * 0x20
         assert word(self.trace, address + 8) == handle
         return address
@@ -166,7 +168,7 @@ def watch_writes(trace, ranges):
             trace.cpu.hook_del(hook)
 
 
-def build_card_slot(trace, version):
+def initialise_card_templates(trace):
     # The other startup copy holds the templates used by the existing builder.
     source, dest, length, routine = trace.unpack(0x10034020, '4I')
     assert routine == 0x1002006c
@@ -179,6 +181,9 @@ def build_card_slot(trace, version):
     ensure_page(trace, trace.pool_table + 4 * 0x2c)
     ensure_page(trace, 0x20100000)
 
+
+def build_card_slot(trace, version):
+    initialise_card_templates(trace)
     video, avc, surface = VIDEO[version], AVC[version], SURFACES[version]
     acquire = surface.frame_source + 0x80
     trace.run(acquire, stop=acquire + 4)
@@ -432,10 +437,21 @@ def main():
                         help='follow the original IIP worker completion and compare one missing channel')
     replay.add_argument('--card-wait-field', action='store_true',
                         help='compare the card caller input-address guard after notification and expiry')
+    replay.add_argument('--card-avc-submit', action='store_true',
+                        help='follow the original card graph through AVC with and without IIP completion')
+    replay.add_argument('--avc-consumer', action='store_true',
+                        help='trace timer-driven AVC consumption of sequential card requests')
     args = parser.parse_args()
     if not __debug__:
         parser.error('run without Python optimization to keep trace assertions enabled')
     data = load_master(args.master, args.version)
+    if args.avc_consumer:
+        from analyze_frame_input import inspect_native_consumption
+
+        report = inspect_native_consumption(data, args.version)
+        print(json.dumps(format_hex(report), indent=2))
+        print(f'PASS {args.version} AVC timer wake, request provenance and completion controls')
+        return
     if args.image_followup:
         from trace_mipu_image_wait import inspect_followup
 
@@ -456,6 +472,13 @@ def main():
         report = inspect_card_wait(data, args.version)
         print(json.dumps(format_hex(report), indent=2))
         print(f'PASS {args.version} card input-address guard on notification and timeout')
+        return
+    if args.card_avc_submit:
+        from trace_card_avc import inspect_card_avc
+
+        report = inspect_card_avc(data, args.version)
+        print(json.dumps(format_hex(report), indent=2))
+        print(f'PASS {args.version} native card dispatch, AVC submission and ring admission controls')
         return
     report = {'card_job': inspect(data, args.version, False), 'same_mask_control': inspect(data, args.version, True)}
     print(json.dumps(format_hex(report), indent=2))
