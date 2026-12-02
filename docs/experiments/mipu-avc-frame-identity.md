@@ -54,19 +54,77 @@ across the allocation change and both allocation paths. The mock report with
 a changed C plane triggered a difference, and an unknown input produced
 `BLOCKED` in both builds with exit code 1. [Recorded reference](mipu-surface-baseline.json) · [Tests](../../tests/test_research_checks.py)
 
+### Completion and descriptor controls
+
+The [two-build probe](../../scripts/trace_frame_identity.py) runs three bounded
+sequences on each verified master. This verification passed on C1.70 and
+C1.62. The commands accept extracted masters. The C1.62 command also supports
+the locally verified retail package under the extraction conditions above.
+
+```sh
+.venv/bin/python -B scripts/trace_frame_identity.py C1.70 work/analysis/Z6_2_0170/eg1850_mas_01700.bin
+.venv/bin/python -B scripts/trace_frame_identity.py C1.62 work/analysis/Z6_2_0162/eg1850_mas_0162a.bin
+```
+
+| Landmark, Thumb runtime addresses unless marked RAM | C1.70 | C1.62 |
+| --- | --- | --- |
+| MIPU IRQs `0x63` and `0x64` | `1036BAEC` / `1036BAB0` | `1036B2F0` / `1036B2B4` |
+| MIPU raw-event indirect calls | `102E722A` / `102E7190` | `102E6F1E` / `102E6E84` |
+| Image-event decoder and counter store | `102646CC` / `1026490C` | `10264590` / `102647D0` |
+| Image-event counter, RAM | `C1864860` | `C18643E8` |
+| IIP IRQ `0x66` and per-job callback setup | `103BF564` / `103B705E` | `103BE7C8` / `103B6302` |
+| Card object acquisition and AVC request callback | `102645A8` / `1026B1E0` | `1026446C` / `1026B0A4` |
+| AVC adapter and ring append/dequeue | `10488238` / `104A50EA` / `104A518C` | `10487368` / `104A421A` / `104A42BC` |
+
+- **MIPU completion.** On both instances, status zero left the native arm
+  guard set. The first status `2` sent flag `0x20` and cleared it. A duplicate
+  `2` sent nothing until the original code re-armed the guard. With the stock
+  mask setter applied separately, raw status `0x1000` produced event
+  `0x42190805` and reached an indirect branch with a zero target. Both callback
+  slots at RAM `C180961C/C1809620` were read from the actual startup data in
+  this test. Injecting the matching message into the image-task decoder
+  independently yielded counter values `0, 1, 2` for raw inputs
+  `0, 0x1000, 0x1000`. Repeated delivery alone advanced the firmware counter.
+- **IIP completion.** The original job initialization, callback lookup,
+  parser store and channel writer populated the IRQ callback table. On
+  channel `0x35`, zero status emitted nothing. Repeating status `0x10`
+  sent flag `0x20` twice to the first job's event object. Posting that same
+  channel for a second job sent the identical status to the second object.
+  The native dispatch followed the current binding.
+- **IIP terminal and AVC handoff.** The original pool code acquired slots 1
+  and 2, and the native IIP job wrote both selected plane bases to terminal
+  `0x15`. The AVC adapter applied the 128-byte displacement to both planes,
+  kept both 3984-byte strides and appended both 20-byte descriptors. The
+  original dequeue returned them at positions 29 and 0. A repeated request
+  for slot 2 produced the same descriptor, and reselecting slot 1 reproduced
+  its first pair. The firmware's AVC acceptance counter read
+  `1, 2, 3, 4, 4`. A full ring rejected the final offer and preserved the
+  ring bytes and both cursors. The counter measures accepted descriptors.
+
+**Model inputs.** The probe supplies MMIO status and delivers IRQs explicitly.
+The native IRQ acknowledgement stores run against RAM-backed MMIO. The
+probe logs OS event sends in place of a running scheduler, seeds the
+initialized IIP job objects and synthetic card pool, and supplies the
+recording request and property values. The trace models list allocation and
+free, lock/synchronization services, bounded memcpy/clear, and transfer
+between the request and AVC task stacks. The IIP terminal register writes
+run up to the hardware timing loop. Pixel planes stay unmapped.
+
 ## Evidence and limits
 
-`emulated` and `static` evidence supports shared descriptors in these cases.
-Heap storage, slot allocation, locking, and frame inputs are supplied by the
-model. The planes are unmapped. Register and descriptor evidence covers settings
-and routing. Table selection, application to pixels, descriptor transfer,
-frame lifetime, and the pixels seen by AVC are separate observations. The
-frame-identity hypothesis remains `unverified` and open. Physical card N-Log
-transfer and the file's encoded bit depth remain separate open questions.
+`emulated` and `static` evidence supports the individual completion and
+descriptor paths above on both builds. The frame-identity hypothesis remains
+`unverified`. The first gap is the runtime installation of the MIPU raw-event
+callback in `C180961C/C1809620`. The IIP job wakeup and the card pool draw
+also remain separate observations. The tested path never marks a named Y/C
+slot ready because of that wakeup. Card N-Log transfer, actual samples and
+the file's encoded bit depth require other evidence.
 
 ## Next step
 
-Locate the original C1.70 completion handler and the code that makes its output
-slot ready. Verify the C1.62 counterparts, then trace two generations through
-the descriptor handoff with repeated-notification, reused-address, and failed
-enqueue controls. Log the first transition that still needs a modeled event.
+Trace writes to `C180961C/C1809620` during the stock image-task initialization
+on C1.70 and check the corresponding sequence on C1.62. If it binds the raw
+IRQ to the image-task decoder, follow that native call into job scheduling.
+Then log the first writer that ties a completed IIP job to the object that
+reaches `frame+0xA8`. Repeat the notification and reselect the same address
+while checking both planes and the AVC append result.
