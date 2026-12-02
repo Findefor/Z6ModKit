@@ -178,12 +178,16 @@ def run_irq(trace, mipu, instance, fixtures, raw_status, phase):
     trace.run(mipu.irq[instance])
 
 
-def exercise(trace, sites, mipu, instance, phase, fixtures):
-    phase[0] = f'mipu{instance}: active IRQ setup'
+def activate_irq(trace, mipu, instance):
     device, = trace.unpack(STATE + 4 + 4 * instance, 'I')
     assert trace.unpack(device + 4, 'B') == (instance,)
     trace.run(mipu.setup, device, 0, 0, stop=mipu.setup + 0x48)
     ensure_page(trace, 0x20380024 + (instance << 18))
+
+
+def exercise(trace, sites, mipu, instance, phase, fixtures):
+    phase[0] = f'mipu{instance}: active IRQ setup'
+    activate_irq(trace, mipu, instance)
     task = bind_worker(trace, sites, mipu, instance)
 
     phase[0] = f'mipu{instance}: absent registration'
@@ -236,14 +240,7 @@ def exercise(trace, sites, mipu, instance, phase, fixtures):
             'event_wrapper_arguments': flags, 'event_os_arguments': kernel_calls}
 
 
-def inspect(data, version):
-    sites, mipu = SITES[version], MIPU[version]
-    trace = RegistrationTrace(data, BUILDS[version][1])
-    phase, writes, reads, fixtures = ['startup copy'], [], [], []
-    watch_slots(trace, phase, writes, reads)
-    scatter = initialise(trace, sites)
-
-    phase[0] = 'native device binding and defaults'
+def bind_devices(trace, sites, mipu):
     registry, = trace.unpack(sites.device_lookup + 8, 'I')
     ensure_page(trace, registry + 0x147 * 4)
     ensure_page(trace, registry + 0x148 * 4)
@@ -259,6 +256,17 @@ def inspect(data, version):
     trace.run(mipu.mask_setup)
     assert trace.unpack(STATE + 0x18, '2I') == (0x1402, 0x1402)
     assert trace.unpack(RAW_SLOTS[0], '2I') == (0, 0)
+    return registry
+
+
+def inspect(data, version):
+    sites, mipu = SITES[version], MIPU[version]
+    trace = RegistrationTrace(data, BUILDS[version][1])
+    phase, writes, reads, fixtures = ['startup copy'], [], [], []
+    watch_slots(trace, phase, writes, reads)
+    scatter = initialise(trace, sites)
+    phase[0] = 'native device binding and defaults'
+    bind_devices(trace, sites, mipu)
 
     controls = [exercise(trace, sites, mipu, index, phase, fixtures) for index in range(2)]
     callback = mipu.image_event | 1
