@@ -432,6 +432,8 @@ def main():
                         help='follow the original IIP worker completion and compare one missing channel')
     replay.add_argument('--card-wait-field', action='store_true',
                         help='compare the card caller input-address guard after notification and expiry')
+    replay.add_argument('--card-avc-submit', action='store_true',
+                        help='follow the original card graph through AVC with and without IIP completion')
     args = parser.parse_args()
     if not __debug__:
         parser.error('run without Python optimization to keep trace assertions enabled')
@@ -456,6 +458,13 @@ def main():
         report = inspect_card_wait(data, args.version)
         print(json.dumps(format_hex(report), indent=2))
         print(f'PASS {args.version} card input-address guard on notification and timeout')
+        return
+    if args.card_avc_submit:
+        from trace_card_avc import inspect_card_avc
+
+        report = inspect_card_avc(data, args.version)
+        print(json.dumps(format_hex(report), indent=2))
+        print(f'PASS {args.version} native card dispatch, AVC submission and ring admission controls')
         return
     report = {'card_job': inspect(data, args.version, False), 'same_mask_control': inspect(data, args.version, True)}
     print(json.dumps(format_hex(report), indent=2))

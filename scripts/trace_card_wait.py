@@ -6,7 +6,7 @@ from unicorn.arm_const import UC_ARM_REG_R6 as R6
 
 from analyze_frame_producer import BASE, BUILDS
 from trace_iip_completion import (
-    CARD_REQUEST, F1, IDLE_GROUP, IIP_F1, completion_fixture, parked_wait, parsed_channels,
+    CARD_REQUEST, F1, IDLE_GROUP, IIP_F1, OMITTED_CHANNEL, completion_fixture, parked_wait, parsed_channels,
     post_irq, receive_card_packet, register_card_receiver, wait_state,
 )
 from trace_mipu_image_wait import IMAGE, expire
@@ -102,7 +102,7 @@ def run_case(data, version, with_idle_irq):
         return replay(fixture, version, with_idle_irq)
 
 
-def replay(fixture, version, with_idle_irq):
+def replay(fixture, version, with_idle_irq, *, missing_channel=False, card_dispatch=None):
     trace, flags, card, job, bank, driver = fixture
     caller, wait, reg = CALLER[version], SITES[version], REGISTRATION[version]
     f1, clock = F1[version], IMAGE[version]
@@ -138,11 +138,18 @@ def replay(fixture, version, with_idle_irq):
                loaded_request, f1.completion_call, image_callback, caller.image_notify)
     pattern = flags.object(handle) + 0x14
     shared_writes = ((field, 4), (pattern, 4))
+    notified = with_idle_irq and not missing_channel
+    card_return = card_dispatch.return_pc if card_dispatch else STOP
+    idle_wait = None
     with code_hooks(trace, dict.fromkeys(markers, observe)), watch_writes(trace, shared_writes) as writes, \
             watch_writes(trace, card['ranges']) as slot_writes:
         idle_cpu = cpu.context_save()
         select_task(trace, wait, CARD_TASK)
-        enter(trace, caller.entry, reg.os_send, CARD_STACK, (CALL_ARGUMENT,))
+        if card_dispatch:
+            card_dispatch.begin(caller.entry)
+            trace.advance(caller.entry, reg.os_send, thumb=True)
+        else:
+            enter(trace, caller.entry, reg.os_send, CARD_STACK, (CALL_ARGUMENT,))
         queue, packet, sender_return = registers(cpu, R0, R1, LR)
         assert sender_return & 1 and packet == job_bank + 0x790
         assert seen[caller.slot_into_job][:2] == (slot, job_bank + 4)
@@ -183,27 +190,33 @@ def replay(fixture, version, with_idle_irq):
             channels = parsed_channels(trace, job, driver, listing)
             mask = sum(1 << (channel - 0x30) for channel in channels)
             raw = sum(channels.values())
-            assert (mask, raw) == (0x1e2, 0xf1)
+            assert (mask, raw, channels[OMITTED_CHANNEL]) == (0x1e2, 0xf1, 0x80)
+            if missing_channel:
+                raw &= ~channels[OMITTED_CHANNEL]
             enter(trace, wait.iip_worker, wait.parked, STACK, (job, 1))
             channel_wait = parked_wait(trace, flags, word(trace, job + 0x2c), mask, 0)
             job_context = cpu.context_save()
             trace.on_irq_stack(wait.unlock, wait.lock, thumb=False)
             post_irq(trace, version, stimuli, 'IIP channel IRQ', (0, raw, 0))
             channel_wake = wait_state(trace, flags, channel_wait)
-            assert channel_wake == {'state': 1, 'bits': mask, 'result': 0, 'head': channel_wait['group']}
-            cpu.context_restore(job_context)
-            trace.advance(wait.restore_wait, wait.parked)
-            idle_wait = parked_wait(trace, flags, word(trace, IDLE_GROUP), 2, 1)
-            idle_pending = wait_state(trace, flags, idle_wait)
-            idle_context = cpu.context_save()
-            assert seen[dispatch_f1][:2] == (IIP_F1, 0)
-            assert seen[loaded_request][-1] == packet
+            if missing_channel:
+                assert channel_wake == {'state': 2, 'bits': 0xe2, 'result': TIMEOUT, 'head': TASK}
+            else:
+                assert channel_wake == {'state': 1, 'bits': mask, 'result': 0, 'head': channel_wait['group']}
+                cpu.context_restore(job_context)
+                trace.advance(wait.restore_wait, wait.parked)
+                idle_wait = parked_wait(trace, flags, word(trace, IDLE_GROUP), 2, 1)
+                idle_pending = wait_state(trace, flags, idle_wait)
+                idle_context = cpu.context_save()
+                assert seen[dispatch_f1][:2] == (IIP_F1, 0)
+                assert seen[loaded_request][-1] == packet
+                trace.on_irq_stack(wait.unlock, wait.lock, thumb=False)
             assert wait_state(trace, flags, card_wait) == card_pending
-            trace.on_irq_stack(wait.unlock, wait.lock, thumb=False)
 
             expire(trace, clock, IDLE_TICK)
             if with_idle_irq:
                 post_irq(trace, version, stimuli, 'IIP idle IRQ', (1, 0, 0))
+            if notified:
                 assert wait_state(trace, flags, idle_wait) == {
                     'state': 1, 'bits': 2, 'result': 0, 'head': idle_wait['group']}
                 cpu.context_restore(idle_context)
@@ -212,7 +225,6 @@ def replay(fixture, version, with_idle_irq):
                 assert seen[image_callback][:2] == (CARD_REQUEST, job_bank)
                 assert seen[caller.image_notify][:2] == (group_field, ACK)
             else:
-                assert wait_state(trace, flags, idle_wait) == idle_pending
                 assert all(pc not in seen for pc in (f1.completion_call, image_callback, caller.image_notify))
 
             card_at_idle_tick = wait_state(trace, flags, card_wait)
@@ -220,23 +232,27 @@ def replay(fixture, version, with_idle_irq):
             assert wait_state(trace, flags, card_wait) == card_at_idle_tick
             expire(trace, clock, deadline)
             card_before_resume = wait_state(trace, flags, card_wait)
-            result = 0 if with_idle_irq else TIMEOUT
-            bits = ACK if with_idle_irq else 0
+            result = 0 if notified else TIMEOUT
+            bits = ACK if notified else 0
             assert card_before_resume == {'state': 1, 'bits': bits, 'result': result, 'head': card_wait['group']}
-            if with_idle_irq:
+            if notified:
                 assert card_at_idle_tick == card_before_resume
                 assert word(trace, card_wait['pattern_output']) == ACK
             else:
                 assert card_at_idle_tick == card_pending
-                assert wait_state(trace, flags, idle_wait) == idle_pending
+                if missing_channel:
+                    assert wait_state(trace, flags, channel_wait) == channel_wake
+                    assert all(pc not in seen for pc in (dispatch_f1, loaded_request))
+                else:
+                    assert wait_state(trace, flags, idle_wait) == idle_pending
 
             select_task(trace, wait, CARD_TASK)
             cpu.context_restore(card_context)
-            trace.advance(wait.restore_wait, STOP)
+            trace.advance(wait.restore_wait, card_return)
             reader_after = reader_check(trace, caller)
 
     assert seen[caller.wait_call][:2] == (group_field, ACK)
-    assert seen[caller.wait_return][0] == int(with_idle_irq)
+    assert seen[caller.wait_return][0] == int(notified)
     assert seen[caller.clear_event][:2] == (group_field, ACK)
     assert seen[caller.clear_input][3:5] == (field - 0x68, 0)
     assert seen[caller.end_guard][4] == 0 and cpu.reg_read(R0) == 0
@@ -245,10 +261,10 @@ def replay(fixture, version, with_idle_irq):
     assert reader_after[1:] == (field, source_y, 0, False)
     assert [row for row in writes if row[1] == field] == [
         (caller.remember_input, field, 4, 0, source_y), (caller.clear_input, field, 4, source_y, 0)]
-    assert [row[3:] for row in writes if row[1] == pattern] == ([(0, ACK), (ACK, 0)] if with_idle_irq else [])
+    assert [row[3:] for row in writes if row[1] == pattern] == ([(0, ACK), (ACK, 0)] if notified else [])
     companion_calls = [(selector, args[1]) for _, selector, args, _ in flags.calls
                        if args[0] == handle and selector in (SET, CLEAR)]
-    assert companion_calls == ([(SET, ACK)] if with_idle_irq else []) + [(CLEAR, 0xfffffdff)]
+    assert companion_calls == ([(SET, ACK)] if notified else []) + [(CLEAR, 0xfffffdff)]
     assert tuple(slot_writes) == before_wait_changes and not extra_submissions
     assert word(trace, CTX + 0xa8) == word(trace, job_bank + 0x738) == slot
     assert trace.unpack(slot + 0x2c, '2I') == planes and trace.unpack(packet, '8I') == mail['words']
@@ -257,7 +273,7 @@ def replay(fixture, version, with_idle_irq):
             'image_state_base': field - 0x68, 'field': field, 'iip_job': job, 'request_bank': bank,
             'initial_group': (group_field, handle, flags.object(handle), 0), 'mailbox': mail,
             'job_wait': channel_wait, 'job_after_channels': channel_wake, 'idle_wait': idle_wait,
-            'idle_at_card_return': wait_state(trace, flags, idle_wait),
+            'idle_at_card_return': wait_state(trace, flags, idle_wait) if idle_wait else None,
             'card_wait': card_wait, 'card_deadline': deadline, 'card_at_idle_tick': card_at_idle_tick,
             'card_before_resume': card_before_resume, 'card_wrapper_result': seen[caller.wait_return][0],
             'card_function_result': cpu.reg_read(R0), 'field_and_event_writes': writes,

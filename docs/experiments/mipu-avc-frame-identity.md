@@ -612,8 +612,7 @@ IIP completion and frame generations are outside the observation.
 **Result.** `emulated` with `static` consumer checks. `PASS` on both
 builds. The field's input-address role is supported. A slot ownership or
 readiness interpretation of this store is refuted in the tested scope.
-The native path from that IIP output slot to a later ready-state write
-or AVC submission remains `unverified`.
+This replay ends at the card caller's return.
 
 The registration, event-object, image-wait, F1 and card-wait replays passed
 on both masters. The shared-surface baseline passed all 16 cases per build.
@@ -621,20 +620,114 @@ The tracked-file and dependency checks, all 8 unit tests and the CLI help
 commands passed.
 [Public check commands](../../CONTRIBUTING.md#code-and-report-changes)
 
+### Native card dispatch to AVC
+
+2 December 2026. Starting point `85fcfb2`. If IIP completion gates AVC
+submission, leaving the same job parked on a necessary channel should
+prevent submission after the card wait. C1.70 was tested first. C1.62 was
+replayed separately. The replay verifies each master against its own
+SHA-256 and uses runtime addresses at load base `0x10020000`.
+[Card dispatch and AVC probe](../../scripts/trace_card_avc.py)
+
+```sh
+work/.venv/bin/python -B scripts/trace_mipu_wait.py C1.70 work/analysis/Z6_2_0170/eg1850_mas_01700.bin --card-avc-submit
+work/.venv/bin/python -B scripts/trace_mipu_wait.py C1.62 work/analysis/Z6_2_0162/eg1850_mas_0162a.bin --card-avc-submit
+```
+
+| Landmark, runtime address | C1.70 | C1.62 |
+| --- | --- | --- |
+| Mode selector call / selected mode `0x12` graph in RAM | `103D35A2` / `C2BA8E98` | `103D2772` / `C2BA8CEC` |
+| Node completion / activates next node | `10245378` / `10245430` | `1024523C` / `102452F4` |
+| Indirect `BLX` in worker / `event_a8` Thumb target | `1029A77C` / `1026B1E1` | `1029A550` / `1026B0A5` |
+| Target's table entry, ROM / boot-copied RAM | `12469458` / `C2BA8A58` | `1244DDEC` / `C2BA88AC` |
+| Card input / emitted request / receiving IIP job | `C235F334` / `C235FAC4` / `C1D523C0` | `C235C6F4` / `C235CE84` / `C1D4F940` |
+| AVC call site / common submit | `1026B232` / `10487514` | `1026B0F6` / `10486644` |
+| AVC input queue / original adapter | `C1F58E04` / `10488238` | `C1F56384` / `10487368` |
+| Ring depth branch / reader call it guards | `104A470E` / `104A472E` | `104A383E` / `104A385E` |
+
+**Caller and arguments.** The controller selects the graph using
+`frame+0xD`. The chosen graph's lane 0 runs the card caller in node 3.
+Its native completion callback advances the cursor to node 4 and then
+to node 5, setting the same coordinator group's bit 1 each time. The
+coordinator consumes this bit with options `0x21` and constructs the
+original `0x43080001` worker packet. Its context carries the same caller
+argument `0x2000E800` and each node's callback table. The receiver loads
+the registered worker. The worker's third operation in node 5 invokes
+`event_a8` through the boot-copied table. The `a8` name denotes
+`frame+0xA8`. The frame context `0x20004400` and the IIP request still refer
+to slot `0x20006400`, with raw Y/C bases `0x50C6CC00` / `0x514B5300`.
+
+The handler requires zero at argument `+0x4` and `+0x74`, nonzero at
+frame `+0x30`, zero at frame `+0x10`, and a config byte other than 1
+at `+0x2795`. For mode `0x12` the native cadence check also has to
+return nonzero. Its inputs are `config[0x4D6]=2` and the frame counter
+`frame[0x34]=1` in this replay. It returns 1. Both runs pass this gate.
+The triple at submit is `(selected+0x18, 1, 0)`, recorded as
+`(0x20006418, 1, 0)`. Submit's mode and count checks admit one
+28-byte descriptor, which it places in a 32-byte queue record.
+
+| From the same checkpoint | IIP and card state | Result through AVC |
+| --- | --- | --- |
+| Channel status `0xF1`, idle IRQ at tick 500 | The job meets the native wait mask `0x1E2`, calls F1 directly and releases its scheduler binding. Signal `0x200` gives the card wait result `0` and wrapper result `1`. | Graph reaches submit. Queue insertion and ring append return `1`. |
+| Channel `0x38` omitted, status `0x71`, same idle IRQ at tick 500 | The job remains parked with group bits `0xE2` and retains the original request. F1 is unreached. Native card expiry at tick 1000 gives `0xFFCE0000` and wrapper result `0`. | Same graph, triple, queue result and ring record. |
+
+The card task gets its turn at modeled tick 1000 in both runs. It
+clears the input-address field and returns `0` to the graph in each.
+Neither run changes the traced slot or pool fields between that return
+and AVC admission. The enqueue success leaves the queue-full event clear.
+At the modeled AVC task switch, the original consumer takes the exact
+queued bytes. The adapter checks active width against both pitches and
+requires equal pitches. Both records have geometry `3840×2160` and
+pitches `3984/3984`. Applying crop `0x80` gives Y/C
+`0x50C6CC80` / `0x514B5380` in both 20-byte ring records.
+
+**First boundary after admission.** The native ring worker counts one
+entry and takes its below-three branch. A separate diagnostic call to
+the ring reader retrieves the identical record. Automatic AVC service
+timing and downstream frame use remain open. The static AVC service
+callback at `1048841E` / `1048754E` posts `0x10` when its input is 1.
+Its execution and the downstream worker's read are separate from the
+observed queue insertion.
+
+**Model and stubs.** The replay starts with an acquired slot and lane 0
+pending at node 3. It uses mode `0x12`, a selected cadence, a nonzero
+`frame+0x270`, and config `+0x16BC=1` to leave the optional transform
+off. It starts with AVC active and its input queue and output ring empty.
+The boot copy, graph selection, worker-pointer stores, packet construction,
+cursor advances, coordinator flag operations, wait results and AVC queue
+payload transfers execute native code. The harness supplies OS mailbox
+identities and delivers only the packet pointers emitted by firmware.
+It models task switches, the clock and RAM-backed IIP IRQ status. It
+supplies the index lists' heap storage and bypasses mutex creation,
+uncontended mutex operations and ready-list scheduling. The AVC worker
+is scheduled by the harness at its original consumer entry. The
+experiment stops the producer before its post-submit callback and uses
+descriptor memory only.
+
+**Result.** `emulated` and `static`, `PASS` on both builds. A necessary
+IIP completion gate on the tested submit path is refuted. The comparison
+extends through native AVC queue admission and adapter conversion.
+The registration, distinct event objects, image wait, F1 and input-address
+replays passed again on each master. The shared-surface baseline passed
+16 cases per build. Public repository and dependency checks, all 8
+unittests and the CLI help checks passed.
+[Public checks](../../CONTRIBUTING.md#code-and-report-changes)
+
 ## Evidence and limits
 
 `emulated` and `static` evidence supports the individual completion and
 descriptor paths above on both builds. The frame-identity hypothesis remains
 `unverified`. The MIPU0 registration and raw-event call now have a continuous
 firmware path across the modeled message transfer. The shared image event
-object and the per-job IIP wake use distinct handles. A specific Y/C slot's
-ready transition has yet to be observed after a raw event. Card N-Log transfer,
-actual samples and the file's encoded bit depth require other evidence.
+object and the per-job IIP wake use distinct handles. The card graph carries
+the selected slot to AVC even while the job remains parked. Physical frame
+completion, actual samples, Card N-Log transfer and the file's encoded bit
+depth require separate evidence.
 
 ## Next step
 
-Trace the conditions that lead from the selected IIP output slot to the
-AVC-side frame read at `1026B224` on C1.70 and `1026B0E8` on C1.62.
-Those are static candidates that read `frame+0xA8` before submission.
-Track the first readiness or ownership change for the same slot along the
-actual producer path.
+Trace the AVC service trigger and repeat the two IIP cases with the output
+ring already holding two independently sourced descriptors. Carry the
+tracked record through the actual reader call and find the first consumer
+operation that uses its Y/C planes. Compare any completion-dependent check
+before that operation.
