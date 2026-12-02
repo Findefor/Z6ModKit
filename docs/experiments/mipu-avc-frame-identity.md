@@ -110,21 +110,318 @@ free, lock/synchronization services, bounded memcpy/clear, and transfer
 between the request and AVC task stacks. The IIP terminal register writes
 run up to the hardware timing loop. Pixel planes stay unmapped.
 
+### Raw-event handler registration
+
+2 December 2026.
+The [registration probe](../../scripts/trace_mipu_registration.py) checks
+whether the stock image caller supplies the IRQ callback through the MIPU
+worker. The discriminator is a firmware write of the caller's pointer followed
+by an IRQ that reads the same word and reaches that pointer. Both runs validate
+their own master hash above before executing Thumb at `0x10020000`.
+
+```sh
+.venv/bin/python -B scripts/trace_mipu_registration.py C1.70 work/analysis/Z6_2_0170/eg1850_mas_01700.bin
+.venv/bin/python -B scripts/trace_mipu_registration.py C1.62 work/analysis/Z6_2_0162/eg1850_mas_0162a.bin
+```
+
+| Landmark, runtime address | C1.70 | C1.62 |
+| --- | --- | --- |
+| Initial scatter copy source and length | `123A1C14`, `0xAEDB8` | `123891D4`, `0xAC338` |
+| Device binding / default setup / active mask setter | `1036BB30` / `102E7DC8` / `102BF91C` | `1036B334` / `102E7ABC` / `102BF568` |
+| Image call of request builder | `10265D04 → 102C176C` | `10265BC8 → 102C13B8` |
+| Copy of caller pointer into `request+0x0C` | `102C17A8` | `102C13F4` |
+| MIPU0 / MIPU1 request in model RAM | `C2379568` / `C2379E50` | `C23768E8` / `C23771D0` |
+| Task worker binding / receive dispatch | `103D650A` / `103D64F0` | `103D56DA` / `103D56C0` |
+| MIPU0 store, load, branch | `102E7D22`, `102E7220`, `102E722A` | `102E7A16`, `102E6F14`, `102E6F1E` |
+| MIPU1 store, load, branch | `102E7BFA`, `102E7186`, `102E7190` | `102E78EE`, `102E6E7A`, `102E6E84` |
+| Thumb callback pointer and decoder's own context in RAM | `102646CD`, `C18647BC` | `10264591`, `C1864344` |
+| Flag `0x400000` / `0x8` event group in RAM | `C18647D8` / `C1864804` | `C1864360` / `C186438C` |
+| Native event-group creation calls | `10263BEE` / `10263C52` | `10263AB2` / `10263B16` |
+| Matching wait for `0x8` / subsequent wait for `0x2` | `1026605A` / `10266070` | `10265F1E` / `10265F34` |
+
+**Observed on both builds.** A write watch covers both raw slots from before
+the startup copy. The native `STM` at `10020072` writes zero to each. The
+default device setup and mask setter leave both words zero. The image caller
+selects MIPU0 and loads the Thumb callback literal. The request constructor
+stores it at `request+0x0C` and writes command `0x42190802` at `request+0x10`.
+Native queue marshaling writes the request's self pointer. Native receive
+dispatch loads the worker from its task object and passes that request. The
+worker makes the only post-startup write to the selected raw slot. The trace
+records each PC, address, width, old and new word, and register context.
+
+`C180961C` holds the MIPU0 callback. `C1809620` holds a separate callback for
+MIPU1. Each active IRQ loads its own word into `R2` and branches through it
+with message `0x42190805` in `R0` and raw status in `R1`. The image decoder
+loads a fixed context address from its own ROM literal. A direct-caller scan
+and instruction review found the stock builder call with selector 0 on each
+master. The selector-1 diagnostic changes only `R0` after that original
+selector is loaded. It exercises the second native worker, store and IRQ
+load. A stock caller that selects MIPU1 remains `unverified`.
+
+**Controls.** With the active mask installed and the selected raw slot still
+zero, status `0x1000` reaches the real `BX` and faults on a fetch at zero in
+Unicorn. This is a deliberately early IRQ in the model. Once registered,
+masked status `0x4` emits nothing. Two deliveries of the same status `0x1000`
+each request flag `0x400000` and flag `0x8`. The counter deltas are `0, 0, 1, 2`
+across the initial state, masked input, first raw event and redelivery. These
+deliveries precede any IIP completion. The model has no launched IIP job, so
+delivery while a stock job owns a slot remains untested. The raw notification
+counter measures deliveries in this case. The separate one-shot MIPU IRQ
+path in the previous experiment has its own guard.
+
+**Model and stubs.** The harness supplies RAM pages, an identity cache-address
+translation model, the MMIO status and the captured packet as the OS receive
+output. Fixture memory writes are logged separately. The original worker
+instructions supply both raw callback pointers after startup.
+The task setup runs the original worker-pointer binding slice. Task start,
+creation of OS task resources and real queue transport are outside the replay.
+The image builder resumes after the live configuration serializer with its
+original callback argument and stack. The serializer needs a populated image
+configuration. With only zeroed configuration pages, an original load from
+`0x39A8` faults at `102C0712` on C1.70 and `102C035E` on C1.62. Mutex calls
+in the single-threaded request path return without a lock operation. The
+worker trace stops after the pointer store, before subsequent device work.
+The original IRQ, decoder, and event-shim instructions run. The event-set
+OS call is logged and returned without delivering a wakeup. In this model both
+event handles are zero when the shim loads them. No camera or pixel memory
+is used.
+
+**Result.** `emulated`, `PASS` for the MIPU0 handler registration slice and raw
+dispatch controls on both builds. The matched wait code forms the same group
+address and mask `0x8`. Static flow from that call can enter a wait for `0x2`
+on the same group. `BLOCKED` at delivery from the RTOS event groups to a
+specific IIP job that owns both planes. The earlier IIP terminal and AVC ring
+results still hold under their original fixtures.
+
+The public repository checks and all eight unit tests passed locally.
+Both builds also passed the completion/descriptor probe and all 16 cases of
+the shared-surface replay.
+
+### Image poll and per-job IIP wait
+
+2 December 2026. The
+[event-object probe](../../scripts/trace_mipu_wait.py) checks whether the
+registered MIPU IRQ can wake the same IIP job that holds the selected card
+request. A direct wakeup requires the setter and the parked waiter to resolve
+to the same event object. The matching-mask control uses a single IIP channel
+`0x33`, whose native wait also requests `0x8`.
+
+```sh
+.venv/bin/python -B scripts/trace_mipu_wait.py C1.70 work/analysis/Z6_2_0170/eg1850_mas_01700.bin
+.venv/bin/python -B scripts/trace_mipu_wait.py C1.62 work/analysis/Z6_2_0162/eg1850_mas_0162a.bin
+```
+
+Both runs verify the master hash above. Code addresses below are runtime
+addresses at load base `0x10020000`. The probe starts fresh for each build and
+for the card and matching-mask controls.
+
+| Landmark | C1.70 | C1.62 |
+| --- | --- | --- |
+| Kernel event create / set / wait | `10110D34` / `101110EC` / `10111410` | `10110D00` / `101110B8` / `101113DC` |
+| Image `0x8` setter call / poll call | `10264926` / `1026605A` | `102647EA` / `10265F1E` |
+| Image event handle field, RAM | `C1864804` | `C186438C` |
+| Job 0 and its event handle field (`job+0x2C`), RAM | `C1D523C0` / `C1D523EC` | `C1D4F940` / `C1D4F96C` |
+| IIP native job-group creation / indefinite wait | `103B6F7C` / `103B6F42` | `103B6220` / `103B61E6` |
+| Selected slot write to `frame+0xA8` | `102645B2` | `10264476` |
+| First kernel success store into the parked wait frame | `10120860` | `1012082C` |
+| IIP completion dispatch / callback's original request load | `103B6F5A` / `1038AF5E` | `103B61FE` / `1038A24A` |
+
+**Event identity and wait conditions.** The original image initializers and
+the IIP job initializer call the original ARM kernel allocator. The modeled
+pool assigns handle `0x01000002` to the image group at `0x20002020` and
+`0x01000003` to the IIP job group at `0x20002040`. These allocation-dependent
+values describe the model. The MIPU setter and the image poll both load the
+former handle. The IIP worker loads the latter from `job+0x2C`. The companion
+flag `0x400000` reaches a separate image object. The first image poll tests mask
+`0x2`, then mode 3 checks `0x8` with timeout zero. The kernel requires all
+requested bits with options `0`. It returns `0xFFCE0000` for an unsatisfied poll
+and `0` for a successful poll. The Thumb wrapper converts those to `0` and `1`.
+The success path copies the flag pattern to the output word. Clear options
+`0x20` and `0x10` would remove the mask and clear the whole group respectively.
+Options `0` preserve the bits in both the polling and waking paths. A
+successful `0x8` poll proceeds to a wait for `0x2` with timeout `1000`. The
+probe observes the arguments to that second kernel call.
+
+**Specific slot and controls.** Original pool code selects synthetic slot 1
+at `0x20006400` before the IRQ tests. On both builds the code writes
+`frame+0xA8` at `0x200044A8` from `0x20006600` to `0x20006400` and increments
+the pool list count at `pool+0x78` from 0 to 1 in the acquisition slice. The
+native builder carries this slot's Y/C pair `0x50C6CC00` / `0x514B5300` to
+terminal `0x15`. Native scheduler copy and activation bind that same port list
+at `job+0x3C`. The job stays the same through all event deliveries.
+
+- With neither IRQ delivered, the image poll returns `0` and the IIP worker,
+  once started, queues on its own event object. The card job requests `0x1E2`
+  indefinitely. The matching-mask job requests `0x8` indefinitely.
+- After MIPU registration and before entering the IIP wait, raw MIPU status
+  `0x1000` makes the image poll return `1`. Repetition before and after the
+  poll leaves the same bit set. The test only clears it through an explicit
+  native clear call. The job group remains empty.
+- With the IIP job parked, repeating the MIPU IRQ sets the image bit again.
+  The IIP event pattern stays zero, the job's wait stays queued, and the wait
+  result word still contains `0xFFCE0000` while the call is pending. The
+  selected slot, pool list and frame handle fields show no write that changes
+  a watched value.
+- The positive control supplies IIP IRQ status. In the card case, flag `0x2`
+  alone leaves the task waiting. After all bits in `0x1E2` arrive, native code
+  changes the wait result from `0xFFCE0000` to `0` at model address
+  `0x20008FA0`, unlinks the same waiter and marks it runnable. The resumed
+  worker dispatches `0x421930F1`. In the card case the callback reads the
+  original frame request `0x20005790` at request-bank offset `0x28`. The slot
+  and pool watch is unchanged through that instruction.
+
+**Model and stubs.** The probe supplies one CPU's task record, namespace
+storage, an event-pool backing region, a deterministic frame-pool heap and
+synthetic MMIO registers. It dispatches `SVC #6` to the ROM service table
+without the exception-vector context switch. Event allocation, bit tests,
+group queue insertion/removal, flag storage and the wait-result write execute
+as original ARM instructions. It bypasses ready-list scheduling, hands off
+execution to the IIP worker after native activation arguments, and uses a
+separate interrupt stack. It runs the native continuation only after the
+native wake changed the original stack result and task state. Single-thread
+mutex operations and pool frees are modeled. The MIPU registration slice
+retains the earlier configuration and mailbox boundaries. The test selects
+image mode 3, enables its wait branch, and supplies one card-pool slot and
+scheduler index 0. The IIP single-channel control supplies its own port
+entry. The `0x2` follow-up timer is observed at entry. The supplied IRQ
+statuses do not measure hardware completion or video samples.
+
+**Result.** `emulated`, `PASS` for distinct event handles and for the
+positive IIP wake on both builds. The direct MIPU `0x8` → parked IIP job
+hypothesis is refuted for both controls. The tested MIPU event reaches the
+image-side poll. This stage ended at the image-side continuation after the
+poll and possible `0x2` wait. The IIP-only control reaches the matching request
+lookup, where the link to slot ownership or readiness was still `BLOCKED`.
+
+### Image flag 0x2 and the waiting caller
+
+2 December 2026. This probe builds on the event-object controls above and checks whether the
+same image caller changes the active IIP request or its selected slot after
+the follow-up wait, and whether that depends on a successful wait. Each
+case starts with the same mode `0x10`, empty mode-command lists, a selected
+card slot and an already bound auxiliary IIP request. The commands verify
+each master against its own hash above and use load base `0x10020000`.
+[Continuation probe](../../scripts/trace_mipu_image_wait.py)
+
+```sh
+.venv/bin/python -B scripts/trace_mipu_wait.py C1.70 work/analysis/Z6_2_0170/eg1850_mas_01700.bin --image-followup
+.venv/bin/python -B scripts/trace_mipu_wait.py C1.62 work/analysis/Z6_2_0162/eg1850_mas_0162a.bin --image-followup
+```
+
+| Landmark, runtime address | C1.70 | C1.62 |
+| --- | --- | --- |
+| IIP IRQ `0x66` / its auxiliary callback call | `103BF564` / `103BF5A6` | `103BE7C8` / `103BE80A` |
+| IRQ callback entry / scheduler request dispatch | `103B754C` / `102E6A14` | `103B67F0` / `102E6708` |
+| Image callback / call setting `0x2` / native pattern store | `10263D4C` / `10263DC0` / `101111C4` | `10263C10` / `10263C84` / `10111190` |
+| Image event handle field, RAM | `C1864804` | `C186438C` |
+| Poll `0x2` / poll `0x8` / finite wait `0x2` | `1026603C` / `1026605A` / `10266070` | `10265F00` / `10265F1E` / `10265F34` |
+| Caller entry / first instruction after wait | `103D2C52` / `103D2EBC` | `103D1E22` / `103D208C` |
+| Caller mode-byte stores / call setting image `0x10` | `103D2EC8`, `103D2ED0` / `10267590` | `103D2098`, `103D20A0` / `10267454` |
+| Auxiliary request builder / send boundary / receiver | `102BD486` / `101048DC` / `102E4696` | `102BD0D2` / `101048A8` / `102E438A` |
+| Active request / request-bank field / auxiliary job, RAM | `C23782B0` / `C1D521F0` / `C1D52600` | `C2375630` / `C1D4F770` / `C1D4FB80` |
+| Native store of bound request / job port list | `1035D218` / `103B7698` | `1035C2C0` / `103B693C` |
+
+**Stock source and object.** Original startup registers the auxiliary IIP
+and image callbacks. With the original status mask configured and the
+request bound, raw `0x4` at `0x20100020` makes IRQ `0x66` dispatch event
+`0x41051003` with status `1`. The auxiliary path loads the active request from
+the scheduler bank and follows its config callback with event `0x42193081`
+and status `1`. The image callback tests status bit 0 and posts `0x2` to the
+same object polled for MIPU `0x8`. The run resolves both to handle `0x01000002`
+and kernel object `0x20002020`. The auxiliary job has its own handle
+`0x01000003`. The setter first changes the image pattern from `0x0` to `0x2`
+or from `0x8` to `0xA`. Under the observed counter state, a later branch of the
+same callback sets `0x20`, leaving `0x22` or `0x2A`. Other callback flags go
+to the companion object. The harness writes IRQ status to modeled MMIO.
+Every event-group write comes from executed firmware.
+
+**Wait and caller controls.** Options `0` require all requested bits and
+leave the pattern intact. The helper first polls `0x2` with zero timeout
+and exits immediately if it succeeds. In mode `0x10`, a miss leads to
+the zero-timeout `0x8` poll. A hit there leads to a `1000`-tick wait for
+`0x2`. The native result is `0` on success and `0xFFCE0000` for a missing
+poll bit or expiry, which the wrapper maps to `1` and `0` respectively.
+For the expiry control the wait stays linked one tick before its deadline.
+The native timer queue then marks that same task runnable at the deadline.
+
+| Source from the common initial state | Native wait outcome | Image pattern after caller |
+| --- | --- | --- |
+| Neither IRQ | Both polls miss | `0x10` |
+| MIPU `0x8` only | `0x8` poll succeeds, finite `0x2` wait expires | `0x18` |
+| IIP `0x2` only | First `0x2` poll returns pattern `0x22`, no `0x8` poll | `0x32` |
+| Both sources before the caller | First `0x2` poll returns `0x2A`, no `0x8` poll | `0x3A` |
+| IIP after the MIPU poll, before the task queues | Finite wait returns `0x2A` immediately | `0x3A` |
+| IIP after the task queues | Native setter wakes that task and returns pattern `0xA`, before the later `0x20` post | `0x3A` |
+
+In the parked case, kernel PC `10120860` on C1.70 or `1012082C` on C1.62
+writes `0xFFCE0000 → 0` into the same wait frame at `0x20008F98` and unlinks
+task `0x20002800`. No tested wait clears the arriving bits. A second call
+after the MIPU-only timeout, with no new IRQ, finds the retained `0x8` in
+pattern `0x18` and waits another `1000` ticks for `0x2`.
+
+**Request and slot.** Before the waits, the firmware builds the auxiliary
+packet, receives the same pointer with a modeled mailbox handoff, allocates
+ports and binds the card list to auxiliary job 8. The packet points to
+the card input job at `0x20005000`. Its `+0x738` and frame `+0xA8` at
+`0x200044A8` identify selected slot `0x20006400` with Y/C `0x50C6CC00` /
+`0x514B5300`. The original acquisition increments the pool list count from
+0 to 1. This request is already in the bank when the image task enters the
+wait. The simulated IRQ proves the callback route from the injected status.
+Auxiliary task execution and hardware completion are outside this run.
+
+The original caller tests its own entry argument after the helper returns.
+Both success and timeout produce the same caller actions. With entry argument
+1 it writes `2` and `0x10` to mode-record offsets `+4` and `+5`, posts
+`0x8000` to a separate notification group and posts `0x10` to the image
+group, then returns `1` with the command lists empty. The mode record is
+`C1864CD0` on C1.70 and `C1864858` on C1.62. The watched IIP submission
+entries are untouched. The request, bound job, selected frame/slot and
+pool fields show no changed write through return. The second static caller
+at `103D2BCA` / `103D1D9A` also overwrites the wait result, then passes
+the mode to `1026629A` / `1026615E`. That second continuation was outside
+the executable comparison.
+
+**Model and stubs.** The harness supplies the mode, tile control data and
+frame link for a synthetic card slot. It resets the port claims from the
+terminal probe before handing off the packet, then executes original
+allocation and binding. It captures the OS send arguments with an
+uninitialized mailbox handle, delivers the unchanged packet to the original
+receiver and stops before auxiliary task activation. It models one CPU and
+separate interrupt stack, redirects `SVC #6` to ROM services, bypasses
+ready-list scheduling and single-thread locks, and resumes the saved wait
+context after native wake or expiry. The test clock advances to the
+firmware's own deadline. The prior pool and MIPU registration stubs carry
+forward. MMIO is RAM-backed and IRQs are injected. Pixels and physical DMA
+are outside the model.
+
+**Result.** `emulated` with `static` address checks. `PASS` on C1.70 and
+C1.62 for the source, wait controls and tested continuation. This wait is
+part of mode control in the exercised branch. The image task resumes on
+the IIP-originated flag or timeout and leaves the active request in place.
+`BLOCKED` for the first processing-dependent change in readiness or ownership
+of the selected slot. The earlier refutation of direct MIPU-to-IIP wakeup
+still holds.
+
+The previous event-object replay and the shared-surface baseline also passed
+on both masters. The baseline covered 16 cases per build. The standard
+dependency and tracked-file checks, all 8 unit tests and both tool help
+commands passed from this checkout.
+[Public check commands](../../CONTRIBUTING.md#code-and-report-changes)
+
 ## Evidence and limits
 
 `emulated` and `static` evidence supports the individual completion and
 descriptor paths above on both builds. The frame-identity hypothesis remains
-`unverified`. The first gap is the runtime installation of the MIPU raw-event
-callback in `C180961C/C1809620`. The IIP job wakeup and the card pool draw
-also remain separate observations. The tested path never marks a named Y/C
-slot ready because of that wakeup. Card N-Log transfer, actual samples and
-the file's encoded bit depth require other evidence.
+`unverified`. The MIPU0 registration and raw-event call now have a continuous
+firmware path across the modeled message transfer. The shared image event
+object and the per-job IIP wake use distinct handles. A specific Y/C slot's
+ready transition has yet to be observed after a raw event. Card N-Log transfer,
+actual samples and the file's encoded bit depth require other evidence.
 
 ## Next step
 
-Trace writes to `C180961C/C1809620` during the stock image-task initialization
-on C1.70 and check the corresponding sequence on C1.62. If it binds the raw
-IRQ to the image-task decoder, follow that native call into job scheduling.
-Then log the first writer that ties a completed IIP job to the object that
-reaches `frame+0xA8`. Repeat the notification and reselect the same address
-while checking both planes and the AVC append result.
+Start at the per-job `0x421930F1` callback's original request load
+`1038AF5E` on C1.70. Continue with the same frame and slot from the
+per-job positive control and watch the first store that changes ready
+state or ownership. Compare with the corresponding case without IIP
+job completion. Verify the matched C1.62 path starting at `1038A24A`.
