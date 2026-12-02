@@ -1,5 +1,6 @@
 """Follow the native per-job IIP completion and distinguish scheduler release from slot ownership."""
 
+from contextlib import contextmanager
 from typing import NamedTuple
 
 from analyze_frame_producer import BASE, BUILDS
@@ -50,9 +51,10 @@ IIP_F1, CARD_REQUEST = 0x421930f1, 0x42193009
 TICK, OMITTED_CHANNEL = 1000, 0x38
 
 
-def deliver_card_request(trace, version, sites, reg, wait, card, bank):
+def register_card_receiver(trace, version):
     # Keep the actual queue object, wrapper and handler selection. Queue
     # creation and the OS transfer are the mailbox model boundary.
+    sites, reg = F1[version], REGISTRATION[version]
     run_slice(trace, sites.queue_startup)
     task, handler, record = registers(trace.cpu, R0, R1, R2)
     ensure_page(trace, task)
@@ -60,15 +62,16 @@ def deliver_card_request(trace, version, sites, reg, wait, card, bank):
     trace.run(ctor, task, handler, record, stop=ctor + 0xe)
     resume(trace, ctor + 0x12, ctor + 0x18)
     assert word(trace, task + 0x24) == handler
+    return task, handler
 
-    trace.run(wait.card_callback_load, stop=wait.card_callback_load + 4)
-    notify = trace.cpu.reg_read(R2)
-    cfg = card['builder_output']
-    trace.run(trace.s.package_job, stop=reg.os_send, regs=((R5, cfg - 0x2c), (R7, JOB), (R10, notify)))
-    queue, packet = registers(trace.cpu, R0, R1)
+
+def receive_card_packet(trace, version, receiver, send_args, bank):
+    task, handler = receiver
+    queue, packet = send_args
+    reg, wait = REGISTRATION[version], SITES[version]
     words = trace.unpack(packet, '8I')
-    assert packet == JOB + 0x790 and notify == MIPU[version].image_event | 1
-    assert words[:7] == (0, 2, packet, notify, CARD_REQUEST, cfg, JOB)
+    assert words[:5] == (0, 2, packet, MIPU[version].image_event | 1, CARD_REQUEST)
+    assert packet == words[6] + 0x790
 
     # The card terminal probe had reserved ports. Return its claims to the
     # fixture's idle state so this receiver allocates them through stock code.
@@ -86,26 +89,38 @@ def deliver_card_request(trace, version, sites, reg, wait, card, bank):
     resume(trace, after_receive & ~1, wait.activate_task, count=180_000)
     assert word(trace, bank + 0x28) == packet
     assert trace.unpack(bank + 0x1e0, 'H') == (1,)
-    assert word(trace, JOB + 0x738) == card['slot']
     return {'packet': packet, 'words': words, 'builder': trace.s.package_job,
             'send': (reg.os_send, queue, packet), 'receive': (reg.os_receive, task, output, handler),
             'activation_boundary': (wait.activate_task, *registers(trace.cpu, R0, R1)),
             'fixture_port_claim_reset': (port_claims, probe_claims, idle_claims)}, mmio_and_mail
 
 
-def parked_wait(trace, flags, handle, mask, mode):
+def deliver_card_request(trace, version, wait, card, bank):
+    receiver = register_card_receiver(trace, version)
+    trace.run(wait.card_callback_load, stop=wait.card_callback_load + 4)
+    notify = trace.cpu.reg_read(R2)
+    cfg = card['builder_output']
+    trace.run(trace.s.package_job, stop=REGISTRATION[version].os_send,
+              regs=((R5, cfg - 0x2c), (R7, JOB), (R10, notify)))
+    message, stimuli = receive_card_packet(trace, version, receiver, registers(trace.cpu, R0, R1), bank)
+    assert message['words'][5:7] == (cfg, JOB)
+    assert word(trace, JOB + 0x738) == card['slot']
+    return message, stimuli
+
+
+def parked_wait(trace, flags, handle, mask, mode, *, task=TASK, timeout=INFINITE):
     _, selector, args, limit = flags.calls[-1]
-    assert (selector, args[:3], limit) == (WAIT, (handle, mask, mode), INFINITE)
+    assert (selector, args[:3], limit) == (WAIT, (handle, mask, mode), timeout)
     group = flags.object(handle)
-    result = word(trace, TASK + 0x40)
-    assert trace.unpack(TASK + 0x2b, 'B') == (2,)
-    assert word(trace, group) == TASK and word(trace, result) == TIMEOUT
-    return {'task': TASK, 'handle': handle, 'group': group, 'mask': mask, 'mode': mode,
+    result = word(trace, task + 0x40)
+    assert trace.unpack(task + 0x2b, 'B') == (2,)
+    assert word(trace, group) == task and word(trace, result) == TIMEOUT
+    return {'task': task, 'handle': handle, 'group': group, 'mask': mask, 'mode': mode,
             'timeout': limit, 'result_word': result, 'pattern_output': args[3]}
 
 
 def wait_state(trace, flags, wait):
-    return {'bits': flags.bits(wait['handle']), 'state': trace.unpack(TASK + 0x2b, 'B')[0],
+    return {'bits': flags.bits(wait['handle']), 'state': trace.unpack(wait['task'] + 0x2b, 'B')[0],
             'result': word(trace, wait['result_word']), 'head': word(trace, wait['group'])}
 
 
@@ -118,6 +133,18 @@ def post_irq(trace, version, observations, label, status):
 def scheduler_state(trace, bank, claims):
     return {'record': trace.unpack(bank, '12I'), 'active_jobs': trace.unpack(bank + 0x1e0, 'H')[0],
             'port_claims': trace.unpack(claims, '19H')}
+
+
+def parsed_channels(trace, job, driver, listing):
+    nodes, count = trace.unpack(listing, 'IB')
+    channels = {}
+    for index in range(count):
+        entry = nodes + 0x10 * index
+        kind, channel = trace.unpack(entry, '2B')
+        if kind > 3 and 0x31 <= channel <= 0x38:
+            assert word(trace, word(trace, entry + 12) + 0x8c) == word(trace, job + 0x44)
+            channels[channel] = word(trace, driver + 0x18 + 8 * (channel - 0x31))
+    return channels
 
 
 def exercise(trace, version, flags, card, job, bank, driver, message, stimuli, missing):
@@ -133,13 +160,7 @@ def exercise(trace, version, flags, card, job, bank, driver, message, stimuli, m
     assert message['activation_boundary'][1:] == (job, 1)
     assert word(trace, job + 0x3c) == card['list']
     nodes, count = trace.unpack(card['list'], 'IB')
-    channels = {}
-    for index in range(count):
-        entry = nodes + 0x10 * index
-        kind, channel = trace.unpack(entry, '2B')
-        if kind > 3 and 0x31 <= channel <= 0x38:
-            assert word(trace, word(trace, entry + 12) + 0x8c) == word(trace, job + 0x44)
-            channels[channel] = word(trace, driver + 0x18 + 8 * (channel - 0x31))
+    channels = parsed_channels(trace, job, driver, card['list'])
     mask = sum(1 << (channel - 0x30) for channel in channels)
     raw = sum(channels.values())
     assert mask == 0x1e2 and raw == 0xf1 and channels[OMITTED_CHANNEL] == 0x80
@@ -268,7 +289,8 @@ def exercise(trace, version, flags, card, job, bank, driver, message, stimuli, m
             'completion_mailbox_sends': extra_sends}
 
 
-def run_case(data, version, missing):
+@contextmanager
+def completion_fixture(data, version):
     wait, reg, sites = SITES[version], REGISTRATION[version], F1[version]
     trace = WaitTrace(data, BUILDS[version][1])
     initialise(trace, reg)
@@ -292,7 +314,12 @@ def run_case(data, version, missing):
         assert word(trace, SCHEDULER + 0x18) == sites.translate_event | 1
         run_slice(trace, sites.load_idle_group)
         trace.run(sites.create_idle_group, *registers(trace.cpu, R0, R1))
-        message, stimuli = deliver_card_request(trace, version, sites, reg, wait, card, bank)
+        yield trace, flags, card, job, bank, driver
+
+
+def run_case(data, version, missing):
+    with completion_fixture(data, version) as (trace, flags, card, job, bank, driver):
+        message, stimuli = deliver_card_request(trace, version, SITES[version], card, bank)
         return exercise(trace, version, flags, card, job, bank, driver, message, stimuli, missing)
 
 
