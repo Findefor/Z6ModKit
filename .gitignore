@@ -44,6 +44,7 @@
 !/scripts/trace_scalar_readers.py
 !/scripts/trace_mipu_surface.py
 !/scripts/trace_frame_identity.py
+!/scripts/trace_mipu_registration.py
 !/scripts/replay_mipu_surface.py
 !/scripts/trace_display_curves.py
 !/scripts/check_nlog_tables.py
