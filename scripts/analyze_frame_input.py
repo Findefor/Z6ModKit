@@ -1,8 +1,9 @@
-"""Trace C1.70 master frame descriptors using synthetic addresses in Unicorn."""
+"""Trace AVC frame descriptors and initialize the native encoder for the card replay."""
 import argparse
 import json
 import struct
 import sys
+from typing import NamedTuple
 
 from fw_inspect import BASE, Firmware
 from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_HOOK_CODE, UC_PROT_EXEC, UC_PROT_READ
@@ -17,6 +18,220 @@ CONTEXT = 0xC1D41C40
 RING = CONTEXT + 0x68
 HANDLES = 0xC1808D50
 REGS = [UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3]
+
+
+class NativeEncoderSites(NamedTuple):
+    boot_alloc: int
+    task_init: int
+    create_driver_flag: int
+    create_pools: int
+    last_pool: int
+    driver_init: int
+    driver_table: int
+    fixed_heap: int
+    buffers: int
+    cache_maintenance: int
+    preset_caller: int
+    setup: int
+    consumer: int
+    builder: int
+    plane_writer: int
+    register_store: int
+    command_issue: int
+
+
+NATIVE_ENCODER = {
+    'C1.70': NativeEncoderSites(
+        0x10760568, 0x1051f236, 0x1051f252, 0x104a4116, 0x104be038, 0x104bde8c, 0xc1cf16f0, 0xc1d4db0c,
+        0x104a756a, 0x1034bde8, 0x104885da, 0x104a4cd0, 0x104a46e6,
+        0x104d9cc4, 0x104bee26, 0x1051f25c, 0x104bdf14),
+    'C1.62': NativeEncoderSites(
+        0x1075da00, 0x1051b8da, 0x1051b8f6, 0x104a3246, 0x104ba57c, 0x104ba3d0, 0xc1ceec70, 0xc1d4b08c,
+        0x104a669a, 0x1034aec4, 0x1048770a, 0x104a3e00, 0x104a3816,
+        0x104d63d4, 0x104bb36a, 0x1051b900, 0x104ba458),
+}
+AVC_MMIO = 0x24070000
+
+
+def prepare_native_encoder(trace, version):
+    """Build the idle driver pools and supply the two platform work areas used by session open."""
+    from trace_mipu_wait import R0, R1, R5, ensure_page, registers, word
+
+    sites = NATIVE_ENCODER[version]
+    ctx = word(trace, sites.setup + 0x22c)
+    preset = word(trace, sites.preset_caller + 0x2aa)
+    for address in (AVC_MMIO, ctx, preset, sites.driver_table, sites.driver_table + 0x190,
+                    sites.driver_table + 0x118f, sites.fixed_heap, sites.fixed_heap + 0x1000,
+                    sites.fixed_heap + 0x1fff):
+        ensure_page(trace, address)
+
+    # The boot allocator assigns real addresses from the fixed firmware heap.
+    # Split at OS task construction. The driver event group is created natively.
+    trace.run(sites.boot_alloc, stop=sites.task_init)
+    trace.run(sites.create_driver_flag)
+    # Enter the pool-sizing suffix with the controller register from its prologue.
+    # Stop before the register pop and continue in its original final tail target.
+    trace.run(sites.create_pools, stop=sites.create_pools + 0x12a, regs=((R5, HANDLES),))
+    trace.run(sites.last_pool, *registers(trace.cpu, R0, R1))
+
+    # Model the two independent encoder work areas provided by the platform.
+    # Only address metadata is needed. The input planes have a different owner.
+    trace.run(sites.buffers, 0, 0x80000000, 0x0c000000)
+    trace.run(sites.buffers, 3, 0x90000000, 0x023a0800)
+    return {'preset': preset, 'encoder_context': ctx, 'fixed_heap': sites.fixed_heap}
+
+
+class CardPlaneUse:
+    """Observe reads of ring copies, grouped descriptors and actual CPU stores to encoder MMIO."""
+    def __init__(self, trace, flags, version, ring):
+        from trace_avc_service import prepare_service
+
+        self.trace, self.sites = trace, NATIVE_ENCODER[version]
+        self.driver = prepare_native_encoder(trace, version)
+        self.service = prepare_service(trace, flags, version, ring)
+        self.service.open_session(self.sites)
+        ctx = self.driver['encoder_context']
+        mode = trace.unpack(self.driver['preset'], 'BB2H')
+        assert mode == trace.unpack(ctx + 0xc, 'BB2H') == (0, 2, 1, 15)
+        self.driver['group'] = mode[2]
+        assert trace.unpack(ctx + 0x30, '2I') == (0x80000000, 0x0c000000)
+        config, callback, wrapper = trace.unpack(HANDLES + 0x2c, '3I')
+        assert self.sites.fixed_heap <= config < wrapper < self.sites.fixed_heap + 0x2000 and callback & 1
+        assert trace.unpack(wrapper, '3I') == (config, callback, ctx + 0x50)
+        assert trace.unpack(wrapper + 0xc, '4I') == (0, 0, 0, 0)
+        self.driver.update(configuration=config, wrapper=wrapper)
+        self.registration = dict(self.service.registration, encoder=self.driver)
+        self.descriptors = {}
+
+    def turn(self, row):
+        from unicorn import UC_HOOK_MEM_READ, UC_HOOK_MEM_WRITE
+        from trace_mipu_wait import PC, R0, R1, R2, R3, SP, code_hooks, registers
+
+        trace, sites = self.trace, self.sites
+        cpu = trace.cpu
+        read_y, read_c = sites.consumer + 0xaa, sites.consumer + 0xb4
+        builder_inputs, built, uses, writes, issued, commands = [], [], [], [], [], []
+        # Pixel memory stays inaccessible to the CPU. Check the actual active
+        # row span of each plane, including padding between consecutive rows.
+        packet = bytes.fromhex(row['packet_hex'])
+        pitch_y, pitch_c = struct.unpack_from('<HH', packet, 2)
+        width, rows = struct.unpack_from('<HH', packet, 10)
+        for base, stride, count in zip(row['planes'], (pitch_y, pitch_c), (rows, rows // 2)):
+            start = base + row['crop']
+            end = start + (count - 1) * stride + width - 1
+            assert not any(low <= end and high >= start for low, high, _ in cpu.mem_regions())
+
+        def read_stack(cpu, access, addr, width, value, unused):
+            pc = cpu.reg_read(PC)
+            if pc in (read_y, read_c):
+                assert width == 4 and addr == cpu.reg_read(SP) + (0x34 if pc == read_y else 0x3c)
+                uses.append((pc, addr, trace.unpack(addr, 'I')[0]))
+
+        def observe(cpu, pc, width, unused):
+            if pc == sites.builder:
+                _, stride, count, array = registers(cpu, R0, R1, R2, R3)
+                assert count == 3 and stride == pitch_y
+                builder_inputs.append([trace.unpack(array + 12 * i, '3I') for i in range(count)])
+            elif pc == sites.consumer + 0x104:  # BL to builder has returned
+                desc = cpu.reg_read(R0)
+                assert desc and trace.unpack(desc, 'I') == (3,)
+                built.append((desc, [trace.unpack(desc + 4 + 12 * i, '3I') for i in range(3)]))
+            elif pc == sites.plane_writer:
+                issued.append(registers(cpu, R0, R1, R2, R3))
+            elif pc == sites.command_issue:
+                commands.append((pc, *registers(cpu, R0, R1), len(writes)))
+
+        def store(cpu, access, address, width, value, unused):
+            assert width == 4 and cpu.reg_read(PC) == sites.register_store
+            writes.append((address - AVC_MMIO, value))
+
+        watch = cpu.hook_add(UC_HOOK_MEM_WRITE, store, begin=AVC_MMIO, end=AVC_MMIO + 0xfff)
+        stack_top = self.service.stack[1]
+        reads = cpu.hook_add(UC_HOOK_MEM_READ, read_stack, begin=stack_top - 0x1000, end=stack_top - 1)
+        try:
+            with code_hooks(trace, dict.fromkeys((sites.builder, sites.consumer + 0x104,
+                                                  sites.plane_writer, sites.command_issue), observe)):
+                event = self.service.turn(row)
+        finally:
+            cpu.hook_del(reads)
+            cpu.hook_del(watch)
+        assert builder_inputs == [triples for _, triples in built]
+        entries = event['dequeued']
+        assert len(uses) == 2 * len(entries)
+        items = []
+        for i, (cursor, ordinal, record) in enumerate(entries):
+            raw = bytes.fromhex(record)
+            size = int.from_bytes(raw[2:4], 'little') * int.from_bytes(raw[8:10], 'little') * 3 // 2
+            y, c = (int.from_bytes(raw[j:j + 4], 'little') for j in (4, 12))
+            assert [(pc, val) for pc, addr, val in uses[2*i:2*i+2]] == [(read_y, y), (read_c, c)]
+            items.append((ordinal, (size, y, c)))
+        assert len(items) == 3 * len(built)
+        selection = []
+        for i, (descriptor, triples) in enumerate(built):
+            group = items[3*i:3*i+3]
+            if self.driver['group'] == 3:
+                group = [group[2], group[0], group[1]]
+            assert triples == [entry for _, entry in group]
+            self.descriptors[descriptor] = group
+            selection.append((descriptor, group))
+        programmed = []
+        for bank, lane, desc, alternate in issued:
+            mask = (0 if bank == 1 else 0x40) | (0x20 if lane else 0) | (2 if alternate else 0)
+            for i, (ordinal, (_, y, c)) in enumerate(self.descriptors[desc]):
+                index = mask + 4 * i
+                programmed.extend(((0x438, index), (0x43c, y), (0x438, index + 1), (0x43c, c)))
+        address_writes = [pair for pair in writes if pair[0] in (0x438, 0x43c)]
+        assert address_writes == programmed
+        for pc, offset, value, position in commands:
+            assert writes[position:] == [(offset, value)] == [(0x454, 2)]
+            assert [pair for pair in writes[:position] if pair[0] in (0x438, 0x43c)] == programmed
+        event.update(cpu_descriptor_reads=uses, selected_descriptors=selection, writer_calls=issued,
+                     address_registers=address_writes, command_issue=commands,
+                     device_commands=[p for p in writes if p[0] in (0x454, 0xc00)])
+        return event
+
+
+def inspect_native_consumption(data, version):
+    from analyze_frame_producer import BUILDS
+    from trace_card_avc import run_request_series
+
+    complete = run_request_series(data, version, False, CardPlaneUse, target_ordinal=6)
+    missing_last = run_request_series(data, version, True, CardPlaneUse, target_ordinal=6)
+    missing_third = run_request_series(data, version, True, CardPlaneUse, target_ordinal=3)
+    runs = (complete, missing_last, missing_third)
+    assert [len(case['requests']) for case in runs] == [6, 6, 3]
+    assert all(case['created_slots'] == 30 and case['registration'] == complete['registration'] for case in runs)
+    assert complete['blocked'] is missing_last['blocked'] is None
+    blocked = missing_third['blocked']
+    assert blocked['ordinal'] == 4 and blocked['bound_request'] == missing_third['requests'][2]['request']
+    for case in runs:
+        requests = case['requests']
+        for reference, row in zip(complete['requests'], requests):
+            # The request packet address is reused after release. Associate a
+            # send with its frame, acquired slot and both copied addresses.
+            for field in ('frame', 'graph', 'slot', 'slot_index', 'planes', 'request', 'input',
+                          'iip_job', 'source_planes', 'packet_hex', 'mailbox_words', 'deadline', 'submit', 'avc'):
+                assert row[field] == reference[field], (version, row['ordinal'], field)
+            missing = case is not complete and row['target']
+            assert row['active_jobs'] == int(missing) and row['card_result'] == int(not missing)
+            assert row['channel_status'] == (0x71 if missing else 0xf1)
+            assert row['channel_state']['bits'] == (0xe2 if missing else 0x1e2)
+            assert len(row['f1']) == int(not missing)
+        assert [x[3] for row in requests for x in row['avc']['consumers']] == (
+            [1, 2, 3, 0] if len(requests) == 3 else [1, 2, 3, 0, 1, 2, 3])
+        selected = [ordinal for row in requests for _, group in row['avc']['selected_descriptors']
+                    for ordinal, triple in group]
+        assert selected == list(range(1, len(requests) + 1))
+        assert not any(row['avc']['address_registers'] or row['avc']['device_commands']
+                       for row in requests[:5])
+        if len(requests) == 6:
+            final = requests[-1]['avc']
+            assert len(final['writer_calls']) == 2 and len(final['address_registers']) == 24
+            assert len(final['command_issue']) == 1 and final['device_commands'][-1] == (0x454, 2)
+            assert final['driver_wait']['mask'] == 1 and final['driver_wait']['bits'] == 0
+            assert final['driver_wait']['state'] == 2
+    return {'source_sha256': BUILDS[version][0], 'load_base': BASE, 'all_completions': complete,
+            'missing_target_6': missing_last, 'missing_target_3': missing_third}
 
 
 class FrameTrace:

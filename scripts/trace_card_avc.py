@@ -4,13 +4,15 @@ from typing import NamedTuple
 
 from unicorn.arm_const import UC_ARM_REG_R6 as R6, UC_ARM_REG_R9 as SB
 
-from analyze_frame_producer import BASE, BUILDS
+from analyze_frame_producer import BASE, BUILDS, CFG, PIXELS
 from trace_card_wait import CALL_ARGUMENT, CALLER, CARD_STACK, CARD_TASK, enter, replay, select_task
+from trace_card_format import ALLOCATOR
 from trace_frame_identity import AVC
-from trace_iip_completion import completion_fixture, wait_state
+from trace_iip_completion import F1, completion_fixture, parked_wait, register_card_receiver, wait_state
 from trace_mipu_wait import (
     CTX, INFINITE, LR, R0, R1, R2, R4, R5, R7, R8, RAM, REGISTRATION, SITES, SP, STACK,
-    WAIT, code_hooks, ensure_page, registers, return_from_service, watch_writes, word,
+    WAIT, TIMEOUT, IP, R3, SURFACES, VIDEO, code_hooks, ensure_page, initialise_card_templates,
+    prepare_job, registers, return_from_service, watch_writes, word,
 )
 
 
@@ -87,36 +89,64 @@ class CardDispatch:
 
     def __init__(self, trace, flags, version):
         self.trace, self.flags, self.sites = trace, flags, GRAPH_SITES[version]
+        self.version = version
+        self.terminal_mailbox = None
         self.os, self.wait = REGISTRATION[version], SITES[version]
         self.return_pc = self.sites.dispatch + 2
+        self.graph, self.argument, self.frame = GRAPH, CALL_ARGUMENT, CTX
         self.activations, self.packets, self.calls, self.node_calls = [], [], [], []
 
-    def prepare(self):
+    def prepare(self, final_constructor=None):
+        self.prepare_scheduler(final_constructor)
+        self.attach(GRAPH, CALL_ARGUMENT, CTX, 1)
+
+    def attach(self, graph, argument, frame, cadence, *, allocate_graph=False):
         trace, cpu, sites = self.trace, self.trace.cpu, self.sites
-        cpu.mem_map(RAM + 0x16000, 0x4000)
-        config = word(trace, CTX + 0x144)
+        self.graph, self.argument, self.frame = graph, argument, frame
+        config = word(trace, frame + 0x144)
         # Mode 0x12 selects the graph containing the caller from the previous
         # replay. Choose a cadence which admits the slot and leave the
         # alternate AVC transform disabled in both runs.
-        trace.put(CTX + 0xd, 'B', 0x12)
-        trace.put(CTX + 0x30, '2I', 1, 1)
-        trace.put(CTX + 0x270, 'I', 1)
+        trace.put(frame + 0xd, 'B', 0x12)
+        trace.put(frame + 0x30, '2I', 1, cadence)
+        trace.put(frame + 0x270, 'I', 1)
         trace.put(config + 0x4d6, 'B', 2)
         trace.put(config + 0x16bc, 'I', 1)
-        trace.put(PARAMETER + 0x10, 'I', SCHEDULER)
         start, stop = sites.select_graph
-        trace.run(start, stop=stop, regs=((R4, CTX), (R5, CALL_ARGUMENT), (R7, GRAPH),
-                                          (R8, PARAMETER), (SB, 0)))
-        assert trace.unpack(GRAPH, '2I') == (CALL_ARGUMENT, sites.table)
-        assert trace.unpack(CALL_ARGUMENT + 4, '3I') == (0, SCHEDULER, CTX)
+        if allocate_graph:
+            # At the established incoming-frame checkpoint, let the controller
+            # allocate its own graph and 0x3e44-byte argument from the modeled heap.
+            blocks = iter(((0x2cc, graph), (0x3e44, argument)))
+
+            def allocate(cpu, pc, width, unused):
+                size, location = next(blocks)
+                assert registers(cpu, R0, R1, R2) == (size, 0, 0x40) and location % 0x40 == 0
+                cpu.reg_write(R0, location)
+                return_from_service(cpu, pc, width, unused)
+
+            aligned_heap = ENCODER[self.version].heap_alloc + 0x12
+            with code_hooks(trace, {aligned_heap: allocate}):
+                trace.run(start - 0x22, stop=stop, regs=((R4, frame), (R6, PARAMETER), (SB, 0)))
+            assert next(blocks, None) is None
+        else:
+            trace.run(start, stop=stop, regs=((R4, frame), (R5, argument), (R7, graph),
+                                              (R8, PARAMETER), (SB, 0)))
+        assert trace.unpack(graph, '2I') == (argument, sites.table)
+        assert trace.unpack(argument + 4, '3I') == (0, SCHEDULER, frame)
 
         # Begin at lane 0's pending card node. Firmware enters its normal
         # coordinator/worker path here and advances the cursor thereafter.
-        for head in (GRAPH + 8, SCHEDULER + 0x2c, SCHEDULER + 0xb0):
+        trace.run(sites.list_init, graph + 8)
+        trace.run(sites.list_init + 0x18, graph + 8, graph)
+        trace.put(graph + 0x90, 'I', START_NODE)
+        trace.run(sites.list_init + 0x5a, SCHEDULER + 0x2c, graph + 8)
+
+    def prepare_scheduler(self, final_constructor=None):
+        trace, cpu, sites = self.trace, self.trace.cpu, self.sites
+        cpu.mem_map(RAM + 0x16000, 0x4000)
+        trace.put(PARAMETER + 0x10, 'I', SCHEDULER)
+        for head in (SCHEDULER + 0x2c, SCHEDULER + 0xb0):
             trace.run(sites.list_init, head)
-        trace.run(sites.list_init + 0x18, GRAPH + 8, GRAPH)
-        trace.put(GRAPH + 0x90, 'I', START_NODE)
-        trace.run(sites.list_init + 0x5a, SCHEDULER + 0x2c, GRAPH + 8)
         trace.put(SCHEDULER_TCB + 0x2b, 'B', 1)
 
         setup, register, task_creation, self.scheduler_loop = sites.register_scheduler
@@ -128,7 +158,8 @@ class CardDispatch:
         assert self.flags.bits(self.scheduler_handle) == 0
 
         constructor = sites.worker_constructor
-        for index, initializer in enumerate(sites.constructors, START_NODE):
+        constructors = sites.constructors + ((final_constructor,) if final_constructor else ())
+        for index, initializer in enumerate(constructors, START_NODE):
             node = word(trace, sites.table + 4 * index)
             task = word(trace, node + 4)
             ensure_page(trace, task)
@@ -142,18 +173,18 @@ class CardDispatch:
     def observe(self, cpu, pc, width, unused):
         trace, sites = self.trace, self.sites
         if pc == sites.dispatch:
-            index = word(trace, GRAPH + 0x90)
-            operation = word(trace, GRAPH + 0x108)
+            index = word(trace, self.graph + 0x90)
+            operation = word(trace, self.graph + 0x108)
             argument, target, table = registers(cpu, R0, R1, R2)
-            assert argument == CALL_ARGUMENT and word(trace, argument + 0xc) == CTX
+            assert argument == self.argument and word(trace, argument + 0xc) == self.frame
             assert target == word(trace, table + 12 * operation + 8)
             self.calls.append((pc, index, operation, argument, target, table))
         else:
             self.node_calls.append((pc, *registers(cpu, R0, R1, R2)))
 
-    def run_node(self, index, stop):
+    def send_node(self, index):
         trace, cpu, sites = self.trace, self.trace.cpu, self.sites
-        assert word(trace, GRAPH + 0x90) == index
+        assert word(trace, self.graph + 0x90) == index
         assert self.flags.bits(self.scheduler_handle) == LANE_ZERO
         select_task(trace, self.wait, SCHEDULER_TCB)
         enter(trace, self.scheduler_loop, self.os.os_send, GRAPH + 0x2000, (SCHEDULER,))
@@ -166,12 +197,20 @@ class CardDispatch:
         queue, packet, sender_return = registers(cpu, R0, R1, LR)
         payload = trace.unpack(packet, '7I')
         assert queue == word(trace, task + 0x20)
-        assert payload == (0, 2, packet, sites.complete | 1, GRAPH_COMMAND, GRAPH + 0xe4, GRAPH)
-        assert trace.unpack(payload[5], '2I') == (CALL_ARGUMENT, table)
-        assert self.node_calls[-1] == (sites.construct, GRAPH, 0, index)
-        cpu.reg_write(R0, 0)
+        assert payload == (0, 2, packet, sites.complete | 1, GRAPH_COMMAND, self.graph + 0xe4, self.graph)
+        assert trace.unpack(payload[5], '2I') == (self.argument, table)
+        assert self.node_calls[-1] == (sites.construct, self.graph, 0, index)
+        if queue == self.terminal_mailbox:
+            trace.advance(self.os.os_send, sender_return & ~1, thumb=True)
+            assert cpu.reg_read(R0) == 0
+        else:
+            cpu.reg_write(R0, 0)
         trace.advance(sender_return & ~1, sites.scheduler_sleep, thumb=True)
+        return task, queue, packet, payload
 
+    def run_node(self, index, stop):
+        trace, cpu, sites = self.trace, self.trace.cpu, self.sites
+        task, queue, packet, payload = self.send_node(index)
         if index == START_NODE:
             task_tcb, stack = CARD_TASK, CARD_STACK
         else:
@@ -183,7 +222,11 @@ class CardDispatch:
         enter(trace, sites.receiver, self.os.os_receive, stack, (task,))
         receive_queue, output, receiver_return = registers(cpu, R0, R1, LR)
         assert receive_queue == queue and trace.unpack(packet, '7I') == payload
-        trace.put(output, 'I', packet)
+        if queue == self.terminal_mailbox:
+            trace.advance(self.os.os_receive, receiver_return & ~1)
+            assert cpu.reg_read(R0) == 0 and word(trace, output) == packet
+        else:
+            trace.put(output, 'I', packet)
         self.packets.append((index, task, queue, packet, output, payload))
         trace.advance(receiver_return & ~1, stop, thumb=True)
 
@@ -193,20 +236,24 @@ class CardDispatch:
         self.run_node(START_NODE, entry)
 
     def continue_to_submit(self):
-        trace, cpu, sites = self.trace, self.trace.cpu, self.sites
+        trace, sites = self.trace, self.sites
         trace.advance(self.return_pc, sites.activate, thumb=True)
         for next_index in range(START_NODE + 1, AVC_NODE + 1):
-            assert registers(cpu, R0, R1) == (SCHEDULER, LANE_ZERO)
-            assert self.node_calls[-1][:3] == (sites.complete, (next_index - 1) << 24, GRAPH)
-            assert word(trace, GRAPH + 0x90) == next_index and self.flags.bits(self.scheduler_handle) == 0
-            activation_call = (cpu.reg_read(LR) & ~1) - 4
-            trace.advance(sites.activate, self.os.os_receive, thumb=True)
-            assert self.flags.bits(self.scheduler_handle) == LANE_ZERO
-            self.activations.append((activation_call, self.scheduler_handle, 0, LANE_ZERO, next_index))
+            self.activate_next(next_index)
             self.run_node(next_index, sites.activate if next_index < AVC_NODE else trace.s.submit)
 
+    def activate_next(self, index):
+        trace, cpu, sites = self.trace, self.trace.cpu, self.sites
+        assert registers(cpu, R0, R1) == (SCHEDULER, LANE_ZERO)
+        assert self.node_calls[-1][:3] == (sites.complete, (index - 1) << 24, self.graph)
+        assert word(trace, self.graph + 0x90) == index and self.flags.bits(self.scheduler_handle) == 0
+        activation_call = (cpu.reg_read(LR) & ~1) - 4
+        trace.advance(sites.activate, self.os.os_receive, thumb=True)
+        assert self.flags.bits(self.scheduler_handle) == LANE_ZERO
+        self.activations.append((activation_call, self.scheduler_handle, 0, LANE_ZERO, index))
 
-def prepare_encoder(trace, version):
+
+def prepare_encoder(trace, version, *, create_flags=True):
     sites, avc = ENCODER[version], AVC[version]
     ring = word(trace, avc.ring_take + 0x4c) + 0x5c
     index_heap = RAM + 0x1a000
@@ -226,14 +273,17 @@ def prepare_encoder(trace, version):
     with code_hooks(trace, {sites.heap_alloc: allocate_indices, sites.mutex_init: return_from_service}):
         enter(trace, *sites.create_queue, STACK, ())
     trace.run(sites.reset_queue, sites.queue)
-    trace.run(sites.create_flags, sites.queue - 0xc)
-    trace.put(AVC_ACTIVE, 'B', 1)
+    if create_flags:
+        trace.run(sites.create_flags, sites.queue - 0xc)
+        trace.put(AVC_ACTIVE, 'B', 1)  # Legacy single-submit checkpoint.
+    else:
+        assert trace.unpack(AVC_ACTIVE, 'B') == (0,)
     trace.put(ring + 0x258, '2I', 28, 28)
     return ring
 
 
-def consume(trace, flags, version, slot, ring):
-    cpu, sites, avc = trace.cpu, ENCODER[version], AVC[version]
+def enqueue_slot(trace, version, slot):
+    cpu, sites = trace.cpu, ENCODER[version]
     submit_call = (cpu.reg_read(LR) & ~1) - 4
     triple = trace.unpack(cpu.reg_read(R0), '3I')
     assert submit_call == trace.s.event_a8 + 0x52 and triple == (slot + 0x18, 1, 0)
@@ -248,6 +298,13 @@ def consume(trace, flags, version, slot, ring):
     # Successful insertion returns without setting the queue-full notification.
     # Preserve the emitted bytes across the modeled consumer task switch.
     trace.advance(sites.after_enqueue, submit_call + 4, thumb=True)
+    return submit_call, triple, packet, accepted
+
+
+def consume(trace, flags, version, slot, ring):
+    cpu, sites, avc = trace.cpu, ENCODER[version], AVC[version]
+    submit_call, triple, packet, accepted = enqueue_slot(trace, version, slot)
+    queue, lane = sites.queue, 0
     handle = word(trace, queue - 0xc)
     assert flags.bits(handle) == 0
     avc_tcb = SCHEDULER_TCB + 0x100
@@ -369,3 +426,288 @@ def inspect_card_avc(data, version):
         assert complete[field] == missing[field], field
     return {'source_sha256': BUILDS[version][0], 'load_base': BASE,
             'all_channel_statuses': complete, 'missing_channel_0x38': missing}
+
+
+class SeriesSites(NamedTuple):
+    pool_init: int
+    mode_switch: int
+    mode_12: int
+    backing_lookup: int
+    configured: int
+    populate: int
+    backing_table_literal: int
+    register_notification: int
+    register_forward: int
+    last_worker: int
+    last_flag_create: int
+    last_flag_array: int
+    mailbox_free_init: int
+    create_mailbox: int
+    controller_gate: int
+
+
+SERIES = {
+    'C1.70': SeriesSites(0x10263ff4, 0x10266a5c, 0x10266c34, 0x10266c5e, 0x10266cc8,
+                         0x10266d14, 0x1029a0ac, 0x103d0254, 0x10324c08, 0x1026bdc4,
+                         0x10263c6e, 0xc235e0c0, 0x10112170, 0x103a6a64, 0x103d349e),
+    'C1.62': SeriesSites(0x10263eb8, 0x10266920, 0x10266af8, 0x10266b22, 0x10266b8c,
+                         0x10266bd8, 0x10299e80, 0x103cf424, 0x10324294, 0x1026bc88,
+                         0x10263b32, 0xc235b480, 0x1011213c, 0x103a5d38, 0x103d266e),
+}
+
+
+def prepare_series_pool(trace, version):
+    initialise_card_templates(trace)
+    sites, avc, surface = SERIES[version], AVC[version], SURFACES[version]
+    acquire = surface.frame_source + 0x80
+    trace.run(acquire, stop=acquire + 4)
+    pool = trace.cpu.reg_read(R1)
+    resource = word(trace, sites.backing_table_literal) + 0x2f70 * 0x2c
+    resource_table = word(trace, trace.s.slot + 0x3a)
+    for address in (pool, pool + 0x1cf, word(trace, trace.s.pooled + 0x264),
+                    word(trace, trace.s.pooled + 0x268), resource, resource + 0x2f6c,
+                    resource_table, resource_table + 0x38 * 0x2c):
+        ensure_page(trace, address)
+    heap = RAM + 0x30000
+    trace.cpu.mem_map(heap, 0x10000)
+
+    def allocate(cpu, pc, width, unused):
+        nonlocal heap
+        size, arena = registers(cpu, R0, R1)
+        assert size in (8, 0x14, 0x68, 0xf0 * 12) and arena == 0
+        cpu.reg_write(R0, heap)
+        heap += (size + 7) & ~7
+        assert heap < RAM + 0x3f000
+        return_from_service(cpu, pc, width, unused)
+
+    locks = dict.fromkeys((trace.s.copy - 0x2c, trace.s.copy - 0x32), return_from_service)
+    seeded = []
+
+    def observe(cpu, pc, size, unused):
+        slot, index, owner = registers(cpu, R0, R1, R2)
+        assert owner == pool and index == len(seeded)
+        seeded.append((slot, index, trace.unpack(slot + 0x2c, '2I')))
+
+    with code_hooks(trace, {**locks, surface.heap_alloc: allocate, avc.seed_slot: observe}):
+        # Reuse the reference's synthetic source/HDMI descriptors. Its scratch
+        # card pointer is never admitted to this pool or passed to a request.
+        trace.put(trace.pool_table + 4 * 0x2c, 'I', PIXELS)
+        mode, kind, args, *_ = prepare_job(trace, VIDEO[version], 1, 0, 0)
+        assert (mode, kind) == (0x10, 0x0a)
+        trace.put(CTX + 0xa8, 'I', 0)
+        trace.put(CTX + 0xd, 'B', 0x12)
+        trace.put(CFG + 0x4d5, '2B', 2, 2)
+        trace.cpu.reg_write(SP, STACK)
+        trace.advance(sites.pool_init, sites.pool_init + 10, thumb=True)
+        assert word(trace, pool + 0x18) == 0
+        # Check the switch independently; omit unrelated auxiliary pools in
+        # the selected case, then execute its card-backing and fill windows.
+        trace.run(sites.mode_switch, stop=sites.mode_12, regs=((R4, CTX),))
+        trace.run(sites.backing_lookup, stop=sites.configured, regs=((R4, CTX),))
+        assert trace.cpu.reg_read(R0) == 1
+        trace.cpu.reg_write(R4, CTX)
+        trace.advance(sites.populate, sites.populate + 8, thumb=True)
+        assert word(trace, pool + 0x18) == len(seeded) == 30
+        assert len({pair for _, _, pair in seeded}) == len(seeded)
+    # Bootstrap the original IIP port limits once; no probe claims ports
+    # before the receiver, so no reset is needed between requests.
+    allocator = ALLOCATOR[version]
+    ensure_page(trace, word(trace, allocator + 0x428))
+    trace.run(allocator - 0x4f8, stop=allocator - 0x474)
+    return dict(pool=pool, list=args[0], seeded=seeded)
+
+
+def prepare_terminal_worker(trace, flags, version, dispatch):
+    sites, wait = SERIES[version], SITES[version]
+    # The post-submit event calls two registered pointers. Both are taken
+    # from the real callers' literals and installed through their setters.
+    trace.run(sites.register_notification, stop=sites.register_notification + 6)
+    trace.run(sites.register_forward, stop=sites.register_forward + 6)
+    trace.run(sites.last_flag_create, stop=sites.last_flag_create + 10,
+              regs=((R4, sites.last_flag_array), (R8, 3)))
+    group = word(trace, sites.last_flag_array + 12)
+    assert flags.bits(group) == 0
+
+    # Later frames can send node 6 packets while its worker waits. One real
+    # kernel mailbox suffices; its native linked message chain proves whether
+    # later graph packets were actually accepted at that point.
+    table = word(trace, word(trace, word(trace, 0x10100024) + 0x3c) + 0x1bc)
+    for selector in (0x80320100, 0x80340200, 0x80350300):  # create, send, receive
+        flags.services[selector] = word(trace, table + 4 * ((selector >> 16) - 0x10000))
+    mailbox = RAM + 0x3f000
+    state = wait.pool_state + 0x28
+    trace.put(wait.names + 0x1c, 'I', RAM + 0x2c00)
+    trace.put(state, '2I', 1, mailbox)
+    trace.cpu.reg_write(R0, mailbox)
+    trace.cpu.reg_write(R4, state)
+    trace.advance(sites.mailbox_free_init, sites.mailbox_free_init + 0x50)
+    task = word(trace, word(trace, dispatch.sites.table + 24) + 4)
+    trace.run(sites.create_mailbox, task + 0x20)
+    dispatch.terminal_mailbox = word(trace, task + 0x20)
+    assert dispatch.terminal_mailbox == word(trace, mailbox + 8) == 0x1000001
+    return group, mailbox
+
+
+def run_request_series(data, version, missing_target, prepare_service, target_ordinal=3):
+    with completion_fixture(data, version, prepare_card=prepare_series_pool, event_capacity=16) as fixture:
+        trace, flags, source, job, bank, driver = fixture
+        cpu, wait, sites = trace.cpu, SITES[version], SERIES[version]
+        # Run the omitted upstream controller check on the incoming mode before
+        # instantiating any graph. This branch reads the original controller and
+        # writes only CPU registers. Preserve the production replay's context.
+        context = cpu.context_save()
+        gate = sites.controller_gate
+        trace.run(gate, stop=gate + 0x18, regs=((R4, CTX),))
+        controller = cpu.reg_read(R6)
+        state, mode = trace.unpack(controller + 1, '2B')
+        incoming_mode, = trace.unpack(CTX + 0xd, 'B')
+        result = cpu.reg_read(R5)
+        assert (state, mode, incoming_mode, result) == (0, 0, 0x12, 0)
+        prefix = dict(gate=gate, controller=controller, state=state, mode=mode,
+                      frame_mode=incoming_mode, rejected_at=gate + 0x18, result=result)
+        cpu.context_restore(context)
+        dispatch = CardDispatch(trace, flags, version)
+        dispatch.prepare_scheduler(sites.last_worker)
+        ring = prepare_encoder(trace, version, create_flags=False)
+        service = prepare_service(trace, flags, version, ring)
+        terminal_flag, mailbox = prepare_terminal_worker(trace, flags, version, dispatch)
+        receiver = register_card_receiver(trace, version)
+        pool = source['pool']
+        input_surface, hdmi = word(trace, CTX + 0x94), word(trace, CTX + 0xa0)
+        acquire = SURFACES[version].frame_source + 0x80
+        graph_sites = dispatch.sites
+        caller = CALLER[version]
+        assert target_ordinal in (3, 6)
+        rows, pending, blocked = [], [], None
+        tail_wait = tail_context = None
+        retries = []
+        trace.cpu.mem_map(RAM + 0x40000, 0x20000)
+        with code_hooks(trace, dict.fromkeys((graph_sites.construct, graph_sites.dispatch, graph_sites.complete),
+                                              dispatch.observe)):
+            for ordinal in range(1, 7):
+                # Incoming frame, source and pending lane 0 node 3 are the
+                # same upstream fixture boundary as the single-request replay.
+                frame = RAM + 0x40000 + (ordinal - 1) * 0x5000
+                graph, argument = frame + 0x800, frame + 0x1000
+                for field, value in ((0, ordinal), (0x94, input_surface), (0xa0, hdmi), (0x144, CFG)):
+                    trace.put(frame + field, 'I', value)
+                dispatch.attach(graph, argument, frame, ordinal, allocate_graph=True)
+                trace.run(acquire - 0x22, stop=acquire + 0x1a, regs=((R4, frame),))
+                slot = word(trace, frame + 0xa8)
+                index = word(trace, slot + 8)
+                planes = trace.unpack(slot + 0x2c, '2I')
+                assert source['seeded'][ordinal - 1] == (slot, index, planes)
+                storage, = trace.unpack(slot + 4, 'I')
+                base, length = trace.unpack(storage, '2I')
+                source_planes = trace.unpack(input_surface + 0x2c, '2I')
+                assert base == PIXELS + index * length and length == 0xc6cc00
+                assert base <= planes[0] < planes[1] < base + length <= min(source_planes)
+                assert word(trace, pool + 0x78) == 1
+                if rows and rows[-1]['active_jobs']:
+                    # The next snapshot would clear the still-bound request's
+                    # input. Stop at its actual clear call with the original
+                    # arguments, retaining the target bank and parked waiter.
+                    last = rows[-1]
+                    input_bank = caller.input_job
+                    assert trace.unpack(last['request'] + 0x18, 'I') == (input_bank,)
+                    dispatch.begin(caller.entry)
+                    trace.advance(caller.entry, trace.s.clear, thumb=True)
+                    dst, size = registers(cpu, R0, R1)
+                    assert (dst, size) == (input_bank + 4, 0x784)
+                    assert word(trace, input_bank + 0x738) == last['slot']
+                    assert word(trace, bank + 0x28) == last['request']
+                    assert wait_state(trace, flags, parked_job) == last['job_state']
+                    clear_call = (cpu.reg_read(LR) & ~1) - 4
+                    first_old = trace.unpack(dst, '4I')
+                    trace.advance(trace.s.clear, trace.s.clear + 0x10, thumb=True)
+                    assert cpu.reg_read(R0) == dst and registers(cpu, R2, R3, IP, LR) == (0, 0, 0, 0)
+                    assert any(first_old) and trace.unpack(dst, '4I') == first_old
+                    blocked = dict(ordinal=ordinal, frame=frame, slot=slot, planes=planes,
+                                   call=clear_call, clear=(dst, size), first_store=trace.s.clear + 0x10,
+                                   first_old=first_old, first_new=(0, 0, 0, 0),
+                                   input_slot=(input_bank + 0x738, last['slot'], 0),
+                                   bound_request=last['request'])
+                    break
+                card = dict(slot=slot, planes=planes, list=source['list'],
+                            release_offsets=(0x70, 0x74, 0x78, 0x84),
+                            ranges=((slot, 0x68), (pool, 0xf4), (frame + 0xa8, 4)))
+                target = ordinal == target_ordinal
+                missing = target and missing_target
+                result = replay((trace, flags, card, job, bank, driver), version, True,
+                                missing_channel=missing, card_dispatch=dispatch, receiver=receiver,
+                                reset_probe_claims=False)
+                dispatch.continue_to_submit()
+                submit_pc, triple, packet, accepted = enqueue_slot(trace, version, slot)
+                request = result['mailbox']['packet']
+                parked_job = result['job_wait']
+                assert word(trace, caller.input_job + 0x738) == slot
+                assert word(trace, caller.input_job + 0x7e8) == frame
+                assert word(trace, request + 0x18) == caller.input_job
+                assert word(trace, bank + 0x28) == (request if missing else 0)
+                assert trace.unpack(bank + 0x1e0, 'H') == (int(missing),)
+                row = dict(ordinal=ordinal, target=target, frame=frame, graph=graph, slot=slot,
+                           slot_index=index, planes=planes, crop=trace.unpack(slot + 0x26, 'H')[0],
+                           request=request, input=caller.input_job, iip_job=job,
+                           source_planes=source_planes, mailbox_words=result['mailbox']['words'],
+                           channel_status=next(e['new'] for e in result['fixture_mailbox_and_mmio']
+                                               if e['phase'] == 'IIP channel IRQ' and e['address'] == 0x2010001c),
+                           channel_state=result['job_after_channels'], deadline=result['card_deadline'],
+                           f1=[(site, regs[:2]) for site, regs in result['firmware_registers_r0_r1_r4_r5_r7_r8']
+                               if site == F1[version].completion_call],
+                           job_state=wait_state(trace, flags, parked_job) if missing else None,
+                           active_jobs=int(missing), card_result=result['card_wrapper_result'],
+                           submit=(submit_pc, triple, accepted), packet_hex=packet.hex())
+                rows.append(row)
+                row['avc'] = service.turn(row)
+                if tail_wait is not None:
+                    context = cpu.context_save()
+                    current = word(trace, wait.current)
+                    expired = wait_state(trace, flags, tail_wait)
+                    assert (expired['state'], expired['result']) == (1, TIMEOUT)
+                    select_task(trace, wait, tail_wait['task'])
+                    cpu.context_restore(tail_context)
+                    # The callback retries the first frame's node, even while
+                    # the coordinator is dispatching later frame arguments.
+                    dispatch.graph, dispatch.argument, dispatch.frame = first_graph
+                    trace.advance(wait.restore_wait, wait.parked)
+                    dispatch.graph, dispatch.argument, dispatch.frame = graph, argument, frame
+                    tail_wait = parked_wait(trace, flags, terminal_flag, 2, 0,
+                                            task=tail_wait['task'], timeout=5)
+                    tail_context = cpu.context_save()
+                    retries.append((ordinal, expired, wait_state(trace, flags, tail_wait)))
+                    trace.on_irq_stack(wait.unlock, wait.lock, thumb=False)
+                    cpu.context_restore(context)
+                    select_task(trace, wait, current)
+                if ordinal == 6:
+                    break
+
+                trace.advance(submit_pc + 4, graph_sites.activate, thumb=True)
+                dispatch.activate_next(6)
+                if ordinal == 1:
+                    # Keep this finite wait live. Subsequent card runs advance
+                    # the kernel clock; only the terminal receiver owns its
+                    # stack. No later graph re-enters this parked receiver.
+                    context = cpu.context_save()
+                    dispatch.run_node(6, wait.parked)
+                    first_graph = (graph, argument, frame)
+                    final_task = GRAPH + 0x600
+                    tail_wait = parked_wait(trace, flags, terminal_flag, 1 << ordinal, 0,
+                                            task=final_task, timeout=5)
+                    tail_context = cpu.context_save()
+                    trace.on_irq_stack(wait.unlock, wait.lock, thumb=False)
+                    cpu.context_restore(context)
+                    select_task(trace, wait, SCHEDULER_TCB)
+                else:
+                    _, _, packet_address, _ = dispatch.send_node(6)
+                    pending.append(packet_address)
+                cursor = word(trace, mailbox + 0x14)
+                for address in pending:
+                    assert cursor == address
+                    cursor = word(trace, cursor)
+                assert cursor == 0
+        assert len({row['planes'] for row in rows}) == len(rows)
+        return dict(controller_prefix=prefix, requests=rows, blocked=blocked, pool=pool,
+                    created_slots=len(source['seeded']),
+                    terminal_wait=tail_wait, terminal_final_state=wait_state(trace, flags, tail_wait),
+                    terminal_retries=retries, terminal_mail_queue=pending,
+                    registration=getattr(service, 'registration', None))

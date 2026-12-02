@@ -683,8 +683,8 @@ pitches `3984/3984`. Applying crop `0x80` gives Y/C
 
 **First boundary after admission.** The native ring worker counts one
 entry and takes its below-three branch. A separate diagnostic call to
-the ring reader retrieves the identical record. Automatic AVC service
-timing and downstream frame use remain open. The static AVC service
+the ring reader retrieves the identical record. This single-request test left the AVC service trigger and downstream
+frame use open. The static AVC service
 callback at `1048841E` / `1048754E` posts `0x10` when its input is 1.
 Its execution and the downstream worker's read are separate from the
 observed queue insertion.
@@ -713,21 +713,193 @@ replays passed again on each master. The shared-surface baseline passed
 unittests and the CLI help checks passed.
 [Public checks](../../CONTRIBUTING.md#code-and-report-changes)
 
+
+### Timer-driven AVC consumption
+
+2 December 2026. Base `ee679863`. Does withholding channel `0x38` for one
+identified card request change which descriptor the AVC worker reads or
+which addresses reach the encoder? A completion check at ring admission
+predicts different selections for otherwise identical requests. A wait in
+the producer can also stop later requests before the consumer reaches its
+own threshold. These observations distinguish the two explanations.
+
+```sh
+work/.venv/bin/python -B scripts/trace_mipu_wait.py C1.70 work/analysis/Z6_2_0170/eg1850_mas_01700.bin --avc-consumer
+work/.venv/bin/python -B scripts/trace_mipu_wait.py C1.62 work/analysis/Z6_2_0162/eg1850_mas_0162a.bin --avc-consumer
+```
+
+**Session open.** Both AVC workers start in state 0. The native session
+opener copies a 128-byte configuration (bytes at `+0x66..68` equal
+`0,2,0`, other bytes zero), signals the outer worker with bit 1 and
+waits for its acknowledgement. The worker writes `0xA1` to
+`0x04287010` and parks on device `0x156` with wait mask 1 and bits 0.
+Until the platform delivers the registered IRQ `0xFA`, the inner
+worker has no pending command. The ISR writes 1 to `0x04287004`
+and signals the waiter. The outer worker then initializes the driver,
+sends configuration bit 1 to the inner worker, waits for its reply,
+installs the timer callback and acknowledges the opener. Both workers
+reach state 1 through firmware. The platform supplies the opening
+request and the device IRQ. The notification table for `0x43040200`
+has no subscriber in this fixture.
+
+**Service wake.** The trace captures the timer IRQ binding and both task
+entries at their OS registration boundaries. Before delivery both tasks
+are parked in their own native kernel waits. The model sets the timer
+status at `0x2C010110` and delivers IRQ `0xAC` to its registered entry.
+The period register at `0x2C011108` holds 1,668,332 in the selected preset.
+The timer's registered callback receives 1 and posts bit `0x10` to the
+outer AVC task. The outer task consumes its pending 32-byte input,
+appends the 20-byte record, posts bit `0x10` to the inner task and waits
+for a reply. The inner task in state 1 calls the ring consumer with
+its second argument (the depth override) equal to zero. While the encoder only
+needs more inputs it acknowledges the outer task and both park again.
+[Registered workers and kernel wait replay](../../scripts/trace_avc_service.py)
+
+| Runtime landmark in the EG master | C1.70 | C1.62 |
+| --- | --- | --- |
+| Session opener / device IRQ `0xFA` entry / inner setup | `10488BCA` / `103889B0` / `104A4CD0` | `10487CFA` / `10387C9C` / `104A3E00` |
+| Registered timer IRQ / timer service callback / callback posting `0x10` | `10370B7C` / `1055355A` / `1048841E` | `10370380` / `1054F996` / `1048754E` |
+| Outer worker / queue consumer / adapted record | `10488796` / `104881DE` / `10488238` | `104878C6` / `1048730E` / `10487368` |
+| Inner state-1 dispatch / first bank call / consumer | `104A5014` / `104A4A6A` / `104A46E6` | `104A4144` / `104A3B9A` / `104A3816` |
+| Loads of Y and C from the dequeued record / descriptor builder | `104A4790` / `104A479A` / `104D9CC4` | `104A38C0` / `104A38CA` / `104D63D4` |
+| Indexed plane writer / CPU store to the encoder register window | `104BEE26` / `1051F25C` | `104BB36A` / `1051B900` |
+
+**Encoder conditions.** Firmware sizes the descriptor pools from its fixed
+heap, constructs the wrapper, selects the 4K HQ 29.97 preset and starts
+with both input banks empty. The platform supplies independent work areas
+at `0x80000000` and `0x90000000`. The two plane addresses in each request
+come from the card pool. The selected preset has grouping field 1. Its
+builder preserves dequeue order. With field 3 the same instruction block
+moves the third record ahead of the first two. The 118 bytes from
+`104A4770` / `104A38A0` through builder argument setup match on the two
+masters. The older direct-entry C1.70 experiment exercises that permutation
+with distinguishable synthetic records and an already active bank.
+[Original diagnostic and live descriptor observations](../../scripts/analyze_frame_input.py)
+
+**Request provenance.** The incoming frame, its cadence and pending lane 0
+node 3 are fixture inputs. The stock mode `0x12` pool constructor builds
+30 slots over synthetic backing memory. Each card caller acquires a
+different slot, constructs the IIP request and sends its original packet.
+The fixture reuses the source pair `60000200/608B6B80`. Software selects
+distinct destination Y/C addresses for each request. The graph submits
+`(slot+0x18, 1, 0)`. The adapter accepts matching pitches of 3984 for
+active width 3840 and adds crop `0x80` to each base. The 32-byte queue
+packet, 20-byte ring record and builder's `(size, Y, C)` are checked
+against each other as the records move. The common size is `0xC4F680`.
+[Producer and mailbox checks](../../scripts/trace_card_avc.py)
+
+| Request | Input frame | Acquired slot (pool index) | Ring index (decimal) | Y / C after crop (hex) | Encoder indices Y / C (hex) |
+| --- | --- | --- | ---: | --- | --- |
+| 1 | `20040000` | `20032D18` (0) | 29 | `50000080 / 50848780` | `00 / 01` |
+| 2 | `20045000` | `20032D88` (1) | 0 | `50C6CC80 / 514B5380` | `04 / 05` |
+| 3 | `2004A000` | `20032DF8` (2) | 1 | `518D9880 / 52121F80` | `08 / 09` |
+| 4 | `2004F000` | `20032E68` (3) | 2 | `52546480 / 52D8EB80` | `20 / 21` |
+| 5 | `20054000` | `20032ED8` (4) | 3 | `531B3080 / 539FB780` | `24 / 25` |
+| 6 (main target) | `20059000` | `20032F48` (5) | 4 | `53E1FC80 / 54668380` | `28 / 29` |
+
+The frame and slot addresses in the table are model addresses. Ring
+cursors start equal at 28 to exercise wrap. Each send reuses the card
+request object (`C235FAC4` on C1.70, `C235CE84` on C1.62). Its input
+points back to the specific frame at `+0x7E8` and slot at `+0x738`.
+The scheduler releases each completed request before the next snapshot
+uses its input buffer. Those links and both plane values distinguish the
+sends even though the same job and packet addresses recur.
+
+**Depth and selection.** At depth two the reader stays idle. At three
+it removes requests 1, 2, 3 in that order. Each dequeue succeeds,
+and the consumer checks that the two pitches match before loading the Y/C
+addresses and builds the first grouped descriptor. The second bank
+immediately tests depth zero. Requests 4 and 5 take it to one and two.
+Request 6 takes it to three and the reader selects 4, 5, 6 in order.
+The two grouped descriptor addresses are `C1D4DFDC / C1D4E034` on
+C1.70 and `C1D4B55C / C1D4B5B4` on C1.62. Each of the six ring
+records came from its own card request. All seven observed consumer
+calls pass zero as the depth override.
+
+**Matched IIP controls.** All runs use the same modeled timer delivery
+and card deadline per request. In the main comparison requests 1–5
+complete in both runs. Only request 6's channel `0x38` changes.
+
+| IIP condition | Target card/IIP result | Last observed AVC action |
+| --- | --- | --- |
+| All six complete | Status `0xF1`, bits `0x1E2`, native F1, scheduler release and card result 1. | Both grouped descriptors reach the writer. Last CPU store is `[0x24070454] = 2`. |
+| Only request 6 lacks channel `0x38` | Status `0x71`, bits `0xE2`, no F1. The card wait expires after 1000 ticks, the wrapper returns 0, and the IIP job remains bound. | Identical dequeues, target Y/C loads, twelve programmed plane addresses and command. |
+| Only request 3 lacks channel `0x38` | Same outstanding IIP wait. Three distinct requests reach AVC. A fourth slot is acquired. | First grouped descriptor built. The second bank is empty. No plane-register stores or device command. |
+
+In the third run the next caller reaches its original clear of
+`input+4` for `0x784` bytes at `10264D30` / `10264BF4`. Request 3
+still owns that input, including its slot pointer. The replay stops
+before the first four-word store at `1035D2EC` / `1035C394`, with the
+old words `(1,0,0,0)` intact and all four source registers zero. The
+model has no established handoff that would permit this overwrite.
+It leaves request 4 unsubmitted. This is an ownership boundary for
+this experiment. A camera-wide deadlock remains unverified.
+
+**Hardware boundary.** CPU loads from the dequeued copies and the
+builder outputs establish descriptor use. On request 6 the writer makes
+two calls, selects each Y/C index with a CPU store to `0x24070438`,
+then stores its address to `0x2407043C`. The last pair belongs to
+request 6, at indices `0x28/0x29`. After all twelve addresses, native
+code at `104BDF14` / `104BA458` issues `(0x454, 2)`. The MMIO store at
+`1051F25C` / `1051B900` executes and the worker parks on driver bit
+`0x1`, which is clear. The outer worker still awaits its reply. The
+model provides no encoder response. The checked active ranges of the
+planes are unmapped throughout consumer execution. There was no CPU
+read of sample memory. Actual DMA, pixel readiness, subsequent picture
+commands and encoded output remain unverified.
+
+**Upstream boundary.** A separate CPU control executes the incoming-frame
+controller on C1.70 at `103D349E` and on C1.62 at `103D266E`. With
+state/mode `0/0` it rejects frame mode `0x12` at `103D34B6` /
+`103D2686`. The subsequent series starts from admitted node 3 for each
+input. The controller's admission, preceding nodes 0–2, the other graph
+lane and independent camera exposures are outside that result. The
+first post-submit worker at node 6 remains parked and retries after
+native five-tick timeouts. Its native mailbox keeps later packets linked,
+including four queued at the six-request hardware boundary. No terminal
+completion is supplied to clear this wait.
+
+The model supplies frame arguments, source/HDMI descriptors, task
+switches, clock and peripheral status. It models uncontended locks,
+cache maintenance during buffer setup and selected mailbox transport.
+Kernel bootstrap reserves space for 16 event objects to accommodate
+the extra workers. Firmware constructs its own event objects, card pool
+and descriptor banks. The replay supplies no duplicate records, slots or
+extra queue entries.
+
+**Outcome.** `PASS` on C1.70 and separately on C1.62. Evidence tags
+`static`, `emulated`. The registered timer-driven worker and its use
+of the target addresses are supported for an admitted frame in this
+preset. A further software check for target IIP completion up to the
+first encoder command is refuted in the tested controls. Independent
+frame generations and device-side consumption remain `unverified`.
+
+The new `--avc-consumer` entry in `scripts/trace_mipu_wait.py` combines
+the series in `trace_card_avc.py`, per-request waits in `trace_card_wait.py`
+and `trace_iip_completion.py`, the registered service in
+`trace_avc_service.py` and plane/command observations in
+`analyze_frame_input.py`. The stage also updates the script allowlist,
+this card and the status page. The dependency check, public repository
+check with dependencies, eight unit tests and both CLI help checks
+passed. The shared-surface replay passed all 16 cases per build.
+All five earlier wait, completion and submit replay modes passed on
+both masters. The standalone C1.70 frame-input diagnostics also passed.
+[Standard commands](../../AGENTS.md#checks-from-the-repository-root)
+
 ## Evidence and limits
 
-`emulated` and `static` evidence supports the individual completion and
-descriptor paths above on both builds. The frame-identity hypothesis remains
-`unverified`. The MIPU0 registration and raw-event call now have a continuous
-firmware path across the modeled message transfer. The shared image event
-object and the per-job IIP wake use distinct handles. The card graph carries
-the selected slot to AVC even while the job remains parked. Physical frame
-completion, actual samples, Card N-Log transfer and the file's encoded bit
-depth require separate evidence.
+The MIPU0 registration and raw-event call have a continuous firmware
+path across modeled message transfer. The shared image event object and
+per-job IIP wake use distinct handles. After the modeled incoming-frame
+boundary, the card graph and timer-driven AVC worker carry the selected
+slot to the encoder even while its IIP job remains parked. Physical
+frame completion, sample values, Card N-Log transfer and encoded bit
+depth still require separate evidence.
 
 ## Next step
 
-Trace the AVC service trigger and repeat the two IIP cases with the output
-ring already holding two independently sourced descriptors. Carry the
-tracked record through the actual reader call and find the first consumer
-operation that uses its Y/C planes. Compare any completion-dependent check
-before that operation.
+Find the firmware transition that sets the incoming-frame controller's
+mode and admits a mode-`0x12` frame. Follow it through nodes 0–2 into
+the tested node-3 path while preserving pending waits and input ownership.
+The independent downstream boundary is the encoder's response to
+`[0x24070454] = 2`.

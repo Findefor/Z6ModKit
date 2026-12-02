@@ -50,17 +50,18 @@ CARD_TASK, CARD_STACK, CALL_ARGUMENT = (RAM + n for n in (0x2900, 0xc000, 0xe800
 ACK, WAIT_TICKS, IDLE_TICK = 0x200, 1000, 500
 
 
-def prepare_caller(trace, caller, state):
+def prepare_caller(trace, caller, state, frame=CTX, argument=CALL_ARGUMENT):
     for address in (caller.input_job, caller.input_job + 0x800, caller.heap_registry):
         ensure_page(trace, address)
-    trace.cpu.mem_map(RAM + 0x10000, 0x5000)
-    trace.put(CALL_ARGUMENT + 0xc, 'I', CTX)
+    trace.put(argument + 0xc, 'I', frame)
     trace.put(CARD_TASK + 0x2b, 'B', 1)
     # The stock snapshot reads a configured input surface through state[0].
     # The slot, pool and source surfaces came from the preceding fixture.
-    trace.put(state, 'I', word(trace, CTX + 0x94))
+    trace.put(state, 'I', word(trace, frame + 0x94))
     # The caller derives this tile-control pointer from its task argument.
-    tile = CALL_ARGUMENT + 0x3ce0
+    tile = argument + 0x3ce0
+    ensure_page(trace, tile)
+    ensure_page(trace, tile + 0x321)
     trace.put(tile, 'I', tile + 0x200)
     trace.put(tile + 0x144, '2I', 1, 1)
     trace.put(tile + 0x204, 'I', tile + 0x280)
@@ -81,13 +82,13 @@ def enter(trace, start, stop, stack, args):
     trace.advance(start, stop, thumb=True)
 
 
-def reader_check(trace, caller):
+def reader_check(trace, caller, frame=CTX):
     # Execute just the reader's original base selection and comparison.
     # Preserve the live task context and leave its later submission out of this probe.
     cpu = trace.cpu
     context = cpu.context_save()
     try:
-        cpu.reg_write(R4, CTX)
+        cpu.reg_write(R4, frame)
         trace.advance(caller.reader_base, caller.reader_base + 6, thumb=True)
         trace.advance(caller.reader_compare, caller.reader_branch, thumb=True)
         source_y, remembered_y, base = registers(cpu, R0, R1, R6)
@@ -102,7 +103,8 @@ def run_case(data, version, with_idle_irq):
         return replay(fixture, version, with_idle_irq)
 
 
-def replay(fixture, version, with_idle_irq, *, missing_channel=False, card_dispatch=None):
+def replay(fixture, version, with_idle_irq, *, missing_channel=False, card_dispatch=None,
+           receiver=None, reset_probe_claims=True):
     trace, flags, card, job, bank, driver = fixture
     caller, wait, reg = CALLER[version], SITES[version], REGISTRATION[version]
     f1, clock = F1[version], IMAGE[version]
@@ -110,12 +112,14 @@ def replay(fixture, version, with_idle_irq, *, missing_channel=False, card_dispa
     handle = word(trace, group_field)
     object_base = group_field + 0x64
     field = object_base + 0x68
-    prepare_caller(trace, caller, object_base)
-    receiver = register_card_receiver(trace, version)
+    frame = card_dispatch.frame if card_dispatch else CTX
+    argument = card_dispatch.argument if card_dispatch else CALL_ARGUMENT
+    prepare_caller(trace, caller, object_base, frame, argument)
+    receiver = receiver or register_card_receiver(trace, version)
     cpu = trace.cpu
     job_bank = caller.input_job
     slot, planes = card['slot'], card['planes']
-    source = word(trace, CTX + 0x94)
+    source = word(trace, frame + 0x94)
     source_y = word(trace, source + 0x2c)
     pool = card['ranges'][1][0]
     assert source_y not in planes and source_y != 0
@@ -141,6 +145,7 @@ def replay(fixture, version, with_idle_irq, *, missing_channel=False, card_dispa
     notified = with_idle_irq and not missing_channel
     card_return = card_dispatch.return_pc if card_dispatch else STOP
     idle_wait = None
+    first_flag_call = len(flags.calls)
     with code_hooks(trace, dict.fromkeys(markers, observe)), watch_writes(trace, shared_writes) as writes, \
             watch_writes(trace, card['ranges']) as slot_writes:
         idle_cpu = cpu.context_save()
@@ -149,19 +154,23 @@ def replay(fixture, version, with_idle_irq, *, missing_channel=False, card_dispa
             card_dispatch.begin(caller.entry)
             trace.advance(caller.entry, reg.os_send, thumb=True)
         else:
-            enter(trace, caller.entry, reg.os_send, CARD_STACK, (CALL_ARGUMENT,))
+            enter(trace, caller.entry, reg.os_send, CARD_STACK, (argument,))
         queue, packet, sender_return = registers(cpu, R0, R1, LR)
         assert sender_return & 1 and packet == job_bank + 0x790
         assert seen[caller.slot_into_job][:2] == (slot, job_bank + 4)
         assert seen[caller.remember_input][0] == source_y
-        assert seen[caller.remember_input][2:4] == (CTX, object_base)
+        assert seen[caller.remember_input][2:4] == (frame, object_base)
         assert seen[caller.sender_call][1] == job_bank
-        assert word(trace, job_bank + 0x738) == slot and word(trace, job_bank + 0x7e8) == CTX
+        assert word(trace, job_bank + 0x738) == slot and word(trace, job_bank + 0x7e8) == frame
         assert word(trace, pool + 0x78) == 0
         assert any(row[1:] == (pool + 0x78, 4, 1, 0) for row in slot_writes)
         before_wait_changes = tuple(slot_writes)
-        assert all(pool + 0x70 <= row[1] < pool + 0x7c for row in before_wait_changes)
-        reader_before = reader_check(trace, caller)
+        # Retiring the pool's only queued slot clears its head, tail and
+        # count. With a populated pool the original list also updates +0x84.
+        expected_offsets = card.get('release_offsets', (0x70, 0x74, 0x78))
+        assert [(addr - pool, size) for _, addr, size, _, _ in before_wait_changes] == [
+            (offset, 4) for offset in expected_offsets]
+        reader_before = reader_check(trace, caller, frame)
 
         # The OS transport accepts the captured packet. Firmware returns from
         # send and reaches the finite flag wait with its original saved stack.
@@ -170,7 +179,8 @@ def replay(fixture, version, with_idle_irq, *, missing_channel=False, card_dispa
         card_wait = parked_wait(trace, flags, handle, ACK, 0, task=CARD_TASK, timeout=WAIT_TICKS)
         card_pending = wait_state(trace, flags, card_wait)
         deadline = trace.unpack(CARD_TASK + 0x60, 'Q')[0]
-        assert deadline == WAIT_TICKS and card_pending['bits'] == 0
+        tick = trace.unpack(clock.clock + 8, 'Q')[0]
+        assert deadline == tick + WAIT_TICKS and card_pending['bits'] == 0
         card_context = cpu.context_save()
         trace.on_irq_stack(wait.unlock, wait.lock, thumb=False)
 
@@ -180,11 +190,15 @@ def replay(fixture, version, with_idle_irq, *, missing_channel=False, card_dispa
         cpu.context_restore(idle_cpu)
         tracked_sends = (reg.os_send, trace.s.submit, AVC[version].ring_put)
         with code_hooks(trace, dict.fromkeys(tracked_sends, unexpected_send)):
-            mail, stimuli = receive_card_packet(trace, version, receiver, (queue, packet), bank)
+            mail, stimuli = receive_card_packet(trace, version, receiver, (queue, packet), bank,
+                                               reset_probe_claims=reset_probe_claims)
             assert mail['words'][6] == job_bank and mail['activation_boundary'][1:] == (job, 1)
             listing = word(trace, mail['words'][5] + 0x14)
             assert listing == word(trace, job + 0x3c) == card['list']
-            terminal = card['terminal']
+            nodes, count = trace.unpack(listing, 'IB')
+            terminal = next(nodes + 16 * index for index in range(count)
+                            if trace.unpack(nodes + 16 * index + 2, 'B') == (0x15,))
+            assert terminal == card.get('terminal', terminal)
             assert trace.unpack(terminal + 2, 'B') == (0x15,)
             assert trace.unpack(word(trace, terminal + 12) + 0x10, '2I') == planes
             channels = parsed_channels(trace, job, driver, listing)
@@ -213,12 +227,12 @@ def replay(fixture, version, with_idle_irq, *, missing_channel=False, card_dispa
                 trace.on_irq_stack(wait.unlock, wait.lock, thumb=False)
             assert wait_state(trace, flags, card_wait) == card_pending
 
-            expire(trace, clock, IDLE_TICK)
+            expire(trace, clock, tick + IDLE_TICK)
             if with_idle_irq:
                 post_irq(trace, version, stimuli, 'IIP idle IRQ', (1, 0, 0))
             if notified:
                 assert wait_state(trace, flags, idle_wait) == {
-                    'state': 1, 'bits': 2, 'result': 0, 'head': idle_wait['group']}
+                    'state': 1, 'bits': idle_pending['bits'] | 2, 'result': 0, 'head': idle_wait['group']}
                 cpu.context_restore(idle_context)
                 trace.advance(wait.restore_wait, STOP)
                 assert seen[f1.completion_call][:2] == (IIP_F1, packet)
@@ -249,7 +263,7 @@ def replay(fixture, version, with_idle_irq, *, missing_channel=False, card_dispa
             select_task(trace, wait, CARD_TASK)
             cpu.context_restore(card_context)
             trace.advance(wait.restore_wait, card_return)
-            reader_after = reader_check(trace, caller)
+            reader_after = reader_check(trace, caller, frame)
 
     assert seen[caller.wait_call][:2] == (group_field, ACK)
     assert seen[caller.wait_return][0] == int(notified)
@@ -262,14 +276,14 @@ def replay(fixture, version, with_idle_irq, *, missing_channel=False, card_dispa
     assert [row for row in writes if row[1] == field] == [
         (caller.remember_input, field, 4, 0, source_y), (caller.clear_input, field, 4, source_y, 0)]
     assert [row[3:] for row in writes if row[1] == pattern] == ([(0, ACK), (ACK, 0)] if notified else [])
-    companion_calls = [(selector, args[1]) for _, selector, args, _ in flags.calls
+    companion_calls = [(selector, args[1]) for _, selector, args, _ in flags.calls[first_flag_call:]
                        if args[0] == handle and selector in (SET, CLEAR)]
     assert companion_calls == ([(SET, ACK)] if notified else []) + [(CLEAR, 0xfffffdff)]
     assert tuple(slot_writes) == before_wait_changes and not extra_submissions
-    assert word(trace, CTX + 0xa8) == word(trace, job_bank + 0x738) == slot
+    assert word(trace, frame + 0xa8) == word(trace, job_bank + 0x738) == slot
     assert trace.unpack(slot + 0x2c, '2I') == planes and trace.unpack(packet, '8I') == mail['words']
 
-    return {'card': card, 'frame': CTX, 'source_surface': source, 'input_y': source_y,
+    return {'card': card, 'frame': frame, 'source_surface': source, 'input_y': source_y,
             'image_state_base': field - 0x68, 'field': field, 'iip_job': job, 'request_bank': bank,
             'initial_group': (group_field, handle, flags.object(handle), 0), 'mailbox': mail,
             'job_wait': channel_wait, 'job_after_channels': channel_wake, 'idle_wait': idle_wait,
