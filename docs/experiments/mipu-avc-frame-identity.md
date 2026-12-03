@@ -1755,15 +1755,16 @@ elsewhere supplies a control for a mistaken identification.
 **Verified inputs.** The package command uses the existing offline key
 and [pinned decoder](../../work/vendor/sources.json). Either build also
 accepts a directory of five extracted members via `--modules`.
-The corpus contains five update members per build
-and the C1.62 update container. For C1.62 the package SHA-256 matched
-`cb0bef25b66a1cdc8a055897240d292fb4865ca432bac991aa3d777d7a6d0328`.
-The package CRC and all five member CRCs passed in this check.
-On the C1.70 replay, `--modules` verified the published sizes, SHA-256s
-and individual CRCs of EG master, EG slave, EX, TPJ and VR.
-The separate `--package` replay was `BLOCKED` at file open, before decoding.
-The container CRC, directory and comparison of freshly decoded members
-with those five local files remain unchecked in this replay.
+The earlier C1.62 package run verified the container SHA-256 and CRC
+and all five member CRCs. On C1.70 the initial package attempt stopped
+at file open. The replay with the complete 49,002,888-byte container
+passed the SHA-256 check against the [input table](#inputs-and-method)
+and the package CRC. Its five directory entries are EG master, EG slave,
+EX, TPJ and VR. Each passed its published size, SHA-256 and
+member CRC checks. Comparing the bytes returned by `read_package` with
+the corresponding previously extracted file from `read_members` found
+all five identical. The directory offsets locate these members within
+the package. Their physical placement remains open.
 For both builds the EG master and slave matched the separate version
 comparison. EX, TPJ and VR matched byte-for-byte by hash across builds.
 [Extracted module manifest](../../work/analysis/modules.json) ·
@@ -1833,15 +1834,15 @@ with `emulated` converter controls).
     "C1.70": {"module": "eg1850_mas_01700", "sha256": "bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4", "status": "PASS"}
   },
   "scripts": ["scripts/check_group20_source.py", "scripts/analyze_frame_producer.py", "scripts/trace_card_format.py", "scripts/trace_card_wait.py", "scripts/trace_mipu_wait.py"],
-  "conditions": "C1.62 package and five members. C1.70 five extracted members. Compare known linked ranges and execute both native EG converters after table initialization.",
-  "limits": "Package membership and a matching marker alone provide no master installation map. No fresh package CRC for C1.70. Native alias conversion covers only the tested addresses and functions.",
+  "conditions": "Full package and five decoded members on each build. C1.70 also has a byte comparison with the five previously extracted files. Compare linked ranges and execute both native EG converters after table initialization.",
+  "limits": "Directory offsets locate members within the package. Physical placement in the EG master's address space remains open. Native alias conversion covers only the tested addresses and functions.",
   "nodes": [
     {"id": "claim.group20-corpus-c162", "label": "C1.62 package hash, package CRC and all five member CRCs pass. Master and slave hashes match the version comparison.", "anchor": "group20-source-corpus", "evidence": ["static"], "hypothesis": "supported", "builds": ["C1.62"]},
-    {"id": "claim.group20-corpus-c170", "label": "All five C1.70 extracted members again pass size, SHA-256 and CRC checks. Both EG hashes match the version comparison. The package replay stopped before decoding because the input file was unavailable.", "anchor": "group20-source-corpus", "evidence": ["static"], "hypothesis": "supported", "builds": ["C1.70"]},
+    {"id": "claim.group20-corpus-c170", "label": "The full C1.70 package passes SHA-256 and CRC checks. All five decoded members pass size, SHA-256 and CRC checks and match the earlier files byte for byte.", "anchor": "group20-source-corpus", "evidence": ["static"], "hypothesis": "supported", "builds": ["C1.70"]},
     {"id": "claim.group20-master-extent", "label": "The required master file offsets 0x3F2A0F0 (sample) and 0x3FDFFFC (footer) both exceed the complete verified member.", "anchor": "group20-source-map", "evidence": ["static"], "hypothesis": "supported"},
     {"id": "claim.group20-converters", "label": "Both native converters preserve group start, both sample addresses and all four footer addresses. At 0x14000000 their results are 0x14000000 and 0xC6100000.", "anchor": "group20-source-map", "evidence": ["static", "emulated"], "hypothesis": "supported"},
     {"id": "claim.group20-markers", "label": "Four master and two slave ENDM hits per build, none in EX/TPJ/VR. Only the expected comparator operand is identified by its startup copy.", "anchor": "group20-source-marker", "evidence": ["static"], "hypothesis": "supported"},
-    {"id": "condition.group20-corpus", "label": "Audit the C1.62 container and C1.70 extracted members with the per-build CLI and the two public manifests.", "anchor": "group20-source-corpus"},
+    {"id": "condition.group20-corpus", "label": "Audit each full container and its five decoded members with the pinned local decoder and the two public manifests.", "anchor": "group20-source-corpus"},
     {"id": "object.group20-expected-file", "label": "Master file offset of the comparator's expected ENDM literal", "anchor": "group20-source-map", "space": "file-offset", "addresses": {"C1.62": "0x23C7334", "C1.70": "0x23E01E8"}},
     {"id": "object.group20-expected-ram", "label": "Comparator's startup-copied expected marker in EG RAM", "anchor": "group20-source-map", "space": "runtime-ram", "addresses": {"C1.62": "0xC185E160", "C1.70": "0xC185E5D4"}},
     {"id": "object.group20-alias-init", "label": "Native alias-table initializer", "anchor": "group20-source-map", "space": "runtime-code", "addresses": {"C1.62": "0x103C7158", "C1.70": "0x103C7F88"}}

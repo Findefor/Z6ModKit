@@ -24,13 +24,10 @@ completion and descriptor controls are recorded in the experiment card.
 
 ## Latest verification
 
-The source audit passed its identity and mapping controls on C1.70 and
-C1.62. C1.62 was decoded from the hash-verified package with valid package
-and member CRCs. In the C1.70 replay, all five local extracted members
-matched the published sizes and SHA-256 values and passed their member
-CRCs. The package replay stopped at file open
-before decoding, so the package CRC and comparison with freshly decoded
-members remain outstanding.
+The full C1.70 package passed its SHA-256 and CRC checks. The local decoder
+returned five members. All five passed their size, SHA-256 and CRC checks
+and matched the previously extracted files byte for byte. The earlier C1.62
+package replay also verified the container and its five members.
 [Inputs and reproduction](experiments/mipu-avc-frame-identity.md#group20-source-corpus)
 
 The master contains the expected comparison word `ENDM` on each build.
