@@ -1746,6 +1746,7 @@ elsewhere supplies a control for a mistaken identification.
 
 ```sh
 .venv/bin/python -B scripts/check_group20_source.py C1.70 --modules work/analysis/Z6_2_0170
+.venv/bin/python -B scripts/check_group20_source.py C1.70 --package work/inputs/Z6_2_0170.bin --work-dir work
 .venv/bin/python -B scripts/check_group20_source.py C1.62 --package "Библиотека старых прошивок/Z6_2_0162.bin" --work-dir work
 ```
 
@@ -1757,10 +1758,12 @@ accepts a directory of five extracted members via `--modules`.
 The corpus contains five update members per build
 and the C1.62 update container. For C1.62 the package SHA-256 matched
 `cb0bef25b66a1cdc8a055897240d292fb4865ca432bac991aa3d777d7a6d0328`.
-The package CRC and all five member CRCs passed in this check. For
-C1.70 all five extracted members matched the published sizes and SHA-256s,
-and their individual CRCs passed.
-The intact C1.70 container was unavailable for a fresh package CRC.
+The package CRC and all five member CRCs passed in this check.
+On the C1.70 replay, `--modules` verified the published sizes, SHA-256s
+and individual CRCs of EG master, EG slave, EX, TPJ and VR.
+The separate `--package` replay was `BLOCKED` at file open, before decoding.
+The container CRC, directory and comparison of freshly decoded members
+with those five local files remain unchecked in this replay.
 For both builds the EG master and slave matched the separate version
 comparison. EX, TPJ and VR matched byte-for-byte by hash across builds.
 [Extracted module manifest](../../work/analysis/modules.json) ·
@@ -1834,7 +1837,7 @@ with `emulated` converter controls).
   "limits": "Package membership and a matching marker alone provide no master installation map. No fresh package CRC for C1.70. Native alias conversion covers only the tested addresses and functions.",
   "nodes": [
     {"id": "claim.group20-corpus-c162", "label": "C1.62 package hash, package CRC and all five member CRCs pass. Master and slave hashes match the version comparison.", "anchor": "group20-source-corpus", "evidence": ["static"], "hypothesis": "supported", "builds": ["C1.62"]},
-    {"id": "claim.group20-corpus-c170", "label": "All five C1.70 members pass size, SHA-256 and CRC checks. Both EG hashes match the version comparison. Package CRC was not repeated.", "anchor": "group20-source-corpus", "evidence": ["static"], "hypothesis": "supported", "builds": ["C1.70"]},
+    {"id": "claim.group20-corpus-c170", "label": "All five C1.70 extracted members again pass size, SHA-256 and CRC checks. Both EG hashes match the version comparison. The package replay stopped before decoding because the input file was unavailable.", "anchor": "group20-source-corpus", "evidence": ["static"], "hypothesis": "supported", "builds": ["C1.70"]},
     {"id": "claim.group20-master-extent", "label": "The required master file offsets 0x3F2A0F0 (sample) and 0x3FDFFFC (footer) both exceed the complete verified member.", "anchor": "group20-source-map", "evidence": ["static"], "hypothesis": "supported"},
     {"id": "claim.group20-converters", "label": "Both native converters preserve group start, both sample addresses and all four footer addresses. At 0x14000000 their results are 0x14000000 and 0xC6100000.", "anchor": "group20-source-map", "evidence": ["static", "emulated"], "hypothesis": "supported"},
     {"id": "claim.group20-markers", "label": "Four master and two slave ENDM hits per build, none in EX/TPJ/VR. Only the expected comparator operand is identified by its startup copy.", "anchor": "group20-source-marker", "evidence": ["static"], "hypothesis": "supported"},
@@ -1888,7 +1891,7 @@ ownership open.
     {"id": "question.resource50-external-window", "label": "Which provenance-checked offline image maps group 0x20's footer and the source halfword for this build?", "anchor": "group20-source-blocked", "evidence": ["unverified"], "hypothesis": "open"},
     {"id": "question.group20-actual-footer", "label": "What four bytes are present at external EG address 0x13FFFFFC? The verified literal identifies only the expected operand.", "anchor": "group20-source-blocked", "evidence": ["unverified"], "hypothesis": "open"},
     {"id": "question.group20-actual-sample", "label": "What two bytes are present at external EG addresses 0x13F4A0F0..0x13F4A0F1?", "anchor": "group20-source-blocked", "evidence": ["unverified"], "hypothesis": "open"},
-    {"id": "condition.group20-mapping", "label": "Recover the source span only from a build-attributable file and a documented origin or installation map.", "anchor": "group20-source-next"}
+    {"id": "condition.group20-mapping", "label": "Derive a build-specific EG-visible destination and length for a verified file span, then check coverage of all four footer bytes and both sample bytes.", "anchor": "group20-source-next"}
   ],
   "edges": [
     ["question.resource50-external-window", "depends_on", "claim.group20-corpus-c162"],
@@ -1921,7 +1924,18 @@ depth still require separate evidence.
 
 ## Next step
 
-Look for an attributable offline storage or installation map that places
-a candidate image in the master-visible group window. Read the external
-footer and source halfword only when the mapping covers their full widths.
-Their provenance and values remain open for both builds.
+On C1.70, follow one verified member (EG master) from the directory
+consumer at `0x1039E406` past its work-buffer read. Inspect the code or
+placement table offline for the source file offset, destination address
+space, start and length of the same fragment. If the destination uses
+storage offsets, require an independent translation to EG-master addresses.
+Use the directory read into work RAM as a negative control. It identifies
+only the file offset and the temporary buffer.
+
+Test the derived mapping against the entire footer
+(`0x13FFFFFC..0x13FFFFFF`) and sample (`0x13F4A0F0..0x13F4A0F1`).
+For each covered span record the corresponding file offsets and bytes.
+For a disjoint span rule out only that fragment. If the trace ends before
+a destination is identified, record the last evidenced step and keep the
+values open. The corresponding C1.62 entry is `0x1039D6F2` and needs its
+own mapping.
