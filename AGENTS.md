@@ -12,6 +12,13 @@ for evidence tags and publication rules. Use the local audit when available.
 - Keep execution offline. Do not discover or connect cameras, use USB/PTP,
   send service commands, or write firmware. Hardware experiments require a
   separate, specific user task.
+- Before an experiment, read STATUS, find the relevant ID with
+  `python3 scripts/research_graph.py index <keyword>`, and run
+  `context <id> --build C1.70` (or C1.62) with the same script. Open the
+  cited card sections. A missing link is a gap in pilot coverage.
+- Update the card and its structured relations in the same commit. For a
+  shared script, use `python3 scripts/research_graph.py impact scripts/<file>.py`
+  to identify registered results to recheck.
 - Define a question and a discriminating prediction. Run the smallest control
   and negative control that can resolve it. Review the actual code and results
   before accepting a substantive conclusion or analyzer change.
@@ -36,6 +43,7 @@ Use the existing analysis environment with the pinned packages in
 ```sh
 .venv/bin/python -m pip check
 .venv/bin/python scripts/check_repository.py --with-dependencies
+.venv/bin/python scripts/research_graph.py validate
 .venv/bin/python -m unittest discover -s tests
 .venv/bin/python scripts/fw_inspect.py --help
 .venv/bin/python scripts/analyze_ptp.py --help

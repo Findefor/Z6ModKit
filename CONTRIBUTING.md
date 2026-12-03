@@ -60,6 +60,7 @@ Run the same public checks as GitHub Actions from the repository root:
 ```sh
 .venv/bin/python -m pip check
 .venv/bin/python scripts/check_repository.py --with-dependencies
+.venv/bin/python scripts/research_graph.py validate
 .venv/bin/python -m unittest discover -s tests
 .venv/bin/python scripts/fw_inspect.py --help
 .venv/bin/python scripts/analyze_ptp.py --help
