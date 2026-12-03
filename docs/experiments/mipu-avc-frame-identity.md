@@ -1404,7 +1404,6 @@ frame generation nor a device-side pixel read.
   "nodes": [
     {"id": "question.prior-job-admission", "label": "Does ownership by the previous IIP job determine whether the next incoming recording frame reaches node 3?", "anchor": "recording-admission-outcome", "evidence": ["unverified"], "hypothesis": "open"},
     {"id": "condition.controller-input-replay", "label": "Offline boundary replay: python3 -B scripts/trace_mipu_wait.py <build> <verified-EG-master> --controller-input.", "anchor": "recording-replay"},
-    {"id": "question.resource50-backing", "label": "Which stock initialization provides the backing for capture resource 0x50 before its first halfword read?", "anchor": "recording-next", "evidence": ["unverified"], "hypothesis": "open"},
     {"id": "object.capture-read-pc", "label": "Next Thumb load through resource 0x50 where continuous admission stops", "anchor": "recording-landmarks", "space": "runtime-code", "addresses": {"C1.62": "0x10301CD6", "C1.70": "0x1030250E"}},
     {"id": "claim.prior-iip-gates-admission", "label": "A still-bound previous IIP job prevents successful admission of the next recording frame.", "anchor": "recording-admission-outcome", "evidence": ["unverified"], "hypothesis": "open"}
   ],
@@ -1423,10 +1422,145 @@ frame generation nor a device-side pixel read.
     ["question.prior-job-admission", "limited_by", "condition.controller-input-replay"],
     ["question.prior-job-admission", "depends_on", "question.node-admission"],
     ["question.prior-job-admission", "depends_on", "question.resource50-backing"],
+    ["question.prior-job-admission", "depends_on", "claim.resource50-read-address"],
     ["question.prior-job-admission", "depends_on", "object.capture-read-pc"],
     ["question.prior-job-admission", "depends_on", "claim.prior-iip-gates-admission"],
     ["claim.prior-iip-gates-admission", "depends_on", "claim.third-owner-contrast"],
     ["claim.prior-iip-gates-admission", "depends_on", "claim.capture-resource50-stop"]
+  ]
+}
+```
+
+</details>
+
+<a id="recording-next"></a>
+<a id="resource50-replay"></a>
+
+### Resource 0x50 backing before the capture read
+
+The [capture pair after request 3](#recording-capture-pair) stopped at a
+halfword load with a zero backing pointer. Which original instruction first
+provides a nonzero backing for resource `0x50` in the modeled initialization,
+and does that value reach the same producer load? If the table initializer
+supplies the pointer, adding its prefix should change the descriptor, the
+lookup result and the effective address together. The run without that
+prefix should retain the startup zero through the same bind and producer.
+
+```sh
+.venv/bin/python -B scripts/trace_resource50.py \
+  --master-170 work/analysis/Z6_2_0170/eg1850_mas_01700.bin \
+  --master-162 work/analysis/Z6_2_0162/eg1850_mas_0162a.bin
+```
+
+Each master is checked against its own [SHA-256](#inputs-and-method).
+Each case starts in a fresh model. Both execute the startup copy and the
+native arena seed with storage for one synthetic kernel mutex slot. Both
+execute the original mutex creation service. Only the writer case runs
+the original bulk table initializer, including the allocator's native
+lock and unlock, through its first store to the descriptor's backing field.
+The replay restores the caller registers after this cut. Firmware RAM carries
+the result into the same bind and capture-producer windows in both cases.
+[Resource replay](../../scripts/trace_resource50.py)
+
+<a id="resource50-writer"></a>
+
+**First writes.** The startup copy at `0x10020072` writes zero to
+descriptor `0x50`'s `+8` field on both builds. The native seed sets the
+arena cursor to `0xC7F00000`. In the writer case the allocator reserves
+`0x3A0000` on its first allocation, returns the old cursor and advances
+it to `0xC82A0000`. The table row has offset 0 at `+4` and length
+`0x168000` at `+0x0C`. The builder adds that offset to the native
+allocation base and stores `0xC7F00000` at `+8`. The value comes from
+the native allocator in this isolated ordering. The control omits the
+builder prefix and the field retains the startup zero.
+
+<a id="resource50-bind"></a>
+
+**Bind and producer.** In each case the native lookup reads the backing
+field and returns it to the caller. The setter writes that value to the
+capture pointer field, which the producer's helper reloads. Both cases
+reach the same `LDRH.W r0, [r0, #0xF0]` on their respective master.
+Execution stops before that instruction. Its effective address includes
+the helper's preceding address calculation, giving backing + `0xCA0F0`.
+
+| Observation on both independently checked masters | Zero control | With native writer |
+| --- | --- | --- |
+| Descriptor backing returned by lookup | `0x00000000` | `0xC7F00000` |
+| Value stored by setter and reloaded by helper | `0x00000000` | `0xC7F00000` |
+| Effective address of the unexecuted two-byte load | `0x000CA0F0` | `0xC7FCA0F0` |
+
+<a id="resource50-landmarks"></a>
+
+| Thumb runtime instruction or RAM field (EG master load base `0x10020000`) | C1.70 | C1.62 |
+| --- | --- | --- |
+| Startup store of zero to descriptor backing | `10020072` | `10020072` |
+| Boot call to arena initializer | `102000BA` | `102000BA` |
+| Native arena seed store | `103C8172` | `103C7342` |
+| Allocator cursor load / store | `103C818C / 103C8190` | `103C735C / 103C7360` |
+| Phase-one call to the bulk initializer | `103A6C28` | `103A5EFC` |
+| Bulk initializer entry / first nonzero backing store | `1024821C / 10248250` | `102480E0 / 10248114` |
+| Descriptor backing field in RAM (row base +8) | `C185F470` | `C185EFFC` |
+| Bind entry / lookup backing load | `1026E8DA / 103C21E0` | `1026E79E / 103C1444` |
+| Setter store / bound pointer field in RAM | `102FADBA / C18A77AC` | `102FA582 / C18A4D34` |
+| Capture producer / helper pointer reload / next halfword load | `10399AB8 / 10302508 / 1030250E` | `10398DA4 / 10301CD0 / 10301CD6` |
+
+<a id="resource50-limits"></a>
+
+**Outcome and limits.** `PASS` on C1.70 and independently on C1.62 for
+the expected pointer and address changes (`emulated` with `static`
+instruction checks). The bulk initializer supplies the backing in the
+tested first-allocation window. The projected two-byte access lies
+within the declared `0x168000` length. Neither run fills or reads the
+backing. The contents and validity of the halfword, its producer and the
+actual allocation order during complete boot remain open.
+
+These are isolated code windows without an IIP job or a fourth request.
+They end before a capture packet, event delivery or DMA. The earlier
+[matched admission comparison](#recording-admission-outcome) remains
+`BLOCKED` in both previous-job states.
+
+<details>
+<summary>Evidence graph metadata</summary>
+
+<!-- research-graph -->
+```json
+{
+  "id": "exp.resource50-backing",
+  "label": "Resource 0x50 initialization through the producer's next load",
+  "anchor": "resource50-replay",
+  "runs": {
+    "C1.62": {"module": "eg1850_mas_0162a", "sha256": "cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b", "status": "PASS"},
+    "C1.70": {"module": "eg1850_mas_01700", "sha256": "bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4", "status": "PASS"}
+  },
+  "scripts": ["scripts/trace_resource50.py", "scripts/trace_mipu_registration.py", "scripts/trace_mipu_wait.py", "scripts/trace_card_wait.py", "scripts/trace_card_avc.py", "scripts/analyze_frame_producer.py"],
+  "conditions": "Two fresh models per verified master, native arena seed and one modeled mutex slot. Only the writer case enters the bulk initializer. Both then execute the same bind and producer windows.",
+  "limits": "The initializer stops at its first store to row 0x50 +8. Full boot ordering and halfword contents are unknown. Both cases stop before the read and contain no IIP job, fourth request, emitted capture event or DMA.",
+  "nodes": [
+    {"id": "question.resource50-backing", "label": "During full recording startup, which allocation backs resource 0x50 and which stock path supplies the halfword at +0xCA0F0 before capture reads it?", "anchor": "resource50-limits", "evidence": ["unverified"], "hypothesis": "open"},
+    {"id": "claim.resource50-first-write", "label": "The startup copy writes zero to row 0x50 +8. The bulk initializer stores arena allocation base + row offset (zero) on its first nonzero write.", "anchor": "resource50-writer", "evidence": ["emulated", "static"], "hypothesis": "supported"},
+    {"id": "claim.resource50-arena", "label": "The stock seed gives cursor 0xC7F00000. The first allocation reserves 0x3A0000 and advances it to 0xC82A0000.", "anchor": "resource50-writer", "evidence": ["emulated", "static"], "hypothesis": "supported"},
+    {"id": "claim.resource50-bind", "label": "The native lookup, setter and producer reload carry zero in the control and the allocated base in the writer case.", "anchor": "resource50-bind", "evidence": ["emulated", "static"], "hypothesis": "supported"},
+    {"id": "claim.resource50-read-address", "label": "Adding the initializer changes the next two-byte address from 0x000CA0F0 to 0xC7FCA0F0. Both runs stop before LDRH.W.", "anchor": "resource50-bind", "evidence": ["emulated", "static"], "hypothesis": "supported"},
+    {"id": "condition.resource50-replay", "label": "Use scripts/trace_resource50.py --master-170 PATH --master-162 PATH for the matched first-allocation and zero controls.", "anchor": "resource50-replay"},
+    {"id": "object.resource50-writer-pc", "label": "First nonzero store to the backing field in the bulk prefix", "anchor": "resource50-landmarks", "space": "runtime-code", "addresses": {"C1.62": "0x10248114", "C1.70": "0x10248250"}},
+    {"id": "object.resource50-backing-field", "label": "Resource row 0x50 +8 in master RAM", "anchor": "resource50-landmarks", "space": "runtime-ram", "addresses": {"C1.62": "0xC185EFFC", "C1.70": "0xC185F470"}},
+    {"id": "object.resource50-ldrh-pc", "label": "Unexecuted LDRH.W at the producer read boundary in the allocation pair", "anchor": "resource50-landmarks", "space": "runtime-code", "addresses": {"C1.62": "0x10301CD6", "C1.70": "0x1030250E"}}
+  ],
+  "edges": [
+    ["question.resource50-backing", "depends_on", "claim.resource50-first-write"],
+    ["question.resource50-backing", "depends_on", "claim.resource50-arena"],
+    ["question.resource50-backing", "depends_on", "claim.resource50-bind"],
+    ["question.resource50-backing", "depends_on", "claim.resource50-read-address"],
+    ["question.resource50-backing", "depends_on", "claim.capture-resource50-stop"],
+    ["question.resource50-backing", "depends_on", "object.resource50-ldrh-pc"],
+    ["question.resource50-backing", "depends_on", "object.resource50-writer-pc"],
+    ["question.resource50-backing", "limited_by", "condition.resource50-replay"],
+    ["claim.resource50-first-write", "depends_on", "object.resource50-writer-pc"],
+    ["claim.resource50-first-write", "depends_on", "object.resource50-backing-field"],
+    ["claim.resource50-first-write", "depends_on", "claim.resource50-arena"],
+    ["claim.resource50-bind", "depends_on", "claim.resource50-first-write"],
+    ["claim.resource50-read-address", "depends_on", "claim.resource50-bind"],
+    ["claim.resource50-read-address", "depends_on", "object.resource50-ldrh-pc"]
   ]
 }
 ```
@@ -1443,12 +1577,8 @@ slot to the encoder even while its IIP job remains parked. Physical
 frame completion, sample values, Card N-Log transfer and encoded bit
 depth still require separate evidence.
 
-<a id="recording-next"></a>
-
 ## Next step
 
-Identify the first native initializer that writes the backing address to
-resource `0x50`'s descriptor at `+8`. Compare the value returned by the
-lookup and passed to the setter before the capture helper's halfword load
-at offset `0xCA0F0` on each master, using the zero-backing case as the
-control. The comparison ends at that read boundary.
+Identify the first stock writer or transfer targeting the two bytes at
+resource `0x50` backing + `0xCA0F0`. Determine its source and whether
+it populates those bytes before the capture read.
