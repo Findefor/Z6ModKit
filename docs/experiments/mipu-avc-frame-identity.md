@@ -1903,6 +1903,9 @@ ownership open.
     ["question.resource50-external-window", "depends_on", "claim.resource50-request-ranges"],
     ["question.resource50-external-window", "depends_on", "question.group20-actual-footer"],
     ["question.resource50-external-window", "depends_on", "question.group20-actual-sample"],
+    ["question.resource50-external-window", "depends_on", "question.eg-fragment-placement"],
+    ["question.group20-actual-sample", "depends_on", "question.eg-fragment-placement"],
+    ["question.group20-actual-footer", "depends_on", "question.eg-fragment-placement"],
     ["question.resource50-external-window", "limited_by", "condition.group20-mapping"],
     ["question.resource50-external-window", "limited_by", "condition.group20-corpus"]
   ]
@@ -1922,21 +1925,154 @@ frame completion, sample values, Card N-Log transfer and encoded bit
 depth still require separate evidence.
 
 <a id="group20-source-next"></a>
+<a id="eg-fragment-replay"></a>
+
+## Two EG-master header reads
+
+Does the parser hand either fragment to a consumer that specifies an installation
+destination? A positive result requires a source span, a destination address
+space, a destination and a length for the same bytes. The local replay starts
+just after directory matching, with the verified master entry selected. It
+runs the original parser, byte transform, RAM copy and version formatter up to
+the parser's return. The [checker](../../scripts/trace_eg_member_fragments.py)
+uses the two complete packages and the [pinned master hashes](#inputs-and-method).
+
+```sh
+.venv/bin/python -B scripts/trace_eg_member_fragments.py C1.70 --package work/inputs/Z6_2_0170.bin --work-dir work
+.venv/bin/python -B scripts/trace_eg_member_fragments.py C1.62 --package "Библиотека старых прошивок/Z6_2_0162.bin" --work-dir work
+```
+
+The modeled open file serves original **encoded** bytes from the verified
+container. The model supplies one 0x200-byte work buffer, adequate member
+capacity, cache call returns, a reference starting with an underscore, a
+character table with class zero for NUL and the long version format. The file
+read reports its actual byte count separately from its success status. All
+native stores are checked against the stack, parser state, work buffer,
+version scratch and catalog fields. Other members and the caller's file-open
+and allocation sequence are outside this run.
+
+<a id="eg-fragment-consumers"></a>
+
+**Observed data flow.** On each build the directory places the master at
+body offset `0x8E0D4`, or `0x8E0F4` from the start of the raw file.
+The two stock seeks use the directory offset plus `0x30` and `0x44`.
+The native transform uses body coordinates. The decoded master and its
+linked base `0x10020000` provide an independent reference for both fragments.
+
+| Source in the raw package (inclusive) | Span in decoded master | First consumers in this run |
+| --- | --- | --- |
+| `0x8E104..0x8E10B` | `+0x10..+0x17` | Read 8 bytes to work RAM. The native transform decodes the first 4 in place. The character filter reads the first decoded NUL and skips the four-byte comparison under the stated conditions. |
+| `0x8E118..0x8E11F` | `+0x24..+0x2B` | Read 8 bytes to the same buffer. The native CPU copy moves all 8 to version scratch. The transform there yields `01.70.02` or `01.62.a0`. The catalog formatter consumes those bytes for a type-3 record. |
+
+| EG-master landmark | C1.70 | C1.62 |
+| --- | --- | --- |
+| First fragment entry / file-read call | `0x1039E406 / 0x1039E43A` | `0x1039D6F2 / 0x1039D726` |
+| Second seek / file-read call | `0x1039E4AE / 0x1039E4D2` | `0x1039D79A / 0x1039D7BE` |
+| CPU copy / second transform call | `0x1039E4F6 / 0x1039E504` | `0x1039D7E2 / 0x1039D7F0` |
+| RAM slot holding work-buffer pointer | `0xC1887C00` | `0xC1887780` |
+| Version scratch / catalog base in EG RAM | `0xC25D88F4 / 0xC25D887C` | `0xC25D5C34 / 0xC25D5BBC` |
+| Type-3 formatter call | `0x1039E608` | `0x1039D8F4` |
+
+Static inspection locates the allocator result store into the buffer slot at
+`0x1039CCB6` and `0x1039BFA2` respectively. The request size is `0x200` on
+both builds. The pointer value in this replay belongs to the fixture. The
+formatter copies ten bytes from scratch. Only eight came from the file read.
+Two model sentinels follow the version, and the long-format branch terminates
+the destination at index 9. The baseline returns status 1 and one catalog entry.
+
+**Short-read controls.** Returning 7 bytes for the first read stops before
+either transform. Returning 8 then 7 allows the first filter to run and stops
+before the version copy. Both controls return `0xD` with zero catalog entries.
+Baseline and both controls passed separately on each package.
+
+<details>
+<summary>Evidence graph metadata</summary>
+
+<!-- research-graph -->
+```json
+{
+  "id": "exp.eg-member-header-reads",
+  "label": "Two EG-master header reads through the native parser",
+  "anchor": "eg-fragment-replay",
+  "runs": {
+    "C1.70": {"module": "eg1850_mas_01700", "sha256": "bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4", "status": "PASS"},
+    "C1.62": {"module": "eg1850_mas_0162a", "sha256": "cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b", "status": "PASS"}
+  },
+  "scripts": ["scripts/trace_eg_member_fragments.py", "scripts/check_group20_source.py", "scripts/analyze_frame_producer.py"],
+  "conditions": "Hash-verified full package, master-only directory entry, modeled file and work buffer, native transform and copy, NUL class zero and long version format.",
+  "limits": "Isolated post-directory parser. The file offsets and linked master coordinates describe sources. The work-buffer pointer is supplied by the fixture.",
+  "nodes": [
+    {"id": "claim.eg-header-consumers", "label": "Two 8-byte raw reads at 0x8E104 and 0x8E118 reach the ID filter and type-3 version record in EG RAM.", "evidence": ["static", "emulated"], "hypothesis": "supported", "anchor": "eg-fragment-consumers"},
+    {"id": "claim.eg-header-short-read", "label": "Returning seven bytes for either read gives status 0xD and zero catalog entries.", "evidence": ["emulated"], "hypothesis": "supported", "anchor": "eg-fragment-consumers"},
+    {"id": "object.eg-header-parser", "label": "First EG-master fragment branch", "space": "runtime-code", "addresses": {"C1.70": "0x1039E406", "C1.62": "0x1039D6F2"}},
+    {"id": "object.eg-header-version", "label": "RAM destination of the eight-byte CPU copy", "space": "runtime-ram", "addresses": {"C1.70": "0xC25D88F4", "C1.62": "0xC25D5C34"}}
+  ],
+  "edges": [
+    ["claim.eg-header-consumers", "depends_on", "object.eg-header-parser"],
+    ["claim.eg-header-consumers", "depends_on", "object.eg-header-version"],
+    ["claim.eg-header-consumers", "depends_on", "claim.group20-corpus-c170"],
+    ["claim.eg-header-consumers", "depends_on", "claim.group20-corpus-c162"]
+  ]
+}
+```
+
+</details>
+
+<a id="eg-fragment-placement"></a>
+
+**First missing link.** Both destinations observed by the parser are in EG RAM.
+The second fragment reaches a CPU copy and the type-3 record. The two direct
+call sites consume the parser's return status (C1.70 `0x1039E828 / 0x1039FA1C`,
+C1.62 `0x1039DB14 / 0x1039ED08`). No operation in the traced window supplies
+an installation destination for either fragment. An independent C1.70 type
+selection path at `0x1039ED70..0x1039ED96` passes a component mask onward.
+The mask alone cannot locate either fragment.
+
+| External EG-master span | Linked source coverage of these two fragments | Installation coverage |
+| --- | --- | --- |
+| Sample `0x13F4A0F0..0x13F4A0F1` | Disjoint from both `0x10020010..0x10020017` and `0x10020024..0x1002002B` | `BLOCKED` on both builds. Both sample bytes remain unknown. |
+| Footer `0x13FFFFFC..0x13FFFFFF` | Disjoint from the same two linked spans | `BLOCKED` on both builds. The external four bytes and the marker comparison remain unverified. |
+
+These observations apply to the two selected fragments. They leave the
+placement of other fragments and the rest of each package open.
+
+<details>
+<summary>Evidence graph metadata</summary>
+
+<!-- research-graph -->
+```json
+{
+  "id": "exp.eg-fragment-placement",
+  "label": "Installation mapping of the two measured header fragments",
+  "anchor": "eg-fragment-placement",
+  "runs": {
+    "C1.70": {"module": "eg1850_mas_01700", "sha256": "bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4", "status": "BLOCKED"},
+    "C1.62": {"module": "eg1850_mas_0162a", "sha256": "cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b", "status": "BLOCKED"}
+  },
+  "scripts": ["scripts/trace_eg_member_fragments.py", "scripts/check_group20_source.py", "scripts/analyze_frame_producer.py"],
+  "conditions": "Only the two master header reads and their consumers up to parser return. Compare their linked spans separately with both external target spans.",
+  "limits": "No installation destination ties either read to group 0x20. A different fragment or a later consumer needs its own evidence.",
+  "nodes": [
+    {"id": "question.eg-fragment-placement", "label": "Which consumer pairs an attributable EG-master file span with an installation destination in the master's address space?", "evidence": ["unverified"], "hypothesis": "open"}
+  ],
+  "edges": [
+    ["question.eg-fragment-placement", "depends_on", "claim.eg-header-consumers"],
+    ["question.eg-fragment-placement", "depends_on", "claim.eg-header-short-read"],
+    ["question.eg-fragment-placement", "limited_by", "condition.group20-mapping"]
+  ]
+}
+```
+
+</details>
+
+<a id="eg-fragment-next"></a>
 
 ## Next step
 
-On C1.70, follow one verified member (EG master) from the directory
-consumer at `0x1039E406` past its work-buffer read. Inspect the code or
-placement table offline for the source file offset, destination address
-space, start and length of the same fragment. If the destination uses
-storage offsets, require an independent translation to EG-master addresses.
-Use the directory read into work RAM as a negative control. It identifies
-only the file offset and the temporary buffer.
-
-Test the derived mapping against the entire footer
-(`0x13FFFFFC..0x13FFFFFF`) and sample (`0x13F4A0F0..0x13F4A0F1`).
-For each covered span record the corresponding file offsets and bytes.
-For a disjoint span rule out only that fragment. If the trace ends before
-a destination is identified, record the last evidenced step and keep the
-values open. The corresponding C1.62 entry is `0x1039D6F2` and needs its
-own mapping.
+A separate path takes a package already in RAM. Static instructions at
+`0x1039EB38..0x1039EB44` on C1.70 and `0x1039DE24..0x1039DE30` on C1.62
+store a source pointer and the member length minus two. Replay that producer
+with two modeled container bases and the same verified directory entry. Check
+whether only the pointer moves by the base delta. Follow that pair through
+the getter to the first consumer that supplies a destination. Its relationship
+to the header parser in a complete update remains open.

@@ -47,7 +47,7 @@ def release(version):
     return entry['sha256'], members
 
 
-def read_package(path, expected_hash, work):
+def decode_package(path, expected_hash, work):
     raw = path.read_bytes()
     if sha256(raw).hexdigest() != expected_hash:
         raise ValueError('package SHA-256 differs from the selected release')
@@ -61,7 +61,13 @@ def read_package(path, expected_hash, work):
     spec.loader.exec_module(fw)
     body = fw.decrypt(raw, *fw.load_key(str(work / 'analysis/key.json')))[32:]
     directory = fw.validate_firmware(body)
-    print(f'Package SHA-256 and CRC passed; {len(directory)} members. Directory offsets are file offsets.')
+    print(f'Package SHA-256 and CRC passed; {len(directory)} members. '
+          'Directory offsets are relative to the body at raw file offset 0x20.')
+    return raw, body, directory
+
+
+def read_package(path, expected_hash, work):
+    _, body, directory = decode_package(path, expected_hash, work)
     return {name: body[start:start + size] for name, start, size in directory}
 
 
