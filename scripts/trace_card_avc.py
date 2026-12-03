@@ -896,40 +896,51 @@ def probe_input_supplier(trace, flags, version):
                 events=events, result=result, svc_calls=flags.calls[entry_calls:])
 
 
-def prepare_factory_mutexes(trace, flags, version):
-    """Run the stock five mutex constructors used in the camera frame factory."""
-    from analyze_frame_producer import STOP
+MUTEX_CREATE, MUTEX_LOCK, MUTEX_UNLOCK = 0x80270100, 0x80290200, 0x802a0100
 
-    pool, pool_init, pair, single, lists, fields = {
-        'C1.70': (0xc18aec04, 0x1010f540, 0x10324ac2, 0x1026c758, 0x10232910,
-                  (0xc1868adc, 0xc1868ae0, 0xc18680e0, 0xc1887ce0, 0xc1887ce4)),
-        'C1.62': (0xc18ac184, 0x1010f50c, 0x1032414e, 0x1026c61c, 0x10232850,
-                  (0xc186865c, 0xc1868660, 0xc1867c68, 0xc1887860, 0xc1887864)),
+
+def prepare_mutex_pool(trace, flags, version, capacity, storage):
+    """Provide kernel storage and run the stock mutex free-list initializer."""
+    pool, pool_init = {
+        'C1.70': (0xc18aec04, 0x1010f540),
+        'C1.62': (0xc18ac184, 0x1010f50c),
     }[version]
-    storage, stack = RAM + 0xc0000, RAM + 0xc3000
-    names = SITES[version].names + 0x24  # Type 4, name slots at [base + type*8 + 4].
-    for address in (*fields, storage, stack - 1):
-        ensure_page(trace, address)
-    assert not any(word(trace, field) for field in fields)
+    names = SITES[version].names + 0x24  # Type 4 name slots.
+    ensure_page(trace, storage)
     assert trace.unpack(pool, '2I') == (0, 0) and word(trace, names) == 0
-    # Kernel boot allocates backing for five 0x28-byte objects and their
-    # names here. The ROM free-list loop and creation services assign IDs.
-    saved = trace.cpu.context_save()
-    trace.put(pool, '2I', len(fields), storage)
-    trace.put(names, 'I', storage + len(fields) * 0x28)
+    trace.put(pool, '2I', capacity, storage)
+    trace.put(names, 'I', storage + capacity * 0x28)
     table = word(trace, word(trace, word(trace, 0x10100024) + 0x3c) + 0x1bc)
-    create, lock, unlock = 0x80270100, 0x80290200, 0x802a0100
-    for selector in (create, lock, unlock):
+    for selector in (MUTEX_CREATE, MUTEX_LOCK, MUTEX_UNLOCK):
         flags.services[selector] = word(trace, table + 4 * ((selector >> 16) - 0x10000))
     trace.cpu.reg_write(R0, storage)
     trace.cpu.reg_write(R4, pool)
     trace.advance(pool_init, pool_init + 0x50)
+    return pool
+
+
+def prepare_factory_mutexes(trace, flags, version):
+    """Run the stock five mutex constructors used in the camera frame factory."""
+    from analyze_frame_producer import STOP
+
+    pair, single, lists, fields = {
+        'C1.70': (0x10324ac2, 0x1026c758, 0x10232910,
+                  (0xc1868adc, 0xc1868ae0, 0xc18680e0, 0xc1887ce0, 0xc1887ce4)),
+        'C1.62': (0x1032414e, 0x1026c61c, 0x10232850,
+                  (0xc186865c, 0xc1868660, 0xc1867c68, 0xc1887860, 0xc1887864)),
+    }[version]
+    storage, stack = RAM + 0xc0000, RAM + 0xc3000
+    for address in (*fields, stack - 1):
+        ensure_page(trace, address)
+    assert not any(word(trace, field) for field in fields)
+    saved = trace.cpu.context_save()
+    pool = prepare_mutex_pool(trace, flags, version, len(fields), storage)
     first = len(flags.calls)
     enter(trace, pair, pair + 0x16, stack, ())
     enter(trace, single, STOP, stack, ())
     enter(trace, lists, lists + 0x14, stack, ())
     handles = [word(trace, field) for field in fields]
-    assert [event[1] for event in flags.calls[first:]] == [create] * len(fields)
+    assert [event[1] for event in flags.calls[first:]] == [MUTEX_CREATE] * len(fields)
     assert handles == [0x1000001 + i for i in range(len(fields))]
     assert all(handle == word(trace, storage + i * 0x28 + 8) for i, handle in enumerate(handles))
     trace.native_mutex_fields.update(fields)
@@ -964,14 +975,32 @@ def source_probe(trace):
         cpu.context_restore(context)
 
 
+class CaptureSites(NamedTuple):
+    entry: int
+    helper: int
+    read: int
+    bind: int
+    lookup: int
+    lookup_read: int
+    table_literal: int
+    field: int
+    register: int
+    callback: int
+    callback_field: int
+
+
+CAPTURE = {
+    'C1.70': CaptureSites(0x10399ab8, 0x1026ee1c, 0x1030250e, 0x1026e8da, 0x102484aa,
+                         0x103c21e0, 0x1024855c, 0xc18a77ac, 0x1023297e, 0x1022f17a, 0xc1868368),
+    'C1.62': CaptureSites(0x10398da4, 0x1026ece0, 0x10301cd6, 0x1026e79e, 0x1024836e,
+                         0x103c1444, 0x10248420, 0xc18a4d34, 0x102328be, 0x1022f0ba, 0xc1867ee8),
+}
+
+
 def probe_capture_event(trace, flags, version):
     """Run the capture event producer up to its first resource-backed read."""
-    entry, helper, read, bind, lookup, lookup_read, table_literal, field, register, callback, callback_field = {
-        'C1.70': (0x10399ab8, 0x1026ee1c, 0x1030250e, 0x1026e8da, 0x102484aa, 0x103c21e0,
-                  0x1024855c, 0xc18a77ac, 0x1023297e, 0x1022f17a, 0xc1868368),
-        'C1.62': (0x10398da4, 0x1026ece0, 0x10301cd6, 0x1026e79e, 0x1024836e, 0x103c1444,
-                  0x10248420, 0xc18a4d34, 0x102328be, 0x1022f0ba, 0xc1867ee8),
-    }[version]
+    (entry, helper, read, bind, lookup, lookup_read, table_literal, field,
+     register, callback, callback_field) = CAPTURE[version]
     stack = RAM + 0xc3000
     ensure_page(trace, stack - 1)
     descriptor = word(trace, table_literal) + 0x50 * 0x1c

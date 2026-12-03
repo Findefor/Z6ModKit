@@ -4,16 +4,16 @@ Updated 3 December 2026. Target Nikon Z6 II C1.62 and C1.70.
 
 ## Current question
 
-Does a still-bound third IIP job prevent the next recording frame from reaching
-node 3? Both capture-producer controls stop at the missing backing for
-resource `0x50`, before a fourth request or slot exists.
-[Admission question and limits](experiments/mipu-avc-frame-identity.md#recording-admission-outcome)
+Which stock path supplies the two bytes at offset `0xCA0F0` of resource `0x50`
+before the capture producer reads them? The table initializer now supplies
+a backing address in an isolated replay on both masters. Whether the third
+IIP job's owner affects admission of a fourth recording frame is still open.
+[Resource contents and limits](experiments/mipu-avc-frame-identity.md#resource50-limits) · [Admission question](experiments/mipu-avc-frame-identity.md#recording-admission-outcome)
 
 The [evidence graph](../scripts/research_graph.py) indexes selected card results.
-Use `context question.prior-job-admission --build C1.70` (or C1.62) for the
-matched controls. The earlier `question.admitted-to-command` starts with
-frames already admitted to node 3. Add `--format json` or `--format mermaid`
-for a machine-readable view or diagram. The graph cites the recorded runs.
+Use `context question.resource50-backing --build C1.70` (or C1.62) for the
+resource trace and `question.prior-job-admission` for the paired task controls.
+Append `--format json` or `--format mermaid` for other views.
 
 ## Established evidence
 
@@ -22,6 +22,18 @@ completion and descriptor controls are recorded in the experiment card.
 [Shared-surface evidence](RESEARCH.md#profile-controls-on-the-shared-surface)
 
 ## Latest verification
+
+Both controls passed on each hash-verified master. The native startup copy
+initializes descriptor `+8` to zero. The first allocation in the isolated
+table-initializer run yields `0xC7F00000`. The store at `0x10248250` (C1.70)
+or `0x10248114` (C1.62) writes that address to the descriptor. Lookup,
+setter and producer reload preserve it. The next halfword address is
+`0xC7FCA0F0`, or `0x000CA0F0` when the table prefix is omitted. Both runs
+stop before the load. Full boot allocation order and the halfword contents
+remain open.
+[Replay and addresses](experiments/mipu-avc-frame-identity.md#resource50-replay)
+
+## Earlier admission verification
 
 On 3 December the `--controller-input` replay passed its boundary checks on
 both hash-verified masters. After request 3 completes, its scheduler owner
@@ -72,8 +84,8 @@ event and establish the native F1 callback and scheduler release.
 
 ## Next experiment
 
-Watch the backing field in the resource `0x50` descriptor during stock
-initialization. Compare the first native write and the value subsequently
-returned to the capture producer with the current zero-backing control.
-Stop at the known halfword load and record whether it has a backed address.
-[Prediction and control](experiments/mipu-avc-frame-identity.md#recording-next)
+Trace the first stock fill or copy covering bytes `+0xCA0F0..+0xCA0F1` in
+the resource returned by lookup. Compare the same allocation with the fill
+omitted, and stop before the producer load on each build. Record the source
+of the bytes or the first missing input.
+[Prediction and limits](experiments/mipu-avc-frame-identity.md#resource50-limits)
