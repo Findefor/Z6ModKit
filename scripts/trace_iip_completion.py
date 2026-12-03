@@ -308,8 +308,14 @@ def completion_fixture(data, version, *, prepare_card=build_card_slot, event_cap
     trace.cpu.reg_write(R0, clock.clock)
     trace.advance(*clock.init_timer)
 
-    mutexes = (trace.s.copy - 0x2c, trace.s.copy - 0x32)
-    with code_hooks(trace, dict.fromkeys((*wait.ready_list_calls, *mutexes), return_from_service)):
+    trace.native_mutex_fields = set()
+
+    def legacy_mutex(cpu, pc, width, unused):
+        if cpu.reg_read(R0) not in trace.native_mutex_fields:
+            return_from_service(cpu, pc, width, unused)
+
+    mutexes = dict.fromkeys((trace.s.copy - 0x2c, trace.s.copy - 0x32), legacy_mutex)
+    with code_hooks(trace, {**dict.fromkeys(wait.ready_list_calls, return_from_service), **mutexes}):
         job, bank, driver = bind_iip_job(trace, version, wait)
         run_slice(trace, sites.lookup_driver)
         run_slice(trace, sites.register_idle_irq, regs=((R4, SCHEDULER),))

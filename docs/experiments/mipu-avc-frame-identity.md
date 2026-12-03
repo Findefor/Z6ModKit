@@ -1088,7 +1088,7 @@ both masters. The standalone C1.70 frame-input diagnostics also passed.
     {"id": "condition.admitted-preset", "label": "Each request starts at node 3. 4K HQ 29.97, grouping field 1, equal pitches, two empty banks.", "anchor": "ev-avc-preset"},
     {"id": "object.encoder-command", "label": "Encoder command register written by the CPU", "anchor": "ev-avc-device", "space": "mmio", "addresses": {"C1.62": "0x24070454", "C1.70": "0x24070454"}},
     {"id": "object.sixth-slot", "label": "Slot 5 selected for request 6 in the six-request replay", "anchor": "ev-avc-inputs", "space": "model-ram", "addresses": {"C1.62": "0x20032F48", "C1.70": "0x20032F48"}},
-    {"id": "question.node-admission", "label": "Which controller transition admits a frame through nodes 0–2? State/mode 0/0 rejected 0x12 in a separate control.", "anchor": "ev-avc-admission", "evidence": ["unverified"], "hypothesis": "open"},
+    {"id": "question.node-admission", "label": "What admits a mode-0x12 frame through nodes 0–2 to node 3 after controller open? The cold 0/0 control rejects that mode.", "anchor": "ev-avc-admission", "evidence": ["unverified"], "hypothesis": "open"},
     {"id": "question.pixel-read", "label": "Does the encoder acknowledge the command and DMA-read ready pixels?", "anchor": "ev-avc-device", "evidence": ["unverified"], "hypothesis": "open"},
     {"id": "question.frame-generations", "label": "Do the six distinct software requests represent independent physical exposures?", "anchor": "ev-avc-admission", "evidence": ["unverified"], "hypothesis": "open"}
   ],
@@ -1100,6 +1100,8 @@ both masters. The standalone C1.70 frame-input diagnostics also passed.
     ["question.admitted-to-command", "depends_on", "claim.target-completion-gate"],
     ["question.admitted-to-command", "depends_on", "claim.third-request-stop"],
     ["question.admitted-to-command", "depends_on", "question.node-admission"],
+    ["question.node-admission", "depends_on", "claim.recording-mode-open"],
+    ["question.node-admission", "depends_on", "claim.open-metadata-reject"],
     ["question.admitted-to-command", "depends_on", "question.pixel-read"],
     ["question.admitted-to-command", "depends_on", "question.frame-generations"],
     ["question.admitted-to-command", "limited_by", "condition.admitted-preset"],
@@ -1116,6 +1118,321 @@ both masters. The standalone C1.70 frame-input diagnostics also passed.
 
 </details>
 
+### Recording controller and next input
+
+Does the IIP job for request 3 have to release its input before the next
+incoming recording frame can be admitted to card graph node 3? The test
+varies channel `0x38` on request 3 and watches the next capture packet,
+card caller entry, slot store and request send. A difference at admission
+would distinguish the two prior-job states. A shared stop before capture
+delivery leaves the admission question open.
+
+<a id="recording-replay"></a>
+
+Both commands verify the extracted EG master against the build's SHA-256
+in [Inputs and method](#inputs-and-method). Code landmarks below are Thumb
+runtime addresses at load base `0x10020000`. RAM and model objects are
+identified separately.
+
+```sh
+.venv/bin/python -B scripts/trace_mipu_wait.py C1.70 work/analysis/Z6_2_0170/eg1850_mas_01700.bin --controller-input
+.venv/bin/python -B scripts/trace_mipu_wait.py C1.62 work/analysis/Z6_2_0162/eg1850_mas_0162a.bin --controller-input
+```
+
+<a id="recording-mode-open"></a>
+
+**Mode selection and open.** With the card recording configuration, the
+native selector returns `0x12` and its caller writes that byte into the
+recording state. The startup copy supplies controller state/mode `0/0`.
+A separate window at the native open-request caller serializes the selected
+mode into a four-byte request. The opener writes controller mode `0x12`
+and state 1. This explains the cold rejection seen in the earlier
+[controller control](#ev-avc-admission).
+
+<a id="recording-transport"></a>
+
+The continuous prefix starting at the selector reaches the transport call
+with `(4, 0x13)` and stops at a null pointer before open. In a separate
+transport boot window the native entry receives the ROM IRQ descriptor
+table. Kernel service `0x80430200` rejects IRQ `0x7F` with `0xFFEF0000`
+while the modeled IRQ count is zero. The probe observes the result
+before the wrapper overwrites it. The direct open window begins after
+this missing part of session startup.
+[Controller probes](../../scripts/trace_card_controller.py)
+
+<details>
+<summary>Evidence graph metadata</summary>
+
+<!-- research-graph -->
+```json
+{
+  "id": "exp.recording-controller-open",
+  "label": "Recording mode publication and controller open window",
+  "anchor": "recording-mode-open",
+  "runs": {
+    "C1.62": {"module": "eg1850_mas_0162a", "sha256": "cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b", "status": "PASS"},
+    "C1.70": {"module": "eg1850_mas_01700", "sha256": "bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4", "status": "PASS"}
+  },
+  "scripts": ["scripts/trace_mipu_wait.py", "scripts/analyze_frame_input.py", "scripts/trace_card_controller.py", "scripts/trace_card_avc.py", "scripts/trace_iip_completion.py", "scripts/trace_card_wait.py", "scripts/compare_hdmi_card.py", "scripts/trace_avc_service.py"],
+  "conditions": "Recorded card configuration, cold controller bytes from the startup copy. Execute the open-request caller separately after the selector window.",
+  "limits": "The continuous selector prefix stops before open at a zero transport pointer. Native IRQ registration is examined in a separate boot window.",
+  "nodes": [
+    {"id": "claim.recording-mode-open", "label": "The selector publishes 0x12. The isolated open request sets controller state/mode to 1/0x12 from cold 0/0.", "anchor": "recording-mode-open", "evidence": ["emulated", "static"], "hypothesis": "supported"},
+    {"id": "claim.transport-prefix-stop", "label": "The selector prefix reaches a zero transport pointer before open. The separate boot control sees IRQ count zero and registration rejection.", "anchor": "recording-transport", "evidence": ["emulated", "static"], "hypothesis": "supported"},
+    {"id": "object.recording-opener", "label": "Native controller opener", "anchor": "recording-landmarks", "space": "runtime-code", "addresses": {"C1.62": "0x103D1A60", "C1.70": "0x103D2890"}}
+  ],
+  "edges": [
+    ["claim.recording-mode-open", "depends_on", "object.recording-opener"]
+  ]
+}
+```
+
+</details>
+
+<a id="recording-landmarks"></a>
+
+| Runtime landmark | C1.70 | C1.62 |
+| --- | --- | --- |
+| Selector / select mode 0x12 / store to recording state | `10315A2C / 10315946 / 1031EE62` | `103150B8 / 10314FD2 / 1031E4EE` |
+| Recording mode byte / controller base in RAM (state +1, mode +2) | `C1868A73 / C1864CD0` | `C18685F3 / C1864858` |
+| Open call / opener / mode store / state store | `1031EF5C / 103D2890 / 103D290A / 103D2920` | `1031E5E8 / 103D1A60 / 103D1ADA / 103D1AF0` |
+| Transport load / IRQ registration result before wrapper return | `1038A75A / 103A294A` | `10389A46 / 103A1C1E` |
+| Capture producer / next halfword load through resource 0x50 | `10399AB8 / 1030250E` | `10398DA4 / 10301CD6` |
+| Resource 0x50 binding call / descriptor in RAM | `1026E8DA / C185F468` | `1026E79E / C185EFF4` |
+| Session handler / native call to the frame factory | `10322448 / 103225C4` | `10321AD4 / 10321C50` |
+| Frame factory / writes of mode and cadence | `103215BC / 10321700 / 1032172C` | `10320C48 / 10320D8C / 10320DB8` |
+| Pending append / factory's next word load via resource 0x29 | `102334F4 / 102132A4` | `10233434 / 1021325C` |
+| Graph constructor / mode comparison / rejection after open | `103D3464 / 103D349E / 103D3640` | `103D2634 / 103D266E / 103D2810` |
+| Metadata ready check / next load through frame+0x70 | `10273F26 / 103AAD30` | `10273DEA / 103AA004` |
+| Work consumer / registered frame dispatcher | `10234DDA / 10323DC6` | `10234D1A / 10323452` |
+
+<a id="recording-owners"></a>
+
+**Previous-job controls.** Three fixture frames begin at the previously
+tested node 3 and use the same source Y/C pair. Native code builds and
+submits their three requests. The comparison starts after the third
+card wait and post-submit notification, before attaching a fourth graph
+or acquiring a fourth slot. The third slot is `0x20032DF8` in the
+modeled heap in each run. Its identity is followed within that run.
+
+| Request 3 | Parked job / scheduler bank at entry to the capture probe | Card state |
+| --- | --- | --- |
+| Required channels complete | Bits `0x1E2`, owner cleared, active count 0 | Third slot retained, saved input-Y guard clear |
+| Channel `0x38` withheld | Bits `0xE2`, owner still names request 3, active count 1, job parked | Same third slot retained, saved input-Y guard clear after card timeout |
+
+<a id="recording-capture-pair"></a>
+
+**Matched capture producer.** In both cases the original binding looks
+up resource `0x50` (length `0x168000`) and passes its zero backing
+address to the setter. The producer calls the helper before the branch
+that can send `0x04200001` to the capture callback. The helper reaches
+`LDRH.W r0, [r0, #0xF0]` at `1030250E` on C1.70 and `10301CD6` on
+C1.62. Its measured PC and registers give the next effective address
+`0xCA0F0` for a two-byte read. The replay stops before that instruction.
+The helper has not returned, the producer has not emitted the packet,
+and the registered callback and `0x041A0001` dispatcher hooks see no call.
+The watches see no new card entry, slot store or send. Each run preserves
+its own previous owner and slot. The missing backing precedes the point
+where the next request could test contention.
+[Capture producer and watch sites](../../scripts/trace_card_avc.py)
+
+<details>
+<summary>Evidence graph metadata</summary>
+
+<!-- research-graph -->
+```json
+{
+  "id": "exp.capture-resource50",
+  "label": "Matched capture-event producer after request 3",
+  "anchor": "recording-capture-pair",
+  "runs": {
+    "C1.62": {"module": "eg1850_mas_0162a", "sha256": "cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b", "status": "PASS"},
+    "C1.70": {"module": "eg1850_mas_01700", "sha256": "bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4", "status": "PASS"}
+  },
+  "scripts": ["scripts/trace_mipu_wait.py", "scripts/analyze_frame_input.py", "scripts/trace_card_avc.py", "scripts/trace_card_controller.py", "scripts/trace_iip_completion.py", "scripts/trace_card_wait.py", "scripts/trace_avc_service.py"],
+  "conditions": "Three fixture frames admitted to node 3. Only request 3's channel-0x38 input changes. Both controls enter the native capture-event producer after the third card wait.",
+  "limits": "Synthetic task environment, supplied IRQ status and clock. Stop before the first halfword load through resource 0x50. Slot and owner compared within each run.",
+  "nodes": [
+    {"id": "claim.third-owner-contrast", "label": "Request 3 completes at 0x1E2 and clears its owner (active 0), or stays bound and parked at 0xE2 (active 1).", "anchor": "recording-owners", "evidence": ["emulated", "static"], "hypothesis": "supported"},
+    {"id": "claim.capture-resource50-stop", "label": "Both capture runs bind resource 0x50 with zero backing and length 0x168000. The next instruction would read two bytes at backing + 0xCA0F0.", "anchor": "recording-capture-pair", "evidence": ["emulated", "static"], "hypothesis": "supported"},
+    {"id": "claim.no-fourth-capture", "label": "Neither control emits capture packet 0x04200001 or delivers 0x041A0001. No fourth request or fourth slot acquisition occurs.", "anchor": "recording-capture-pair", "evidence": ["emulated", "static"], "hypothesis": "supported"},
+    {"id": "object.resource50-descriptor", "label": "Capture resource 0x50 descriptor in master RAM", "anchor": "recording-landmarks", "space": "runtime-ram", "addresses": {"C1.62": "0xC185EFF4", "C1.70": "0xC185F468"}}
+  ],
+  "edges": [
+    ["claim.capture-resource50-stop", "depends_on", "object.resource50-descriptor"],
+    ["claim.no-fourth-capture", "depends_on", "claim.capture-resource50-stop"]
+  ]
+}
+```
+
+</details>
+
+<a id="recording-factory"></a>
+
+**Independent factory pair.** Two fresh runs recreate the same complete
+and parked third-request states. Each enters the factory at its caller's
+branch-and-link with the recording configuration and a zero event word.
+The outer handler state remains zero. Static inspection places the
+configuration branch in states 2, 7 and 8. State 6 is rejected before
+the table. State 9 follows a different branch that can reach the factory.
+The fixture supplies neither a capture packet nor an outer-handler transition.
+
+The native factory requests a 64-byte-aligned `0x2C0`-byte frame and a
+12-byte list node from the modeled heap. It assigns its first sequence ID
+1, copies the published mode `0x12` into `frame+0x0D`, and stores the
+configuration in `+0x144`. Sequence index 0, period 2 and phase 0 yield
+`+0x270 = 1`. Its frame ID counts from the factory's own initial state,
+independently of the three node-3 fixtures. Bootstrapped storage serves
+five native mutexes. All twelve timed acquisitions succeed and releases
+balance for each handle.
+
+The pending list receives the allocated pointer `0x200B0000` in each
+run's model. As the lists start empty, one frame is pending, zero are
+ready and there are no work items. A separately scheduled supplier
+returns zero while requesting work for participant `0x10`, before frame
+selection or callback `0x041A0009`. Feeder diagnostics find a required
+mask `0x200100` with zero active work/frame pointers and pending mask,
+zero active capture sessions and an empty capture tail. Static code
+distinguishes the `0x1584`-byte work object from the factory's frame.
+
+<a id="recording-resource29"></a>
+
+**Factory stop.** After the append, both access paths for resource
+`0x29` return zero. Its startup descriptor declares offset `0x14500`,
+length `0xBAF8` and zero backing. The observed next PC is
+`102132A4` on C1.70 and `1021325C` on C1.62.
+Disassembly gives `LDR r1, [r0, #0x48]`. With the observed `r0 = 0`,
+its effective address would be `0x48`. The instruction is not executed.
+Neither factory returns. The new frame's source
+descriptor at `+0x94` and output slot at `+0xA8` still contain zero.
+The native startup setter supplies the mathematical callback, and
+additional global pages use the verified startup zero-fill range.
+[Factory replay and matched checks](../../scripts/analyze_frame_input.py)
+
+<a id="recording-constructor"></a>
+
+**Constructor and metadata controls.** Direct constructor calls on the
+factory's frame reject at the mode check with cold state/mode `0/0`.
+With the controller opened, `1/0x12` passes that comparison. The boot
+constructor initializes eight double-buffered metadata objects. Objects
+1 and 2 have 10 and 11 bytes per copy and zero publication fields at
+`+0x14`. The graph constructor tests object 1, gets zero and rejects
+before testing object 2 or allocating the graph. The additional cold
+and metadata producer controls use a completed request 3. In the latter
+control the producer accepts sequence ID 1 and reaches the next halfword
+load through the null surface at `frame+0x70` (effective address
+`0x1E`) before metadata publication. These calls use saved execution
+contexts and do not resume the suspended factory.
+[Controller admission and metadata probes](../../scripts/trace_card_controller.py)
+
+<details>
+<summary>Evidence graph metadata</summary>
+
+<!-- research-graph -->
+```json
+{
+  "id": "exp.frame-factory-window",
+  "label": "Independent factory pair, supplier and constructor diagnostics",
+  "anchor": "recording-factory",
+  "runs": {
+    "C1.62": {"module": "eg1850_mas_0162a", "sha256": "cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b", "status": "PASS"},
+    "C1.70": {"module": "eg1850_mas_01700", "sha256": "bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4", "status": "PASS"}
+  },
+  "scripts": ["scripts/trace_mipu_wait.py", "scripts/analyze_frame_input.py", "scripts/trace_card_avc.py", "scripts/trace_card_controller.py", "scripts/trace_iip_completion.py", "scripts/trace_card_wait.py", "scripts/trace_avc_service.py"],
+  "conditions": "Fresh complete/parked pair after request 3. Direct call to the factory with recording configuration and zero event word. Cold and metadata controls start fresh with request 3 complete.",
+  "limits": "Modeled heap and bootstrap lock storage. Direct supplier, constructor and metadata calls preserve the factory stop. There is no capture delivery or factory return in these windows.",
+  "nodes": [
+    {"id": "claim.factory-pending", "label": "The directly called factory appends frame ID 1 (mode 0x12, cadence eligible). One pending, zero ready/work. The supplier returns zero.", "anchor": "recording-factory", "evidence": ["emulated", "static"], "hypothesis": "supported"},
+    {"id": "claim.factory-resource29", "label": "In both factory controls the two resource-0x29 lookups return zero. Each run stops before the word load at effective 0x48.", "anchor": "recording-resource29", "evidence": ["emulated", "static"], "hypothesis": "supported"},
+    {"id": "claim.open-metadata-reject", "label": "Cold 0/0 rejects mode 0x12. After direct open, 1/0x12 matches but metadata object 1 is unpublished. Graph allocation is unreached.", "anchor": "recording-constructor", "evidence": ["emulated", "static"], "hypothesis": "supported"},
+    {"id": "claim.metadata-null-surface", "label": "A separate metadata producer call reaches a load through the null pointer in frame+0x70 before publication.", "anchor": "recording-constructor", "evidence": ["emulated", "static"], "hypothesis": "supported"},
+    {"id": "object.factory-read", "label": "Instruction requiring the resource-0x29 word", "anchor": "recording-landmarks", "space": "runtime-code", "addresses": {"C1.62": "0x1021325C", "C1.70": "0x102132A4"}},
+    {"id": "object.first-factory-frame", "label": "First factory-allocated frame in each factory control (ID 1)", "anchor": "recording-factory", "space": "model-ram", "addresses": {"C1.62": "0x200B0000", "C1.70": "0x200B0000"}}
+  ],
+  "edges": [
+    ["claim.factory-pending", "depends_on", "object.first-factory-frame"],
+    ["claim.factory-resource29", "depends_on", "object.factory-read"],
+    ["claim.open-metadata-reject", "depends_on", "claim.recording-mode-open"]
+  ]
+}
+```
+
+</details>
+
+<a id="recording-admission-outcome"></a>
+
+**3 December 2026 replay on C1.62 and C1.70.** The expected stops and state
+comparisons in the capture, controller and factory controls are `PASS` on
+each master (`emulated` with `static` landmark checks). Continuous admission from
+the capture source to node 3 is `BLOCKED` on each master. Whether a
+previous job's ownership changes a successful next admission is **open**
+(`unverified`). Both capture runs stop at resource `0x50` before the
+discriminating transition.
+
+The full JSON reports from the original experiment and the publication
+replay have matching SHA-256 digests on each build. All six preceding
+wait/card/AVC replay modes and all 16 shared-surface cases passed on each
+master. The public file, dependency and graph checks, 16 unit tests and both
+CLI help checks passed. [Public commands](../../AGENTS.md#checks-from-the-repository-root)
+
+The earlier [third-request control](#ev-avc-controls) acquired a fourth
+slot from a fixture-admitted frame. The harness then stopped before a
+conflicting store to request 3's input. In the capture pair neither the
+fourth slot nor that store is reached. The
+[input-address clear](#ev-card-notify) remains observable after a card
+timeout. Firmware protection of the still-bound buffer remains open. The
+separate six-request evidence ends at the CPU's
+[first encoder command](#ev-avc-device). It establishes neither a physical
+frame generation nor a device-side pixel read.
+
+<details>
+<summary>Evidence graph metadata</summary>
+
+<!-- research-graph -->
+```json
+{
+  "id": "exp.admission-to-node3",
+  "label": "Continuous capture-source-to-node-3 admission",
+  "anchor": "recording-admission-outcome",
+  "runs": {
+    "C1.62": {"module": "eg1850_mas_0162a", "sha256": "cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b", "status": "BLOCKED"},
+    "C1.70": {"module": "eg1850_mas_01700", "sha256": "bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4", "status": "BLOCKED"}
+  },
+  "scripts": ["scripts/trace_mipu_wait.py", "scripts/analyze_frame_input.py", "scripts/trace_card_avc.py", "scripts/trace_card_controller.py", "scripts/trace_iip_completion.py", "scripts/trace_card_wait.py", "scripts/trace_avc_service.py"],
+  "conditions": "Compare the next incoming recording frame with request 3 completed versus still bound. To test admission, a native capture delivery and a new graph entry must be observed.",
+  "limits": "Both capture runs end at missing resource 0x50. The factory pair starts at a downstream call in fresh runs. Device DMA and frame generation remain unobserved.",
+  "nodes": [
+    {"id": "question.prior-job-admission", "label": "Does ownership by the previous IIP job determine whether the next incoming recording frame reaches node 3?", "anchor": "recording-admission-outcome", "evidence": ["unverified"], "hypothesis": "open"},
+    {"id": "condition.controller-input-replay", "label": "Offline boundary replay: python3 -B scripts/trace_mipu_wait.py <build> <verified-EG-master> --controller-input.", "anchor": "recording-replay"},
+    {"id": "question.resource50-backing", "label": "Which stock initialization provides the backing for capture resource 0x50 before its first halfword read?", "anchor": "recording-next", "evidence": ["unverified"], "hypothesis": "open"},
+    {"id": "object.capture-read-pc", "label": "Next Thumb load through resource 0x50 where continuous admission stops", "anchor": "recording-landmarks", "space": "runtime-code", "addresses": {"C1.62": "0x10301CD6", "C1.70": "0x1030250E"}},
+    {"id": "claim.prior-iip-gates-admission", "label": "A still-bound previous IIP job prevents successful admission of the next recording frame.", "anchor": "recording-admission-outcome", "evidence": ["unverified"], "hypothesis": "open"}
+  ],
+  "edges": [
+    ["question.prior-job-admission", "depends_on", "claim.third-owner-contrast"],
+    ["question.prior-job-admission", "depends_on", "claim.capture-resource50-stop"],
+    ["question.prior-job-admission", "depends_on", "claim.no-fourth-capture"],
+    ["question.prior-job-admission", "depends_on", "claim.recording-mode-open"],
+    ["question.prior-job-admission", "depends_on", "claim.transport-prefix-stop"],
+    ["question.prior-job-admission", "depends_on", "claim.factory-pending"],
+    ["question.prior-job-admission", "depends_on", "claim.factory-resource29"],
+    ["question.prior-job-admission", "depends_on", "claim.open-metadata-reject"],
+    ["question.prior-job-admission", "depends_on", "claim.metadata-null-surface"],
+    ["question.prior-job-admission", "depends_on", "claim.third-request-stop"],
+    ["question.prior-job-admission", "depends_on", "claim.input-guard"],
+    ["question.prior-job-admission", "limited_by", "condition.controller-input-replay"],
+    ["question.prior-job-admission", "depends_on", "question.node-admission"],
+    ["question.prior-job-admission", "depends_on", "question.resource50-backing"],
+    ["question.prior-job-admission", "depends_on", "object.capture-read-pc"],
+    ["question.prior-job-admission", "depends_on", "claim.prior-iip-gates-admission"],
+    ["claim.prior-iip-gates-admission", "depends_on", "claim.third-owner-contrast"],
+    ["claim.prior-iip-gates-admission", "depends_on", "claim.capture-resource50-stop"]
+  ]
+}
+```
+
+</details>
+
 ## Evidence and limits
 
 The MIPU0 registration and raw-event call have a continuous firmware
@@ -1126,10 +1443,12 @@ slot to the encoder even while its IIP job remains parked. Physical
 frame completion, sample values, Card N-Log transfer and encoded bit
 depth still require separate evidence.
 
+<a id="recording-next"></a>
+
 ## Next step
 
-Find the firmware transition that sets the incoming-frame controller's
-mode and admits a mode-`0x12` frame. Follow it through nodes 0–2 into
-the tested node-3 path while preserving pending waits and input ownership.
-The independent downstream boundary is the encoder's response to
-`[0x24070454] = 2`.
+Identify the first native initializer that writes the backing address to
+resource `0x50`'s descriptor at `+8`. Compare the value returned by the
+lookup and passed to the setter before the capture helper's halfword load
+at offset `0xCA0F0` on each master, using the zero-backing case as the
+control. The comparison ends at that read boundary.

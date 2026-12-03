@@ -441,10 +441,19 @@ def main():
                         help='follow the original card graph through AVC with and without IIP completion')
     replay.add_argument('--avc-consumer', action='store_true',
                         help='trace timer-driven AVC consumption of sequential card requests')
+    replay.add_argument('--controller-input', action='store_true',
+                        help='compare native recording input supply and controller admission after an IIP job')
     args = parser.parse_args()
     if not __debug__:
         parser.error('run without Python optimization to keep trace assertions enabled')
     data = load_master(args.master, args.version)
+    if args.controller_input:
+        from analyze_frame_input import inspect_controller_input
+
+        report = inspect_controller_input(data, args.version)
+        print(json.dumps(format_hex(report), indent=2))
+        print(f'PASS {args.version} matched recording input and controller boundary controls')
+        return
     if args.avc_consumer:
         from analyze_frame_input import inspect_native_consumption
 
