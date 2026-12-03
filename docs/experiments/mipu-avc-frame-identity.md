@@ -1536,7 +1536,6 @@ They end before a capture packet, event delivery or DMA. The earlier
   "conditions": "Two fresh models per verified master, native arena seed and one modeled mutex slot. Only the writer case enters the bulk initializer. Both then execute the same bind and producer windows.",
   "limits": "The initializer stops at its first store to row 0x50 +8. Full boot ordering and halfword contents are unknown. Both cases stop before the read and contain no IIP job, fourth request, emitted capture event or DMA.",
   "nodes": [
-    {"id": "question.resource50-backing", "label": "During full recording startup, which allocation backs resource 0x50 and which stock path supplies the halfword at +0xCA0F0 before capture reads it?", "anchor": "resource50-limits", "evidence": ["unverified"], "hypothesis": "open"},
     {"id": "claim.resource50-first-write", "label": "The startup copy writes zero to row 0x50 +8. The bulk initializer stores arena allocation base + row offset (zero) on its first nonzero write.", "anchor": "resource50-writer", "evidence": ["emulated", "static"], "hypothesis": "supported"},
     {"id": "claim.resource50-arena", "label": "The stock seed gives cursor 0xC7F00000. The first allocation reserves 0x3A0000 and advances it to 0xC82A0000.", "anchor": "resource50-writer", "evidence": ["emulated", "static"], "hypothesis": "supported"},
     {"id": "claim.resource50-bind", "label": "The native lookup, setter and producer reload carry zero in the control and the allocated base in the writer case.", "anchor": "resource50-bind", "evidence": ["emulated", "static"], "hypothesis": "supported"},
@@ -1547,20 +1546,187 @@ They end before a capture packet, event delivery or DMA. The earlier
     {"id": "object.resource50-ldrh-pc", "label": "Unexecuted LDRH.W at the producer read boundary in the allocation pair", "anchor": "resource50-landmarks", "space": "runtime-code", "addresses": {"C1.62": "0x10301CD6", "C1.70": "0x1030250E"}}
   ],
   "edges": [
-    ["question.resource50-backing", "depends_on", "claim.resource50-first-write"],
-    ["question.resource50-backing", "depends_on", "claim.resource50-arena"],
-    ["question.resource50-backing", "depends_on", "claim.resource50-bind"],
-    ["question.resource50-backing", "depends_on", "claim.resource50-read-address"],
-    ["question.resource50-backing", "depends_on", "claim.capture-resource50-stop"],
-    ["question.resource50-backing", "depends_on", "object.resource50-ldrh-pc"],
-    ["question.resource50-backing", "depends_on", "object.resource50-writer-pc"],
-    ["question.resource50-backing", "limited_by", "condition.resource50-replay"],
     ["claim.resource50-first-write", "depends_on", "object.resource50-writer-pc"],
     ["claim.resource50-first-write", "depends_on", "object.resource50-backing-field"],
     ["claim.resource50-first-write", "depends_on", "claim.resource50-arena"],
     ["claim.resource50-bind", "depends_on", "claim.resource50-first-write"],
     ["claim.resource50-read-address", "depends_on", "claim.resource50-bind"],
     ["claim.resource50-read-address", "depends_on", "object.resource50-ldrh-pc"]
+  ]
+}
+```
+
+</details>
+
+<a id="resource50-fill-replay"></a>
+
+### Transfer requests covering the resource 0x50 halfword
+
+Which source bytes can reach resource `0x50` at offset `0xCA0F0`?
+The [allocation pair](#resource50-bind) stopped before the producer's
+load. This experiment runs two native transfer request paths in separate
+fresh models. If a programmed transfer covers the two bytes, performing
+that transfer in the model should make the later native load follow
+changes to the source. Omitting the transfer should preserve the initial
+destination value under the same command.
+
+```sh
+.venv/bin/python -B scripts/trace_resource50_fill.py C1.70 work/analysis/Z6_2_0170/eg1850_mas_01700.bin
+.venv/bin/python -B scripts/trace_resource50_fill.py C1.62 work/analysis/Z6_2_0162/eg1850_mas_0162a.bin
+```
+
+The [replay](../../scripts/trace_resource50_fill.py) checks each EG
+master's [SHA-256](#inputs-and-method). Each case runs native windows
+for the startup copy, first allocation, channel setup and capture bind.
+The fixture supplies two kernel mutex slots, MMIO backed by model RAM
+and a zeroed `0x168000`-byte destination at `0xC7F00000`. It delivers
+no device IRQ. The resource row selects group `0x20`, source base
+`0x13E80000`, extent `0x180000` and used length `0x168000`.
+
+<a id="resource50-fill-command"></a>
+
+**Native command.** The phase-8 caller selects a slice for resource
+ID `0x50`. Its first selected row requests `0xCA100` bytes. A separate
+caller requests the whole `0x168000`-byte resource. Both ranges cover
+source `0x13F4A0F0..0x13F4A0F1` and destination
+`0xC7FCA0F0..0xC7FCA0F1` under the tested first allocation. Each
+programs count minus one, source and destination at bank offsets 0,
+`+4` and `+8`, then stores start word `0x11109003` at `+0x18`.
+The phase-8 bank is `0x04251040`, the whole-resource bank `0x04251070`.
+Through command programming, watches see no CPU read of the two source
+bytes and no CPU write to the destination buffer. After the start store
+the driver reaches the original kernel wait entry in the same execution.
+The timeout is `0xFFFFFFFF`. The requested bit is clear in both cases,
+with mask `0x2` for phase 8 or `0x4` for the whole resource. The trace stops at
+wait entry, before a completion IRQ or a successful wait return.
+
+| Runtime instruction (Thumb, with ARM kernel wait entry; EG master load base `0x10020000`) | C1.70 | C1.62 |
+| --- | --- | --- |
+| Phase-8 selector / call / nested call selecting the ID-0x50 slice | `10200AEC / 10200AEE / 103A6F2C` | `10200AEC / 10200AEE / 103A6200` |
+| Whole-resource ID-0x50 selector / call | `104B6C1E / 104B6C20` | `104B315A / 104B315C` |
+| External group footer read | `103E322E` | `103E2356` |
+| Count / source / destination stores | `10295EC6 / 10295ECE / 10295ED6` | `10295C9A / 10295CA2 / 10295CAA` |
+| Start store / kernel wait entry / later capture-producer halfword load | `10295F82 / 10111410 / 1030250E` | `10295D56 / 101113DC / 10301CD6` |
+
+<a id="resource50-fill-controls"></a>
+
+**Matched controls.** For the synthetic cases the source is read-only
+after initialization. The positive footer contains the four bytes
+`ENDM` at `0x13FFFFFC`. At the wait boundary the test bench either
+leaves the destination untouched or copies the full span latched in
+the programmed registers. It restores the saved caller context and
+enters the capture producer separately. A read watch records its native
+two-byte load at `0xC7FCA0F0`. The replay samples `r0` after that load.
+
+| Fixture per route, per master | Command observed | Later native halfword | Result |
+| --- | --- | --- | --- |
+| Master only, external source absent | None. Stops on footer load | Unreached | `BLOCKED` |
+| Source present, four zero footer bytes | None. Native check returns zero | Unreached | `PASS` |
+| Valid footer, source tag `0x5217`, no bus copy | Native count, source, destination and start | `0x0000` | `PASS` |
+| Same source and command, modeled bus copy | Same fields | `0x5217` | `PASS` |
+| Source tag changed to `0xA6C3`, modeled bus copy | Same fields | `0xA6C3` | `PASS` |
+
+On **each** independently checked build, the two routes give eight
+`PASS` model controls and two master-only `BLOCKED` cases. The evidence
+is `emulated` with `static` instruction and range checks. The CPU
+programs a transfer in the original code. The byte copy is an explicit
+test-bench operation. The later CPU load executes in its own producer
+window. Neither route observes a peripheral transfer, completion IRQ,
+native wait return or full boot ordering.
+
+<details>
+<summary>Evidence graph metadata</summary>
+
+<!-- research-graph -->
+```json
+{
+  "id": "exp.resource50-fill-model",
+  "label": "Native resource transfer commands and tagged producer loads",
+  "anchor": "resource50-fill-controls",
+  "runs": {
+    "C1.62": {"module": "eg1850_mas_0162a", "sha256": "cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b", "status": "PASS"},
+    "C1.70": {"module": "eg1850_mas_01700", "sha256": "bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4", "status": "PASS"}
+  },
+  "scripts": ["scripts/trace_resource50_fill.py", "scripts/trace_resource50.py", "scripts/trace_mipu_registration.py", "scripts/trace_mipu_wait.py", "scripts/trace_card_wait.py", "scripts/trace_card_avc.py", "scripts/analyze_frame_producer.py"],
+  "conditions": "Separate fresh models for phase 8 and the whole-resource caller. Native first allocation, read-only synthetic source, checked footer, zeroed destination and modeled MMIO.",
+  "limits": "The driver reaches kernel wait entry with its requested bit clear. Only the bench copies the programmed span. The producer executes a separate load window. Hardware completion and full boot order remain open.",
+  "nodes": [
+    {"id": "claim.resource50-request-ranges", "label": "Phase 8 requests the first 0xCA100-byte slice. The whole-resource caller requests 0x168000 bytes. Both cover offsets 0xCA0F0..0xCA0F1.", "anchor": "resource50-fill-command", "evidence": ["emulated", "static"], "hypothesis": "supported"},
+    {"id": "claim.resource50-fill-command", "label": "The CPU programs count minus one, source 0x13E80000, destination 0xC7F00000 and start 0x11109003 in the selected channel bank.", "anchor": "resource50-fill-command", "evidence": ["emulated", "static"], "hypothesis": "supported"},
+    {"id": "claim.resource50-fill-wait", "label": "After the start write the driver reaches the native indefinite wait. The requested bit is clear (mask 2 in phase 8 or 4 in the whole-resource route).", "anchor": "resource50-fill-command", "evidence": ["emulated", "static"], "hypothesis": "supported"},
+    {"id": "claim.resource50-fill-footer", "label": "With four zero footer bytes, the resource-0x50 call on each path returns zero before programming a transfer.", "anchor": "resource50-fill-controls", "evidence": ["emulated", "static"], "hypothesis": "supported"},
+    {"id": "claim.resource50-fill-tags", "label": "No bus copy gives a native load of zero. With the full programmed span copied by the model, the native LDRH reads the chosen source tag (0x5217 or 0xA6C3).", "anchor": "resource50-fill-controls", "evidence": ["emulated", "static"], "hypothesis": "supported"},
+    {"id": "condition.resource50-fill-replay", "label": "Run scripts/trace_resource50_fill.py <build> <verified-EG-master>. The valid ENDM marker and test tags are synthetic.", "anchor": "resource50-fill-replay"},
+    {"id": "object.resource50-command-kick", "label": "CPU start store for the programmed transfer", "anchor": "resource50-fill-command", "space": "runtime-code", "addresses": {"C1.62": "0x10295D56", "C1.70": "0x10295F82"}},
+    {"id": "object.resource50-wait-entry", "label": "Native kernel wait entry after the kick", "anchor": "resource50-fill-command", "space": "runtime-code", "addresses": {"C1.62": "0x101113DC", "C1.70": "0x10111410"}},
+    {"id": "object.resource50-tagged-read", "label": "Executed LDRH.W in the producer's separate tagged controls", "anchor": "resource50-fill-controls", "space": "runtime-code", "addresses": {"C1.62": "0x10301CD6", "C1.70": "0x1030250E"}}
+  ],
+  "edges": [
+    ["claim.resource50-fill-command", "depends_on", "claim.resource50-request-ranges"],
+    ["claim.resource50-fill-command", "depends_on", "object.resource50-command-kick"],
+    ["claim.resource50-fill-wait", "depends_on", "object.resource50-wait-entry"],
+    ["claim.resource50-fill-tags", "depends_on", "object.resource50-tagged-read"],
+    ["claim.resource50-fill-tags", "depends_on", "claim.resource50-fill-command"],
+    ["claim.resource50-fill-tags", "limited_by", "condition.resource50-fill-replay"]
+  ]
+}
+```
+
+</details>
+
+<a id="resource50-fill-external"></a>
+
+**First missing external input.** Both master images end before group
+`0x20`'s source. Without a supplied source the first missing word is
+the group footer at `0x13FFFFFC` on both paths. The original load faults
+before any transfer command. Consequently the master's table and call
+sites identify a requested source range, while the actual footer, source
+bytes at `0x13F4A0F0..0x13F4A0F1`, device completion and halfword on a
+camera remain `unverified`. This experiment has no previous IIP job,
+fourth request or recording-session dispatch. The
+[matched admission comparison](#recording-admission-outcome) remains
+`BLOCKED`.
+
+<details>
+<summary>Evidence graph metadata</summary>
+
+<!-- research-graph -->
+```json
+{
+  "id": "exp.resource50-external-source",
+  "label": "Master-only external group footer and actual source bytes",
+  "anchor": "resource50-fill-external",
+  "runs": {
+    "C1.62": {"module": "eg1850_mas_0162a", "sha256": "cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b", "status": "BLOCKED"},
+    "C1.70": {"module": "eg1850_mas_01700", "sha256": "bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4", "status": "BLOCKED"}
+  },
+  "scripts": ["scripts/trace_resource50_fill.py", "scripts/trace_resource50.py", "scripts/trace_mipu_registration.py", "scripts/trace_mipu_wait.py", "scripts/trace_card_wait.py", "scripts/trace_card_avc.py", "scripts/analyze_frame_producer.py"],
+  "conditions": "Same two native callers, independently verified master per build. Group 0x20 source lies outside the master and is left unmapped.",
+  "limits": "The first missing four bytes are the external group footer at 0x13FFFFFC. Actual source bytes, physical transfer completion and capture-read timing remain unknown.",
+  "nodes": [
+    {"id": "question.resource50-backing", "label": "During complete startup, which allocation backs resource 0x50, what bytes does group 0x20 supply, and has the transfer completed when capture reads them?", "anchor": "resource50-fill-external", "evidence": ["unverified"], "hypothesis": "open"},
+    {"id": "claim.resource50-external-bytes", "label": "Valid external source bytes are transferred to backing + 0xCA0F0 before the capture load during complete recording startup.", "anchor": "resource50-fill-external", "evidence": ["unverified"], "hypothesis": "open"},
+    {"id": "question.resource50-external-window", "label": "Which verified offline image, if available, contains group 0x20's footer and the two addressed source bytes?", "anchor": "resource50-fill-next", "evidence": ["unverified"], "hypothesis": "open"},
+    {"id": "object.resource50-footer-load", "label": "Master-only first unmapped external footer load", "anchor": "resource50-fill-command", "space": "runtime-code", "addresses": {"C1.62": "0x103E2356", "C1.70": "0x103E322E"}}
+  ],
+  "edges": [
+    ["question.resource50-backing", "depends_on", "claim.resource50-first-write"],
+    ["question.resource50-backing", "depends_on", "claim.resource50-arena"],
+    ["question.resource50-backing", "depends_on", "claim.resource50-bind"],
+    ["question.resource50-backing", "depends_on", "claim.resource50-read-address"],
+    ["question.resource50-backing", "depends_on", "claim.capture-resource50-stop"],
+    ["question.resource50-backing", "depends_on", "claim.resource50-request-ranges"],
+    ["question.resource50-backing", "depends_on", "claim.resource50-fill-command"],
+    ["question.resource50-backing", "depends_on", "claim.resource50-fill-wait"],
+    ["question.resource50-backing", "depends_on", "claim.resource50-fill-footer"],
+    ["question.resource50-backing", "depends_on", "claim.resource50-fill-tags"],
+    ["question.resource50-backing", "depends_on", "claim.resource50-external-bytes"],
+    ["question.resource50-backing", "depends_on", "question.resource50-external-window"],
+    ["question.resource50-backing", "depends_on", "object.resource50-footer-load"],
+    ["question.resource50-backing", "limited_by", "condition.resource50-fill-replay"],
+    ["question.resource50-backing", "limited_by", "condition.resource50-replay"],
+    ["claim.resource50-external-bytes", "depends_on", "claim.resource50-fill-command"],
+    ["claim.resource50-external-bytes", "depends_on", "question.resource50-external-window"]
   ]
 }
 ```
@@ -1577,8 +1743,11 @@ slot to the encoder even while its IIP job remains parked. Physical
 frame completion, sample values, Card N-Log transfer and encoded bit
 depth still require separate evidence.
 
+<a id="resource50-fill-next"></a>
+
 ## Next step
 
-Identify the first stock writer or transfer targeting the two bytes at
-resource `0x50` backing + `0xCA0F0`. Determine its source and whether
-it populates those bytes before the capture read.
+Identify whether a provenance-checked offline image supplies the footer at
+`0x13FFFFFC` and the two bytes at `0x13F4A0F0..0x13F4A0F1` for each
+build. Record their source or the first missing input. The original
+transfer wait's completion remains a separate question.

@@ -4,16 +4,16 @@ Updated 3 December 2026. Target Nikon Z6 II C1.62 and C1.70.
 
 ## Current question
 
-Which stock path supplies the two bytes at offset `0xCA0F0` of resource `0x50`
-before the capture producer reads them? The table initializer now supplies
-a backing address in an isolated replay on both masters. Whether the third
-IIP job's owner affects admission of a fourth recording frame is still open.
-[Resource contents and limits](experiments/mipu-avc-frame-identity.md#resource50-limits) · [Admission question](experiments/mipu-avc-frame-identity.md#recording-admission-outcome)
+Which offline image, if available, supplies the external source bytes at
+`0x13F4A0F0..0x13F4A0F1` for resource `0x50`? Two stock requests cover
+those addresses. Each exact EG master stops at the external footer check.
+Transfer completion before capture in a full boot and the role of the
+previous IIP job in fourth-frame admission remain open.
+[External source boundary](experiments/mipu-avc-frame-identity.md#resource50-fill-external) · [Admission question](experiments/mipu-avc-frame-identity.md#recording-admission-outcome)
 
-The [evidence graph](../scripts/research_graph.py) indexes selected card results.
-Use `context question.resource50-backing --build C1.70` (or C1.62) for the
-resource trace and `question.prior-job-admission` for the paired task controls.
-Append `--format json` or `--format mermaid` for other views.
+Use `python3 scripts/research_graph.py context question.resource50-backing --build C1.70`
+(or C1.62) for the allocation, transfer evidence and remaining gaps. Use
+`question.prior-job-admission` for the separate paired task controls.
 
 ## Established evidence
 
@@ -22,6 +22,23 @@ completion and descriptor controls are recorded in the experiment card.
 [Shared-surface evidence](RESEARCH.md#profile-controls-on-the-shared-surface)
 
 ## Latest verification
+
+On each hash-verified master, the phase-8 loader programs a transfer of
+`0xCA100` bytes and the whole-resource loader programs `0x168000` bytes.
+Both requests start at `0x13E80000` and target the allocated backing. After
+the start write, the native driver reaches a wait for bit `0x2` or `0x4`,
+respectively. Both master-only runs stop earlier at `0x13FFFFFC`, the
+address checked for the external `ENDM` marker.
+[Transfer sites and limits](experiments/mipu-avc-frame-identity.md#resource50-fill-command)
+
+With a synthetic source, executing the programmed transfer in the model
+makes the subsequent isolated capture load return the source tag
+(`0x5217` or `0xA6C3`). With the same valid command and the bus copy
+withheld, the load returns the destination's initial zero. Per build,
+eight modeled controls passed and both master-only runs were `BLOCKED`.
+[Paired controls](experiments/mipu-avc-frame-identity.md#resource50-fill-controls)
+
+## Earlier allocation verification
 
 Both controls passed on each hash-verified master. The native startup copy
 initializes descriptor `+8` to zero. The first allocation in the isolated
@@ -84,8 +101,7 @@ event and establish the native F1 callback and scheduler release.
 
 ## Next experiment
 
-Trace the first stock fill or copy covering bytes `+0xCA0F0..+0xCA0F1` in
-the resource returned by lookup. Compare the same allocation with the fill
-omitted, and stop before the producer load on each build. Record the source
-of the bytes or the first missing input.
-[Prediction and limits](experiments/mipu-avc-frame-identity.md#resource50-limits)
+Check an existing offline source image for a verifiable mapping of group
+`0x20`, its footer and the two selected bytes. Without an independently
+mapped source, keep their values open.
+[Next evidence needed](experiments/mipu-avc-frame-identity.md#resource50-fill-next)
