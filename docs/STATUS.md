@@ -9,6 +9,12 @@ card graph before the verified AVC path? The downstream hardware boundary
 is the encoder response to `[0x24070454] = 2`.
 [Experiment card](experiments/mipu-avc-frame-identity.md#timer-driven-avc-consumption)
 
+The [evidence graph](../scripts/research_graph.py) indexes selected card results.
+Start with `context question.admitted-to-command --build C1.70` for the
+admitted-request boundary or `context claim.direct-mipu-wake --build C1.62`
+for the matching-mask control. Add `--format json` or `--format mermaid`
+for a machine-readable view or diagram. The graph cites the recorded runs.
+
 ## Established evidence
 
 The shared-surface trace is covered in the research notes. Earlier

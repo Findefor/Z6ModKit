@@ -197,6 +197,8 @@ The public repository checks and all eight unit tests passed locally.
 Both builds also passed the completion/descriptor probe and all 16 cases of
 the shared-surface replay.
 
+<a id="ev-event-split"></a>
+
 ### Image poll and per-job IIP wait
 
 2 December 2026. The
@@ -226,6 +228,8 @@ for the card and matching-mask controls.
 | First kernel success store into the parked wait frame | `10120860` | `1012082C` |
 | IIP completion dispatch / callback's original request load | `103B6F5A` / `1038AF5E` | `103B61FE` / `1038A24A` |
 
+<a id="ev-event-objects"></a>
+
 **Event identity and wait conditions.** The original image initializers and
 the IIP job initializer call the original ARM kernel allocator. The modeled
 pool assigns handle `0x01000002` to the image group at `0x20002020` and
@@ -241,6 +245,8 @@ The success path copies the flag pattern to the output word. Clear options
 Options `0` preserve the bits in both the polling and waking paths. A
 successful `0x8` poll proceeds to a wait for `0x2` with timeout `1000`. The
 probe observes the arguments to that second kernel call.
+
+<a id="ev-event-controls"></a>
 
 **Specific slot and controls.** Original pool code selects synthetic slot 1
 at `0x20006400` before the IRQ tests. On both builds the code writes
@@ -286,12 +292,54 @@ scheduler index 0. The IIP single-channel control supplies its own port
 entry. The `0x2` follow-up timer is observed at entry. The supplied IRQ
 statuses do not measure hardware completion or video samples.
 
+<a id="ev-event-result"></a>
+
 **Result.** `emulated`, `PASS` for distinct event handles and for the
 positive IIP wake on both builds. The direct MIPU `0x8` → parked IIP job
 hypothesis is refuted for both controls. The tested MIPU event reaches the
 image-side poll. This stage ended at the image-side continuation after the
 poll and possible `0x2` wait. The IIP-only control reaches the matching request
 lookup, where the link to slot ownership or readiness was still `BLOCKED`.
+
+<details>
+<summary>Evidence graph metadata</summary>
+
+<!-- research-graph -->
+```json
+{
+  "id": "exp.event-split",
+  "label": "Image event versus parked IIP job",
+  "anchor": "ev-event-split",
+  "runs": {
+    "C1.62": {"module": "eg1850_mas_0162a", "sha256": "cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b", "status": "PASS"},
+    "C1.70": {"module": "eg1850_mas_01700", "sha256": "bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4", "status": "PASS"}
+  },
+  "scripts": ["scripts/trace_mipu_wait.py", "scripts/trace_mipu_registration.py"],
+  "conditions": "Mode 3, one selected slot. Card mask 0x1E2 and a separate channel-0x33 job with matching mask 0x8.",
+  "limits": "Injected IRQ status, modeled task switches and one CPU. No hardware completion or frame generation observed.",
+  "nodes": [
+    {"id": "claim.distinct-events", "label": "MIPU sets the image group. The parked worker waits on its own job group.", "anchor": "ev-event-objects", "evidence": ["emulated"], "hypothesis": "supported"},
+    {"id": "claim.direct-mipu-wake", "label": "MIPU 0x8 directly wakes the parked IIP job.", "anchor": "ev-event-result", "evidence": ["emulated"], "hypothesis": "refuted"},
+    {"id": "claim.job-mask-wake", "label": "The card job stays queued on 0x2 alone and wakes when IIP supplies the full mask 0x1E2.", "anchor": "ev-event-controls", "evidence": ["emulated"], "hypothesis": "supported"},
+    {"id": "object.poll-image-group", "label": "Image event object in the modeled pool", "anchor": "ev-event-objects", "space": "model-ram", "addresses": {"C1.62": "0x20002020", "C1.70": "0x20002020"}},
+    {"id": "object.parked-job-group", "label": "Job event object in the modeled pool", "anchor": "ev-event-objects", "space": "model-ram", "addresses": {"C1.62": "0x20002040", "C1.70": "0x20002040"}},
+    {"id": "condition.parked-controls", "label": "Repeated MIPU leaves both jobs queued, even the matching-mask 0x8 job. In the card control, IIP supplies all 0x1E2 bits and wakes its waiter.", "anchor": "ev-event-controls"},
+    {"id": "question.physical-wake", "label": "Does the tested event separation hold for a physical frame generation?", "anchor": "ev-event-result", "evidence": ["unverified"], "hypothesis": "open"}
+  ],
+  "edges": [
+    ["claim.distinct-events", "refutes", "claim.direct-mipu-wake"],
+    ["claim.distinct-events", "depends_on", "object.poll-image-group"],
+    ["claim.distinct-events", "depends_on", "object.parked-job-group"],
+    ["claim.direct-mipu-wake", "limited_by", "condition.parked-controls"],
+    ["claim.direct-mipu-wake", "depends_on", "object.poll-image-group"],
+    ["claim.direct-mipu-wake", "depends_on", "object.parked-job-group"],
+    ["claim.job-mask-wake", "limited_by", "condition.parked-controls"],
+    ["question.physical-wake", "depends_on", "claim.direct-mipu-wake"]
+  ]
+}
+```
+
+</details>
 
 ### Image flag 0x2 and the waiting caller
 
@@ -408,6 +456,8 @@ dependency and tracked-file checks, all 8 unit tests and both tool help
 commands passed from this checkout.
 [Public check commands](../../CONTRIBUTING.md#code-and-report-changes)
 
+<a id="ev-f1-release"></a>
+
 ### Per-job F1 completion and resource release
 
 2 December 2026. Starting point `243ae1b`. The question is whether the job
@@ -422,6 +472,8 @@ against the hash above and executes at load base `0x10020000`.
 work/.venv/bin/python -B scripts/trace_mipu_wait.py C1.70 work/analysis/Z6_2_0170/eg1850_mas_01700.bin --iip-completion
 work/.venv/bin/python -B scripts/trace_mipu_wait.py C1.62 work/analysis/Z6_2_0162/eg1850_mas_0162a.bin --iip-completion
 ```
+
+<a id="ev-f1-site"></a>
 
 | Landmark, runtime address | C1.70 | C1.62 |
 | --- | --- | --- |
@@ -442,6 +494,8 @@ the request bank and the IIP job's port list. The request names card input
 `0x20005000`. Its `+0x738` and frame `+0xA8` at `0x200044A8` identify
 slot `0x20006400` and the modeled Y/C planes `0x50C6CC00` / `0x514B5300`.
 The native slot acquisition put the pool list count at `1`.
+
+<a id="ev-f1-direct"></a>
 
 The earlier queue-delivery assumption for F1 is withdrawn. The worker
 calls F1 directly with `BLX` after returning from its event wait. The
@@ -471,6 +525,8 @@ parked on the other handle. `0xFFCE0000` stays in the pending result word
 and the native timer list has no deadline for that task. No F1 dispatch,
 scheduler release or image `0x200` post occurs in this control. This scope
 covers the stock indefinite wait and one missing channel.
+
+<a id="ev-f1-writes"></a>
 
 **Write classification.** The replay follows native F1 handling through
 return. The table shows the first affected port word, the job index bit and
@@ -520,6 +576,40 @@ tracked-file and dependency checks, all 8 unit tests and the CLI help
 commands also passed.
 [Public check commands](../../CONTRIBUTING.md#code-and-report-changes)
 
+<details>
+<summary>Evidence graph metadata</summary>
+
+<!-- research-graph -->
+```json
+{
+  "id": "exp.f1-release",
+  "label": "Direct F1 callback and scheduler release",
+  "anchor": "ev-f1-release",
+  "runs": {
+    "C1.62": {"module": "eg1850_mas_0162a", "sha256": "cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b", "status": "PASS"},
+    "C1.70": {"module": "eg1850_mas_01700", "sha256": "bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4", "status": "PASS"}
+  },
+  "scripts": ["scripts/trace_mipu_wait.py", "scripts/trace_iip_completion.py"],
+  "conditions": "One bound card request. All required channels versus omission of channel 0x38, same scheduler idle IRQ.",
+  "limits": "Modeled submission mailbox, clock and IRQs. Watched slot fields through callback return, no pixel observation.",
+  "nodes": [
+    {"id": "claim.queued-f1", "label": "The worker delivers F1 through a queue (withdrawn assumption).", "anchor": "ev-f1-direct", "evidence": ["emulated"], "hypothesis": "refuted"},
+    {"id": "claim.direct-f1", "label": "After its channel wait the worker calls F1 directly with the job index.", "anchor": "ev-f1-direct", "evidence": ["emulated"], "hypothesis": "supported"},
+    {"id": "claim.f1-release", "label": "In the full-channel and idle-ack control, F1 releases scheduler resources and the image callback posts 0x200. Watched Y/C and slot fields retain their values.", "anchor": "ev-f1-writes", "evidence": ["emulated", "static"], "hypothesis": "supported"},
+    {"id": "object.f1-call", "label": "Original worker instruction that calls F1", "anchor": "ev-f1-site", "space": "runtime-code", "addresses": {"C1.62": "0x103B61FE", "C1.70": "0x103B6F5A"}}
+  ],
+  "edges": [
+    ["claim.direct-f1", "supersedes", "claim.queued-f1"],
+    ["claim.f1-release", "depends_on", "claim.direct-f1"],
+    ["claim.direct-f1", "depends_on", "object.f1-call"]
+  ]
+}
+```
+
+</details>
+
+<a id="ev-card-wait"></a>
+
 ### Card caller input-address guard
 
 2 December 2026. Starting point `24386a8`. The question is whether the
@@ -534,6 +624,8 @@ card wait's deadline. Addresses below are runtime addresses at `0x10020000`.
 work/.venv/bin/python -B scripts/trace_mipu_wait.py C1.70 work/analysis/Z6_2_0170/eg1850_mas_01700.bin --card-wait-field
 work/.venv/bin/python -B scripts/trace_mipu_wait.py C1.62 work/analysis/Z6_2_0162/eg1850_mas_0162a.bin --card-wait-field
 ```
+
+<a id="ev-card-landmarks"></a>
 
 | Landmark, runtime address | C1.70 | C1.62 |
 | --- | --- | --- |
@@ -565,6 +657,8 @@ and inequality after the clear. This check stops at the comparison and
 issues no second request. The field tracks the caller's input address
 during its wait. The reader uses it as an address-conflict check.
 
+<a id="ev-card-output"></a>
+
 **Request and output slot.** Before the wait, the original card caller
 removes the selected card slot from the list at `pool+0x70` and stores it in
 the card input's `+0x738`. The native count store changes `1 → 0` at
@@ -576,6 +670,8 @@ job's native list holds both output planes. The list removal and this IIP
 handoff precede the wait. The post-wait store leaves the slot, the output
 planes and the watched pool fields unchanged. The replay observes no
 additional submission through the caller's return.
+
+<a id="ev-card-notify"></a>
 
 **Notification and expiry.** The image setter and card waiter resolve
 to handle `0x01000001` and object `0x20002000` in the model. The initial
@@ -619,6 +715,41 @@ on both masters. The shared-surface baseline passed all 16 cases per build.
 The tracked-file and dependency checks, all 8 unit tests and the CLI help
 commands passed.
 [Public check commands](../../CONTRIBUTING.md#code-and-report-changes)
+
+<details>
+<summary>Evidence graph metadata</summary>
+
+<!-- research-graph -->
+```json
+{
+  "id": "exp.card-wait",
+  "label": "Card caller after notification or expiry",
+  "anchor": "ev-card-wait",
+  "runs": {
+    "C1.62": {"module": "eg1850_mas_0162a", "sha256": "cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b", "status": "PASS"},
+    "C1.70": {"module": "eg1850_mas_01700", "sha256": "bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4", "status": "PASS"}
+  },
+  "scripts": ["scripts/trace_mipu_wait.py", "scripts/trace_iip_completion.py", "scripts/trace_card_wait.py"],
+  "conditions": "One submitted request, event initially clear. Channel IRQ in both runs, idle IRQ at tick 500 or withheld through tick 1000.",
+  "limits": "Two modeled task contexts, supplied input descriptor and clock. The separate reader slice ends at its comparison.",
+  "nodes": [
+    {"id": "claim.input-guard", "label": "The card caller clears its input-Y address guard after 0x200 notification or expiry.", "anchor": "ev-card-notify", "evidence": ["emulated", "static"], "hypothesis": "supported"},
+    {"id": "claim.card-clear-ready", "label": "The post-wait clear releases or marks the output slot ready.", "anchor": "ev-card-output", "evidence": ["emulated", "static"], "hypothesis": "refuted"},
+    {"id": "object.card-input-guard", "label": "Image-state field holding the input-Y base", "anchor": "ev-card-landmarks", "space": "runtime-ram", "addresses": {"C1.62": "0xC186442C", "C1.70": "0xC18648A4"}},
+    {"id": "question.readiness-write", "label": "Which write first changes output-slot readiness after IIP completion?", "anchor": "ev-card-output", "evidence": ["unverified"], "hypothesis": "open"}
+  ],
+  "edges": [
+    ["claim.input-guard", "refutes", "claim.card-clear-ready"],
+    ["claim.input-guard", "depends_on", "object.card-input-guard"],
+    ["question.readiness-write", "depends_on", "claim.card-clear-ready"],
+    ["question.readiness-write", "depends_on", "claim.f1-release"]
+  ]
+}
+```
+
+</details>
+
+<a id="ev-card-submit"></a>
 
 ### Native card dispatch to AVC
 
@@ -665,6 +796,8 @@ return nonzero. Its inputs are `config[0x4D6]=2` and the frame counter
 The triple at submit is `(selected+0x18, 1, 0)`, recorded as
 `(0x20006418, 1, 0)`. Submit's mode and count checks admit one
 28-byte descriptor, which it places in a 32-byte queue record.
+
+<a id="ev-submit-control"></a>
 
 | From the same checkpoint | IIP and card state | Result through AVC |
 | --- | --- | --- |
@@ -713,6 +846,32 @@ replays passed again on each master. The shared-surface baseline passed
 unittests and the CLI help checks passed.
 [Public checks](../../CONTRIBUTING.md#code-and-report-changes)
 
+<details>
+<summary>Evidence graph metadata</summary>
+
+<!-- research-graph -->
+```json
+{
+  "id": "exp.card-submit",
+  "label": "Single admitted request through AVC ring append",
+  "anchor": "ev-card-submit",
+  "runs": {
+    "C1.62": {"module": "eg1850_mas_0162a", "sha256": "cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b", "status": "PASS"},
+    "C1.70": {"module": "eg1850_mas_01700", "sha256": "bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4", "status": "PASS"}
+  },
+  "scripts": ["scripts/trace_mipu_wait.py", "scripts/trace_iip_completion.py", "scripts/trace_card_wait.py", "scripts/trace_card_avc.py"],
+  "conditions": "Mode 0x12, lane 0 pending at node 3, cadence passes, AVC active. Same slot with channel 0x38 delivered or withheld.",
+  "limits": "Modeled mailbox and task switches. One ring entry. Diagnostic dequeue is separate from the worker's below-three branch.",
+  "nodes": [
+    {"id": "claim.submit-gate", "label": "IIP completion is required for the single admitted request to reach AVC queue insertion and ring append.", "anchor": "ev-submit-control", "evidence": ["emulated", "static"], "hypothesis": "refuted"}
+  ],
+  "edges": []
+}
+```
+
+</details>
+
+<a id="ev-avc-command"></a>
 
 ### Timer-driven AVC consumption
 
@@ -742,6 +901,8 @@ reach state 1 through firmware. The platform supplies the opening
 request and the device IRQ. The notification table for `0x43040200`
 has no subscriber in this fixture.
 
+<a id="ev-avc-service"></a>
+
 **Service wake.** The trace captures the timer IRQ binding and both task
 entries at their OS registration boundaries. Before delivery both tasks
 are parked in their own native kernel waits. The model sets the timer
@@ -764,6 +925,8 @@ needs more inputs it acknowledges the outer task and both park again.
 | Loads of Y and C from the dequeued record / descriptor builder | `104A4790` / `104A479A` / `104D9CC4` | `104A38C0` / `104A38CA` / `104D63D4` |
 | Indexed plane writer / CPU store to the encoder register window | `104BEE26` / `1051F25C` | `104BB36A` / `1051B900` |
 
+<a id="ev-avc-preset"></a>
+
 **Encoder conditions.** Firmware sizes the descriptor pools from its fixed
 heap, constructs the wrapper, selects the 4K HQ 29.97 preset and starts
 with both input banks empty. The platform supplies independent work areas
@@ -775,6 +938,8 @@ moves the third record ahead of the first two. The 118 bytes from
 masters. The older direct-entry C1.70 experiment exercises that permutation
 with distinguishable synthetic records and an already active bank.
 [Original diagnostic and live descriptor observations](../../scripts/analyze_frame_input.py)
+
+<a id="ev-avc-inputs"></a>
 
 **Request provenance.** The incoming frame, its cadence and pending lane 0
 node 3 are fixture inputs. The stock mode `0x12` pool constructor builds
@@ -805,6 +970,8 @@ The scheduler releases each completed request before the next snapshot
 uses its input buffer. Those links and both plane values distinguish the
 sends even though the same job and packet addresses recur.
 
+<a id="ev-avc-depth"></a>
+
 **Depth and selection.** At depth two the reader stays idle. At three
 it removes requests 1, 2, 3 in that order. Each dequeue succeeds,
 and the consumer checks that the two pitches match before loading the Y/C
@@ -815,6 +982,8 @@ The two grouped descriptor addresses are `C1D4DFDC / C1D4E034` on
 C1.70 and `C1D4B55C / C1D4B5B4` on C1.62. Each of the six ring
 records came from its own card request. All seven observed consumer
 calls pass zero as the depth override.
+
+<a id="ev-avc-controls"></a>
 
 **Matched IIP controls.** All runs use the same modeled timer delivery
 and card deadline per request. In the main comparison requests 1–5
@@ -835,6 +1004,8 @@ model has no established handoff that would permit this overwrite.
 It leaves request 4 unsubmitted. This is an ownership boundary for
 this experiment. A camera-wide deadlock remains unverified.
 
+<a id="ev-avc-device"></a>
+
 **Hardware boundary.** CPU loads from the dequeued copies and the
 builder outputs establish descriptor use. On request 6 the writer makes
 two calls, selects each Y/C index with a CPU store to `0x24070438`,
@@ -847,6 +1018,8 @@ model provides no encoder response. The checked active ranges of the
 planes are unmapped throughout consumer execution. There was no CPU
 read of sample memory. Actual DMA, pixel readiness, subsequent picture
 commands and encoded output remain unverified.
+
+<a id="ev-avc-admission"></a>
 
 **Upstream boundary.** A separate CPU control executes the incoming-frame
 controller on C1.70 at `103D349E` and on C1.62 at `103D266E`. With
@@ -867,6 +1040,8 @@ the extra workers. Firmware constructs its own event objects, card pool
 and descriptor banks. The replay supplies no duplicate records, slots or
 extra queue entries.
 
+<a id="ev-avc-outcome"></a>
+
 **Outcome.** `PASS` on C1.70 and separately on C1.62. Evidence tags
 `static`, `emulated`. The registered timer-driven worker and its use
 of the target addresses are supported for an admitted frame in this
@@ -885,6 +1060,61 @@ passed. The shared-surface replay passed all 16 cases per build.
 All five earlier wait, completion and submit replay modes passed on
 both masters. The standalone C1.70 frame-input diagnostics also passed.
 [Standard commands](../../AGENTS.md#checks-from-the-repository-root)
+
+<details>
+<summary>Evidence graph metadata</summary>
+
+<!-- research-graph -->
+```json
+{
+  "id": "exp.avc-command",
+  "label": "Six admitted card requests up to the encoder command",
+  "anchor": "ev-avc-command",
+  "runs": {
+    "C1.62": {"module": "eg1850_mas_0162a", "sha256": "cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b", "status": "PASS"},
+    "C1.70": {"module": "eg1850_mas_01700", "sha256": "bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4", "status": "PASS"}
+  },
+  "scripts": ["scripts/trace_mipu_wait.py", "scripts/trace_iip_completion.py", "scripts/trace_card_wait.py", "scripts/trace_card_avc.py", "scripts/trace_avc_service.py", "scripts/analyze_frame_input.py"],
+  "conditions": "Mode 0x12, lane 0 at node 3 per request, simulated opening IRQ 0xFA and timer IRQ 0xAC, 4K HQ 29.97, two initially empty banks.",
+  "limits": "Supplied frame cadence, common source planes, modeled clock, task switches and IRQs. Active pixel ranges unmapped. No encoder response.",
+  "nodes": [
+    {"id": "question.admitted-to-command", "label": "How far can an admitted request be traced toward verified use of its pixels?", "anchor": "ev-avc-outcome", "evidence": ["unverified"], "hypothesis": "open"},
+    {"id": "claim.timer-service", "label": "The timer wakes the outer worker to append the record. Its 0x10 post wakes the inner consumer.", "anchor": "ev-avc-service", "evidence": ["emulated"], "hypothesis": "supported"},
+    {"id": "claim.six-slots", "label": "Six admitted requests acquire slots 0–5, each traceable from its submitted descriptor to a ring record.", "anchor": "ev-avc-inputs", "evidence": ["emulated"], "hypothesis": "supported"},
+    {"id": "claim.two-banks", "label": "Depth two gives no dequeue. The two empty banks take requests 1–3 then 4–6 in order.", "anchor": "ev-avc-depth", "evidence": ["emulated"], "hypothesis": "supported"},
+    {"id": "claim.cpu-command", "label": "With or without request 6's channel 0x38, the CPU programs twelve Y/C addresses and command value 2, then waits for driver bit 1.", "anchor": "ev-avc-device", "evidence": ["emulated", "static"], "hypothesis": "supported"},
+    {"id": "claim.target-completion-gate", "label": "The first encoder command requires IIP completion for request 6 after requests 1–5 complete.", "anchor": "ev-avc-controls", "evidence": ["emulated"], "hypothesis": "refuted"},
+    {"id": "claim.third-request-stop", "label": "Without request 3's channel 0x38 the replay stops before reusing its input. One bank, no fourth submission or command.", "anchor": "ev-avc-controls", "evidence": ["emulated"], "hypothesis": "supported"},
+    {"id": "condition.admitted-preset", "label": "Each request starts at node 3. 4K HQ 29.97, grouping field 1, equal pitches, two empty banks.", "anchor": "ev-avc-preset"},
+    {"id": "object.encoder-command", "label": "Encoder command register written by the CPU", "anchor": "ev-avc-device", "space": "mmio", "addresses": {"C1.62": "0x24070454", "C1.70": "0x24070454"}},
+    {"id": "object.sixth-slot", "label": "Slot 5 selected for request 6 in the six-request replay", "anchor": "ev-avc-inputs", "space": "model-ram", "addresses": {"C1.62": "0x20032F48", "C1.70": "0x20032F48"}},
+    {"id": "question.node-admission", "label": "Which controller transition admits a frame through nodes 0–2? State/mode 0/0 rejected 0x12 in a separate control.", "anchor": "ev-avc-admission", "evidence": ["unverified"], "hypothesis": "open"},
+    {"id": "question.pixel-read", "label": "Does the encoder acknowledge the command and DMA-read ready pixels?", "anchor": "ev-avc-device", "evidence": ["unverified"], "hypothesis": "open"},
+    {"id": "question.frame-generations", "label": "Do the six distinct software requests represent independent physical exposures?", "anchor": "ev-avc-admission", "evidence": ["unverified"], "hypothesis": "open"}
+  ],
+  "edges": [
+    ["question.admitted-to-command", "depends_on", "claim.timer-service"],
+    ["question.admitted-to-command", "depends_on", "claim.six-slots"],
+    ["question.admitted-to-command", "depends_on", "claim.two-banks"],
+    ["question.admitted-to-command", "depends_on", "claim.cpu-command"],
+    ["question.admitted-to-command", "depends_on", "claim.target-completion-gate"],
+    ["question.admitted-to-command", "depends_on", "claim.third-request-stop"],
+    ["question.admitted-to-command", "depends_on", "question.node-admission"],
+    ["question.admitted-to-command", "depends_on", "question.pixel-read"],
+    ["question.admitted-to-command", "depends_on", "question.frame-generations"],
+    ["question.admitted-to-command", "limited_by", "condition.admitted-preset"],
+    ["claim.cpu-command", "depends_on", "object.encoder-command"],
+    ["claim.two-banks", "limited_by", "condition.admitted-preset"],
+    ["claim.six-slots", "depends_on", "object.sixth-slot"],
+    ["claim.cpu-command", "refutes", "claim.target-completion-gate"],
+    ["question.admitted-to-command", "depends_on", "claim.submit-gate"],
+    ["question.pixel-read", "depends_on", "question.readiness-write"],
+    ["question.admitted-to-command", "depends_on", "object.encoder-command"]
+  ]
+}
+```
+
+</details>
 
 ## Evidence and limits
 

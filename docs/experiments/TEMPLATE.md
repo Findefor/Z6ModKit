@@ -28,3 +28,24 @@ open. Name any earlier claim that this result refines or supersedes.
 ## Next step
 
 Give the smallest follow-up that would resolve an identified unknown.
+
+## Register the result in the pilot
+
+Copy a collapsed metadata block from the [event controls](mipu-avc-frame-identity.md#ev-event-result)
+next to the result in its tracked card. Keep its explicit HTML source anchor stable.
+Give the experiment and its claims, objects, conditions and open questions unique IDs.
+Record each build's module name, SHA-256 and run status. Validation compares
+the recorded identity with the [published module records](../../work/analysis/version_comparison.json).
+List the scripts to recheck, fixture conditions and observation limit. Give each
+claim its evidence tags and hypothesis outcome. For example, a successful
+negative control can have run `PASS`, evidence `emulated` and hypothesis `refuted`.
+
+Each optional edge is a triple `[source ID, relation, target ID]`. Use `supports`,
+`refutes`, `depends_on`, `limited_by` or `supersedes`. Membership and the
+experiment's support or refutation of its own claims are indexed automatically.
+Nodes inherit the source anchor and builds. Override `anchor` for a precise
+source. Use `builds` to scope a finding to the builds where it was observed.
+Make this scope explicit when run statuses differ. Record differing hypothesis
+outcomes on separate, build-scoped claims. Give an addressed object its own ID,
+one address space and an address per build. Keep synthetic objects local to their experiment. Stage the
+card and any new scripts, then run `python3 scripts/research_graph.py validate`.

@@ -62,9 +62,11 @@
 !/scripts/recover_and_extract.py
 !/scripts/compare_versions.py
 !/scripts/check_repository.py
+!/scripts/research_graph.py
 !/tests/
 /tests/*
 !/tests/test_research_checks.py
+!/tests/test_research_graph.py
 !/work/
 /work/*
 !/work/vendor/
