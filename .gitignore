@@ -50,6 +50,7 @@
 !/scripts/trace_iip_completion.py
 !/scripts/trace_card_wait.py
 !/scripts/trace_card_avc.py
+!/scripts/trace_card_controller.py
 !/scripts/trace_avc_service.py
 !/scripts/replay_mipu_surface.py
 !/scripts/trace_display_curves.py

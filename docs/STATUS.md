@@ -1,18 +1,18 @@
 # Z6ModKit research status
 
-Updated 2 December 2026. Target Nikon Z6 II C1.62 and C1.70.
+Updated 3 December 2026. Target Nikon Z6 II C1.62 and C1.70.
 
 ## Current question
 
-How does the incoming-frame controller admit a mode-`0x12` frame to the
-card graph before the verified AVC path? The downstream hardware boundary
-is the encoder response to `[0x24070454] = 2`.
-[Experiment card](experiments/mipu-avc-frame-identity.md#timer-driven-avc-consumption)
+Does a still-bound third IIP job prevent the next recording frame from reaching
+node 3? Both capture-producer controls stop at the missing backing for
+resource `0x50`, before a fourth request or slot exists.
+[Admission question and limits](experiments/mipu-avc-frame-identity.md#recording-admission-outcome)
 
 The [evidence graph](../scripts/research_graph.py) indexes selected card results.
-Start with `context question.admitted-to-command --build C1.70` for the
-admitted-request boundary or `context claim.direct-mipu-wake --build C1.62`
-for the matching-mask control. Add `--format json` or `--format mermaid`
+Use `context question.prior-job-admission --build C1.70` (or C1.62) for the
+matched controls. The earlier `question.admitted-to-command` starts with
+frames already admitted to node 3. Add `--format json` or `--format mermaid`
 for a machine-readable view or diagram. The graph cites the recorded runs.
 
 ## Established evidence
@@ -22,6 +22,25 @@ completion and descriptor controls are recorded in the experiment card.
 [Shared-surface evidence](RESEARCH.md#profile-controls-on-the-shared-surface)
 
 ## Latest verification
+
+On 3 December the `--controller-input` replay passed its boundary checks on
+both hash-verified masters. After request 3 completes, its scheduler owner
+clears. With channel `0x38` withheld the owner stays bound and the job stays
+parked. In both cases the capture producer stops before a halfword load at
+backing + `0xCA0F0` (C1.70 PC `0x1030250E`, C1.62 PC `0x10301CD6`).
+The lookup returns zero in the fixture. The producer emits no `0x04200001`
+event. End-to-end admission is `BLOCKED`, and the hypothesis remains open.
+[Paired capture runs](experiments/mipu-avc-frame-identity.md#recording-capture-pair)
+
+The earlier cold controller at `0/0` rejects mode `0x12`. The stock selector
+publishes `0x12` from the recording configuration. The continuous prefix stops
+in transport before open. In a separate caller window the open request uses
+the selected mode and changes the controller to `1/0x12`. A direct
+entry at the factory call places a frame on the pending list (one pending,
+zero ready) and stops before a word load at resource `0x29` backing + `0x48`.
+[Cold control](experiments/mipu-avc-frame-identity.md#ev-avc-admission) · [Open request](experiments/mipu-avc-frame-identity.md#recording-mode-open) · [Factory boundary](experiments/mipu-avc-frame-identity.md#recording-resource29)
+
+## Earlier AVC verification
 
 `PASS` on C1.70 and C1.62, with each EG master checked against its own
 SHA-256. The native session opener activates both workers from idle after
@@ -51,11 +70,10 @@ Earlier controls distinguish the per-job IIP event from the shared image
 event and establish the native F1 callback and scheduler release.
 [F1 and release](experiments/mipu-avc-frame-identity.md#per-job-f1-completion-and-resource-release) · [IIP event controls](experiments/mipu-avc-frame-identity.md#image-poll-and-per-job-iip-wait)
 
-## First gap and next step
+## Next experiment
 
-The incoming-frame controller in the fixture has state/mode `0/0` and
-rejects mode `0x12` on both builds. Find the original controller start
-and mode transition, then follow a frame through nodes 0–2 to the tested
-node-3 boundary. The six-request result establishes downstream descriptor
-provenance under that admission condition. It leaves the number of
-independent image generations open.
+Watch the backing field in the resource `0x50` descriptor during stock
+initialization. Compare the first native write and the value subsequently
+returned to the capture producer with the current zero-backing control.
+Stop at the known halfword load and record whether it has a backed address.
+[Prediction and control](experiments/mipu-avc-frame-identity.md#recording-next)

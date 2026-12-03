@@ -234,6 +234,192 @@ def inspect_native_consumption(data, version):
             'missing_target_6': missing_last, 'missing_target_3': missing_third}
 
 
+class SourceSites(NamedTuple):
+    factory: int
+    source_handler: int
+    math_registration: int
+    mode_write: int
+    cadence_write: int
+    append_pending: int
+    resource_get: int
+    resource_read: int
+    resource_literal: int
+    allocator: int
+
+
+SOURCE = {
+    'C1.70': SourceSites(0x103215bc, 0x10322448, 0x103d00dc, 0x10321700, 0x1032172c, 0x102334f4,
+                         0x10248658, 0x102132a4, 0x1024855c, 0x1034c202),
+    'C1.62': SourceSites(0x10320c48, 0x10321ad4, 0x103cf2ac, 0x10320d8c, 0x10320db8, 0x10233434,
+                         0x1024851c, 0x1021325c, 0x10248420, 0x1034b2de),
+}
+
+
+def trace_record_input(trace, flags, version):
+    """Run the recording frame factory until its first resource-backed dereference."""
+    from trace_card_avc import ENCODER, INPUT_SUPPLIER, prepare_factory_mutexes, source_probe
+    from trace_card_wait import enter
+    from trace_mipu_wait import PC, R0, R1, R2, R4, RAM, code_hooks, ensure_page, registers, return_from_service, word
+    from analyze_frame_producer import CFG
+
+    s, cpu = SOURCE[version], trace.cpu
+    frame, link, stack = RAM + 0xb0000, RAM + 0xb0400, RAM + 0xb2000
+    ensure_page(trace, frame)
+    ensure_page(trace, stack - 1)
+    heap_calls, events, timed_locks, cadence = [], [], [], []
+
+    # Read the outer source handler's session and branch table. Do not send an
+    # event or run the factory as evidence that the outer handler delivered it.
+    handler = s.source_handler
+    assert trace.unpack(handler + 4, 'H') == (0x4d59,)
+    session = word(trace, handler + 0x16c)
+    outer_state, = trace.unpack(session + 1, 'B')
+    assert trace.unpack(session + 3, 'B') == (0x12,)
+    table = handler + 0x42
+    cfg_branch = handler + 0x11c
+    # State 6 has the same TBB entry but the preceding CMP/BEQ rejects it.
+    assert trace.unpack(handler + 0x1c, '2H') == (0x2806, 0xd077)
+    accepted = [i + 2 for i, offset in enumerate(trace.unpack(table, '8B'))
+                if table + 2 * offset == cfg_branch and i + 2 != 6]
+    assert accepted == [2, 7, 8] and outer_state == 0
+    source_call = dict(handler=handler, session=session, outer_state=outer_state,
+                       cfg_branch=cfg_branch, branch_states=accepted, call=handler + 0x17c,
+                       event_word_offset=0x10, event_word_fixture=0)
+
+    def allocate(cpu, pc, width, unused):
+        size, arena, align = registers(cpu, R0, R1, R2)
+        if pc == s.allocator:
+            assert not heap_calls and (size, arena, align) == (0x2c0, 0, 0x40)
+            address = frame
+        else:
+            assert len(heap_calls) == 1 and (size, arena) == (12, 0)
+            address = link
+        heap_calls.append((pc, size, address))
+        cpu.reg_write(R0, address)
+        return_from_service(cpu, pc, width, unused)
+
+    def marker(cpu, pc, width, unused):
+        events.append((pc, *registers(cpu, R0, R1, R4)))
+        if pc == s.cadence_write - 4:
+            sequence, arg = registers(cpu, R0, R1)
+            cadence.append((sequence, *trace.unpack(arg, '2I')))
+
+    lookups = []
+
+    def observe_lookup(cpu, pc, width, unused):
+        lookups.append((pc, cpu.reg_read(R0)))
+
+    def lock_result(cpu, pc, width, unused):
+        timed_locks.append(cpu.reg_read(R0))
+
+    encoder = ENCODER[version]
+    mutexes = prepare_factory_mutexes(trace, flags, version)
+    first_call = len(flags.calls)
+    marker_pcs = (s.mode_write, s.cadence_write - 4, s.cadence_write, s.append_pending, s.resource_get)
+    hooks = dict.fromkeys(marker_pcs, marker)
+    lookup_sites = [s.resource_get + offset for offset in (0xa, 0xe, 0x1c, 0x20)]
+    hooks.update(dict.fromkeys(lookup_sites, observe_lookup))
+    hooks.update({s.allocator: allocate, encoder.heap_alloc: allocate, trace.s.copy - 0xe: lock_result})
+    with source_probe(trace):
+        # Execute the startup caller that registers the mathematical callback
+        # used by this frame factory. Preserve the suspended task context.
+        enter(trace, s.math_registration, s.math_registration + 6, stack, ())
+        with code_hooks(trace, hooks):
+            enter(trace, source_call['call'], s.factory, stack, (CFG, 0))
+            trace.advance(s.factory, s.resource_read, thumb=True)
+            assert cpu.reg_read(PC) == s.resource_read and cpu.reg_read(R0) == 0
+    locks = [args[0] for _, svc, args, _ in flags.calls[first_call:] if svc == 0x80290200]
+    releases = [args[0] for _, svc, args, _ in flags.calls[first_call:] if svc == 0x802a0100]
+    assert sorted(locks) == sorted(releases) and set(locks) == set(mutexes['handles'])
+    assert len(locks) == 12 and timed_locks == [0] * len(locks)
+    assert [row[0] for row in events] == list(marker_pcs)
+    assert events[0][3] == frame and events[2][1] == 1
+    assert events[3][1:3] == (INPUT_SUPPLIER[version].ready - 0x20, frame)
+    assert word(trace, link + 8) == frame
+    frame_id, mode = word(trace, frame), trace.unpack(frame + 0xd, 'B')[0]
+    source_yc, card_slot = word(trace, frame + 0x94), word(trace, frame + 0xa8)
+    config, eligible = word(trace, frame + 0x144), word(trace, frame + 0x270)
+    assert (frame_id, mode, source_yc, card_slot, config, eligible) == (1, 0x12, 0, 0, CFG, 1)
+    sequence, period, phase = cadence[0]
+    assert sequence == frame_id - 1 and period and sequence % period == phase
+    assert trace.unpack(frame + 0x6c, '2I') == (0, 0)
+    descriptor = word(trace, s.resource_literal) + 0x29 * 0x1c
+    resource = trace.unpack(descriptor, '7I')
+    assert resource[:4] == (0x29, 0x14500, 0, 0xbaf8)
+    assert lookups == list(zip(lookup_sites, [0x29, 0, 0x29, 0]))
+    return dict(entry=s.factory, caller=source_call, frame=frame, frame_id=frame_id, mode=mode, config=config,
+                source_descriptor=source_yc, output_slot=card_slot, cadence=(sequence, period, phase, eligible),
+                allocations=heap_calls,
+                events=events, resource=descriptor, resource_fields=resource, lookups=lookups,
+                next_load=(s.resource_read, 0x48), mutex_setup=mutexes,
+                locks=locks, releases=releases, timed_mutex_returns=timed_locks)
+
+
+def inspect_controller_input(data, version):
+    from analyze_frame_producer import BUILDS
+    from trace_card_avc import prepare_input_supplier, probe_capture_event, probe_input_supplier, run_request_series
+    from trace_card_controller import (
+        open_controller, prepare_controller_buffers, probe_configuration_prefix, probe_controller_admission,
+        probe_metadata_producer, publish_controller_mode,
+    )
+
+    def setup(trace, flags, build, opened=True):
+        producer = prepare_input_supplier(trace, flags, build)
+        resources = prepare_controller_buffers(trace, build)
+        mode = publish_controller_mode(trace, build)
+        opening = open_controller(trace, build, mode) if opened else None
+        return dict(producer=producer, resources=resources, mode=mode, opening=opening)
+
+    def follow(trace, flags, build):
+        creation = trace_record_input(trace, flags, build)
+        # Observe the independently scheduled source while the frame is still
+        # pending. No firmware response or continuation past the missing
+        # resource is supplied. The constructor diagnostic ends this replay.
+        supplier = probe_input_supplier(trace, flags, build)
+        lists = supplier['before']
+        assert lists['pending']['count'] == 1 and lists['pending']['first'] == creation['frame']
+        assert all(lists[key]['count'] == 0 for key in ('ready', 'selected', 'work'))
+        assert supplier['after'] == lists and supplier['result'] == 0
+        gate = probe_controller_admission(trace, build, creation['frame'])
+        return dict(factory=creation, supplier=supplier, direct_ctor_diagnostic=gate)
+
+    def metadata(trace, flags, build):
+        frame = trace_record_input(trace, flags, build)['frame']
+        return probe_metadata_producer(trace, build, frame)
+
+    def run(missing, init, probe):
+        return run_request_series(data, version, missing, CardPlaneUse, target_ordinal=3,
+                                  prepare_input=init, probe_after_third=probe)
+
+    def matched(probe):
+        complete = run(False, setup, probe)
+        waiting = run(True, setup, probe)
+        for result in (complete, waiting):
+            prior = result['previous']
+            assert result['slot_after'] == prior['slot'] and result['owner_after'] == prior['owner']
+            assert prior['saved_y'] == 0
+        assert complete['previous']['active'] == complete['previous']['owner'] == 0
+        assert waiting['previous']['active'] == 1
+        assert waiting['previous']['owner'] == waiting['previous']['request']
+        assert waiting['previous']['parked']['state'] == 2
+        assert complete['previous']['channel_bits'] == 0x1e2 and waiting['previous']['channel_bits'] == 0xe2
+        assert complete['prior_inputs'] == waiting['prior_inputs'] and len(complete['prior_inputs']) == 3
+        assert complete['input_setup'] == waiting['input_setup']
+        assert complete['observation'] == waiting['observation']
+        return dict(previous_completed=complete, previous_waiting=waiting)
+
+    # Start the main pair at the same native event producer. A fresh pair at
+    # the downstream factory call measures that boundary independently.
+    capture = matched(probe_capture_event)
+    factory = matched(follow)
+    cold = run(False, lambda t, f, v: setup(t, f, v, opened=False), follow)
+    publication = run(False, setup, metadata)
+    return dict(load_base=BASE, source_sha256=BUILDS[version][0], capture_event=capture,
+                factory_diagnostic=factory, cold_controller=cold['observation']['direct_ctor_diagnostic'],
+                metadata_diagnostic=publication['observation'],
+                configuration_prefix=probe_configuration_prefix(data, version))
+
+
 class FrameTrace:
     def __init__(self, firmware):
         self.cpu = Uc(UC_ARCH_ARM, UC_MODE_THUMB)

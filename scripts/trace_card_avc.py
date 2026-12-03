@@ -1,5 +1,6 @@
 """Replay the card task graph through its original AVC submission and consumer."""
 
+from contextlib import contextmanager
 from typing import NamedTuple
 
 from unicorn.arm_const import UC_ARM_REG_R6 as R6, UC_ARM_REG_R9 as SB
@@ -548,7 +549,8 @@ def prepare_terminal_worker(trace, flags, version, dispatch):
     return group, mailbox
 
 
-def run_request_series(data, version, missing_target, prepare_service, target_ordinal=3):
+def run_request_series(data, version, missing_target, prepare_service, target_ordinal=3, *,
+                       prepare_input=None, probe_after_third=None):
     with completion_fixture(data, version, prepare_card=prepare_series_pool, event_capacity=16) as fixture:
         trace, flags, source, job, bank, driver = fixture
         cpu, wait, sites = trace.cpu, SITES[version], SERIES[version]
@@ -577,6 +579,7 @@ def run_request_series(data, version, missing_target, prepare_service, target_or
         acquire = SURFACES[version].frame_source + 0x80
         graph_sites = dispatch.sites
         caller = CALLER[version]
+        input_setup = prepare_input(trace, flags, version) if prepare_input is not None else None
         assert target_ordinal in (3, 6)
         rows, pending, blocked = [], [], None
         tail_wait = tail_context = None
@@ -585,6 +588,37 @@ def run_request_series(data, version, missing_target, prepare_service, target_or
         with code_hooks(trace, dict.fromkeys((graph_sites.construct, graph_sites.dispatch, graph_sites.complete),
                                               dispatch.observe)):
             for ordinal in range(1, 7):
+                if ordinal == 4 and probe_after_third is not None:
+                    # At this boundary the third card wait and final graph
+                    # notification have run. No fourth fixture graph or slot
+                    # exists. Both previous-job states enter the same probe.
+                    previous = rows[-1]
+                    assert target_ordinal == previous['ordinal'] == 3
+                    owner = word(trace, bank + 0x28)
+                    active, = trace.unpack(bank + 0x1e0, 'H')
+                    assert (active, owner) == (int(missing_target), previous['request'] if missing_target else 0)
+                    assert word(trace, caller.input_job + 0x738) == previous['slot']
+                    prior = dict(request=previous['request'], slot=previous['slot'], input=caller.input_job,
+                                 owner=owner, active=active, channel_bits=previous['channel_state']['bits'],
+                                 saved_y=word(trace, result['field']))
+                    if missing_target:
+                        prior['parked'] = wait_state(trace, flags, parked_job)
+                        assert prior['parked'] == previous['job_state']
+                    card_calls = []
+
+                    def observe_card_call(cpu, pc, width, unused):
+                        card_calls.append(pc)
+
+                    sites_to_watch = (caller.entry, caller.slot_into_job, caller.sender_call)
+                    with code_hooks(trace, dict.fromkeys(sites_to_watch, observe_card_call)):
+                        observation = probe_after_third(trace, flags, version)
+                    assert not card_calls
+                    inputs = [{k: row[k] for k in ('ordinal', 'frame', 'source_planes', 'slot', 'planes', 'request')}
+                              for row in rows]
+                    return dict(input_setup=input_setup, previous=prior, observation=observation,
+                                prior_inputs=inputs, watched_card_calls=sites_to_watch, card_calls=card_calls,
+                                owner_after=word(trace, bank + 0x28),
+                                slot_after=word(trace, caller.input_job + 0x738))
                 # Incoming frame, source and pending lane 0 node 3 are the
                 # same upstream fixture boundary as the single-request replay.
                 frame = RAM + 0x40000 + (ordinal - 1) * 0x5000
@@ -711,3 +745,262 @@ def run_request_series(data, version, missing_target, prepare_service, target_or
                     terminal_wait=tail_wait, terminal_final_state=wait_state(trace, flags, tail_wait),
                     terminal_retries=retries, terminal_mail_queue=pending,
                     registration=getattr(service, 'registration', None))
+
+
+class InputSupplierSites(NamedTuple):
+    producer: int
+    take_work: int
+    work: int
+    ready: int
+    callbacks: int
+    register_literal: int
+    register_callback: int
+    dispatcher: int
+    semaphore_pool_init: int
+    semaphore_init_call: int
+    read_ready: int
+    dispatch_frame: int
+    capture: int
+    session: int
+    capture_lock_init: int
+    mask_lock_init: int
+    capture_event: int
+    capture_feeder: int
+    mask_event: int
+    publish: int
+
+
+INPUT_SUPPLIER = {
+    'C1.70': InputSupplierSites(0x10234dda, 0x1022dc7c, 0xc25db254, 0xc25dad04,
+                                0xc1887db0, 0x10324bd8, 0x10232b3e, 0x10323dc6,
+                                0x1010df40, 0x1023292e, 0x10234e22, 0x10234f52,
+                                0xc23dc9cc, 0xc1868bf0, 0x10324aea, 0x10324b44,
+                                0x1031de54, 0x1031a28a, 0x1031900c, 0x10234b24),
+    'C1.62': InputSupplierSites(0x10234d1a, 0x1022dbac, 0xc25d8594, 0xc25d8044,
+                                0xc1887930, 0x10324264, 0x10232a7e, 0x10323452,
+                                0x1010df0c, 0x1023286e, 0x10234d62, 0x10234e92,
+                                0xc23d9d2c, 0xc1868770, 0x10324176, 0x103241d0,
+                                0x1031d4e0, 0x10319916, 0x10318698, 0x10234a64),
+}
+SUPPLIER_STACK = RAM + 0xa1000
+
+
+def prepare_input_supplier(trace, flags, version):
+    """Initialize the supplier and feeder locks and the stock frame callback."""
+    from analyze_frame_producer import STOP
+
+    sites, kernel = INPUT_SUPPLIER[version], SITES[version]
+    cpu = trace.cpu
+    saved = cpu.context_save()
+    ensure_page(trace, SUPPLIER_STACK - 1)
+    storage = SUPPLIER_STACK + 0x1000
+    for address in (sites.work, sites.ready - 0x20, sites.ready + 0x20, sites.callbacks, sites.session, sites.capture, storage):
+        ensure_page(trace, address)
+    # This producer serializes the work-list access using an atomic counter
+    # and a kernel semaphore. Boot-time storage serves three real locks for
+    # the work queue and its two producers. It contains no work records.
+    lock = sites.callbacks + 0xa8
+    locks = ((lock, sites.semaphore_init_call), (sites.session + 0x198, sites.capture_lock_init),
+             (sites.session + 0x138, sites.mask_lock_init))
+    if not any(word(trace, field) for field, setup in locks):
+        pool = kernel.pool_state - 0x5c
+        assert trace.unpack(pool, '2I') == (0, 0) and word(trace, kernel.names + 12) == 0
+        trace.put(pool, '2I', len(locks), storage)
+        trace.put(kernel.names + 12, 'I', storage + len(locks) * 0x24)
+        table = word(trace, word(trace, word(trace, 0x10100024) + 0x3c) + 0x1bc)
+        for selector in (0x80220100, 0x80240200, 0x80250300):
+            flags.services[selector] = word(trace, table + 4 * ((selector >> 16) - 0x10000))
+        cpu.reg_write(R0, storage)
+        cpu.reg_write(R4, pool)
+        trace.advance(sites.semaphore_pool_init, sites.semaphore_pool_init + 0x50)
+        for index, (field, setup) in enumerate(locks):
+            enter(trace, setup, setup + 10, SUPPLIER_STACK, ())
+            assert word(trace, field) == word(trace, storage + 0x24 * index + 8) == 0x1000001 + index
+    assert all(word(trace, field) and word(trace, field + 4) == 0xffffffff for field, setup in locks)
+    # Execute the startup caller's literal load, then its tail-called setter.
+    # The intervening instruction pops the caller's frame, not callback data.
+    enter(trace, sites.register_literal, sites.register_literal + 2, SUPPLIER_STACK, ())
+    target = cpu.reg_read(R0)
+    assert target == sites.dispatcher | 1
+    enter(trace, sites.register_callback, STOP, SUPPLIER_STACK, (target,))
+    assert word(trace, sites.callbacks + 0x14) == target
+    cpu.context_restore(saved)
+    return dict(semaphore=lock, handle=word(trace, lock), callback_field=sites.callbacks + 0x14,
+                callback=target)
+
+
+def probe_input_supplier(trace, flags, version):
+    """Ask the stock 0x041A0009 supplier for a frame with its live lists."""
+    from analyze_frame_producer import STOP
+
+    s = INPUT_SUPPLIER[version]
+    cpu = trace.cpu
+    context = cpu.context_save()
+    assert word(trace, s.callbacks + 0xa8) != 0 and word(trace, s.callbacks + 0x14) == s.dispatcher | 1
+    mask = s.callbacks - 0x24
+    lists = {'work': s.work, 'pending': s.ready - 0x20, 'ready': s.ready, 'selected': s.ready + 0x20}
+
+    def snapshot():
+        result = {}
+        for name, address in lists.items():
+            head, tail, count = trace.unpack(address, '3I')
+            assert bool(head) == bool(tail) == bool(count)
+            result[name] = dict(address=address, head=head, tail=tail, count=count,
+                                first=word(trace, head + 8) if head else 0,
+                                last=word(trace, tail + 8) if tail else 0)
+        return result
+
+    # Observe the missing producers separately. The zero-mask control adds no
+    # event. The session callback may decline before the secondary producer;
+    # the independent call to that producer tests its real capture-tail guard.
+    capture_input = trace.unpack(s.capture, '3I')
+    upstream = dict(capture_queue=(s.capture, capture_input), session=s.session,
+                    work_and_frame=trace.unpack(s.session - 8, '2I'),
+                    event_mask=word(trace, s.session + 0x7c),
+                    capture_session_count=word(trace, s.session + 0x30))
+    prior_lists = snapshot()
+    observed = []
+
+    def feeder_event(c, pc, width, unused):
+        observed.append((pc, c.reg_read(R0)))
+
+    feeder_sites = (s.mask_event + 0xaa, s.mask_event + 0xc4, s.capture_event + 0x20,
+                    s.capture_feeder + 0x18, s.publish)
+    with code_hooks(trace, dict.fromkeys(feeder_sites, feeder_event)):
+        enter(trace, s.mask_event, STOP, SUPPLIER_STACK, (0,))
+        enter(trace, s.capture_event, STOP, SUPPLIER_STACK, ())
+        if upstream['capture_session_count'] == 0 and capture_input == (0, 0, 0):
+            enter(trace, s.capture_feeder, STOP, SUPPLIER_STACK, ())
+    upstream['feeder_observations'] = observed
+    if (upstream['event_mask'], upstream['capture_session_count'], capture_input) == (0, 0, (0, 0, 0)):
+        assert observed == [(s.mask_event + 0xaa, 0x200100), (s.capture_event + 0x20, 0),
+                            (s.capture_feeder + 0x18, 0)]
+        assert snapshot() == prior_lists
+    events = []
+
+    def observe(c, pc, width, unused):
+        events.append((pc, *registers(c, R0, R1, R2)))
+
+    before, initial_mask = snapshot(), word(trace, mask)
+    entry_calls = len(flags.calls)
+    landmarks = (s.take_work, s.producer + 8, s.read_ready, s.dispatch_frame, s.dispatcher)
+    with code_hooks(trace, dict.fromkeys(landmarks, observe)):
+        enter(trace, s.producer, STOP, SUPPLIER_STACK, ())
+    result, final_mask, after = cpu.reg_read(R0), word(trace, mask), snapshot()
+    cpu.context_restore(context)
+    assert final_mask == (initial_mask & ~0x10)
+    if before['work']['count'] == 0:
+        assert [row[0] for row in events] == [s.take_work, s.producer + 8]
+        assert events[0][1] == 0x10 and events[1][1] == result == 0 and after == before
+    return dict(entry=s.producer, upstream=upstream, before=before, after=after, mask=(mask, initial_mask, final_mask),
+                events=events, result=result, svc_calls=flags.calls[entry_calls:])
+
+
+def prepare_factory_mutexes(trace, flags, version):
+    """Run the stock five mutex constructors used in the camera frame factory."""
+    from analyze_frame_producer import STOP
+
+    pool, pool_init, pair, single, lists, fields = {
+        'C1.70': (0xc18aec04, 0x1010f540, 0x10324ac2, 0x1026c758, 0x10232910,
+                  (0xc1868adc, 0xc1868ae0, 0xc18680e0, 0xc1887ce0, 0xc1887ce4)),
+        'C1.62': (0xc18ac184, 0x1010f50c, 0x1032414e, 0x1026c61c, 0x10232850,
+                  (0xc186865c, 0xc1868660, 0xc1867c68, 0xc1887860, 0xc1887864)),
+    }[version]
+    storage, stack = RAM + 0xc0000, RAM + 0xc3000
+    names = SITES[version].names + 0x24  # Type 4, name slots at [base + type*8 + 4].
+    for address in (*fields, storage, stack - 1):
+        ensure_page(trace, address)
+    assert not any(word(trace, field) for field in fields)
+    assert trace.unpack(pool, '2I') == (0, 0) and word(trace, names) == 0
+    # Kernel boot allocates backing for five 0x28-byte objects and their
+    # names here. The ROM free-list loop and creation services assign IDs.
+    saved = trace.cpu.context_save()
+    trace.put(pool, '2I', len(fields), storage)
+    trace.put(names, 'I', storage + len(fields) * 0x28)
+    table = word(trace, word(trace, word(trace, 0x10100024) + 0x3c) + 0x1bc)
+    create, lock, unlock = 0x80270100, 0x80290200, 0x802a0100
+    for selector in (create, lock, unlock):
+        flags.services[selector] = word(trace, table + 4 * ((selector >> 16) - 0x10000))
+    trace.cpu.reg_write(R0, storage)
+    trace.cpu.reg_write(R4, pool)
+    trace.advance(pool_init, pool_init + 0x50)
+    first = len(flags.calls)
+    enter(trace, pair, pair + 0x16, stack, ())
+    enter(trace, single, STOP, stack, ())
+    enter(trace, lists, lists + 0x14, stack, ())
+    handles = [word(trace, field) for field in fields]
+    assert [event[1] for event in flags.calls[first:]] == [create] * len(fields)
+    assert handles == [0x1000001 + i for i in range(len(fields))]
+    assert all(handle == word(trace, storage + i * 0x28 + 8) for i, handle in enumerate(handles))
+    trace.native_mutex_fields.update(fields)
+    trace.cpu.context_restore(saved)
+    return dict(pool=pool, setup_calls=(pair, single, lists), fields=fields, handles=handles)
+
+
+@contextmanager
+def source_probe(trace):
+    """Preserve the caller's CPU and fault in only master-declared zero-initialized RAM."""
+    from unicorn import UC_HOOK_MEM_READ_UNMAPPED, UC_HOOK_MEM_WRITE_UNMAPPED
+
+    _, base, length, clear = trace.unpack(0x100340c0, '4I')
+    assert clear == 0x10020088
+
+    def map_zi(cpu, access, addr, width, value, unused):
+        last = addr + width - 1
+        if not base <= addr <= last < base + length:
+            return False
+        ensure_page(trace, addr)
+        if addr >> 12 != last >> 12:
+            ensure_page(trace, last)
+        return True
+
+    cpu = trace.cpu
+    context = cpu.context_save()
+    hook = cpu.hook_add(UC_HOOK_MEM_READ_UNMAPPED | UC_HOOK_MEM_WRITE_UNMAPPED, map_zi)
+    try:
+        yield
+    finally:
+        cpu.hook_del(hook)
+        cpu.context_restore(context)
+
+
+def probe_capture_event(trace, flags, version):
+    """Run the capture event producer up to its first resource-backed read."""
+    entry, helper, read, bind, lookup, lookup_read, table_literal, field, register, callback, callback_field = {
+        'C1.70': (0x10399ab8, 0x1026ee1c, 0x1030250e, 0x1026e8da, 0x102484aa, 0x103c21e0,
+                  0x1024855c, 0xc18a77ac, 0x1023297e, 0x1022f17a, 0xc1868368),
+        'C1.62': (0x10398da4, 0x1026ece0, 0x10301cd6, 0x1026e79e, 0x1024836e, 0x103c1444,
+                  0x10248420, 0xc18a4d34, 0x102328be, 0x1022f0ba, 0xc1867ee8),
+    }[version]
+    stack = RAM + 0xc3000
+    ensure_page(trace, stack - 1)
+    descriptor = word(trace, table_literal) + 0x50 * 0x1c
+    resource = trace.unpack(descriptor, '7I')
+    assert resource == (0x50, 0, 0, 0x168000, 0, 0x20, 0)
+    events = []
+
+    def observe(cpu, pc, width, unused):
+        events.append((pc, cpu.reg_read(R0)))
+
+    sink = INPUT_SUPPLIER[version]
+    checkpoints = (lookup, lookup_read, bind + 6, helper, read - 4, callback, sink.dispatcher)
+    cpu = trace.cpu
+    start = len(flags.calls)
+    with source_probe(trace):
+        # Native startup registers the first callback and publishes the
+        # result of resource 0x50's lookup. The event producer takes no args.
+        enter(trace, register, register + 6, stack, ())
+        assert word(trace, callback_field) == callback | 1
+        assert word(trace, sink.callbacks + 0x14) == sink.dispatcher | 1
+        with code_hooks(trace, dict.fromkeys(checkpoints, observe)):
+            enter(trace, bind, bind + 10, stack, ())
+            assert word(trace, field) == resource[2]
+            enter(trace, entry, read, stack, ())
+        effective = cpu.reg_read(R0) + 0xf0
+        assert events == [(lookup, 0x50), (lookup_read, descriptor), (bind + 6, 0),
+                          (helper, stack - 0x1c), (read - 4, 0)]
+        assert effective == 0xca0f0 and len(flags.calls) == start
+    return dict(entry=entry, registration=register, callback=callback, dispatcher=sink.dispatcher,
+                bind=bind, resource=descriptor, resource_fields=resource, pointer_field=field,
+                checkpoints=events, next_read=(read, effective, 2),
+                delivered_events=[event for pc, event in events if pc in (callback, sink.dispatcher)])
