@@ -1422,6 +1422,7 @@ frame generation nor a device-side pixel read.
     ["question.prior-job-admission", "limited_by", "condition.controller-input-replay"],
     ["question.prior-job-admission", "depends_on", "question.node-admission"],
     ["question.prior-job-admission", "depends_on", "question.resource50-backing"],
+    ["question.prior-job-admission", "depends_on", "question.resource50-external-window"],
     ["question.prior-job-admission", "depends_on", "claim.resource50-read-address"],
     ["question.prior-job-admission", "depends_on", "object.capture-read-pc"],
     ["question.prior-job-admission", "depends_on", "claim.prior-iip-gates-admission"],
@@ -1706,7 +1707,6 @@ fourth request or recording-session dispatch. The
   "nodes": [
     {"id": "question.resource50-backing", "label": "During complete startup, which allocation backs resource 0x50, what bytes does group 0x20 supply, and has the transfer completed when capture reads them?", "anchor": "resource50-fill-external", "evidence": ["unverified"], "hypothesis": "open"},
     {"id": "claim.resource50-external-bytes", "label": "Valid external source bytes are transferred to backing + 0xCA0F0 before the capture load during complete recording startup.", "anchor": "resource50-fill-external", "evidence": ["unverified"], "hypothesis": "open"},
-    {"id": "question.resource50-external-window", "label": "Which verified offline image, if available, contains group 0x20's footer and the two addressed source bytes?", "anchor": "resource50-fill-next", "evidence": ["unverified"], "hypothesis": "open"},
     {"id": "object.resource50-footer-load", "label": "Master-only first unmapped external footer load", "anchor": "resource50-fill-command", "space": "runtime-code", "addresses": {"C1.62": "0x103E2356", "C1.70": "0x103E322E"}}
   ],
   "edges": [
@@ -1733,6 +1733,180 @@ fourth request or recording-session dispatch. The
 
 </details>
 
+<a id="resource50-fill-next"></a>
+<a id="group20-source-replay"></a>
+
+### Group 0x20 in the available update images
+
+Can an existing, provenance-checked image locate both the external footer
+and the two source bytes for the [resource-0x50 fill](#resource50-fill-external)?
+The discriminator is a known mapping from a verified file to these exact
+addresses in the EG master's address space. A matching four-byte string
+elsewhere supplies a control for a mistaken identification.
+
+```sh
+.venv/bin/python -B scripts/check_group20_source.py C1.70 --modules work/analysis/Z6_2_0170
+.venv/bin/python -B scripts/check_group20_source.py C1.62 --package "Библиотека старых прошивок/Z6_2_0162.bin" --work-dir work
+```
+
+<a id="group20-source-corpus"></a>
+
+**Verified inputs.** The package command uses the existing offline key
+and [pinned decoder](../../work/vendor/sources.json). Either build also
+accepts a directory of five extracted members via `--modules`.
+The corpus contains five update members per build
+and the C1.62 update container. For C1.62 the package SHA-256 matched
+`cb0bef25b66a1cdc8a055897240d292fb4865ca432bac991aa3d777d7a6d0328`.
+The package CRC and all five member CRCs passed in this check. For
+C1.70 all five extracted members matched the published sizes and SHA-256s,
+and their individual CRCs passed.
+The intact C1.70 container was unavailable for a fresh package CRC.
+For both builds the EG master and slave matched the separate version
+comparison. EX, TPJ and VR matched byte-for-byte by hash across builds.
+[Extracted module manifest](../../work/analysis/modules.json) ·
+[Version comparison](../../work/analysis/version_comparison.json)
+
+<a id="group20-source-map"></a>
+
+**Address mapping.** The verified group row and the earlier native lookup give
+`[0x13E80000, 0x14000000)` on each master. The two requested bytes are
+at group offsets `0xCA0F0..0xCA0F1` (EG addresses
+`0x13F4A0F0..0x13F4A0F1`). The four-byte group footer starts at offset
+`0x17FFFC` (EG address `0x13FFFFFC`). A direct mapping at the EG
+master's linked base `0x10020000` would require file offsets
+`0x3F2A0F0` and `0x3FDFFFC` respectively. Both exceed even the
+generous upper bound that counts the master's trailing CRC as mapped.
+
+| EG master landmark or bound | C1.62 | C1.70 |
+| --- | --- | --- |
+| Exclusive end at linked base, using complete member length | `0x124F913A` | `0x125147BA` |
+| Native alias-table initializer (runtime PC) | `0x103C7158` | `0x103C7F88` |
+| First / second native address converter (runtime PC) | `0x103C7376 / 0x103C7392` | `0x103C81A6 / 0x103C81C2` |
+| Comparator's expected marker, master file offset | `0x23C7334` | `0x23E01E8` |
+| Same expected marker, linked ROM / startup-copied RAM address | `0x123E7334 / 0xC185E160` | `0x124001E8 / 0xC185E5D4` |
+
+Both native converters execute with the table built by the matching
+master's initializer. The first entry has start 0, kind `0xFFFFFFFF`
+and alternate 0. Both functions preserve the group base, both sample
+addresses and all four footer addresses. At the next entry's start
+`0x14000000` (kind 0, alternate `0xC6100000`), the first returns `0x14000000` and the second
+returns `0xC6100000`. That boundary checks that the initialized table
+can change the result. Physical storage layout and other address
+translations remain outside these two functions.
+
+The slave's startup copy table at file offset `0x14000` uses linked ROM
+`0x1085C054` and copier `0x1002006C` in the slave CPU's own address
+space. EX's reset vector is `0x080002B5` in the EX processor's space.
+No EG-master installation address for TPJ or VR was established. In the inspected EG-master and
+EG-slave member paths, the native directory consumer seeks in the open
+file and reads a fragment into a work buffer. The master-member path begins
+at `0x1039E406` on C1.70 and `0x1039D6F2` on C1.62. The slave-member
+path begins at `0x1039E310` and `0x1039D5FC`, respectively. These reads
+establish positions within the file. The physical installation map is unknown.
+
+<a id="group20-source-marker"></a>
+
+**Marker control.** The startup copy puts the *expected* `ENDM` literal
+from the verified EG master into comparator RAM at the addresses above.
+The external footer is the other operand of the comparison. A byte
+search on each build finds four `ENDM` occurrences in the master, two
+in the slave, and none in EX, TPJ or VR. None of those matches has a
+verified mapping to the external footer. The inventory, linked-range,
+alias and comparator checks are `PASS` on C1.62 and C1.70 (`static`,
+with `emulated` converter controls).
+[Offline checker](../../scripts/check_group20_source.py)
+
+<details>
+<summary>Evidence graph metadata</summary>
+
+<!-- research-graph -->
+```json
+{
+  "id": "exp.group20-update-inventory",
+  "label": "Verified update members, linked bounds and comparator marker",
+  "anchor": "group20-source-replay",
+  "runs": {
+    "C1.62": {"module": "eg1850_mas_0162a", "sha256": "cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b", "status": "PASS"},
+    "C1.70": {"module": "eg1850_mas_01700", "sha256": "bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4", "status": "PASS"}
+  },
+  "scripts": ["scripts/check_group20_source.py", "scripts/analyze_frame_producer.py", "scripts/trace_card_format.py", "scripts/trace_card_wait.py", "scripts/trace_mipu_wait.py"],
+  "conditions": "C1.62 package and five members. C1.70 five extracted members. Compare known linked ranges and execute both native EG converters after table initialization.",
+  "limits": "Package membership and a matching marker alone provide no master installation map. No fresh package CRC for C1.70. Native alias conversion covers only the tested addresses and functions.",
+  "nodes": [
+    {"id": "claim.group20-corpus-c162", "label": "C1.62 package hash, package CRC and all five member CRCs pass. Master and slave hashes match the version comparison.", "anchor": "group20-source-corpus", "evidence": ["static"], "hypothesis": "supported", "builds": ["C1.62"]},
+    {"id": "claim.group20-corpus-c170", "label": "All five C1.70 members pass size, SHA-256 and CRC checks. Both EG hashes match the version comparison. Package CRC was not repeated.", "anchor": "group20-source-corpus", "evidence": ["static"], "hypothesis": "supported", "builds": ["C1.70"]},
+    {"id": "claim.group20-master-extent", "label": "The required master file offsets 0x3F2A0F0 (sample) and 0x3FDFFFC (footer) both exceed the complete verified member.", "anchor": "group20-source-map", "evidence": ["static"], "hypothesis": "supported"},
+    {"id": "claim.group20-converters", "label": "Both native converters preserve group start, both sample addresses and all four footer addresses. At 0x14000000 their results are 0x14000000 and 0xC6100000.", "anchor": "group20-source-map", "evidence": ["static", "emulated"], "hypothesis": "supported"},
+    {"id": "claim.group20-markers", "label": "Four master and two slave ENDM hits per build, none in EX/TPJ/VR. Only the expected comparator operand is identified by its startup copy.", "anchor": "group20-source-marker", "evidence": ["static"], "hypothesis": "supported"},
+    {"id": "condition.group20-corpus", "label": "Audit the C1.62 container and C1.70 extracted members with the per-build CLI and the two public manifests.", "anchor": "group20-source-corpus"},
+    {"id": "object.group20-expected-file", "label": "Master file offset of the comparator's expected ENDM literal", "anchor": "group20-source-map", "space": "file-offset", "addresses": {"C1.62": "0x23C7334", "C1.70": "0x23E01E8"}},
+    {"id": "object.group20-expected-ram", "label": "Comparator's startup-copied expected marker in EG RAM", "anchor": "group20-source-map", "space": "runtime-ram", "addresses": {"C1.62": "0xC185E160", "C1.70": "0xC185E5D4"}},
+    {"id": "object.group20-alias-init", "label": "Native alias-table initializer", "anchor": "group20-source-map", "space": "runtime-code", "addresses": {"C1.62": "0x103C7158", "C1.70": "0x103C7F88"}}
+  ],
+  "edges": [
+    ["claim.group20-markers", "depends_on", "object.group20-expected-file"],
+    ["claim.group20-markers", "depends_on", "object.group20-expected-ram"],
+    ["claim.group20-converters", "depends_on", "object.group20-alias-init"],
+    ["claim.group20-corpus-c162", "limited_by", "condition.group20-corpus"],
+    ["claim.group20-corpus-c170", "limited_by", "condition.group20-corpus"]
+  ]
+}
+```
+
+</details>
+
+<a id="group20-source-blocked"></a>
+
+**Outcome for the external bytes.** For each build the footer and the
+source halfword are both `BLOCKED`. The available project, checkout
+and download locations supplied no separate flash or group image with a
+verified mapping covering the target addresses. The actual footer and the
+two source bytes remain unknown. The
+previous [synthetic tags](#resource50-fill-controls) measured the
+response to an explicit model copy. The earlier
+[capture and admission controls](#recording-admission-outcome) remain
+bounded by their own inputs and leave the effect of previous IIP
+ownership open.
+
+<details>
+<summary>Evidence graph metadata</summary>
+
+<!-- research-graph -->
+```json
+{
+  "id": "exp.group20-source-provenance",
+  "label": "Location of group 0x20's external footer and source halfword",
+  "anchor": "group20-source-blocked",
+  "runs": {
+    "C1.62": {"module": "eg1850_mas_0162a", "sha256": "cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b", "status": "BLOCKED"},
+    "C1.70": {"module": "eg1850_mas_01700", "sha256": "bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4", "status": "BLOCKED"}
+  },
+  "scripts": ["scripts/check_group20_source.py", "scripts/analyze_frame_producer.py", "scripts/trace_card_format.py", "scripts/trace_card_wait.py", "scripts/trace_mipu_wait.py"],
+  "conditions": "Require an attributable build-specific mapping from an available offline file to group 0x20 in the EG master's address space.",
+  "limits": "No separately mapped group image was identified in the checked corpus. The actual four-byte footer and two-byte sample are unavailable. Synthetic tags, device completion and prior IIP ownership belong to separate controls.",
+  "nodes": [
+    {"id": "question.resource50-external-window", "label": "Which provenance-checked offline image maps group 0x20's footer and the source halfword for this build?", "anchor": "group20-source-blocked", "evidence": ["unverified"], "hypothesis": "open"},
+    {"id": "question.group20-actual-footer", "label": "What four bytes are present at external EG address 0x13FFFFFC? The verified literal identifies only the expected operand.", "anchor": "group20-source-blocked", "evidence": ["unverified"], "hypothesis": "open"},
+    {"id": "question.group20-actual-sample", "label": "What two bytes are present at external EG addresses 0x13F4A0F0..0x13F4A0F1?", "anchor": "group20-source-blocked", "evidence": ["unverified"], "hypothesis": "open"},
+    {"id": "condition.group20-mapping", "label": "Recover the source span only from a build-attributable file and a documented origin or installation map.", "anchor": "group20-source-next"}
+  ],
+  "edges": [
+    ["question.resource50-external-window", "depends_on", "claim.group20-corpus-c162"],
+    ["question.resource50-external-window", "depends_on", "claim.group20-corpus-c170"],
+    ["question.resource50-external-window", "depends_on", "claim.group20-master-extent"],
+    ["question.resource50-external-window", "depends_on", "claim.group20-converters"],
+    ["question.resource50-external-window", "depends_on", "claim.group20-markers"],
+    ["question.resource50-external-window", "depends_on", "claim.resource50-request-ranges"],
+    ["question.resource50-external-window", "depends_on", "question.group20-actual-footer"],
+    ["question.resource50-external-window", "depends_on", "question.group20-actual-sample"],
+    ["question.resource50-external-window", "limited_by", "condition.group20-mapping"],
+    ["question.resource50-external-window", "limited_by", "condition.group20-corpus"]
+  ]
+}
+```
+
+</details>
+
 ## Evidence and limits
 
 The MIPU0 registration and raw-event call have a continuous firmware
@@ -1743,11 +1917,11 @@ slot to the encoder even while its IIP job remains parked. Physical
 frame completion, sample values, Card N-Log transfer and encoded bit
 depth still require separate evidence.
 
-<a id="resource50-fill-next"></a>
+<a id="group20-source-next"></a>
 
 ## Next step
 
-Identify whether a provenance-checked offline image supplies the footer at
-`0x13FFFFFC` and the two bytes at `0x13F4A0F0..0x13F4A0F1` for each
-build. Record their source or the first missing input. The original
-transfer wait's completion remains a separate question.
+Look for an attributable offline storage or installation map that places
+a candidate image in the master-visible group window. Read the external
+footer and source halfword only when the mapping covers their full widths.
+Their provenance and values remain open for both builds.

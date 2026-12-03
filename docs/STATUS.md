@@ -4,16 +4,17 @@ Updated 3 December 2026. Target Nikon Z6 II C1.62 and C1.70.
 
 ## Current question
 
-Which offline image, if available, supplies the external source bytes at
-`0x13F4A0F0..0x13F4A0F1` for resource `0x50`? Two stock requests cover
-those addresses. Each exact EG master stops at the external footer check.
-Transfer completion before capture in a full boot and the role of the
-previous IIP job in fourth-frame admission remain open.
-[External source boundary](experiments/mipu-avc-frame-identity.md#resource50-fill-external) · [Admission question](experiments/mipu-avc-frame-identity.md#recording-admission-outcome)
+What independently mapped offline image covers the external source of group
+`0x20` on each build? The five checked update members per release yield
+no verified view of the footer at `0x13FFFFFC` or the two bytes at
+`0x13F4A0F0..0x13F4A0F1`. Both values remain unknown. Transfer
+completion during a full boot and the role of the previous IIP job in
+fourth-frame admission are still open.
+[Source audit and limits](experiments/mipu-avc-frame-identity.md#group20-source-blocked) · [Admission question](experiments/mipu-avc-frame-identity.md#recording-admission-outcome)
 
-Use `python3 scripts/research_graph.py context question.resource50-backing --build C1.70`
-(or C1.62) for the allocation, transfer evidence and remaining gaps. Use
-`question.prior-job-admission` for the separate paired task controls.
+Use `python3 scripts/research_graph.py context question.resource50-external-window --build C1.70`
+(or C1.62) for the audited inputs and address checks. The earlier
+`question.resource50-backing` includes the modeled transfer.
 
 ## Established evidence
 
@@ -22,6 +23,21 @@ completion and descriptor controls are recorded in the experiment card.
 [Shared-surface evidence](RESEARCH.md#profile-controls-on-the-shared-surface)
 
 ## Latest verification
+
+The source audit passed its identity and mapping controls on C1.70 and
+C1.62. C1.62 was decoded from the hash-verified package with valid package
+and member CRCs. For C1.70, all five local extracted members matched their
+published sizes and SHA-256 values and passed their member CRCs. The
+original C1.70 container was unavailable for a fresh package CRC.
+[Inputs and reproduction](experiments/mipu-avc-frame-identity.md#group20-source-corpus)
+
+The master contains the expected comparison word `ENDM` on each build.
+The external footer lies beyond both linked master ranges. The two stock
+address converters preserve the group, sample and footer addresses. The
+external footer and sample check is `BLOCKED` on both builds.
+[Address mapping](experiments/mipu-avc-frame-identity.md#group20-source-map) · [Marker evidence](experiments/mipu-avc-frame-identity.md#group20-source-marker)
+
+## Earlier transfer verification
 
 On each hash-verified master, the phase-8 loader programs a transfer of
 `0xCA100` bytes and the whole-resource loader programs `0x168000` bytes.
@@ -101,7 +117,7 @@ event and establish the native F1 callback and scheduler release.
 
 ## Next experiment
 
-Check an existing offline source image for a verifiable mapping of group
-`0x20`, its footer and the two selected bytes. Without an independently
-mapped source, keep their values open.
-[Next evidence needed](experiments/mipu-avc-frame-identity.md#resource50-fill-next)
+Resume the byte comparison when an offline image with provenance and a
+build-specific EG-master address map covers the group. Verify the four
+footer bytes and the two sample bytes against that map.
+[Required evidence](experiments/mipu-avc-frame-identity.md#group20-source-next)
