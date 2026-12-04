@@ -4,16 +4,16 @@ Updated 3 December 2026. Target Nikon Z6 II C1.62 and C1.70.
 
 ## Current question
 
-What independently mapped offline image covers the external source of group
-`0x20` on each build? The five checked update members per release yield
-no verified view of the footer at `0x13FFFFFC` or the two bytes at
-`0x13F4A0F0..0x13F4A0F1`. Both values remain unknown. Transfer
+Which consumer associates a verified EG-master file span with an installation
+destination covering group `0x20`? The two header fragments traced on both
+builds reach parser RAM. The external footer at `0x13FFFFFC` and the two
+source bytes at `0x13F4A0F0..0x13F4A0F1` remain unknown. Transfer
 completion during a full boot and the role of the previous IIP job in
 fourth-frame admission are still open.
-[Source audit and limits](experiments/mipu-avc-frame-identity.md#group20-source-blocked) · [Admission question](experiments/mipu-avc-frame-identity.md#recording-admission-outcome)
+[Fragment coverage and first gap](experiments/mipu-avc-frame-identity.md#eg-fragment-placement) · [Admission question](experiments/mipu-avc-frame-identity.md#recording-admission-outcome)
 
-Use `python3 scripts/research_graph.py context question.resource50-external-window --build C1.70`
-(or C1.62) for the audited inputs and address checks. The earlier
+Use `python3 scripts/research_graph.py context question.eg-fragment-placement --build C1.70`
+(or C1.62) for the two fragment controls. The earlier
 `question.resource50-backing` includes the modeled transfer.
 
 ## Established evidence
@@ -23,6 +23,15 @@ completion and descriptor controls are recorded in the experiment card.
 [Shared-surface evidence](RESEARCH.md#profile-controls-on-the-shared-surface)
 
 ## Latest verification
+
+On C1.70 and C1.62 the native parser requests eight bytes at raw package
+offsets `0x8E104` and `0x8E118`. The first fragment reaches the ID filter.
+The second reaches an EG RAM copy and a type-3 version record. A seven-byte
+return at either read gives status `0xD` and zero catalog entries. The
+baseline and both short-read controls passed on each build.
+[Replay and limits](experiments/mipu-avc-frame-identity.md#eg-fragment-replay)
+
+## Earlier package verification
 
 The full C1.70 package passed its SHA-256 and CRC checks. The local decoder
 returned five members. All five passed their size, SHA-256 and CRC checks
@@ -116,8 +125,7 @@ event and establish the native F1 callback and scheduler release.
 
 ## Next experiment
 
-Trace the C1.70 EG-master member from the updater's work-buffer read to
-its placement destination. Derive the EG-visible range and test whether
-it covers the four footer bytes and the two sample bytes. The card gives
-the negative control and the corresponding entry for C1.62.
-[Required evidence](experiments/mipu-avc-frame-identity.md#group20-source-next)
+In the separate in-memory package path, vary the container base and check
+the EG-master source pointer and length. Follow the verified pair to the
+first consumer that supplies a destination.
+[Next experiment](experiments/mipu-avc-frame-identity.md#eg-fragment-next)
