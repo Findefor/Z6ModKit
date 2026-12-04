@@ -1814,8 +1814,9 @@ establish positions within the file. The physical installation map is unknown.
 from the verified EG master into comparator RAM at the addresses above.
 The external footer is the other operand of the comparison. A byte
 search on each build finds four `ENDM` occurrences in the master, two
-in the slave, and none in EX, TPJ or VR. None of those matches has a
-verified mapping to the external footer. The inventory, linked-range,
+in the slave, and none in EX, TPJ or VR. The inventory alone supplied no mapped external footer. A later
+[conditional resource operation](#group20-footer-source) also uses the
+startup literal as its source. The inventory, linked-range,
 alias and comparator checks are `PASS` on C1.62 and C1.70 (`static`,
 with `emulated` converter controls).
 [Offline checker](../../scripts/check_group20_source.py)
@@ -1841,7 +1842,7 @@ with `emulated` converter controls).
     {"id": "claim.group20-corpus-c170", "label": "The full C1.70 package passes SHA-256 and CRC checks. All five decoded members pass size, SHA-256 and CRC checks and match the earlier files byte for byte.", "anchor": "group20-source-corpus", "evidence": ["static"], "hypothesis": "supported", "builds": ["C1.70"]},
     {"id": "claim.group20-master-extent", "label": "The required master file offsets 0x3F2A0F0 (sample) and 0x3FDFFFC (footer) both exceed the complete verified member.", "anchor": "group20-source-map", "evidence": ["static"], "hypothesis": "supported"},
     {"id": "claim.group20-converters", "label": "Both native converters preserve group start, both sample addresses and all four footer addresses. At 0x14000000 their results are 0x14000000 and 0xC6100000.", "anchor": "group20-source-map", "evidence": ["static", "emulated"], "hypothesis": "supported"},
-    {"id": "claim.group20-markers", "label": "Four master and two slave ENDM hits per build, none in EX/TPJ/VR. Only the expected comparator operand is identified by its startup copy.", "anchor": "group20-source-marker", "evidence": ["static"], "hypothesis": "supported"},
+    {"id": "claim.group20-markers", "label": "Four master and two slave ENDM hits per build, none in EX/TPJ/VR. The inventory identifies the expected comparator operand through its startup copy.", "anchor": "group20-source-marker", "evidence": ["static"], "hypothesis": "supported"},
     {"id": "condition.group20-corpus", "label": "Audit each full container and its five decoded members with the pinned local decoder and the two public manifests.", "anchor": "group20-source-corpus"},
     {"id": "object.group20-expected-file", "label": "Master file offset of the comparator's expected ENDM literal", "anchor": "group20-source-map", "space": "file-offset", "addresses": {"C1.62": "0x23C7334", "C1.70": "0x23E01E8"}},
     {"id": "object.group20-expected-ram", "label": "Comparator's startup-copied expected marker in EG RAM", "anchor": "group20-source-map", "space": "runtime-ram", "addresses": {"C1.62": "0xC185E160", "C1.70": "0xC185E5D4"}},
@@ -1890,7 +1891,7 @@ ownership open.
   "limits": "No separately mapped group image was identified in the checked corpus. The actual four-byte footer and two-byte sample are unavailable. Synthetic tags, device completion and prior IIP ownership belong to separate controls.",
   "nodes": [
     {"id": "question.resource50-external-window", "label": "Which provenance-checked offline image maps group 0x20's footer and the source halfword for this build?", "anchor": "group20-source-blocked", "evidence": ["unverified"], "hypothesis": "open"},
-    {"id": "question.group20-actual-footer", "label": "What four bytes are present at external EG address 0x13FFFFFC? The verified literal identifies only the expected operand.", "anchor": "group20-source-blocked", "evidence": ["unverified"], "hypothesis": "open"},
+    {"id": "question.group20-actual-footer", "label": "What four bytes are actually present in external EG storage at 0x13FFFFFC?", "anchor": "group20-source-blocked", "evidence": ["unverified"], "hypothesis": "open"},
     {"id": "question.group20-actual-sample", "label": "What two bytes are present at external EG addresses 0x13F4A0F0..0x13F4A0F1?", "anchor": "group20-source-blocked", "evidence": ["unverified"], "hypothesis": "open"},
     {"id": "condition.group20-mapping", "label": "Derive a build-specific EG-visible destination and length for a verified file span, then check coverage of all four footer bytes and both sample bytes.", "anchor": "group20-source-next"}
   ],
@@ -2265,9 +2266,195 @@ own experimental conditions.
 </details>
 
 <a id="eg-ram-next"></a>
+<a id="group20-update-routes"></a>
+
+## Update members and the source of group 0x20
+
+4 December 2026. Can a verified span of an incoming package supply the
+two sample bytes at `0x13F4A0F0..0x13F4A0F1` or the four footer bytes at
+`0x13FFFFFC..0x13FFFFFF`? The checker verifies each full package and
+all five decoded members against the release metadata and CRCs. It follows
+the catalog and the resource worker in separate offline windows.
+[Checker](../../scripts/trace_group20_update_routes.py) · [Package and master hashes](#inputs-and-method)
+
+```sh
+.venv/bin/python -B scripts/trace_group20_update_routes.py C1.70 --package work/inputs/Z6_2_0170.bin --work-dir work
+.venv/bin/python -B scripts/trace_group20_update_routes.py C1.62 --package "Библиотека старых прошивок/Z6_2_0162.bin" --work-dir work
+```
+
+**Package dispatch — PASS on both builds.** With package base
+`0x82000000`, the native matcher and pair producer use the normalized
+five-member directory. With mask `0x1F`, the native catalog builder and
+packer emit types `4, 9, 2, 17, 3` in order. The harness selects each
+slot in a separate dispatch window. It skips version-string formatting
+and the scheduler delay. At each first
+consumer, the source and length match the verified decoded file span.
+The count excludes the two-byte CRC except for the slave, whose RAM
+copy is aligned to eight bytes and includes the CRC. The first-consumer
+PCs below are in the executing EG master. The last column also records
+the scope of the downstream static inspection.
+
+| Slot, member, type | C1.62 first consumer | C1.70 first consumer | Destination evidence |
+| --- | --- | --- | --- |
+| 0, VR, 4 | `0x1039E3D0` | `0x1039F0E4` | The worker copies source chunks of up to `0x106` bytes to a message buffer. Its final storage address remains open. |
+| 1, TPJ, 9 | `0x1039E2D6` | `0x1039EFEA` | A worker passes source chunks to transport. The cursor identifies positions in the transfer. |
+| 2, EX, 2 | `0x1039E300` | `0x1039F014` | The receiver method gets the source pair. The C1.62 implementation passes a chunk index and source pointer onward. |
+| 3, EG slave, 17 | `0x103AE8F2` | `0x103AF61E` | The master sends the pair to its peer. The slave code uses `[0x10020000, 0x10C20000)` in its own CPU space. Its physical mapping remains open. |
+| 4, EG master, 3 | `0x1039E202` | `0x1039EF16` | The [group-2 descriptor](#eg-ram-group2) covers `[0x10020000, 0x12960000)` in the master CPU space. Group `0x20` lies beyond it. |
+
+For VR, the copy into message RAM is at `0x103ABB00..0x103ABB0A`
+(C1.62) or `0x103AC82C..0x103AC836` (C1.70). TPJ enters the payload-copy
+helper at `0x103DD184` or `0x103DE05C`, respectively. EX dispatches through the method at `0x103A1518`
+(C1.62) or `0x103A222C` (C1.70). On C1.62 the instructions at
+`0x102069BC..0x102069C4` derive the source pointer from the chunk index.
+In each slave, the peer handler loads the pair at `0x1012FB48` and
+the local setup stores the base at `0x1012FBBC`. The relocated block
+loop at `0xC1910896..0xC19108EA` explains the slave interval. These
+are static landmarks in the independently verified slave members.
+[Per-build master and slave hashes](../../work/analysis/version_comparison.json)
+
+<a id="group20-resource-write"></a>
+
+**Resource worker — PASS on both builds.** In each linked master the scan found
+15 direct Thumb `BL` or `B.W` references to the group lookup. Each
+takes the ID from resource row `+0x14`. Indirect calls fall outside
+this census. Of
+33 stock groups and 81 resource rows, two groups overlap the target
+interval. Both have base `0x13E80000`, alternate base zero and extent
+`0x180000`. Resource `0x4F` selects group `0x1F`. Its current length
+`0x248000` exceeds that group's `0x180000` limit, so the common worker
+returns zero. Resource `0x50` selects group `0x20` and passes with
+length `0x168000`. The previously measured loader reads from this group
+into RAM. A separate stock service handler can select the resource worker
+with ID `0x50`. The replay starts inside that worker with the current
+backing and length. [Earlier group-to-RAM reads](#resource50-fill-command)
+
+| Worker boundary, both EG masters | C1.62 PC | C1.70 PC | Observed operands |
+| --- | --- | --- | --- |
+| Load current backing and length | `0x103C17FE` | `0x103C259A` | Resource row `+8` and `+0xC` |
+| Resource length guard | `0x103C1082` | `0x103C1E1E` | Reject `0x4F`, admit `0x50` with these lengths |
+| First preparation call | `0x102A8D78` | `0x102A912C` | Group base `0x13E80000`, 12 sectors of `0x20000` bytes |
+| Data call on the preparation-success path | `0x102A8D86` | `0x102A913A` | Model RAM `0xC7F00000` to master-visible `0x13E80000`, `0x168000` bytes |
+| Footer call on the data-success path | `0x102A8E28` | `0x102A91DC` | Initialized master RAM to master-visible `0x13FFFFFC`, 4 bytes |
+
+The [isolated allocation](#resource50-replay) supplies the backing in this
+fixture. The data arguments cover `[0x13E80000, 0x13FE8000)`. Thus the
+two sample bytes would come from backing `0xC7FCA0F0..0xC7FCA0F1`.
+The footer lies outside this payload. The checker skips the platform
+critical-section entry and stops before each backend call. For the data window the model supplies a successful
+preparation return. A zero data return leads back to the preparation call
+for a retry. Restoring the same register state and supplying a successful
+data return reaches the footer call. All three are argument observations.
+
+<a id="group20-footer-source"></a>
+
+**Source of the conditional footer.** The data-success branch uses the
+group's footer flag and passes the four initialized bytes `ENDM` from the
+*executing master* to a separate footer operation. This is the same literal
+previously found at the loader's [marker comparison](#group20-source-marker).
+The decoded file coordinates below include the 32-byte container header
+and master member start `0x8E0F4`. They locate the literal in a verified
+release image. The worker takes its operand from the startup copy in RAM.
+
+| Build | Decoded file coordinates (inclusive) | Offset in master | Linked master ROM | Startup RAM | Conditional destination |
+| --- | --- | --- | --- | --- | --- |
+| C1.62 | `0x2455428..0x245542B` | `0x23C7334` | `0x123E7334` | `0xC185E160` | `0x13FFFFFC..0x13FFFFFF` |
+| C1.70 | `0x246E2DC..0x246E2DF` | `0x23E01E8` | `0x124001E8` | `0xC185E5D4` | `0x13FFFFFC..0x13FFFFFF` |
+
+<details>
+<summary>Evidence graph metadata</summary>
+
+<!-- research-graph -->
+```json
+{
+  "id": "exp.group20-update-routes",
+  "label": "Five update member consumers and the conditional group 0x20 data and footer calls",
+  "anchor": "group20-update-routes",
+  "runs": {
+    "C1.62": {"module": "eg1850_mas_0162a", "sha256": "cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b", "status": "PASS"},
+    "C1.70": {"module": "eg1850_mas_01700", "sha256": "bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4", "status": "PASS"}
+  },
+  "scripts": ["scripts/trace_group20_update_routes.py", "scripts/trace_eg_ram_pair.py", "scripts/trace_resource50_fill.py", "scripts/check_group20_source.py", "scripts/trace_eg_member_fragments.py", "scripts/trace_resource50.py", "scripts/fw_inspect.py", "scripts/analyze_frame_producer.py", "scripts/trace_card_avc.py", "scripts/trace_card_wait.py", "scripts/trace_mipu_registration.py", "scripts/trace_mipu_wait.py"],
+  "conditions": "Both verified full packages, normalized catalog, native type list with caller-selected slot, stock resource and group rows. Resource 0x50 has the backing from the isolated allocator. Formatting and delay are elided. Model preparation success and compare failure/success data returns before the backend calls.",
+  "limits": "The first five consumers establish source pairs. The device operations, transfer completion and physical storage are outside the replay. The marker is part of the executing master.",
+  "nodes": [
+    {"id": "claim.group20-package-consumers", "label": "The five verified spans reach their own type consumers. The master uses group 2. Peripheral receipts and the slave CPU interval leave the master group 0x20 destination unassigned.", "anchor": "group20-update-routes", "evidence": ["static", "emulated"], "hypothesis": "supported"},
+    {"id": "claim.group20-overlap-control", "label": "Two distinct groups share 0x13E80000. The stock 0x4F length exceeds its group 0x1F limit, while 0x50 meets the group 0x20 limit.", "anchor": "group20-resource-write", "evidence": ["static", "emulated"], "hypothesis": "supported"},
+    {"id": "claim.group20-data-source", "label": "The conditional data call covers the sample at 0x13F4A0F0 using backing + 0xCA0F0. Its 0x168000-byte span ends before the footer.", "anchor": "group20-resource-write", "evidence": ["static", "emulated"], "hypothesis": "supported"},
+    {"id": "claim.group20-footer-operand", "label": "After assumed data success, the worker targets 0x13FFFFFC with four ENDM bytes from the executing master’s startup RAM.", "anchor": "group20-footer-source", "evidence": ["static", "emulated"], "hypothesis": "supported"},
+    {"id": "condition.group20-success-windows", "label": "Preparation success exposes the data call. A failed data return leads to a retry. A successful return reaches the footer call. The replay stops before each operation.", "anchor": "group20-resource-write"},
+    {"id": "object.group20-data-call", "label": "Instruction where the worker has the data arguments", "anchor": "group20-resource-write", "space": "runtime-code", "addresses": {"C1.62": "0x102A8D86", "C1.70": "0x102A913A"}},
+    {"id": "object.group20-footer-call", "label": "Call site with the source, destination and four-byte footer length", "anchor": "group20-footer-source", "space": "runtime-code", "addresses": {"C1.62": "0x102A8E28", "C1.70": "0x102A91DC"}}
+  ],
+  "edges": [
+    ["claim.group20-package-consumers", "depends_on", "claim.eg-ram-source-pair"],
+    ["claim.group20-package-consumers", "depends_on", "claim.eg-ram-group2"],
+    ["claim.group20-data-source", "depends_on", "claim.group20-overlap-control"],
+    ["claim.group20-data-source", "depends_on", "object.group20-data-call"],
+    ["claim.group20-data-source", "depends_on", "claim.resource50-first-write"],
+    ["claim.group20-data-source", "limited_by", "condition.group20-success-windows"],
+    ["claim.group20-footer-operand", "depends_on", "object.group20-footer-call"],
+    ["claim.group20-footer-operand", "depends_on", "claim.group20-markers"],
+    ["claim.group20-footer-operand", "limited_by", "condition.group20-success-windows"]
+  ]
+}
+```
+
+</details>
+
+<a id="group20-backing-origin"></a>
+
+**Incoming file span and installed footer — BLOCKED on both builds.**
+The package dispatch windows end at their five consumers. The resource
+worker starts with an existing backing pointer. The latest trace identifies
+no write from a verified incoming file span into the two source bytes
+in backing RAM. The startup literal identifies the intended footer operand.
+Successful installation, the physical medium and the actual external sample
+and footer still require independent evidence.
+
+<details>
+<summary>Evidence graph metadata</summary>
+
+<!-- research-graph -->
+```json
+{
+  "id": "exp.group20-incoming-source",
+  "label": "Source of the sample in backing RAM and contents of the installed external footer",
+  "anchor": "group20-backing-origin",
+  "runs": {
+    "C1.62": {"module": "eg1850_mas_0162a", "sha256": "cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b", "status": "BLOCKED"},
+    "C1.70": {"module": "eg1850_mas_01700", "sha256": "bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4", "status": "BLOCKED"}
+  },
+  "scripts": ["scripts/trace_group20_update_routes.py", "scripts/trace_eg_ram_pair.py", "scripts/trace_resource50_fill.py", "scripts/check_group20_source.py", "scripts/trace_eg_member_fragments.py", "scripts/trace_resource50.py", "scripts/fw_inspect.py", "scripts/analyze_frame_producer.py", "scripts/trace_card_avc.py", "scripts/trace_card_wait.py", "scripts/trace_mipu_registration.py", "scripts/trace_mipu_wait.py"],
+  "conditions": "Require attributable bytes in the resource backing from an incoming file and independent evidence of the actual installed footer.",
+  "limits": "The measured resource input already exists in RAM. The footer operand is attributable to the running master. Its installation and the physical sample remain unknown.",
+  "nodes": [
+    {"id": "question.group20-backing-origin", "label": "Which incoming file span supplies the sample in resource 0x50 backing, and what footer was actually installed?", "evidence": ["unverified"], "hypothesis": "open"},
+    {"id": "condition.group20-backing-producer", "label": "Watch the first producer of the two backing bytes before the resource worker and identify its source.", "anchor": "group20-backing-next"}
+  ],
+  "edges": [
+    ["question.group20-backing-origin", "depends_on", "claim.group20-package-consumers"],
+    ["question.group20-backing-origin", "depends_on", "claim.group20-overlap-control"],
+    ["question.group20-backing-origin", "depends_on", "claim.group20-data-source"],
+    ["question.group20-backing-origin", "depends_on", "claim.group20-footer-operand"],
+    ["question.group20-backing-origin", "depends_on", "question.group20-actual-footer"],
+    ["question.group20-backing-origin", "depends_on", "question.group20-actual-sample"],
+    ["question.group20-backing-origin", "depends_on", "question.resource50-external-window"],
+    ["question.group20-backing-origin", "depends_on", "question.eg-member-physical-placement"],
+    ["question.group20-backing-origin", "limited_by", "condition.group20-success-windows"],
+    ["question.group20-backing-origin", "limited_by", "condition.group20-backing-producer"]
+  ]
+}
+```
+
+</details>
+
+<a id="group20-backing-next"></a>
 
 ## Next step
 
-Trace the stock lookup of group `0x20` to its first caller that associates
-a verified package span with an EG-visible destination and length. Check
-coverage of the two sample bytes and four footer bytes at that boundary.
+Watch the two bytes at resource `0x50` backing + `0xCA0F0` before the
+worker takes that backing as its source. Follow the first producer of
+those bytes to its source span. Record whether it comes from an identified
+package member, from the existing group contents, or from an external
+input whose bytes are unavailable.

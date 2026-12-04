@@ -4,16 +4,16 @@ Updated 4 December 2026. Target Nikon Z6 II C1.62 and C1.70.
 
 ## Current question
 
-Which verified file span, if any, supplies group `0x20` in the EG master's
-address space? For the in-memory EG-master member, the stock descriptor
-selects group 2. Its interval ends at `0x12960000`, below the external
-sample at `0x13F4A0F0..0x13F4A0F1` and footer at `0x13FFFFFC..0x13FFFFFF`.
-Physical placement, the six external bytes, full-boot transfer completion
-and the role of the previous IIP job in fourth-frame admission remain open.
-[EG-master placement](experiments/mipu-avc-frame-identity.md#eg-ram-physical-placement) · [Admission question](experiments/mipu-avc-frame-identity.md#recording-admission-outcome)
+Which incoming file span supplies the two sample bytes in resource
+`0x50` backing before the worker uses them? The conditional data call
+targets group `0x20` with `0x168000` bytes from RAM. A separate conditional
+call targets the footer with four `ENDM` bytes from the executing master.
+The actual external sample, installed footer, physical placement and the
+effect of prior IIP completion on fourth-frame admission remain open.
+[Resource data and footer](experiments/mipu-avc-frame-identity.md#group20-resource-write) · [Admission question](experiments/mipu-avc-frame-identity.md#recording-admission-outcome)
 
-Use `python3 scripts/research_graph.py context question.eg-member-physical-placement --build C1.70`
-(or C1.62) for the source pointer, descriptor and conditional block arguments.
+Use `python3 scripts/research_graph.py context question.group20-backing-origin --build C1.70`
+(or C1.62) for the source spans, controls and first missing link.
 
 ## Established evidence
 
@@ -22,6 +22,18 @@ completion and descriptor controls are recorded in the experiment card.
 [Shared-surface evidence](RESEARCH.md#profile-controls-on-the-shared-surface)
 
 ## Latest verification
+
+On C1.62 and C1.70 the five decoded members reached their respective
+first consumers. Resource `0x4F` exceeded its group `0x1F` length limit.
+Resource `0x50` passed the group `0x20` guard. The separate success-side
+windows reached a data call from model backing `0xC7F00000` to `0x13E80000`
+and a footer call from the executing master's initialized RAM to
+`0x13FFFFFC`. Both runs passed their argument checks and stopped before
+each backend operation. Incoming file provenance for backing + `0xCA0F0`
+and the installed footer are `BLOCKED`.
+[Five package consumers](experiments/mipu-avc-frame-identity.md#group20-update-routes) · [Footer source by build](experiments/mipu-avc-frame-identity.md#group20-footer-source)
+
+## Earlier EG-master verification
 
 On C1.70 and C1.62, moving the modeled package base from `0x82000000` to
 `0x86000000` moves the EG-master pointer in catalog slot 4 by the same
@@ -137,7 +149,7 @@ event and establish the native F1 callback and scheduler release.
 
 ## Next experiment
 
-Follow the stock group `0x20` lookup to the first caller that associates a
-verified package span with an EG-visible destination and length. Check
-whether that span covers the external sample and footer.
-[Next experiment](experiments/mipu-avc-frame-identity.md#eg-ram-next)
+Watch the first producer of the two bytes at resource `0x50` backing +
+`0xCA0F0` before the resource worker reads its source pointer. Identify
+the bytes' source and whether it belongs to a verified incoming file.
+[Next experiment](experiments/mipu-avc-frame-identity.md#group20-backing-next)
