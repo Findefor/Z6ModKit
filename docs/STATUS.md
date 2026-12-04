@@ -24,11 +24,10 @@ completion and descriptor controls are recorded in the experiment card.
 
 ## Latest verification
 
-The source audit passed its identity and mapping controls on C1.70 and
-C1.62. C1.62 was decoded from the hash-verified package with valid package
-and member CRCs. For C1.70, all five local extracted members matched their
-published sizes and SHA-256 values and passed their member CRCs. The
-original C1.70 container was unavailable for a fresh package CRC.
+The full C1.70 package passed its SHA-256 and CRC checks. The local decoder
+returned five members. All five passed their size, SHA-256 and CRC checks
+and matched the previously extracted files byte for byte. The earlier C1.62
+package replay also verified the container and its five members.
 [Inputs and reproduction](experiments/mipu-avc-frame-identity.md#group20-source-corpus)
 
 The master contains the expected comparison word `ENDM` on each build.
@@ -117,7 +116,8 @@ event and establish the native F1 callback and scheduler release.
 
 ## Next experiment
 
-Resume the byte comparison when an offline image with provenance and a
-build-specific EG-master address map covers the group. Verify the four
-footer bytes and the two sample bytes against that map.
+Trace the C1.70 EG-master member from the updater's work-buffer read to
+its placement destination. Derive the EG-visible range and test whether
+it covers the four footer bytes and the two sample bytes. The card gives
+the negative control and the corresponding entry for C1.62.
 [Required evidence](experiments/mipu-avc-frame-identity.md#group20-source-next)
