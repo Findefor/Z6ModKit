@@ -1,20 +1,19 @@
 # Z6ModKit research status
 
-Updated 3 December 2026. Target Nikon Z6 II C1.62 and C1.70.
+Updated 4 December 2026. Target Nikon Z6 II C1.62 and C1.70.
 
 ## Current question
 
-Which consumer associates a verified EG-master file span with an installation
-destination covering group `0x20`? The two header fragments traced on both
-builds reach parser RAM. The external footer at `0x13FFFFFC` and the two
-source bytes at `0x13F4A0F0..0x13F4A0F1` remain unknown. Transfer
-completion during a full boot and the role of the previous IIP job in
-fourth-frame admission are still open.
-[Fragment coverage and first gap](experiments/mipu-avc-frame-identity.md#eg-fragment-placement) · [Admission question](experiments/mipu-avc-frame-identity.md#recording-admission-outcome)
+Which verified file span, if any, supplies group `0x20` in the EG master's
+address space? For the in-memory EG-master member, the stock descriptor
+selects group 2. Its interval ends at `0x12960000`, below the external
+sample at `0x13F4A0F0..0x13F4A0F1` and footer at `0x13FFFFFC..0x13FFFFFF`.
+Physical placement, the six external bytes, full-boot transfer completion
+and the role of the previous IIP job in fourth-frame admission remain open.
+[EG-master placement](experiments/mipu-avc-frame-identity.md#eg-ram-physical-placement) · [Admission question](experiments/mipu-avc-frame-identity.md#recording-admission-outcome)
 
-Use `python3 scripts/research_graph.py context question.eg-fragment-placement --build C1.70`
-(or C1.62) for the two fragment controls. The earlier
-`question.resource50-backing` includes the modeled transfer.
+Use `python3 scripts/research_graph.py context question.eg-member-physical-placement --build C1.70`
+(or C1.62) for the source pointer, descriptor and conditional block arguments.
 
 ## Established evidence
 
@@ -23,6 +22,19 @@ completion and descriptor controls are recorded in the experiment card.
 [Shared-surface evidence](RESEARCH.md#profile-controls-on-the-shared-surface)
 
 ## Latest verification
+
+On C1.70 and C1.62, moving the modeled package base from `0x82000000` to
+`0x86000000` moves the EG-master pointer in catalog slot 4 by the same
+delta. Its byte count excludes the two-byte member CRC. Clearing the master
+bit leaves both slot fields zero. All four build/base runs passed. The descriptor
+exports CPU-visible base `0x10020000` and capacity `0x02940000` for group 2.
+In a separate conditional window the first data-block call has destination
+`0x10040000`, source member + `0x20000` and length `0x20000`. The control
+and data windows each stop before the operation. Physical placement and
+group `0x20` coverage are `BLOCKED`.
+[Pair and selector](experiments/mipu-avc-frame-identity.md#eg-ram-member-pair) · [Block arguments and limits](experiments/mipu-avc-frame-identity.md#eg-ram-first-block)
+
+## Earlier header verification
 
 On C1.70 and C1.62 the native parser requests eight bytes at raw package
 offsets `0x8E104` and `0x8E118`. The first fragment reaches the ID filter.
@@ -125,7 +137,7 @@ event and establish the native F1 callback and scheduler release.
 
 ## Next experiment
 
-In the separate in-memory package path, vary the container base and check
-the EG-master source pointer and length. Follow the verified pair to the
-first consumer that supplies a destination.
-[Next experiment](experiments/mipu-avc-frame-identity.md#eg-fragment-next)
+Follow the stock group `0x20` lookup to the first caller that associates a
+verified package span with an EG-visible destination and length. Check
+whether that span covers the external sample and footer.
+[Next experiment](experiments/mipu-avc-frame-identity.md#eg-ram-next)
