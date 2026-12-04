@@ -54,6 +54,7 @@
 !/scripts/trace_resource50_fill.py
 !/scripts/check_group20_source.py
 !/scripts/trace_eg_member_fragments.py
+!/scripts/trace_eg_ram_pair.py
 !/scripts/trace_card_controller.py
 !/scripts/trace_avc_service.py
 !/scripts/replay_mipu_surface.py

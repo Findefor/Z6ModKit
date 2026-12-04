@@ -2033,8 +2033,9 @@ The mask alone cannot locate either fragment.
 | Sample `0x13F4A0F0..0x13F4A0F1` | Disjoint from both `0x10020010..0x10020017` and `0x10020024..0x1002002B` | `BLOCKED` on both builds. Both sample bytes remain unknown. |
 | Footer `0x13FFFFFC..0x13FFFFFF` | Disjoint from the same two linked spans | `BLOCKED` on both builds. The external four bytes and the marker comparison remain unverified. |
 
-These observations apply to the two selected fragments. They leave the
-placement of other fragments and the rest of each package open.
+These observations apply to the two selected fragments. The subsequent
+in-memory catalog experiment follows the whole member in a separate
+path. [In-memory EG master](#eg-ram-member-pair)
 
 <details>
 <summary>Evidence graph metadata</summary>
@@ -2053,7 +2054,7 @@ placement of other fragments and the rest of each package open.
   "conditions": "Only the two master header reads and their consumers up to parser return. Compare their linked spans separately with both external target spans.",
   "limits": "No installation destination ties either read to group 0x20. A different fragment or a later consumer needs its own evidence.",
   "nodes": [
-    {"id": "question.eg-fragment-placement", "label": "Which consumer pairs an attributable EG-master file span with an installation destination in the master's address space?", "evidence": ["unverified"], "hypothesis": "open"}
+    {"id": "question.eg-fragment-placement", "label": "Which later consumer ties either of the two measured EG header reads to an installation destination?", "evidence": ["unverified"], "hypothesis": "open"}
   ],
   "edges": [
     ["question.eg-fragment-placement", "depends_on", "claim.eg-header-consumers"],
@@ -2067,12 +2068,206 @@ placement of other fragments and the rest of each package open.
 
 <a id="eg-fragment-next"></a>
 
+<a id="eg-ram-member-pair"></a>
+
+## In-memory EG-master member and its destination group
+
+4 December 2026. Does the in-memory catalog store a RAM pointer derived
+from the package base and directory offset? Moving the package should move
+the selected pointer by the same amount while preserving the byte count
+and the destination group. The two verified packages
+have five members each. The master begins at raw file offset `0x8E0F4`
+(body offset `0x8E0D4`). Each replay starts from a verified raw header,
+an offline-decoded body and a normalized directory of five records. The
+stock matcher selects their component bits. The prior header reads belong
+to a separate file-parser run. [Replay script](../../scripts/trace_eg_ram_pair.py) · [Package and master hashes](#inputs-and-method) · [Header-parser controls](#eg-fragment-consumers)
+
+```sh
+.venv/bin/python -B scripts/trace_eg_ram_pair.py C1.70 --package work/inputs/Z6_2_0170.bin --work-dir work
+.venv/bin/python -B scripts/trace_eg_ram_pair.py C1.62 --package "Библиотека старых прошивок/Z6_2_0162.bin" --work-dir work
+```
+
+**Source pair and negative control.** All four build/base combinations
+passed on 4 December. With modeled raw package bases `0x82000000` and `0x86000000`, the catalog
+mask is `0x1F` and the EG master occupies slot 4. The getter returns a
+pointer to the member and a count excluding its two-byte CRC. Moving the
+base by `0x04000000` changes the pointer by that amount in each build.
+The entire selected span equals the verified decoded master without its CRC.
+With only the master bit cleared in the matched mask (`0x1D`), slot 4
+retains a zero pointer and zero length at both bases. The fixture models
+the slave's alignment move and the CPU fill of the master source's tail
+with `0xFF`. Full-boot scheduling, authentication and the timing of the
+in-memory decode fall outside these windows.
+
+| EG master | Source at the first / second base | Byte count excluding CRC | Producer instructions |
+| --- | --- | --- | --- |
+| C1.70 | `0x8208E0F4 / 0x8608E0F4` | `0x024F47B8` | `0x1039EB38..0x1039EB44` |
+| C1.62 | `0x8208E0F4 / 0x8608E0F4` | `0x024D9138` | `0x1039DE24..0x1039DE30` |
+
+<a id="eg-ram-group2"></a>
+
+**Destination selected by the stock descriptor.** Resource 2 refers to group
+2 in the startup tables. The alternate base is zero. The exporter places
+the primary base `0x10020000` and capacity `0x02940000` in the update
+context. The exporter entry is `0x103A6C64` on C1.70 and `0x103A5F38` on
+C1.62. Its base slots are `0xC25D8220` and `0xC25D5560`, respectively.
+The returned base identifies a destination in the EG master's CPU-visible
+address space. The resulting half-open interval is `[0x10020000, 0x12960000)`. Both
+the group `0x20` sample at `0x13F4A0F0..0x13F4A0F1` and its footer at
+`0x13FFFFFC..0x13FFFFFF` fall beyond that interval.
+
+<details>
+<summary>Evidence graph metadata</summary>
+
+<!-- research-graph -->
+```json
+{
+  "id": "exp.eg-ram-member-pair",
+  "label": "EG master in the RAM catalog and its group-2 descriptor",
+  "anchor": "eg-ram-member-pair",
+  "runs": {
+    "C1.70": {"module": "eg1850_mas_01700", "sha256": "bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4", "status": "PASS"},
+    "C1.62": {"module": "eg1850_mas_0162a", "sha256": "cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b", "status": "PASS"}
+  },
+  "scripts": ["scripts/trace_eg_ram_pair.py", "scripts/trace_eg_member_fragments.py", "scripts/check_group20_source.py", "scripts/analyze_frame_producer.py"],
+  "conditions": "Two modeled package bases, offline-decoded body, normalized five-member directory, native mask 0x1F, paired mask 0x1D, startup resource 2 and group 2 with alternate base zero.",
+  "limits": "RAM moves and tail fill are modeled. The source and destination have distinct roles in the EG address space. Authentication, decode timing and full-boot scheduling lie outside this trace.",
+  "nodes": [
+    {"id": "claim.eg-ram-source-pair", "label": "Mask 0x1F places the master in slot 4. Relocation by 0x04000000 moves its pointer by the same amount and leaves its CRC-excluded count fixed.", "anchor": "eg-ram-member-pair", "evidence": ["static", "emulated"], "hypothesis": "supported"},
+    {"id": "claim.eg-ram-absent-master", "label": "With only the master bit removed (0x1D), slot 4 retains a zero pointer and zero length at both bases.", "anchor": "eg-ram-member-pair", "evidence": ["emulated"], "hypothesis": "supported"},
+    {"id": "claim.eg-ram-group2", "label": "Resource 2 exports group 2 with CPU-visible base 0x10020000 and capacity 0x02940000. The group 0x20 sample and footer lie beyond this range.", "anchor": "eg-ram-group2", "evidence": ["static", "emulated"], "hypothesis": "supported"},
+    {"id": "object.eg-ram-pair-store", "label": "Instruction storing the EG-master member pointer in the indexed catalog", "space": "runtime-code", "addresses": {"C1.70": "0x1039EB3C", "C1.62": "0x1039DE28"}},
+    {"id": "object.eg-ram-group2-base-slot", "label": "RAM slot receiving the CPU-visible base selected by the exporter", "space": "runtime-ram", "addresses": {"C1.70": "0xC25D8220", "C1.62": "0xC25D5560"}}
+  ],
+  "edges": [
+    ["claim.eg-ram-source-pair", "depends_on", "object.eg-ram-pair-store"],
+    ["claim.eg-ram-absent-master", "supports", "claim.eg-ram-source-pair"],
+    ["claim.eg-ram-source-pair", "depends_on", "claim.group20-corpus-c170"],
+    ["claim.eg-ram-source-pair", "depends_on", "claim.group20-corpus-c162"],
+    ["claim.eg-ram-group2", "depends_on", "object.eg-ram-group2-base-slot"]
+  ]
+}
+```
+
+</details>
+
+<a id="eg-ram-first-block"></a>
+
+**Conditional block preparation.** In a separate type-3 dispatch window,
+the native getter (`0x1039F608` on C1.70, `0x1039E8F4` on C1.62) returns
+the published pair. The setup saves the member pointer and copies a nine-word
+list. The callback getter and registrar publish Thumb pointer `0xC2B90D37`
+in EG RAM slot `0xC1809458`. A later worker window loads that same pointer.
+The startup scatter record at master file offset `0x14010` places the
+callback code in RAM on both builds. Platform notifications, scheduling
+delays and device initialization lie outside these windows.
+
+After loading the selected base, the control window stops at `0xC2B90E06`
+before the first preparation operation, with sector index 1 in R0. A separate
+window assumes that preparation succeeded and enters the success path. The
+first prepared data block starts at member offset `0x20000`. The replay
+compares its full `0x20000` source bytes with the decoded master. At the
+call site `0xC2B90CA6`, before the operation executes, both builds agree.
+
+| Register | Meaning | Value |
+| --- | --- | --- |
+| R0 | EG-visible block destination | `0x10040000` |
+| R1 | Member source plus block offset | `0x820AE0F4` or `0x860AE0F4` |
+| R2 | Byte count | `0x20000` |
+
+The prepared source occupies raw-file coordinates `[0xAE0F4, 0xCE0F4)`
+in the decoded body plus its 32-byte header. The CPU-visible destination
+would span `[0x10040000, 0x10060000)`. The zero-offset block appears later
+in the static code at `0xC2B90CF8..0xC2B90D08`. Both windows stop before
+their device operations. The copied list and callback point to separate
+inputs and code. R0 supplies the destination at the measured call.
+
+<details>
+<summary>Evidence graph metadata</summary>
+
+<!-- research-graph -->
+```json
+{
+  "id": "exp.eg-ram-block-preparation",
+  "label": "Sector index and conditional first block call arguments",
+  "anchor": "eg-ram-first-block",
+  "runs": {
+    "C1.70": {"module": "eg1850_mas_01700", "sha256": "bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4", "status": "PASS"},
+    "C1.62": {"module": "eg1850_mas_0162a", "sha256": "cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b", "status": "PASS"}
+  },
+  "scripts": ["scripts/trace_eg_ram_pair.py", "scripts/trace_eg_member_fragments.py", "scripts/check_group20_source.py", "scripts/analyze_frame_producer.py"],
+  "conditions": "The control window stops at sector index selection. A separate data-block window assumes the preceding control operation succeeded and stops at the helper call.",
+  "limits": "Sector preparation and block arguments describe the model. The zero-offset block appears later in static code. Media operations and completion fall outside both windows.",
+  "nodes": [
+    {"id": "claim.eg-ram-worker-callback", "label": "The setup publishes callback 0xC2B90D37 in RAM slot 0xC1809458. A separate worker window reloads it.", "anchor": "eg-ram-first-block", "evidence": ["emulated"], "hypothesis": "supported"},
+    {"id": "claim.eg-ram-control-sector", "label": "The control path reaches its first sector operation with index 1 for the descriptor-selected base.", "anchor": "eg-ram-first-block", "evidence": ["static", "emulated"], "hypothesis": "supported"},
+    {"id": "claim.eg-ram-first-block", "label": "The conditional first data-block call has destination 0x10040000, source member + 0x20000 and byte count 0x20000.", "anchor": "eg-ram-first-block", "evidence": ["static", "emulated"], "hypothesis": "supported"},
+    {"id": "condition.eg-ram-block-entry", "label": "Independent callback windows stop before their respective sector or data operation. Entry to the data-block path assumes prior control success."}
+  ],
+  "edges": [
+    ["claim.eg-ram-control-sector", "depends_on", "claim.eg-ram-worker-callback"],
+    ["claim.eg-ram-control-sector", "depends_on", "claim.eg-ram-group2"],
+    ["claim.eg-ram-first-block", "depends_on", "claim.eg-ram-group2"],
+    ["claim.eg-ram-first-block", "depends_on", "claim.eg-ram-source-pair"],
+    ["claim.eg-ram-first-block", "limited_by", "condition.eg-ram-block-entry"]
+  ]
+}
+```
+
+</details>
+
+<a id="eg-ram-physical-placement"></a>
+
+**Physical placement and group 0x20.** `BLOCKED` on C1.70 and C1.62. The
+selected CPU-visible group and prepared block do not identify a physical
+medium, bank or installed contents. The verified EG-master group does not
+cover the external sample or footer. A build-specific source for those
+six bytes remains open. The [tagged source replay](#resource50-fill-controls)
+and [fourth-frame admission](#recording-admission-outcome) retain their
+own experimental conditions.
+
+<details>
+<summary>Evidence graph metadata</summary>
+
+<!-- research-graph -->
+```json
+{
+  "id": "exp.eg-ram-physical-placement",
+  "label": "Physical placement of EG-master data and coverage of group 0x20",
+  "anchor": "eg-ram-physical-placement",
+  "runs": {
+    "C1.70": {"module": "eg1850_mas_01700", "sha256": "bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4", "status": "BLOCKED"},
+    "C1.62": {"module": "eg1850_mas_0162a", "sha256": "cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b", "status": "BLOCKED"}
+  },
+  "scripts": ["scripts/trace_eg_ram_pair.py", "scripts/trace_eg_member_fragments.py", "scripts/check_group20_source.py", "scripts/analyze_frame_producer.py"],
+  "conditions": "Require an attributable physical mapping or a verified file span with an explicit destination covering the external EG addresses.",
+  "limits": "Group 2 ends at 0x12960000. The medium, bank, installed bytes, and source span for the external footer and halfword remain open.",
+  "nodes": [
+    {"id": "question.eg-member-physical-placement", "label": "Which physical region backs group 2, and which verified file span supplies the separate group 0x20 sample and footer?", "evidence": ["unverified"], "hypothesis": "open"},
+    {"id": "condition.eg-ram-source-map", "label": "Trace a stock group 0x20 lookup to the first caller that associates a verified file span with an EG-visible destination and length.", "anchor": "eg-ram-next"}
+  ],
+  "edges": [
+    ["question.eg-member-physical-placement", "depends_on", "claim.eg-ram-source-pair"],
+    ["question.eg-member-physical-placement", "depends_on", "claim.eg-ram-absent-master"],
+    ["question.eg-member-physical-placement", "depends_on", "claim.eg-ram-worker-callback"],
+    ["question.eg-member-physical-placement", "depends_on", "claim.eg-ram-group2"],
+    ["question.eg-member-physical-placement", "depends_on", "claim.eg-ram-control-sector"],
+    ["question.eg-member-physical-placement", "depends_on", "claim.eg-ram-first-block"],
+    ["question.eg-member-physical-placement", "depends_on", "question.eg-fragment-placement"],
+    ["question.eg-member-physical-placement", "depends_on", "question.resource50-external-window"],
+    ["question.eg-member-physical-placement", "depends_on", "question.group20-actual-footer"],
+    ["question.eg-member-physical-placement", "depends_on", "question.group20-actual-sample"],
+    ["question.eg-member-physical-placement", "limited_by", "condition.eg-ram-source-map"]
+  ]
+}
+```
+
+</details>
+
+<a id="eg-ram-next"></a>
+
 ## Next step
 
-A separate path takes a package already in RAM. Static instructions at
-`0x1039EB38..0x1039EB44` on C1.70 and `0x1039DE24..0x1039DE30` on C1.62
-store a source pointer and the member length minus two. Replay that producer
-with two modeled container bases and the same verified directory entry. Check
-whether only the pointer moves by the base delta. Follow that pair through
-the getter to the first consumer that supplies a destination. Its relationship
-to the header parser in a complete update remains open.
+Trace the stock lookup of group `0x20` to its first caller that associates
+a verified package span with an EG-visible destination and length. Check
+coverage of the two sample bytes and four footer bytes at that boundary.
