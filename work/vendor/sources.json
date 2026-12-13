@@ -28,5 +28,150 @@
     "path": "work/vendor/ptp.h",
     "source": "gphoto/libgphoto2/master/camlibs/ptp2/ptp.h",
     "sha256": "c4d84d7c72fe27cf5992afbb0dd6b51ee172906f952790284f57f70cd8e9543a"
+  },
+  {
+    "path": "work/vendor/qemu-expeed-tone/mipu_model.c",
+    "source": "abaeyens/qemu-expeed/0d8476d245f95cf6bdbd3bddb360df2538417da1/qemu/mipu_model.c",
+    "sha256": "67594cd93afef502ac935f567bc93cbf8eb3e6c4e26167fbc73bea8920b36a3a"
+  },
+  {
+    "path": "work/vendor/qemu-expeed-tone/mipu_model.h",
+    "source": "abaeyens/qemu-expeed/0d8476d245f95cf6bdbd3bddb360df2538417da1/qemu/mipu_model.h",
+    "sha256": "4ffafea7520580bdf45792e9a0a53afb1f720ff891af01cb69fdde94887389ec"
+  },
+  {
+    "path": "work/vendor/qemu-expeed-tone/mipu_regs.h",
+    "source": "abaeyens/qemu-expeed/0d8476d245f95cf6bdbd3bddb360df2538417da1/qemu/mipu_regs.h",
+    "sha256": "ef070da4d2a7f53e00b82594a88661803c510458dfb4300e6c70c0ce0cd979bc"
+  },
+  {
+    "path": "work/vendor/integration-20261204/xioi/tools/analyze_zrv_source.py",
+    "source": "xioi/z6iifw_patch/1b161125ebc66ec5cbcb8794e89c3878051abc1c/tools/analyze_zrv_source.py",
+    "sha256": "45270278344d454eeffad884f4ef902de35bfd9114f558cb5df56c6a80e5eee3"
+  },
+  {
+    "path": "work/vendor/integration-20261204/z30/src/z30_extensions/host/photo_lut.py",
+    "source": "WonderLantern/wonder-lantern-z30/01556324a6312ba5a2e4f0e72fbc862a40f52183/src/z30_extensions/host/photo_lut.py",
+    "sha256": "559b50f39cd4170f11ef27c3ba6d148087aca93acd37ce0f3360e504720c0489"
+  },
+  {
+    "path": "work/vendor/integration-20261204/z30/modules/imu_embedding/imu_embedding.c",
+    "source": "WonderLantern/wonder-lantern-z30/01556324a6312ba5a2e4f0e72fbc862a40f52183/modules/imu_embedding/imu_embedding.c",
+    "sha256": "9b07f5f241bf57f0f2f930a0145cbf2f7767b63d71bc9673edd03e593eceafff"
+  },
+  {
+    "path": "work/vendor/integration-20261204/qemu/scripts/param_flash.py",
+    "source": "abaeyens/qemu-expeed/b0d6d4a0deaead399b83982463216239a3530316/scripts/param_flash.py",
+    "sha256": "b768b02ebbd82479b59f195de30b0a7d49afa0b406c9a2e167c772ebc27992f4"
+  },
+  {
+    "path": "work/vendor/integration-20261204/qemu/scripts/synth_param_banks.py",
+    "source": "abaeyens/qemu-expeed/b0d6d4a0deaead399b83982463216239a3530316/scripts/synth_param_banks.py",
+    "sha256": "2385a3455519c9020cc44cf0eda12d4e0e2baeb5e724d89256fcf47c52721b94"
+  },
+  {
+    "path": "work/vendor/integration-20261204/qemu/scripts/binstruct.py",
+    "source": "abaeyens/qemu-expeed/b0d6d4a0deaead399b83982463216239a3530316/scripts/binstruct.py",
+    "sha256": "372a320eafd0d6c2ce32198fd8a1ebf142462f7385a7766da326a1c48c33a441"
+  },
+  {
+    "path": "work/vendor/dec6/qemu/qemu/expeed6_mipu.c",
+    "source": "abaeyens/qemu-expeed/663416a2eebf9ea67c6e4fd3bfe5e05606525975/qemu/expeed6_mipu.c",
+    "sha256": "cd10f10cf7c198cd9853fa6369a13e055acbf6d54d25d8e6ba264f7ed503a475"
+  },
+  {
+    "path": "work/vendor/dec6/qemu/qemu/mipu_model.h",
+    "source": "abaeyens/qemu-expeed/663416a2eebf9ea67c6e4fd3bfe5e05606525975/qemu/mipu_model.h",
+    "sha256": "4ffafea7520580bdf45792e9a0a53afb1f720ff891af01cb69fdde94887389ec"
+  },
+  {
+    "path": "work/vendor/dec6/qemu/qemu/mipu_regs.h",
+    "source": "abaeyens/qemu-expeed/663416a2eebf9ea67c6e4fd3bfe5e05606525975/qemu/mipu_regs.h",
+    "sha256": "d1846802f63d6cacb730c634a8d4aabaa434fc44624b87c634318b6183d38b49"
+  },
+  {
+    "path": "work/vendor/dec6/qemu/docs/mipu.rst",
+    "source": "abaeyens/qemu-expeed/663416a2eebf9ea67c6e4fd3bfe5e05606525975/docs/mipu.rst",
+    "sha256": "72627ced04dfac00b451561ec2c35eaaf613f9a794d2a3b463476c575cd911ef"
+  },
+  {
+    "path": "work/vendor/dec6/qemu/scripts/emu/drive_poweron.py",
+    "source": "abaeyens/qemu-expeed/663416a2eebf9ea67c6e4fd3bfe5e05606525975/scripts/emu/drive_poweron.py",
+    "sha256": "84aa4b4f176f072fadfec01ddbb0489d20b748350b98a7ddc5e2d30d0a449819"
+  },
+  {
+    "path": "work/vendor/dec6/z30/modules/gyro_evr/gyro_evr.c",
+    "source": "WonderLantern/wonder-lantern-z30/838be6f8f956c31408f262bd955314f87c14422d/modules/gyro_evr/gyro_evr.c",
+    "sha256": "415193e21c2f6a6b958e11878f46122f3c3014ff39b04575010d7136adfe6465"
+  },
+  {
+    "path": "work/vendor/dec6/z30/modules/gyro_evr/gyroflow_embed.inc",
+    "source": "WonderLantern/wonder-lantern-z30/838be6f8f956c31408f262bd955314f87c14422d/modules/gyro_evr/gyroflow_embed.inc",
+    "sha256": "c1e7e98b760173cebe5f7a8d8981173725ac048051c0bafa731925d0a8fc2fa5"
+  },
+  {
+    "path": "work/vendor/dec6/z30/tests/test_imu_embedding.py",
+    "source": "WonderLantern/wonder-lantern-z30/838be6f8f956c31408f262bd955314f87c14422d/tests/test_imu_embedding.py",
+    "sha256": "03553cb8ce0586cfb55a4adc6f75634149a9d758568ad1a1dc3d83b0f2954c52"
+  },
+  {
+    "path": "work/vendor/dec6/z30/src/z30_extensions/host/photo_lut.py",
+    "source": "WonderLantern/wonder-lantern-z30/838be6f8f956c31408f262bd955314f87c14422d/src/z30_extensions/host/photo_lut.py",
+    "sha256": "0363bd0d64569c6651ebb33e4757aa1915488eb86a44ee15d275ce3a29563b64"
+  },
+  {
+    "path": "work/vendor/dec6/z30/src/z30_extensions/features/photo/photo_lut.py",
+    "source": "WonderLantern/wonder-lantern-z30/838be6f8f956c31408f262bd955314f87c14422d/src/z30_extensions/features/photo/photo_lut.py",
+    "sha256": "a21bb5c6aca44f41deea2769ccde2d3ba50084d46978f992ddf7eb201b665d04"
+  },
+  {
+    "path": "work/vendor/dec6/xioi/zrv_converter/src/lib.rs",
+    "source": "xioi/z6iifw_patch/a8d40f959316cc35890f0fd9fac944670357ec5b/zrv_converter/src/lib.rs",
+    "sha256": "30eb2fa060a4a799c8de336ba81b07d38851059c036c9905e6f807cc98fc2f8a"
+  },
+  {
+    "path": "work/vendor/dec6/xioi/z62_extensions/sdk/raw12_video.h",
+    "source": "xioi/z6iifw_patch/a8d40f959316cc35890f0fd9fac944670357ec5b/z62_extensions/sdk/raw12_video.h",
+    "sha256": "cf6d25124335eb935d34d8f8beb6f6a315b5e653bd627ecd7be4f2ef773e2614"
+  },
+  {
+    "path": "work/vendor/dec6/xioi/z62_extensions/sdk/raw12_video_pcm.h",
+    "source": "xioi/z6iifw_patch/a8d40f959316cc35890f0fd9fac944670357ec5b/z62_extensions/sdk/raw12_video_pcm.h",
+    "sha256": "5dea32b95ccf0f6b59aa352f033265c2cecdb0197ecc209679d4d9b33d5b15fa"
+  },
+  {
+    "path": "work/vendor/dec6/z7ii/plugins/movie_open_gate/open_gate_sensor_start.h",
+    "source": "JKWTCN/z7ii-extensions/4219f346ab150dad02ee51d987ccdcd9a607865f/plugins/movie_open_gate/open_gate_sensor_start.h",
+    "sha256": "18cc13c2fa3544f15ee1f868ff176d1c8875f0fdfa8f662019cf08b30b11adb9"
+  },
+  {
+    "path": "work/vendor/dec6/z7ii/plugins/movie_open_gate/open_gate_native_writer.h",
+    "source": "JKWTCN/z7ii-extensions/4219f346ab150dad02ee51d987ccdcd9a607865f/plugins/movie_open_gate/open_gate_native_writer.h",
+    "sha256": "cfcf05012a9cf7708333ab49d98194012c6b9e9d79d1db344b2be366df98bc50"
+  },
+  {
+    "path": "work/vendor/dec6/z7ii/docs/movie-open-gate.md",
+    "source": "JKWTCN/z7ii-extensions/4219f346ab150dad02ee51d987ccdcd9a607865f/docs/movie-open-gate.md",
+    "sha256": "3925a8dd76af46c920f23e5cdd7468bfad7ef6fa4602c3f71618f5027dd84190"
+  },
+  {
+    "path": "work/vendor/dec6/ibis/notes/VR_SURVEY_TEST.md",
+    "source": "tylermcm/nikon-z7-extensions/fd1ac5311fe99013c554417d6215a77db6064093/notes/VR_SURVEY_TEST.md",
+    "sha256": "2cb240970d960a0eacf3727b3d3c3617cffc98347436a0109e3d20e654c1151c"
+  },
+  {
+    "path": "work/vendor/dec6/qemu-core/virt.c",
+    "source": "qemu/qemu/fd1952d814da738ed107e05583b3e02ac11e88ff/hw/arm/virt.c",
+    "sha256": "e038b13a5e1406008c91997d8fc1c7cdea9f2c2b4e9619f485e2fd16e43695f3"
+  },
+  {
+    "path": "work/vendor/dec6/references/z30-lut-liveview-9dab688.md",
+    "source": "WonderLantern/wonder-lantern-z30/9dab6880220faeeeeb4234eb1c49914b9bf29548/docs/lut-liveview-research.md",
+    "sha256": "a714f7bce8bf1723f2f3edfc8aeea7eab9380fc5909bb10e6801b78f6b9f32eb"
+  },
+  {
+    "path": "work/vendor/dec6/xioi_cli/zrv-converter-macos-arm64",
+    "source": "https://github.com/xioi/z6iifw_patch/releases/download/v0.4.3/zrv-converter-macos-arm64",
+    "sha256": "9215026d3df67386abd732abe96657fd891dcf9b312e6facdde49a80dcfca4c9"
   }
 ]
