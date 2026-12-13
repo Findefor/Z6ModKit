@@ -1209,12 +1209,16 @@ permutation reached the sample request. Both builds passed
 `replay_mipu_surface.py` (16/16 each). Dependency, repository, graph,
 45 unit tests with both local converters and both CLI help checks passed.
 
-**Next:** can a specific Y/C bank and generation be matched to the
-producer of the type-4 NAL records and stream bytes **without** the
-codec fixture? Independently, a storage test needs an actual backend
-OPEN yielding a live descriptor, stock container creation into slot
-`+2C` and observable writes/readback. A nonzero handle or a forced
-success code is not that contract.
+**Next milestone:** let the original writer save the same AVC fixture
+through a minimal local backend. Require a live descriptor from OPEN,
+stock container creation into slot `+2C`, observable writes, flush and
+close results, and independent verification of the MOV sample tables
+and media bytes. Keep the missing-backend case. A forced success code
+or a movie assembled by a host muxer would not test this path.
+
+**Separate upstream question:** can a specific Y/C bank and generation
+be matched to the producer of the type-4 NAL records and stream bytes
+without the codec fixture?
 
 <details>
 <summary>Evidence graph metadata</summary>
@@ -1598,6 +1602,7 @@ success code is not that contract.
     {"id":"claim.avc-output-writer","label":"Movie writer accepts the group and repacks the 15 supplied IDRs in place. At a limit below 52915308 it still queues but discards without payload access.","evidence":["static","emulated"],"hypothesis":"supported"},
     {"id":"claim.avc-output-storage","label":"Writer admission establishes a stored sample. In this replay FS receives 15 descriptors, but the first sample returns 3 on the null container and FS reports 2.","evidence":["static","emulated"],"hypothesis":"refuted"},
     {"id":"claim.avc-output-credit","label":"After FS refusal the odd sequence selects the callback, clearing both queue entries and returning 486508 bytes of credit. Without pre-OPEN initialization sequence zero leaves output lane 1 occupied.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"question.avc-output-mov","label":"Can the stock movie writer save the same AVC fixture through a minimal file backend, with independently verified MOV samples and close?","evidence":["unverified"],"hypothesis":"open"},
     {"id":"condition.avc-output-model","label":"Modeled stream, event, memory, session budget and IRQ schedule. No encoder or file backend. Releasing accounting credit does not prove storage reuse."}
   ],
   "edges": [
@@ -1622,6 +1627,10 @@ success code is not that contract.
     ["claim.avc-output-credit","depends_on","object.avc-output-release"],
     ["claim.avc-output-credit","depends_on","object.avc-output-credit"],
     ["claim.avc-output-credit","limited_by","condition.avc-output-model"],
+    ["question.avc-output-mov","depends_on","claim.avc-output-writer"],
+    ["question.avc-output-mov","depends_on","claim.avc-output-storage"],
+    ["question.avc-output-mov","depends_on","claim.avc-output-credit"],
+    ["question.avc-output-mov","limited_by","condition.avc-output-model"],
     ["claim.avc-output-group","limited_by","condition.avc-stop-output-identity"]
   ]
 }
