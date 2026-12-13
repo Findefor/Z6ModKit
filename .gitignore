@@ -25,6 +25,7 @@
 !/docs/experiments/avc-stop-pending.md
 !/docs/experiments/avc-output-trace.json
 !/docs/experiments/movie-file-trace.json
+!/docs/experiments/avc-pixel-trace.json
 !/docs/experiments/movie-mode2-trace.json
 !/docs/experiments/movie-worker-pixels.json
 !/docs/experiments/movie-iip-deadline.json
@@ -99,6 +100,11 @@
 !/scripts/avc_output_source.py
 !/scripts/check_avc_output.py
 !/scripts/check_movie_file.py
+!/scripts/avc_pixel_model.py
+!/scripts/avc_pixel_probe.c
+!/scripts/avc_pixel_request.py
+!/scripts/check_avc_pixels.py
+!/scripts/avc_pixel_planes.py
 !/scripts/movie_file_backend.py
 !/scripts/movie_extent_probe.py
 !/scripts/verify_movie_file.py
@@ -146,6 +152,7 @@
 /tests/*
 !/tests/test_research_checks.py
 !/tests/test_movie_file.py
+!/tests/test_avc_pixels.py
 !/tests/test_capture_rst.py
 !/tests/test_zrv_export_manifest.py
 !/tests/test_zrv_pcm_fix.py

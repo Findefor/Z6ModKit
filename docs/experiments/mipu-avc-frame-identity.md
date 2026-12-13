@@ -1017,7 +1017,10 @@ code at `104BDF14` / `104BA458` issues `(0x454, 2)`. The MMIO store at
 model provides no encoder response. The checked active ranges of the
 planes are unmapped throughout consumer execution. There was no CPU
 read of sample memory. Actual DMA, pixel readiness, subsequent picture
-commands and encoded output remain unverified.
+commands and encoded output remain unverified **for this 4K path**.
+The [Full HD pixel control](avc-stop-pending.md#avc-pixel-movie) uses
+different, explicitly supplied surfaces and a command-paced H.264 model.
+It does not join the card producer here to those pixels.
 
 <a id="ev-avc-admission"></a>
 

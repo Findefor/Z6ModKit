@@ -4,54 +4,59 @@ Updated 13 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Current question and result
 
-**Can Nikon's movie writer save the existing AVC test stream?** Yes.
-The offline replay creates a real, independently verified QuickTime file on
-each build. Both files are 617,290 bytes and match byte for byte. No host
-muxer creates them. This is a file-path test, not a camera recording.
+**Can we follow specific Y/C pixels to a saved movie?** Yes, for the
+first IDR in a modeled Full HD session on each build. Two runs per build
+change only a central Y rectangle. The decoded images differ at exactly
+220,800 pixels there and nowhere else. Each 3,281,917-byte MOV contains
+one fresh picture and 59 P-skip repeats. This is not a camera recording.
 
 | Replay | C1.62 | C1.70 | What was actually checked |
 | --- | --- | --- | --- |
+| [Pixels → AVC → MOV](experiments/avc-stop-pending.md#avc-pixel-movie) | PASS | PASS | Two IDRs per build across two files. All 60 samples per file matched bank bytes, timing and decoded pixels. |
+| Unmodified H.264 model | BLOCKED | BLOCKED | The driver waits for bit 1 after `+454=2`. The pinned model has disarmed its timer; no DMA or IRQ. |
 | [MOV from the AVC fixture](experiments/avc-stop-pending.md#movie-file-backend) | PASS | PASS | 15/15 exact samples and 15/15 decoded pictures, 3840×2160, 1001/30000 s each. Local files closed. |
 | [AVC delivery](experiments/avc-stop-pending.md#avc-output-lane0) | PASS | PASS | The writer accepts one group of 15, not one message per picture. With 14, the group is still pending. |
 | [STOP and ownership](experiments/avc-stop-pending.md#movie-teardown) | PASS | PASS | A reply can arrive while inputs remain pending. Teardown can clear a queue without consuming its contents. |
 | [IIP and JPEG](experiments/avc-stop-pending.md#movie-jpeg-consumer) | PASS | PASS | Four still views go into Nikon `NCDT` metadata for `udta`. This separate run does not supply video samples. |
-| Input pixels → completed AVC | BLOCKED | BLOCKED | No observed encoder output links a particular Y/C buffer generation to these bytes. |
 
-**Original code.** The writer opens the container, receives the group via
-`0x420C0003`, moves SPS/PPS into decoder configuration, changes NAL framing,
-builds the sample tables and finalizes the MOV. It returns stream credit
-before the first host write. During STOP the file worker drains buffered
-media, patches its size and writes the header into a separate file segment.
+**Original code.** Nikon selects the preset, programs six input pairs
+and subsequent refills, acknowledges device interrupts and reads the NAL
+records. It sends one group to the writer, which moves SPS/PPS into
+`avcC`, changes NAL framing and builds the MOV. Encoder END cancels the
+STOP alarm. The guest drains and closes the file; the host checks the
+actual file, not just the reply.
 
-**Model and inputs.** The same 15 synthetic Annex B results, completion
-events and 64 MiB budget as before; modeled RAM, memory transfers, task
-scheduling and a 128 KiB media alignment. The local backend performs real
-I/O and joins the two segments on close. A separate original-code test
-checks their order in a synthetic FAT cache. It does not mount a card.
+**Model and inputs.** We supply marked 8-bit Y, neutral C, RAM and a
+scheduler. The pinned H.264 core reads generation 1 and creates the AVC;
+the host adapter adds sync at pause, gates encoding on the picture
+command and preserves END. The model's virtual clock is not the MOV
+timebase. The local backend performs real I/O and joins two file extents.
+[Pixel trace, controls and hashes](experiments/avc-pixel-trace.json)
+
 The [Y phase](experiments/avc-stop-pending.md#movie-iip-phase) and
 [chroma](experiments/avc-stop-pending.md#movie-iip-chroma) fixes apply
 to the preview model, not to the camera.
 
-**Controls.** The earlier [missing-backend result](experiments/avc-output-trace.json)
+**Separate 15-sample fixture controls.** The earlier [missing-backend result](experiments/avc-output-trace.json)
 still holds: OPEN returns −1, and logical handle 1 has no container. A real
 write error sets the writer error and STOP returns 1. Without the segment
 switch, STOP returns 0 but the header overwrites video bytes. Only the
 independently checked file counts as saved.
 [Traces, hashes and tables](experiments/movie-file-trace.json)
 
-## Next question: where did the AVC data come from?
+## Next question: does a later generation replace the first image?
 
-Can one specific Y/C surface generation be followed through a real encoder
-job to the matching output bytes, without supplying a codec completion or
-a pre-encoded stream? The synthetic movie does not establish that link or
-internal 10-bit N-Log recording on a camera.
+Trace a second IDR across a live GOP boundary and prove which refilled
+slot it reads. Do not count P-skip as a new image. The marked inputs do
+not come from a sensor or prove a link to the earlier 4K frontend test.
+Physical encoding, component order and internal 10-bit N-Log are open.
 
 ## What you can reproduce
 
 - **Without firmware:** [public checks](../README.md#quick-start) validate
   the tracked files, dependencies, evidence graph and synthetic tests.
-  Use `python3 scripts/research_graph.py index movie-file`, then
-  `python3 scripts/research_graph.py context claim.movie-file-saved --build C1.70`
+  Use `python3 scripts/research_graph.py index avc-pixel`, then
+  `python3 scripts/research_graph.py context claim.avc-pixel-movie --build C1.70`
   (or `C1.62`). A graph link is not a continuous execution trace.
 - **With private inputs:** [replay commands and input hashes](../README.md#replay-the-movie-path)
   cover both builds. The [experiment card](experiments/avc-stop-pending.md)
@@ -212,7 +217,8 @@ All twelve Y/C addresses and the subsequent command `[0x24070454] = 2`
 match with and without its IIP channel `0x38` completion. In the latter
 case the job remains parked and the card wait expires. No additional
 IIP completion gate was observed up to this command. The driver then
-waits for bit 1. Device-side reads and pixel readiness remain unverified.
+waits for bit 1. Device-side reads and pixel readiness remain unverified
+for this 4K experiment; the newer Full HD run starts with supplied pixels.
 [Request provenance and controls](experiments/mipu-avc-frame-identity.md#timer-driven-avc-consumption)
 
 Withholding completion earlier, at request 3, leaves the first bank

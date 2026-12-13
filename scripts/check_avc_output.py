@@ -2,7 +2,7 @@
 
 import argparse
 from collections import Counter
-from contextlib import contextmanager
+from contextlib import contextmanager, ExitStack
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -74,9 +74,12 @@ def decode(data, pictures=1):
 
 @contextmanager
 def session(data, build, rows, limit, *, initialize=True, file_tasks=FileTasks, movie_task=MovieTask,
-            event_capacity=32, media_alignment=0):
+            event_capacity=32, media_alignment=0, preset=(0, 2, 0), model=None, open_hooks=None):
     sites = STOP_SITES[build]
-    with completion_fixture(data, build, event_capacity=event_capacity) as (t, flags, *_):
+    with ExitStack() as stack:
+        t, flags, *_ = stack.enter_context(completion_fixture(data, build, event_capacity=event_capacity))
+        if model is not None:
+            stack.enter_context(model.attach(t))
         ring = prepare_encoder(t, build, create_flags=False)
         prepare_native_encoder(t, build)
         # Platform workspace #4: the original opener splits it into two
@@ -92,7 +95,8 @@ def session(data, build, rows, limit, *, initialize=True, file_tasks=FileTasks, 
         # The lower AVC and writer openers copy the same 0x80-byte input.
         # Modeled media properties, NOT an FS success or free-space reply.
         t.put(TCB + 0x300 + 0x48, 'QI', limit, media_alignment)
-        service.open_session(NATIVE_ENCODER[build])
+        with code_hooks(t, open_hooks or {}):
+            service.open_session(NATIVE_ENCODER[build], preset)
         movie = movie_task(service, build)  # includes the native second queue constructor
         mux = file_tasks(service, build, rows, 'main')
         assert word(t, MUX_STATE + 0x18) == 0
@@ -121,6 +125,8 @@ def counts(t, q):
 
 
 class Flow:
+    group_size = 15
+
     def __init__(self, service, mux, build, payload, *, container=False):
         self.service, self.t, self.mux = service, service.trace, mux
         self.units, self.build = payload, build
@@ -236,7 +242,7 @@ class Flow:
                              tail=t.unpack(address + 0x3c8, '10I'), debit=word(t, self.busy),
                              sha256=sha256(self.bundle).hexdigest())
         if status == 1:
-            assert count == 15 and word(t, address + 0x3cc) == 1
+            assert count == self.group_size and word(t, address + 0x3cc) == 1
             assert not any(span[3] for span in self.spans)
             self.check_data()
 
@@ -400,21 +406,25 @@ def arm_stop(service, alarm, movie):
                 outer_state=2, inner_state=5, **alarm.snapshot())
 
 
-def resume_outer(service):
+def resume_loop(service, index):
     # A prior lifecycle bit can already have woken the worker. Let its event
     # loop service coalesced bits via immediately satisfied waits, not a second
     # invocation of the receiver or a second injected wake.
-    t, task, wait = service.trace, service.tasks[0], service.wait
+    t, task, wait = service.trace, service.tasks[index], service.wait
     select_task(t, wait, task)
-    t.cpu.context_restore(service.contexts[0])
+    t.cpu.context_restore(service.contexts[index])
     t.advance(wait.restore_wait, wait.parked)
     while t.unpack(task + 0x2b, 'B') == (1,):
         assert service.flags.calls[-1][1] == WAIT
         t.advance(wait.parked, wait.parked + 4)
         t.advance(wait.parked + 4, wait.parked)
     _, action, args, _ = service.flags.calls[-1]
-    assert action == WAIT and args[:3] == (*service.loops[0][1:3], 0x21)
-    service.park(0, *args[:3])
+    assert action == WAIT and args[:3] == (*service.loops[index][1:3], 0x21)
+    service.park(index, *args[:3])
+
+
+def resume_outer(service):
+    resume_loop(service, 0)
 
 
 def execute(data, build, payload, case):

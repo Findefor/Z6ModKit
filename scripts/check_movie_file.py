@@ -199,6 +199,12 @@ def finish(movie, alarm):
     assert alarm.dispatch_at(deadline)
     assert s.resume_to_park(1) == (inner[1], inner[2], 0x21)
     assert s.resume_to_park(0) == (outer[1], outer[2], 0x21)
+    return finish_after_avc(movie, alarm, deadline)
+
+
+def finish_after_avc(movie, alarm, deadline=None):
+    """Same caller continuation after the timeout or a real device END reply."""
+    s, t = movie.service, movie.trace
     assert wait_state(t, s.flags, s.waits[2])['bits'] == 4
     select_task(t, s.wait, s.tasks[2])
     t.cpu.context_restore(s.contexts[2])
@@ -209,7 +215,8 @@ def finish(movie, alarm):
     assert not alarm.dispatch_at(wake)
     select_task(t, s.wait, s.tasks[2])
     t.cpu.context_restore(context)
-    movie.log('STOP alarm and delayed resume', deadline=deadline, wake=wake)
+    movie.log('STOP alarm and delayed resume' if deadline is not None else 'END and delayed resume',
+              deadline=deadline, wake=wake)
     movie.finish_stop(alarm.s.delay_resume)
     movie.reach_work()
     work = movie.work.run_ready(alarm)

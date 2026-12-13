@@ -75,7 +75,8 @@ def offsets(sizes, chunks, mapping):
     return result
 
 
-def inspect(data, units):
+def inspect(data, units, *, pcm=False):
+    dimensions, expected_count, rate = ((1920, 1080), 60, 120000) if pcm else ((3840, 2160), 15, 30000)
     def child(box, name, skip=0):
         return one(boxes(data, box.body + skip, box.end), name)
 
@@ -108,7 +109,7 @@ def inspect(data, units):
     stsd = one(tables, 'stsd')
     assert struct.unpack_from('>II', data, stsd.body) == (0, 1)
     avc = child(stsd, 'avc1', 8)
-    assert struct.unpack_from('>HH', data, avc.body + 24) == (3840, 2160)
+    assert struct.unpack_from('>HH', data, avc.body + 24) == dimensions
     config = child(avc, 'avcC', 78)
     raw = data[config.body:config.end]
     start = b'\0\0\0\1'
@@ -120,10 +121,10 @@ def inspect(data, units):
 
     stsz = one(tables, 'stsz')
     version, fixed, count = struct.unpack_from('>III', data, stsz.body)
-    assert version == 0 and count == len(units) == 15
+    assert version == 0 and count == len(units) == expected_count
     stored = data[stsz.body + 12:stsz.end]
     assert len(stored) == (0 if fixed else count * 4)
-    sizes = [fixed] * count if fixed else struct.unpack('>15I', stored)
+    sizes = [fixed] * count if fixed else struct.unpack(f'>{count}I', stored)
     stco = one(tables, 'stco', 'co64')
     chunks = [p for p, in table(stco, 'I' if stco.kind == 'stco' else 'Q')]
     mapping = table(one(tables, 'stsc'), 'III')
@@ -132,7 +133,7 @@ def inspect(data, units):
     assert sum(n for n, delta in timing) == count and scale > 0
     ticks = [delta for n, delta in timing for _ in range(n)]
     assert min(ticks) > 0 and sum(ticks) == duration
-    assert all(Fraction(delta, scale) == Fraction(1001, 30000) for delta in ticks)
+    assert all(Fraction(delta, scale) == Fraction(1001, rate) for delta in ticks)
     assert not any(b.kind == 'ctts' for b in tables)
     if any(b.kind == 'stss' for b in tables):
         sync = table(one(tables, 'stss'), 'I')
@@ -153,9 +154,11 @@ def inspect(data, units):
             assert 0 < n <= size - p
             parts.append(sample[p:p + n])
             p += n
-        assert [x[0] & 31 for x in parts] == [9, 5]
-        ident = idr_pic_id(parts[1])
-        assert ident == i
+        is_idr = not pcm or i == 0
+        assert [x[0] & 31 for x in parts] == [9, 5 if is_idr else 1]
+        ident = idr_pic_id(parts[1]) if is_idr else None
+        if is_idr:
+            assert ident == i
         rebuilt = [parts[0], sps, pps, parts[1]] if not i else parts
         assert b''.join(start + n for n in rebuilt) == units[i]
         samples.append(dict(pos=pos, size=size, pts=dts, dts=dts, duration=delta,
@@ -170,22 +173,34 @@ def inspect(data, units):
                 stsc=mapping, stts=timing, sync=[i for i, in sync], samples=samples)
 
 
-def verify(path, units):
+def verify(path, units, *, pixels=None):
     """Cross-check the parsed track against a separate demux and strict full decode."""
-    info = inspect(Path(path).read_bytes(), units)
+    info = inspect(Path(path).read_bytes(), units, pcm=pixels is not None)
     report = subprocess.check_output([
         'ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries',
         'stream=codec_name,width,height,nb_frames,time_base:packet=pts,dts,duration,size,pos',
         '-of', 'json', str(path)])
     probe = json.loads(report)
     stream, = probe['streams']
+    dimensions = (1920, 1080) if pixels is not None else (3840, 2160)
     assert (stream['codec_name'], stream['width'], stream['height'], int(stream['nb_frames'])) == (
-        'h264', 3840, 2160, 15)
+        'h264', *dimensions, len(units))
     assert Fraction(stream['time_base']) == Fraction(1, info['timescale'])
-    assert len(probe['packets']) == 15
+    assert len(probe['packets']) == len(units)
     for sample, packet in zip(info['samples'], probe['packets']):
         for key in ('pos', 'size', 'pts', 'dts', 'duration'):
             assert sample[key] == int(packet[key]), (sample, packet)
+    if pixels is not None:
+        # Compare actual cropped Y/C bytes, not just picture IDs or a hash.
+        assert len(pixels) == 1920 * 1080 * 3 // 2
+        command = ['ffmpeg', '-v', 'error', '-xerror', '-i', str(path), '-map', '0:v:0',
+                   '-vsync', '0', '-pix_fmt', 'yuv420p', '-f', 'rawvideo', 'pipe:1']
+        with subprocess.Popen(command, stdout=subprocess.PIPE) as decoder:
+            for i in range(len(units)):
+                assert decoder.stdout.read(len(pixels)) == pixels, f'decoded pixel mismatch at {i}'
+            assert not decoder.stdout.read(1) and decoder.wait() == 0
+        return dict(info, ffprobe_packets=len(units), decoded=len(units),
+                    decoded_sha256=sha256(pixels).hexdigest())
     hashes = subprocess.check_output([
         'ffmpeg', '-v', 'error', '-xerror', '-i', str(path), '-map', '0:v:0', '-vsync', '0',
         '-pix_fmt', 'yuv420p', '-f', 'framehash', '-hash', 'sha256', 'pipe:1'], text=True)

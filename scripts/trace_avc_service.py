@@ -135,7 +135,7 @@ class EncoderService:
         self.irq_handler = irqs[self.irq] & ~1
         self.device, self.channel, self.reload_register = device, channel, word(trace, timer_regs + 0x20)
 
-    def open_session(self, driver):
+    def open_session(self, driver, preset=(0, 2, 0)):
         trace, cpu = self.trace, self.trace.cpu
         old_cpu = cpu.context_save()
         current = word(trace, self.wait.current)
@@ -144,9 +144,9 @@ class EncoderService:
         trace.put(config_task + 0x2b, 'B', 1)
         select_task(trace, self.wait, config_task)
         # Supply the 0x80-byte configuration at the original session opener:
-        # ordinary 4K/29.97 preset, all optional modes clear.
+        # ordinary 4K/29.97 by default, all optional modes clear.
         config = TCB + 0x300
-        trace.put(config + 0x66, '3B', 0, 2, 0)
+        trace.put(config + 0x66, '3B', *preset)
         calls_start = len(self.flags.calls)
         enter(trace, self.s.opener, self.wait.parked, self.stack[2], (config,))
         self.park(2, self.outer_reply, 1, 1)
@@ -227,7 +227,7 @@ class EncoderService:
         trace.advance(self.wait.restore_wait, self.wait.parked)
         # This kernel epilogue is shared by pending and immediately satisfied
         # waits. Let a successful, non-consuming driver wait return normally.
-        if trace.unpack(self.tasks[index] + 0x2b, 'B') == (1,):
+        while trace.unpack(self.tasks[index] + 0x2b, 'B') == (1,):
             _, selector, args, _ = self.flags.calls[-1]
             assert selector == WAIT and args[:3] == (word(trace, 0xc1806fa8), 1, 1)
             assert self.flags.bits(args[0]) & 1 and word(trace, trace.cpu.reg_read(SP)) == 0
