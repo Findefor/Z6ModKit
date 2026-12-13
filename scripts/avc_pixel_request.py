@@ -245,15 +245,13 @@ class PixelRequests:
         start = len(self.flags.calls)
         driver_wait = None
         with self._register_writes() as stores, code_hooks(t, hooks):
-            if cyclic:
-                next_wait = service.resume_to_park(1)
-                if next_wait == (word(t, DRIVER_FLAG), 1, 1):
-                    driver_wait = dict(service.waits[1], **wait_state(t, self.flags, service.waits[1]))
-                    assert driver_wait['state'] == 2 and driver_wait['bits'] == 0
-                else:
-                    assert next_wait == (*inner[1:3], 0x21)
+            driver = (word(t, DRIVER_FLAG), 1, 1)
+            next_wait = service.resume_to_park(1) if cyclic else resume_loop(service, 1, alternate=driver)
+            if next_wait == driver:
+                driver_wait = dict(service.waits[1], **wait_state(t, self.flags, service.waits[1]))
+                assert driver_wait['state'] == 2 and driver_wait['bits'] == 0
             else:
-                resume_loop(service, 1)
+                assert next_wait == (*inner[1:3], 0x21)
         return dict(dequeued=dequeued, register_writes=stores, indexed_planes=self.indexed_planes(stores),
                     driver_wait=driver_wait,
                     event_operations=[(action, args[0], args[1])
