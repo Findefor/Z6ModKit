@@ -52,10 +52,19 @@ BACKING, SIZE = 0x56000000, 0x34c800
 
 
 class Mode2Work:
+    slot = SLOT
+    region = SLOT + 0x70
+    slot_width = 0x74
+    pending_slots = 1
+    list_growth = ((12, RAM + 0xa7000),)
+
     enabled = ()
     extra_allocations = ()
     processing_steps = ()
     source_planes = (0x50c6cc00, 0x514b5300)
+
+    def pool_size(self):
+        return 1
 
     def __init__(self, service, build, timeline):
         self.service, self.timeline, self.build = service, timeline, build
@@ -102,9 +111,9 @@ class Mode2Work:
                                           payload=self.first, pool=self.pool_counts()))
             elif self.first is not None and self.receipt is None:
                 self.receipt = word(trace, word(trace, self.list) + 8)
-                assert trace.unpack(self.receipt, '2I') == (1, SLOT)
+                assert trace.unpack(self.receipt, '2I') == (1, self.slot)
                 self.timeline.append(dict(event='list_inserted', pc=pc, receipt=self.receipt,
-                                          fields=(1, SLOT), pool=self.pool_counts()))
+                                          fields=(1, self.slot), pool=self.pool_counts()))
 
         # Observe both exits from substage 3, not just the callback message.
         # The nonzero path copies metadata in a different order than work[].
@@ -153,8 +162,8 @@ class Mode2Work:
             assert action == UC_MEM_READ
             value = int.from_bytes(cpu.mem_read(address, width), 'little')
             row = dict(event='slot_read',
-                       pc=cpu.reg_read(PC), offset=address - SLOT, width=width, value=value)
-            accesses.append((address - SLOT, width))
+                       pc=cpu.reg_read(PC), offset=address - self.slot, width=width, value=value)
+            accesses.append((address - self.slot, width))
             self.timeline.append(row)
 
         markers = {
@@ -168,11 +177,11 @@ class Mode2Work:
                             NATIVE_ENCODER[self.build].command_issue: avc})
         # The two one-generation address windows include both Y and C planes.
         source = self.source_planes[0]
-        assert trace.unpack(SLOT + 0x2c, '2I') == self.source_planes
+        assert trace.unpack(self.slot + 0x2c, '2I') == self.source_planes
         hooks = [trace.cpu.hook_add(UC_HOOK_MEM_READ | UC_HOOK_MEM_WRITE, self.payload, begin=lo, end=hi - 1)
                  for lo, hi in ((source, source + 0x2000000), (BACKING, BACKING + SIZE))]
         hooks.append(trace.cpu.hook_add(UC_HOOK_MEM_READ | UC_HOOK_MEM_WRITE, access,
-                                         begin=SLOT, end=SLOT + 0x73))
+                                         begin=self.slot, end=self.slot + self.slot_width - 1))
         try:
             with code_hooks(trace, markers):
                 yield
@@ -209,7 +218,7 @@ class Mode2Work:
                 if op == SET and args[0] == self.task.handle] == [0x100000]
         count = word(trace, self.list + 8)
         before = self.pool_counts()
-        assert count == int(self.first is not None) and before == (1 - count, count, 1)
+        assert count == int(self.first is not None) and before == (self.pool_size() - count, count, self.pending_slots)
         for key in (0x2d, 0x0c):
             assert bool(word(trace, s.registry + 4 * key)) == (key in self.enabled)
         self.timeline.append(dict(event='work_ready', task=s.task, mask=0x100000,
@@ -217,7 +226,7 @@ class Mode2Work:
         visits = []
         released, declined = [], []
         receipt = None
-        nodes = iter([*self.extra_allocations, (12, RAM + 0xa7000)] if count else [])
+        nodes = iter([*self.extra_allocations, *self.list_growth] if count else [])
 
         def allocate(cpu, pc, width, unused):
             size = cpu.reg_read(R0)
@@ -234,7 +243,7 @@ class Mode2Work:
             obj = cpu.reg_read(R0)
             if pc == s.release:
                 released.append(obj)
-                if obj in (SLOT, SLOT + 0x70, receipt):
+                if obj in (self.slot, self.region, receipt):
                     self.timeline.append(dict(event='heap_free_request', pc=pc, obj=obj,
                                               caller=(cpu.reg_read(LR) & ~1) - 4))
             else:
@@ -248,11 +257,11 @@ class Mode2Work:
             if event == 'work_pop':
                 receipt = r0
                 assert r0 == self.receipt
-                assert trace.unpack(r0, '2I') == (1, SLOT)
+                assert trace.unpack(r0, '2I') == (1, self.slot)
                 assert word(trace, self.list + 8) == 0
-                row.update(receipt=r0, fields=(1, SLOT), count=0)
+                row.update(receipt=r0, fields=(1, self.slot), count=0)
             elif event == 'work_descriptor':
-                assert (r0, r1) == (SLOT + 0x18, s.record)
+                assert (r0, r1) == (self.slot + 0x18, s.record)
                 row.update(descriptor=r0, work=r1)
             elif event.startswith('resource_') or event == 'descriptor_return':
                 if event != 'descriptor_return':
@@ -260,11 +269,11 @@ class Mode2Work:
                     assert bool(r0) == (key in self.enabled)
                 row.update(value=r0)
             elif event == 'pool_cleanup':
-                assert r0 == s.pool and self.pool_counts() == (1, 0, 1)
-                assert word(trace, word(trace, r0 + 0x10) + 8) == SLOT
-                row.update(pool=self.pool_counts(), slot=SLOT)
+                assert r0 == s.pool and self.pool_counts() == (self.pool_size(), 0, before[2])
+                assert word(trace, word(trace, r0 + 0x10) + 8) == self.slot, self.pool_counts()
+                row.update(pool=self.pool_counts(), slot=self.slot)
             elif event == 'pool_lookup':
-                assert r0 == word(trace, SLOT + 0x2c)
+                assert r0 == word(trace, self.slot + 0x2c)
                 row.update(key=r0)
             elif event == 'receipt_free_call':
                 assert r0 == receipt
@@ -293,8 +302,8 @@ class Mode2Work:
                            'receipt_free_call']
                            if count else []) + ['work_callback'], visits
         assert next(nodes, None) is None and released == declined
-        assert [addr for addr in released if addr in (SLOT + 0x70, SLOT, receipt)] == (
-            [SLOT + 0x70, SLOT, receipt] if count else [])
+        assert [addr for addr in released if addr in (self.region, self.slot, receipt)] == (
+            [self.region, self.slot, receipt] if count else [])
         assert self.pool_counts() == ((0, 0, 0) if count else before)
         assert count in (0, 1)
         if not self.processing_steps:

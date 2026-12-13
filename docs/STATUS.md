@@ -4,14 +4,17 @@ Updated 13 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Current question and result
 
-**Does the next IDR read a new image without restarting the recording?**
-Yes, on both builds. A single Full HD MOV shows A for pictures 1–60
-and B for 61–120. The model reads two distinct buffers. The other 118
-pictures are P-skip repeats. The clips match byte for byte across builds
-(6,432,754 bytes each). This is not a camera recording.
+**Who writes the Full HD planes read by AVC?** On both builds the
+live IIP model writes the card slots selected by Nikon. The test now
+supplies pixels **before IIP**, not at the encoder. Each MOV shows A
+for pictures 1–60 and B for 61–120. Only the two IDRs read fresh
+pixels. Both 6,432,754-byte files match the earlier supplied-plane
+control, byte for byte. This is not a camera recording.
 
 | Replay | C1.62 | C1.70 | What was actually checked |
 | --- | --- | --- | --- |
+| [Live IIP → AVC → MOV](experiments/avc-stop-pending.md#avc-producer) | PASS | PASS | Mode 6, job 9. 120 original submissions, 194,400 rows written per build. Both IDRs and all 120 decoded pictures verified. |
+| [Freshness controls](experiments/avc-producer-trace.json) | PASS | PASS | The guest accepts untouched poison and old pixels on replayed status. Without the live-row fix, generation 31 still contains generation 2. |
 | [Continuous A→B](experiments/avc-stop-pending.md#avc-next-idr) | PASS | PASS | One OPEN, two groups, one STOP and close. All 120 samples checked against output bytes, times and decoded pixels. |
 | [Controls](experiments/avc-next-idr-trace.json) | PASS | PASS | Valid A→A fails the A→B check at picture 61. With the previous zero duration, the second group is discarded before its sample request. |
 | [Pixels → AVC → MOV](experiments/avc-stop-pending.md#avc-pixel-movie) | PASS | PASS | Two IDRs per build across two files. All 60 samples per file matched bank bytes, timing and decoded pixels. |
@@ -21,7 +24,9 @@ pictures are P-skip repeats. The clips match byte for byte across builds
 | [STOP and ownership](experiments/avc-stop-pending.md#movie-teardown) | PASS | PASS | A reply can arrive while inputs remain pending. Teardown can clear a queue without consuming its contents. |
 | [IIP and JPEG](experiments/avc-stop-pending.md#movie-jpeg-consumer) | PASS | PASS | Four still views go into Nikon `NCDT` metadata for `udta`. This separate run does not supply video samples. |
 
-**Original code.** Nikon selects the preset, programs six input pairs
+**Original code.** Nikon selects the preset, builds card descriptors,
+programs the live IIP ring and submits the descriptors to AVC. The
+encoder driver programs six input pairs
 and subsequent refills, acknowledges device interrupts and reads the NAL
 records. The writer takes two groups of 60, sets `avcC` once, removes
 the repeated SPS/PPS, changes NAL framing and builds the MOV. Encoder END cancels the
@@ -29,7 +34,10 @@ STOP alarm. The guest drains and closes the file; the host checks the
 actual file, not just the reply.
 
 **Model and inputs.** We supply marked 8-bit Y, neutral C, RAM and a
-scheduler. The input duration is set to 2,000 ms before OPEN; the preset,
+scheduler. In the new run the live IIP reads window 8 with pitch 2016
+and writes window 1 with pitch 1920. A local model change refreshes
+the current DRAM row on reuse without repainting other encoder slots.
+The input duration is set to 2,000 ms before OPEN; the preset,
 120000/1001 timing, pitch and 64 MiB budget are unchanged. The pinned
 H.264 core reads generations 1 and 61 through the same register pair;
 the host adapter adds sync at pause, gates encoding on the picture
@@ -49,19 +57,19 @@ switch, STOP returns 0 but the header overwrites video bytes. Only the
 independently checked file counts as saved.
 [Traces, hashes and tables](experiments/movie-file-trace.json)
 
-## Next question: where do the input pixels come from?
+## Next question: what writes live IIP window 8?
 
-Can the Full HD submitter consume a surface actually populated by an
-upstream producer, with matching addresses, lifetime and content? The
-marked inputs here do not prove a link to the earlier 4K frontend test.
-Physical encoding, component order and internal 10-bit N-Log are open.
+Trace the producer of the input at `frame+0x94` in mode 6. Does MIPU
+write those exact generations and what happens to the (4,4) crop?
+The earlier 4K frontend test cannot answer this. Physical exposure,
+component order, hardware encoding and internal 10-bit N-Log remain open.
 
 ## What you can reproduce
 
 - **Without firmware:** [public checks](../README.md#quick-start) validate
   the tracked files, dependencies, evidence graph and synthetic tests.
-  Use `python3 scripts/research_graph.py index avc-next-idr`, then
-  `python3 scripts/research_graph.py context claim.avc-next-idr --build C1.70`
+  Use `python3 scripts/research_graph.py index avc-producer`, then
+  `python3 scripts/research_graph.py context claim.avc-producer --build C1.70`
   (or `C1.62`). A graph link is not a continuous execution trace.
 - **With private inputs:** [replay commands and input hashes](../README.md#replay-the-movie-path)
   cover both builds. The [experiment card](experiments/avc-stop-pending.md)

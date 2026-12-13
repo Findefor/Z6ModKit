@@ -138,10 +138,18 @@ class PixelRequests:
         t.cpu.mem_write(descriptor, packet)
         t.put(INPUT_ARGUMENT, '3I', descriptor, 1, 0)
         t.run(t.s.submit, INPUT_ARGUMENT)
+        return self.accepted(ordinal, descriptor, packet + bytes(4))
+
+    def accepted(self, ordinal, descriptor, payload):
+        """Observe the cyclic service after a real insertion, without another submit."""
+        t, service = self.t, self.service
+        assert ordinal == len(self.requests) + 1 and len(payload) == 32
+        y, c = t.unpack(descriptor + 20, '2I')
+        assert payload == descriptor_bytes(y, c) + bytes(4)
         width, height, pitch, storage_rows, crop = GEOMETRY
         row = dict(ordinal=ordinal, descriptor=descriptor, crop=crop, planes=(y, c),
                    geometry=(width, height), pitch=pitch, storage_rows=storage_rows,
-                   packet_hex=(packet + bytes(4)).hex())
+                   packet_hex=payload.hex())
         with self._register_writes() as stores:
             row.update(self._running_turn(row) if self.started else service.turn(row))
         row.update(register_writes=stores, indexed_planes=self.indexed_planes(stores))

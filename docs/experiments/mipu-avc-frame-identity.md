@@ -753,6 +753,10 @@ commands passed.
 
 ### Native card dispatch to AVC
 
+**Scope:** the mode-`0x12` result below is not the Full HD high-rate
+producer. The [mode-6 replay](avc-stop-pending.md#avc-producer) uses
+live IIP rows and a different worker node, and checks bytes on reuse.
+
 2 December 2026. Starting point `85fcfb2`. If IIP completion gates AVC
 submission, leaving the same job parked on a necessary channel should
 prevent submission after the card wait. C1.70 was tested first. C1.62 was

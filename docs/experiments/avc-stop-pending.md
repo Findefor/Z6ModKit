@@ -1696,6 +1696,197 @@ physical N-Log still apply. Next: can an upstream Full HD producer fill
 and hand off these planes with their content and lifetime verified?
 
 
+<a id="avc-producer"></a>
+
+### Full HD: live IIP writes the planes consumed by AVC
+
+13 December 2026 · **C1.62 PASS · C1.70 PASS** · static + emulated.
+[Per-build trace, controls and hashes](avc-producer-trace.json) ·
+[Configuration](../../scripts/avc_producer_config.py) ·
+[Pool and device](../../scripts/avc_producer_stream.py) ·
+[Replay](../../scripts/check_avc_producer.py)
+
+**Question.** Can we move the marked input upstream of the
+[two-GOP recording](#avc-next-idr), without copying it into AVC buffers?
+Prediction: the last producer must write the same two ranges the encoder
+reads. A change at its input must survive both IDRs. Repeating an event
+without the writes must fail the freshness test even if the guest accepts
+the descriptor.
+
+**Supported in the model.** The immediate producer is the live IIP card
+output, not a direct MIPU write into AVC memory. The test starts at an
+input in DRAM. It does **not** show who populated that input on a camera.
+One guest session on each build produced a 6,432,754-byte MOV, identical
+to the earlier supplied-plane A→B file. That equality checks the result,
+not the route: the route is verified by the bus and queue observations.
+
+#### Which Full HD configuration?
+
+The [earlier card experiment](mipu-avc-frame-identity.md#ev-card-submit)
+used mode `0x12`, a different graph and a one-shot request. We did not
+reuse its gate, addresses or geometry. All PCs below are EG master runtime
+addresses, load base `0x10020000`. [Master and package hashes](../../work/analysis/version_comparison.json).
+
+| Landmark | C1.62 | C1.70 |
+| --- | --- | --- |
+| Snapshot filter / AVC property mapper | `10354C54 / 10458F5A` | `10355B90 / 10459E2E` |
+| Mode 6 pool branch / card backing lookup | `102669A8 / 102669E4` | `10266AE4 / 10266B20` |
+| Card pool / selected graph (RAM) | `C235BFD0 / C2BAF628` | `C235EC10 / C2BAF7D4` |
+| Stream initialization / start | `10265BCC / 10265D86` | `10265D08 / 10265EC2` |
+| AUX worker / IIP ring store | `103B64C6 / 103BEB38` | `103B7222 / 103BF8D4` |
+| Four-row refill gate test / publish | `1026A31A / 102BECBC` | `1026A456 / 102BF070` |
+| Card call / AVC submit | `1026B0F6 / 10486644` | `1026B232 / 10487514` |
+
+A raw rate value is **not** an encoder rate index. With dimension
+`0x161E=1` and rate `0x1620=0` the original AVC mapper and normalizers
+select `(1,5,0)`, 120000/1001, 60 pictures. Raw 1 selects 100 fps.
+Raw 5 selects 25 fps, **not** 119.88. On the producer side the family-1
+snapshot filter clears bit 2 of `CFG+AC` for raw 0. The mode and job
+selectors return **6 and 9**. Bypassing the filter would select 7 and 9.
+An exploratory mode-7 file also decoded correctly, but used a different
+input (pitch 3024); it is not the accepted configuration.
+
+The mapper is a separate control on the same master. The harness supplies
+property snapshots (including AVC quality switch 1 and valid byte),
+`CFG+4D4..6 = 0,1,0`, height 1080 and the matched preset at OPEN. It
+does not run a menu event through OPEN. Other fixtures include RAM bases,
+frame numbers/eligibility, display and tile metadata, initial task state
+and services for allocation, locks, mailbox delivery and scheduling.
+
+#### Native descriptors, live rows and actual byte ranges
+
+| | IIP input, W8 | IIP output, W1 → AVC |
+| --- | --- | --- |
+| Object | `frame+94` → `20000100` | `frame+A8` → card slot; submit points to slot`+18` |
+| Tag / format bytes | 2 / 0 | 2 / 0 |
+| Stored; active; crop fields | 2012×1130; 2012×1130; (4,4) | 1920×1088; 1920×1080; (0,0) |
+| Y/C pitch; C offset from Y | 2016; `22C2C0` | 1920; `1FFE00`, not the former fixture's `1FE000` |
+| Y/C bases | `97000000 / 9722C2C0` | selected by the native pool, examples below |
+| Observed access per tick | 1080 Y + 540 C reads | 1080 Y + 540 C writes |
+
+The fixture supplies resource `0x2C` backing at `CE000000`. The original
+constructor computes `339800` bytes per slot, capacity 240, initially
+30 descriptors. The replay maps the first 120 slots; the largest used
+index is 79. Both windows commit control `09000201`, offsets 0/0 and
+the extents above. Each live ring row starts at IIP
+`20102200 + 40*(zero_based_tick % 8)` (hex); `+04` holds W1 Y, `+20`
+holds W8 Y. C uses the window's relative address register, not a second
+base in the row. The descriptor crop fields are not an observed byte
+offset. The pinned evaluator's `fit_view` takes the top-left 1920×1080
+here. This is a model observation, not a claim about physical filtering.
+
+For each plane, row `j` reads exactly 1920 bytes at `input + 2016*j`,
+then writes 1920 bytes at `output + 1920*j`, starting at row 0. Active
+outputs are half-open `[Y,Y+1FA400)` and `[C,C+FD200)`. In this model C
+is a byte-interleaved half-height plane; neutral C cannot resolve component
+order. Marked A/B and 118 distinct decoys are supplied **only** at W8.
+Input padding is `F1`. Each new destination begins entirely `ED`, once.
+On reuse we check the prior digest instead of repainting it. Every
+transfer, payload, gap and tail is checked. No `Planes.supply`, second
+submit, host pixel copy, direct AVC register fill or host muxer.
+
+#### Observed order and ownership
+
+1. Original acquisition rotates `pool+10` and stores a slot at `frame+A8`.
+   The separate `+70` list accumulates four pointers; `+50` is empty at
+   the measured batch boundaries. The native initializer takes the four
+   via `input_job+738` and sends `42193081`. Its receiver activates AUX
+   command 4; the worker posts bit 2. A second native caller sends
+   `42193083`, command 1; the caller wakes on `20`. The guest programs
+   `IIP+2000=121` and `+2608=3`. We deliver emitted packets at the OS
+   boundary (queue handle 0 in this checkpoint), not via a booted kernel.
+2. The harness selects live task windows, including the guarded tail of
+   node 62 and construction of node 77 (lane 5, entry 2). The native
+   worker parks **before** the live tick on mask `82000000`, mode 1,
+   timeout 1000 ticks. The pending startup IRQ `(1,0,0)` does not wake
+   it. The model executes `w1<35<48<2d<(10000000)w8` and finishes the
+   writes before raising status `(0,0,7BC)`, or `7FC` every fourth tick.
+   The original IRQ path sets `02000000`; the worker resumes and submits
+   the actual descriptor. Every fourth IRQ arms the refill field
+   (`C18643D4 / C186484C`); the native tail consumes it and alternates
+   banks 29 times. No host write to the gate. The host chooses runnable
+   slices and tick cadence, not a sensor clock. This is not a universal
+   producer/queue ordering rule.
+3. Enqueue returns 1 for all 120. The original cyclic service and driver
+   load six indexed pairs and refill them. Both IDRs enter ring slot 29,
+   dequeue during requests 3/63 and reach register pair 0/1 before
+   pictures 1/61. B is already submitted after 55 completed pictures,
+   **before** the writer receives group one.
+
+| Generation | Slot / submitted descriptor | W1 Y / C = AVC reads | MOV sample / PTS |
+| --- | --- | --- | --- |
+| A, 1 | `20032D18 / 20032D30` | `CE000000 / CE1FFE00` | 1 / 0 |
+| B, 61 | `200340C8 / 200340E0` | `D711B800 / D731B600` | 61 / 60060 |
+
+4. The pinned AVC core reads 2,073,600 Y and 1,036,800 C bytes for each
+   IDR. All four hashes match the produced planes. P-skip does not read
+   a new image. The guest dispatches device completions and two
+   `420C0003` groups. With the unchanged 2,000 ms OPEN input and 64 MiB
+   budget the writer creates and closes one MOV. The reader reconstructs
+   all 120 AUs and verifies sample tables and times (DTS=PTS=1001·i,
+   timescale 120000). FFmpeg matches all pixels: 60 A, 60 B.
+5. The first-record subscriber reserves A via `43040200` on `pool+30`.
+   B stays in rotation. Neither IDR backing is overwritten in this run.
+   The other 40 reuses on 80 distinct slots occur at least 23 completed
+   pictures after the prior job. That is observed separation, not a
+   firmware exclusion guarantee. STOP returns the reservation
+   `(179,1,0) → (180,0,0)` for lists `+10/+30/+70`, then drains them.
+   Of 180 slot-free requests, A and B are numbers 1 and 41. The heap
+   registry does not own these test addresses; a request is not an
+   observed physical free. AVC callback objects are separate.
+
+#### Counterexamples and scoped model change
+
+| Control (both builds) | Native decision | Freshness result |
+| --- | --- | --- |
+| Low backing `50000000` outside the model's DRAM test | Same wake and accepted submit 1 | No image I/O; generation 1 is still poison |
+| Repeat observed status 30 at 31, no device tick | Same wake and accepted submit 1 | No writes; slot 1 still contains generation 2 |
+| Original live cache, same phase/C fixes | Same wake and accepted submit 1 | First reuse, 31: traced but not rendered; same stale generation 2 |
+
+The last two match the positive run through 30. At 31 the source bytes,
+target, status and submit agree; the positive run writes 1,620 rows and
+the controls write none. The controls end after queue acceptance, not
+at a claimed movie close. **Refuted:** a wake and accepted descriptor
+establish freshness.
+
+In [abaeyens/qemu-expeed `663416a2`, `iip_lv_outputs`](https://github.com/abaeyens/qemu-expeed/blob/663416a2eebf9ea67c6e4fd3bfe5e05606525975/qemu/expeed6_iip.c),
+without developed MIPU data the generation key stays zero. A reused
+address and geometry can suppress a real new DRAM row. A cache miss
+during the extra scan of encoder slots can also repaint a noncurrent
+row. The [opt-in patch](../../patches/iip-663416a2-live-row.patch)
+evaluates the scheduled memory row once and skips speculative rows
+only in this no-stream, no-developed-frame case. Stream logic and the
+guest are unchanged. The patch (Z6ModKit, 13 December 2026) is based on
+Arne Baeyens' 2026 code, [GPL-2.0-or-later](../../patches/COPYING).
+All three IIP patches apply to hash-checked temporary copies.
+
+#### Reproduce
+
+Use the [local masters and tools](../../README.md#replay-the-movie-path).
+In `work/vendor/frontend-model-663416a2/` provide the
+[IIP/JPEG sources and dependencies](#movie-iip-deadline) plus
+`expeed6_h264.c` from the same pin. No download is performed.
+
+```sh
+"$py" scripts/check_avc_producer.py C1.62 "$master162" --check-trace --output work/avc-upstream-producer
+"$py" scripts/check_avc_producer.py C1.70 "$master170" --check-trace --output work/avc-upstream-producer
+```
+
+`--trace` prints one build. The local `C1.62-producer.MOV` and
+`C1.70-producer.MOV` both hash to
+`8af6c7beeed3ff3c05f25683e177d4ccea1cd26f71062e4403cea1f8cfe2c247`.
+Independent Astra replay disabled synthetic submit and supply, observed
+194,400 input and 194,400 output rows per build, reconstructed 244 NAL
+records per file and decoded 240/240 pictures across both. The new
+public tests check sanitized traces and the byte/transfer oracle, not
+Nikon firmware. The #22–24 MOV controls, mode-2 worker, IIP deadline,
+phase, chroma and JPEG consumer traces also replayed on both masters.
+
+**Next:** what writes the `frame+94` W8 input in mode 6, with the same
+generation and crop? The MIPU link, physical exposure, real-time capture
+and internal 10-bit N-Log are not established.
+
+
 <details>
 <summary>Evidence graph metadata</summary>
 
@@ -2193,7 +2384,7 @@ and hand off these planes with their content and lifetime verified?
     {"id":"object.avc-next-duration","label":"Compare configured duration plus 1000 against elapsed milliseconds","anchor":"avc-next-idr","space":"runtime-code","addresses":{"C1.62":"0x10486EB6","C1.70":"0x10487D86"}},
     {"id":"claim.avc-next-duration","label":"At zero duration the 120-sample offer crosses the 1000 ms threshold. The writer discards group two despite sufficient byte budget.","anchor":"avc-next-idr","evidence":["static","emulated"],"hypothesis":"supported"},
     {"id":"claim.avc-next-idr","label":"One session reads generations 1 and 61 via pair 0/1 and saves A x 60 then B x 60. A valid A-to-A file fails the pixel check at index 60.","anchor":"avc-next-idr","evidence":["static","emulated"],"hypothesis":"supported"},
-    {"id":"question.avc-next-producer","label":"Can an upstream Full HD producer populate the submitted planes with verified content and lifetime?","anchor":"avc-next-idr","evidence":["unverified"],"hypothesis":"open"}
+    {"id":"question.avc-next-producer","label":"Can an upstream Full HD producer populate the submitted planes with verified content and lifetime? See claim.avc-producer for mode 6.","anchor":"avc-producer","evidence":["unverified"],"hypothesis":"open"}
   ],
   "edges": [
     ["claim.avc-pixel-pin","depends_on","claim.cpu-command"],
@@ -2220,6 +2411,47 @@ and hand off these planes with their content and lifetime verified?
     ["claim.avc-next-idr","limited_by","condition.avc-pixel-model"],
     ["question.avc-next-producer","depends_on","claim.avc-next-idr"],
     ["question.avc-next-producer","limited_by","condition.avc-pixel-model"]
+  ]
+}
+```
+
+<!-- research-graph -->
+```json
+{
+  "id": "exp.avc-producer",
+  "label": "Live Full HD IIP writes to the native AVC card pool, two IDRs and one MOV",
+  "anchor": "avc-producer",
+  "runs": {
+    "C1.62": {"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"},
+    "C1.70": {"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"}
+  },
+  "scripts": ["scripts/check_avc_producer.py","scripts/avc_producer_stream.py","scripts/avc_producer_config.py","scripts/movie_iip_model.py","scripts/trace_mipu_image_wait.py","scripts/trace_frame_identity.py","scripts/check_avc_pixels.py","scripts/avc_pixel_model.py","scripts/avc_pixel_planes.py","scripts/avc_pixel_request.py","scripts/check_movie_file.py","scripts/movie_file_backend.py","scripts/verify_movie_file.py","scripts/movie_mode2_upper.py","scripts/movie_mode2_work.py","scripts/movie_tail_inventory.py","scripts/check_avc_output.py","scripts/avc_output_source.py","scripts/check_movie_jpeg_consumer.py","scripts/movie_jpeg_consumer.py","scripts/check_movie_teardown.py","scripts/movie_mux_worker.py","scripts/check_avc_stop_pending.py","scripts/avc_stop_timer.py","scripts/trace_avc_service.py","scripts/analyze_frame_input.py","scripts/analyze_frame_producer.py","scripts/trace_card_avc.py","scripts/trace_card_wait.py","scripts/trace_card_format.py","scripts/trace_iip_completion.py","scripts/trace_mipu_registration.py","scripts/trace_mipu_wait.py"],
+  "conditions": "Mode 6, kind 9, synthetic W8 memory, live-row fix, 120 ticks, two groups at 120000/1001. Native pool, original node 77, 2000 ms OPEN input. Matched low-backing, repeated-status and cached-row controls.",
+  "limits": "Modeled task windows, hardware and RAM. Actual memory transfers and a closed local MOV; not a sensor path, physical release guarantee, color order or N-Log.",
+  "nodes": [
+    {"id":"object.avc-producer-filter","label":"Original movie snapshot filter","space":"runtime-code","addresses":{"C1.62":"0x10354C54","C1.70":"0x10355B90"}},
+    {"id":"object.avc-producer-row","label":"IIP live ring row address store","space":"runtime-code","addresses":{"C1.62":"0x103BEB38","C1.70":"0x103BF8D4"}},
+    {"id":"object.avc-producer-refill","label":"Four-slot refill gate","space":"runtime-code","addresses":{"C1.62":"0x1026A31A","C1.70":"0x1026A456"}},
+    {"id":"object.avc-producer-submit","label":"Card worker call to AVC submit","space":"runtime-code","addresses":{"C1.62":"0x1026B0F6","C1.70":"0x1026B232"}},
+    {"id":"claim.avc-producer-mode","label":"Raw rate 0 selects AVC rate index 5 and matches mode 6, job 9. Raw 5 maps to 25 fps instead.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.avc-producer","label":"The live IIP model fills W1 from W8. Native card slots 0 and 45 supply the exact two IDRs in one A-to-B MOV. Neither backing is overwritten before its AVC read.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.avc-producer-fresh","label":"A wake and accepted card descriptor prove fresh pixels. The stock queue also accepts poison and generation 2 at submission 31 without new DMA.","evidence":["emulated"],"hypothesis":"refuted"},
+    {"id":"condition.avc-producer","label":"Supplied W8 DRAM bytes and task windows. Explicit LV ticks, temporary no-stream cache change, existing H.264 timing adapter and local file backend. No menu-to-OPEN or physical DMA claim."},
+    {"id":"question.avc-w8-source","label":"Which upstream operation actually writes the mode-6 frame+94 W8 pair, with what generation, pitch and crop?","evidence":["unverified"],"hypothesis":"open"}
+  ],
+  "edges": [
+    ["claim.avc-producer-mode","depends_on","object.avc-producer-filter"],
+    ["claim.avc-producer","depends_on","claim.avc-producer-mode"],
+    ["claim.avc-producer","depends_on","object.avc-producer-row"],
+    ["claim.avc-producer","depends_on","object.avc-producer-refill"],
+    ["claim.avc-producer","depends_on","object.avc-producer-submit"],
+    ["claim.avc-producer","depends_on","claim.avc-next-idr"],
+    ["claim.avc-producer","supports","question.avc-next-producer"],
+    ["claim.avc-producer","limited_by","condition.avc-producer"],
+    ["claim.avc-producer-fresh","depends_on","object.avc-producer-submit"],
+    ["claim.avc-producer-fresh","limited_by","condition.avc-producer"],
+    ["question.avc-w8-source","depends_on","claim.avc-producer"],
+    ["question.avc-w8-source","limited_by","condition.avc-producer"]
   ]
 }
 ```
