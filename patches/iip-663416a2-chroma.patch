@@ -1,0 +1,120 @@
+--- a/qemu/iip_model.h
++++ b/qemu/iip_model.h
+@@ -25,2 +25,3 @@
+     uint32_t w, h;
++    unsigned full_c; /* tested 8-bit, two-plane one-shot windows only */
+ } IipImage;
+--- a/qemu/iip_model.c
++++ b/qemu/iip_model.c
+@@ -85,2 +85,7 @@
+
++static uint32_t c_height(const IipImage *im)
++{
++    return im->full_c ? im->h : im->h / 2;
++}
++
+ int iip_model_resample(const IipImage *src, const IipImage *dst, MipuMem mem)
+@@ -90,4 +95,4 @@
+         if (src->c) {
+-            resample_plane(src->c, src->cpitch, src->w / 2, src->h / 2, dst->c, dst->cpitch, dst->w / 2,
+-                           dst->h / 2, 2, mem);
++            resample_plane(src->c, src->cpitch, src->w / 2, c_height(src), dst->c, dst->cpitch, dst->w / 2,
++                           c_height(dst), 2, mem);
+         } else {
+@@ -95,3 +100,3 @@
+             memset(row, 128, dst->w);
+-            for (uint32_t y = 0; y < dst->h / 2; y++) {
++            for (uint32_t y = 0; y < c_height(dst); y++) {
+                 mem.write(mem.opaque, dst->c + (uint64_t)y * dst->cpitch, row, dst->w);
+@@ -147,3 +152,3 @@
+ static void scaled_plane(uint64_t sa, uint32_t spitch, uint32_t sw, uint32_t sh, uint64_t da, uint32_t dpitch,
+-                         uint32_t dw, uint32_t dh, int bpu, int div, const IipScale *sc, int64_t pre, int64_t px,
++                         uint32_t dw, uint32_t dh, int bpu, int vdiv, const IipScale *sc, int64_t pre, int64_t px,
+                          int64_t py, MipuMem mem)
+@@ -159,3 +164,3 @@
+         xin[dx] =
+-            scaled_span(sc->phase[0], sc->step[0], pre, px, (int64_t)dx * div, div, div, sw, &xlo[dx], &xhi[dx]);
++            scaled_span(sc->phase[0], sc->step[0], pre, px, (int64_t)dx * bpu, bpu, bpu, sw, &xlo[dx], &xhi[dx]);
+     }
+@@ -163,3 +168,3 @@
+         int64_t ylo, yhi;
+-        int yin = scaled_span(sc->phase[1], sc->step[1], pre, py, (int64_t)dy * div, div, div, sh, &ylo, &yhi);
++        int yin = scaled_span(sc->phase[1], sc->step[1], pre, py, (int64_t)dy * vdiv, vdiv, vdiv, sh, &ylo, &yhi);
+         memset(acc, 0, (size_t)dw * bpu * sizeof(uint64_t));
+@@ -212,4 +217,5 @@
+     if (dst->c && src->c) {
+-        scaled_plane(src->c, src->cpitch, src->w / 2, src->h / 2, dst->c, dst->cpitch, dst->w / 2, dst->h / 2, 2,
+-                     2, sc, pre, px, py, mem);
++        /* Scale on the source grid; the final window resample changes grids. */
++        scaled_plane(src->c, src->cpitch, src->w / 2, c_height(src), dst->c, dst->cpitch, dst->w / 2,
++                     c_height(dst), 2, src->full_c ? 1 : 2, sc, pre, px, py, mem);
+     }
+@@ -567,3 +573,3 @@
+
+-static int ev_image(IipEval *ev, IipImage *im, uint32_t w, uint32_t h, int chroma)
++static int ev_image(IipEval *ev, IipImage *im, uint32_t w, uint32_t h, const IipImage *in)
+ {
+@@ -574,5 +580,6 @@
+     im->y = ev_buf(ev, NULL, (size_t)w * h);
+-    if (chroma) {
++    im->full_c = in->full_c;
++    if (in->c) {
+         im->cpitch = w;
+-        im->c = ev_buf(ev, NULL, (size_t)w * (h / 2));
++        im->c = ev_buf(ev, NULL, (size_t)w * c_height(im));
+         if (im->c) {
+@@ -585,3 +592,3 @@
+     }
+-    return im->y && (!chroma || im->c) ? 0 : -1;
++    return im->y && (!in->c || im->c) ? 0 : -1;
+ }
+@@ -643,2 +650,10 @@
+         return 0;
++    }
++    if (!ev->slots) {
++        uint32_t mode = r[(IIP_WIN_EN_REG + n * IIP_WIN_EN_STRIDE) / 4];
++        unsigned code = (mode >> 8) & 15;
++        if ((mode & ~0xf00u) != 0x09000001u || (code != 0 && code != 2)) {
++            return ev_fail(ev, "outside the tested one-shot Y/C formats");
++        }
++        im->full_c = code == 0;
+     }
+@@ -733,3 +747,3 @@
+         IipImage in = fit_view(*out, rw, rh);
+-        if (ev_image(ev, out, rw, rh, in.c != 0)) {
++        if (ev_image(ev, out, rw, rh, &in)) {
+             return -1;
+@@ -783,3 +797,3 @@
+         }
+-        if (ev_image(ev, out, ow, oh, in.c != 0)) {
++        if (ev_image(ev, out, ow, oh, &in)) {
+             return -1;
+@@ -802,3 +816,3 @@
+         }
+-        if (ev_image(ev, out, gw, gh, in.c != 0) || iip_model_warp(&in, out, &g, mem) < 0) {
++        if (in.full_c || ev_image(ev, out, gw, gh, &in) || iip_model_warp(&in, out, &g, mem) < 0) {
+             *out = in;
+--- a/qemu/jpeg_model.h
++++ b/qemu/jpeg_model.h
+@@ -43,2 +43,3 @@
+     unsigned shift;
++    unsigned full_c; /* source layout, not JPEG sampling factors */
+     uint8_t qtab[2][64];
+--- a/qemu/expeed6_jpeg.c
++++ b/qemu/expeed6_jpeg.c
+@@ -66,2 +66,3 @@
+         .cpitch = r[0x414 / 4],
++        .full_c = (r[0] & 7) == 1,
+         .w = r[0x418 / 4] & 0xffff,
+--- a/qemu/jpeg_model.c
++++ b/qemu/jpeg_model.c
+@@ -92,3 +92,3 @@
+     for (uint32_t oy = 0; oy < oh; oy++) {
+-        /* the f source rows of this output row, and their chroma (NV12: one CbCr row per two) */
++        /* Read one interleaved CbCr row per one or two Y rows, before downscale. */
+         for (unsigned k = 0; k < f; k++) {
+@@ -96,3 +96,3 @@
+             mem.read(mem.opaque, j->y + (uint64_t)sy * j->ypitch, yrows + (size_t)k * j->ypitch, j->w);
+-            mem.read(mem.opaque, j->c + (uint64_t)(sy / 2) * j->cpitch, crows + (size_t)k * j->cpitch, j->w & ~1u);
++            mem.read(mem.opaque, j->c + (uint64_t)(j->full_c ? sy : sy / 2) * j->cpitch, crows + (size_t)k * j->cpitch, j->w & ~1u);
+         }
