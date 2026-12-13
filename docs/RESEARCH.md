@@ -1,10 +1,12 @@
-# Nikon Z6 II C1.70 research notes
+# Nikon Z6 II research notes
 
-Current evidence: 2026-11-22. This document describes offline analysis of a
-specific firmware build. It is not an installation guide or a recovery procedure.
+The original November 2026 notes concern C1.70 unless a section names
+both C1.62 and C1.70. Start with [current results](STATUS.md) and the
+[dual-build movie replay](experiments/avc-stop-pending.md#avc-output-lane0)
+for the later work. This document describes offline analysis. It is not an installation guide or a recovery procedure.
 The research goals include more flexible in-camera color and custom looks,
-investigating user-supplied 3D LUTs, and internal N-Log 10-bit recording. Color
-and LUT work remains planned; internal N-Log 10-bit recording has **not** been
+investigating user-supplied 3D LUTs, and internal N-Log 10-bit recording. Host-side color tests are [available](experiments/host-tone-fit.md); custom
+in-camera LUTs and internal N-Log 10-bit recording have **not** been
 demonstrated. See the [research plans](../README.md#research-directions-and-contributions).
 Higher bitrate, HDMI output depth, HDMI RAW activation and internal 10-bit
 encoding are separate questions.
@@ -664,6 +666,17 @@ replaces an interrupt-mask service and controls the cache state. Digital
 pixel conversion in the silicon and an N-Log recording on the card are
 outside these measurements.
 
+#### Firmware RGB uploads and measured model pixels
+
+The independently mapped C1.70 and C1.62 upload helpers both write two
+205-knot RGB banks per channel. When the measured ordinary and diagnostic
+tables were substituted one bank at a time, the pinned qemu-expeed developer
+used bank 0. Bank 1 alone changed register contents while both output planes
+remained identical. All 32 luma and 10 of 16 chroma samples on the eight-patch
+target changed with bank 0. These measurements cover the MIPU model output.
+The card frame identity and the encoder read remain separate open questions.
+[Source comparison, controls and reproducible pixel tap](experiments/mipu-tone-bank-pixels.md)
+
 ### Card movie baseline and N-Log research priorities
 
 Two independently downloadable samples from [Optyczne's Z6 II recording test](https://www.optyczne.pl/42.5-Inne_testy-Nikon_Z6_II_-_test_trybu_filmowego_Podsumowanie_i_filmy_przyk%C5%82adowe.html)
@@ -1099,6 +1112,149 @@ board's rail/reset routing remains unresolved. No assertion of guaranteed
 whole-camera recovery follows.
 
 ## External reports and documentation
+
+### External methods and integration decisions, 6 December 2026
+
+The table identifies the
+observation boundary for each finding. A host or external-camera result
+has no Z6 II firmware run unless the linked card records a separate one.
+
+| Question | Primary source and adopted control | C1.62 / C1.70 | What remains open |
+| --- | --- | --- | --- |
+| Who provides a ready descriptor, and what does a timer reply mean? | [Original instructions, addresses, queue and negative controls](experiments/frame-event-contract.md) | PASS / PASS. The getter refills the ready list from the source list. The AVC timer receives the same reply with or without a packet. | The identity of a normally completed image at source-list publication, and the ordering of its ownership release, reuse and callback. No event-to-exposure contract follows from the earlier address-only control. |
+| Can an IRQ observer see unwritten planes? | [Pinned callback and actual guest IRQ/read trace](experiments/mipu-callback-order.md) | Model only. The line rises before writes; guest IRQ entry follows the callback. A new tick can write zero planes. | Other schedulers, silicon timing and native AVC pixel reads. |
+| Is the shared gyro clock reliable across reconfiguration? | [Z30 backend, failed rate/flush and cold/installed controls](experiments/imu-sidecar.md#z30-shared-imu-rate) | Host Z30 model only. An early recorded timestamp shifts by 5 ms in both failure cases; only the frequency mismatch causes a retry. | A Z6 II sample stream tied to a known exposure, sensor axes and clock. |
+| Are repeated exports independent captures? | [xioi v0.4.3 CLI and ZRV provenance manifest](experiments/zrv-export-manifest.md) | Host file-format test only. Two distinct equal-pixel payloads made four DNGs. The multi-group WAV has the expected declared duration and misplaced PCM. | Paired camera captures and independent audio timing. |
+| Can the earlier fitter scores be compared? | [Common holdout, worst RGB rows and HS01 controls](experiments/host-tone-fit.md#common-score-and-optimization-controls) | RGB scores share the reference and units; parameterizations differ. Separate native table uploader PASS / PASS. | Hardware composition, producer of video parameters and recorded pixels. |
+| Does Z7 II Open Gate transfer directly? | [v0.29.0 stage comparison and release evidence](experiments/open-gate-transfer.md) | PASS / PASS for stock resource and geometry controls. The original resource length differs from the Z7 II check. | A continuous Z6 II movie sensor-window packet, cadence through the encoder and measured coverage. |
+| Does the Z7 IBIS survey supply gyro data? | [Author's per-body calibration and pending service report](experiments/open-gate-transfer.md#ibis-candidate-not-an-imu-stream) | Architecture candidate on both builds. | No Z6 II gyro sample or calibration attribution. |
+
+**Recording acceptance.** A: existing checked configuration and geometry
+remain reproducible in the nominated paths. B: the prepared-list refill and
+ordinary/empty AVC service now have separate positive and negative controls
+in both builds. C: the new QEMU guest reads a known develop from two synthetic
+destinations. It does not identify a physical exposure at a native encoder
+read. D: a camera-produced and independently decoded Z6 II movie was outside
+scope. Test DNGs, WAVs and the ARM guest are host fixtures.
+
+### External methods and integration decisions, 4 December 2026
+
+The starting checkout was clean at `4f54d018166477a2d803b6f1be77c1e72dce776f`.
+The [frontend audit](experiments/frontend-owner.md) and the [group-0x20
+argument replay](experiments/mipu-avc-frame-identity.md#group20-resource-write) have different
+observation points. Read each table column as a scope on that build.
+Host controls are identified in the verification column.
+
+| Finding | Source, revision and license | C1.70 | C1.62 | Adopted here | Verification | Remaining evidence |
+| --- | --- | --- | --- | --- | --- | --- |
+| RAW source changes across a copy | xioi, MIT, [raw12_video.h](https://github.com/xioi/z6iifw_patch/blob/1b161125ebc66ec5cbcb8794e89c3878051abc1c/z62_extensions/sdk/raw12_video.h), [RST analyzer](https://github.com/xioi/z6iifw_patch/blob/1b161125ebc66ec5cbcb8794e89c3878051abc1c/tools/analyze_zrv_source.py) | Stock prepared head and keyed lookup verified; 318 distinct decoded RAW frames across 323 timeline positions in xioi's reported clip | Same stock tests; physical capture unverified | Compare both frontend snapshots, sample agreement, per-stage return, queue occupancy and lost trace rows. Separate preparation and completion | [Five native epochs and synthetic RST controls](experiments/frontend-owner.md) | Producer of the ready list, actual completion phase, held generation and full pixels |
+| PCM and post-stop storage benchmark | xioi, MIT, [rv_pcm_poll / rv_pcm_group](https://github.com/xioi/z6iifw_patch/blob/1b161125ebc66ec5cbcb8794e89c3878051abc1c/z62_extensions/sdk/raw12_video_pcm.h), [benchmark definition](https://github.com/xioi/z6iifw_patch/blob/1b161125ebc66ec5cbcb8794e89c3878051abc1c/artifacts/zrv13-write-bench/README.txt) | Author's branch targets this build | No matching audio taps established | Parse optional PCM counts and WBEN result/byte counts on the host | Synthetic PCM, WBEN, incomplete and missing trailer controls | Clip audio alignment, concurrent card throughput and p99 stalls on each configuration |
+| Codec retention, intentional exposure repeats, movie queue commit | JKWTCN, MIT, [codec_notice / codec_released / repeat_retained](https://github.com/JKWTCN/z7ii-extensions/blob/86c6a37c66276f5320124d1f15f5c27ca2d56c49/plugins/movie_slow_shutter/movie_slow_shutter_frames.h), [sync_video_position](https://github.com/JKWTCN/z7ii-extensions/blob/86c6a37c66276f5320124d1f15f5c27ca2d56c49/plugins/movie_raw/movie_raw_mov_sync.h) | Two stock input banks, six Y/C pairs to encoder command in prior native trace | Same scoped trace | Retain matched Y **and** C, queue cursor advance, outstanding references, cached Y where mode permits. Treat cloned exposure and new presentation time separately | [Z6 II queue boundaries](experiments/mipu-avc-frame-identity.md#timer-driven-avc-consumption) | Native last-use transition for a known generation and encoder plane reads |
+| JPEG precapture and CFexpress loader | JKWTCN, same MIT revision, [precapture](https://github.com/JKWTCN/z7ii-extensions/blob/86c6a37c66276f5320124d1f15f5c27ca2d56c49/docs/jpeg-pre-capture.md), [host](https://github.com/JKWTCN/z7ii-extensions/blob/86c6a37c66276f5320124d1f15f5c27ca2d56c49/host/host.c) | Separate Z7 II features | Separate Z7 II features | Reuse the distinction between retained history and release. The loader selects a storage medium to load an extension | Source and changed-branch diff | Neither path identifies Z6 II RAW completion or card image consumption |
+| IMU sample, clip binding and standalone journal | Wonder Lantern Z30, [PR 51](https://github.com/WonderLantern/wonder-lantern-z30/pull/51), [imu_setup / log_tick / log_poll](https://github.com/WonderLantern/wonder-lantern-z30/blob/01556324a6312ba5a2e4f0e72fbc862a40f52183/modules/imu_embedding/imu_embedding.c), root MIT with third-party exclusions | Five original BVR/MOV references; clock and successful clip open unresolved | Five independently verified references; same limits | Versioned segmented journal, wrap, calibrated scale, bias and orientation, presentation anchors, finalization and loss checks | [Actual synthetic MOV, fresh-process export and static checks](experiments/imu-sidecar.md) | Real sample access/rates, clock/exposure correlation, IBIS/VR coexistence, and start/close/rename ownership |
+| GCSV import and detector order | telemetry-parser, MIT or Apache-2.0, [0c14d5e detector order](https://github.com/AdrianEddy/telemetry-parser/commit/0c14d5e45c7514f08167375989d0814d0e7a2bd2), [GCSV reader](https://github.com/AdrianEddy/telemetry-parser/blob/0c14d5e45c7514f08167375989d0814d0e7a2bd2/src/gyroflow/gcsv.rs) | Host format | Host format | GCSV 1.3, explicit Motion Data selection for a stock Nikon MOV; asynchronous acceleration retained separately | Pinned reader review, independent ffprobe PTS, CSV rows and scales | Playback/stabilization in a specific released Gyroflow application |
+| Open Gate and continuous sensor area | Wonder Lantern Z30 [mode study](https://github.com/WonderLantern/wonder-lantern-z30/blob/01556324a6312ba5a2e4f0e72fbc862a40f52183/docs/open-gate-32-readout.md), xioi pin above | Three normal card descriptor geometries verified | Same three geometries verified | Identify the active sensor window independently of downstream storage padding | [Native constructors](../scripts/analyze_frame_producer.py), project pins | Continuous full-height sensor timing and every downstream span over multiple unique frames |
+| External NOR and sensor parameters | abaeyens, GPL-2.0-or-later, [Layout / ParamFlash](https://github.com/abaeyens/qemu-expeed/blob/b0d6d4a0deaead399b83982463216239a3530316/scripts/param_flash.py), [synthetic profile](https://github.com/abaeyens/qemu-expeed/blob/b0d6d4a0deaead399b83982463216239a3530316/scripts/synth_param_banks.py); nightglasses, [Z7 II NOR layout](https://github.com/nightglasses/z7ii-qemu/blob/baa8aa78e7d36dcec20c7c08b8c6b092840eafce/docs/inputs/nor/module.md), no root license identified for that document | Model reads table; verified firmware requests and conditional reverse arguments | Upstream fixed table guard rejects this master; local native routes pass | Independent loader, writer-argument and factory-byte provenance checks. External documentation used as a structural lead | [Load controls](experiments/mipu-avc-frame-identity.md#resource50-fill-controls) · [Local revision with reverse-route card](https://github.com/Findefor/Z6ModKit/blob/bdb2220e96b59558dd3f23e6cd6b02e40b70213a/docs/experiments/mipu-avc-frame-identity.md#group20-resource-write) | Real external sample/footer, backing origin before the write, physical transfer completion |
+| Matrix/curves and Nikon development transform | Wonder Lantern [503a994 fitter](https://github.com/WonderLantern/wonder-lantern-z30/commit/503a9947f68260efa2514dff1ca42db2444e2c4f), file SPDX Community / root MIT discrepancy; [Nikon v2.00](https://downloadcenter.nikonimglib.com/en/download/sw/258.html), Nikon terms | Both stock RGB banks written, bank 0 changes model pixels | Same on this master | Standalone numerical fit, pinned original Z30 comparison, Nikon N-Log BT.2020 reference and disjoint validation grid | [Quantization, clipping, neutral and worst-case errors](experiments/host-tone-fit.md) · [Native bank A/B](experiments/mipu-tone-bank-pixels.md) | Physical bank selection/order, actual card-frame colors and full HDMI N-Log behavior |
+| Classic Picture Control recipes | nextz5, MIT project with third-party notices, [NP3 generator](https://github.com/11ly322/nextz5-fw/blob/de65ac8ae630ccdf6d0d6ef1cf73d887d625bac2/tools/np3_gen.py), [release 1.6](https://github.com/11ly322/nextz5-fw/blob/de65ac8ae630ccdf6d0d6ef1cf73d887d625bac2/docs/RELEASE-1.6.md) | Host look targets only | Same | Contrast curve and global saturation can define test looks. Monochrome recipe also selects a different base | Generator source present; author reports curve/saturation retention, selective fields ignored by Z5 | Z5 runtime module's incremental C implementation absent at this pin. Z6 II photo, preview and video equivalence untested |
+
+**Pinned revisions and branch drift.** On 4 December 2026, `git ls-remote
+--symref` returned the pinned revisions above for Z30 `main`, QEMU `main`,
+nightglasses `main`, nextz5 `main`, telemetry-parser `master`, and xioi
+`port/z7ii-storage-diagnostics` (`master` was `f4a731b`). xioi's
+`b1236066b2638f13796f4392cdf27c2c747c35aa..1b161125ebc66ec5cbcb8794e89c3878051abc1c`
+adds the source-trace diagnostics, PCM and post-record benchmark. Source trace,
+audio, ZRV13 and WRITE_BENCH have separate build gates. The 48 kHz PCM staging
+path counts missing/partial groups. WBEN measures two sequential post-stop
+32 MiB writes on the clip volume with 256 KiB and 2 MiB chunks and separate
+cache-clean timing. The simultaneous-encoding workload is outside this benchmark. On Z7 II the
+movie RAW PCM consumer stages blocks, matches the video timeline and writes a
+track. These are candidates for an eventual A/V timing test. Here only the
+host diagnostic PCM counters are implemented. The original captured waveform
+and its video timing were unavailable. [Z7 II PCM polling and track writer](https://github.com/JKWTCN/z7ii-extensions/blob/86c6a37c66276f5320124d1f15f5c27ca2d56c49/plugins/movie_raw/movie_raw_pcm.h)
+
+Z7 II `main` advanced to `03c670129733340ec24400d7bccae9f2ae64b18e`.
+The diff against the supplied pin changes precapture's menu/worker handoff,
+AF and other UI/release files; the movie_raw and movie_slow_shutter files
+used here match their pinned versions. QEMU's
+`bc78e22d329e7ed7973838c341f62a394dc5e1fc..b0d6d4a0deaead399b83982463216239a3530316`
+changes documentation, packaging and documentation CI. Both the parameter
+generator and MIPU calculations are unchanged in that diff. The Z30 IMU PR
+merged on 3 December into `01556324`. The fitted photo source matches the file
+at its introduction commit. The published Z7 II shutter WAV assets serve a
+different purpose from captured PCM.
+
+**Recording acceptance.** For level A (configuration) the established tests
+compare only the nominated routes, formats, pitch, coefficients and error
+branches. For level B (queues/ownership) the native per-job completion and
+release, waits, queuing, empty-bank behavior and selected negative controls
+passed in the fixture. The new descriptor test establishes one prepared-pool
+transition. For level C (image to consumer), firmware register and descriptor
+data are available through the encoder command; model pixels were observed at
+the MIPU writer. No continuous native trace identifies a particular completed
+exposure at an AVC pixel read. Level D requires a completed, independently
+decoded physical MOV and was outside this task. The synthetic MOV in the
+sidecar test checks host file handling. The earlier bank A/B restores baseline
+Y/C in its ordinary control; the host integrations add no camera setting.
+
+**Frame chain and substitutions.** The fixture supplies the initial frame,
+resources/slot backing, mode and controller state, ready-list population,
+lock model, device IRQ, timer and chosen completion/withholding. Distinct
+original windows cover active record admission, a frame snapshot, preparation,
+IIP completion/release, queue admission, batching and programming the codec.
+The active-record producer does not establish a sensor exposure. In the case
+that reaches the packet, job_input+0x738 receives a snapshot, gets cleared,
+and is repopulated with the first pool-list slot. The frame pointer at +0x7E8
+continues to identify a frame; the slot used by the packet can differ from
+the snapshot. 0x42193081 is the frame request; 0x42193084 is a control
+request. Six requests can reach codec programming with request six still
+parked. Holding request three instead stops the fourth at an input-ownership
+boundary. Boot orchestration, real copy completion, external resource bytes,
+frame production cadence and codec pixel reads remain unverified.
+[Native AVC cases](experiments/mipu-avc-frame-identity.md#timer-driven-avc-consumption) · [Prepared owner](experiments/frontend-owner.md)
+
+**Evidence tags.** The original-byte and source comparisons are `static`.
+Stock code executed by the named emulators is `emulated`. The unique RAW
+count, write stalls and Z30 physical IMU behavior are `hardware-reported`
+by their respective authors. A causal explanation for individual missing
+notifications is `inferred`; Open Gate, real IMU timing and end-to-end card
+pixels remain `unverified`. An RST fixture or host numerical test does not
+constitute a firmware run.
+
+**Readout discriminator.** On both masters the three tested pooled selectors
+give 1280×720, 1920×1080 and 3840×2160 active card descriptors, with pitch
+1280/1920/3984 and storage heights 768/1088/2176. For UHD the stock setup yields a
+slot capacity of 13,028,352 bytes under the supplied base and count of 18. Pixel padding
+and pitch do not establish additional sensor rows. To advance Open Gate,
+compare an original continuous movie setup against still/live-view and crop
+controls. Follow its sensor-window dimensions and frame interval through RAW
+pitch, buffer count/size, IIP/DMA, Y/C geometry and encoder descriptor over a
+ring turn. Require distinct exposures at the target cadence and no span exceedance.
+There is no established dependency on group 0x20.
+
+The project's earlier Z6 II C1.70 QEMU pin drives two timing-generator
+interrupt reasons from a virtual timer. It identifies stock ISR behavior,
+while cadence in that model originates from the timer. The documented timing
+model supplies no measurement of a continuous full-height sensor window.
+[Z6 II TG model](https://github.com/Fly-beep-256/z62_qemu/blob/1a79b9dbdc7bef89f942baf0335b80cb6ba47e71/docs/tg-clock-model.md)
+
+**Group 0x20 bounds.** The read and reverse-write tests use the stock modules
+in separate windows. Phase 8 asks for NOR [0x13E80000,0x13F4A100);
+full resource asks for [0x13E80000,0x13FE8000), each into RAM. Both include
+0x13F4A0F0..F1. Conversely, after an assumed preparation success, the worker
+asks for 0x168000 bytes from model RAM 0xC7F00000 to NOR 0x13E80000.
+That range includes the sample and excludes the footer. The separate four-byte
+footer call to 0x13FFFFFC..FFFF takes ENDM from the executing master's
+initialized RAM, C1.62 0xC185E160 or C1.70 0xC185E5D4. Both argument
+windows stop before the backend. The phase-8 sample lies only 16 bytes
+before the exclusive end of the read; the footer is a different check. All five modules were rechecked by size,
+SHA-256 and CRC in each original package. The model's generated sensor profile
+is not a physical read. With C1.70, `Layout.from_image`, then both an empty
+`ParamFlash(layout).images()` and `synth_param_banks.flash(layout).images()`
+give `00 00` at the sample and `45 4E 44 4D` at the footer of the
+0x180000-byte bank. C1.62 fails the source's fixed C1.70 holder-table guard.
+This is a provenance control on the simulator. The installed footer and sample
+remain unknown on **both** builds. [Per-build arguments and footer source](https://github.com/Findefor/Z6ModKit/blob/bdb2220e96b59558dd3f23e6cd6b02e40b70213a/docs/experiments/mipu-avc-frame-identity.md#group20-footer-source)
 
 ### Spare boards and repair photographs
 
