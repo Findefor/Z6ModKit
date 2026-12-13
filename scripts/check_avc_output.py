@@ -73,9 +73,10 @@ def decode(data, pictures=1):
 
 
 @contextmanager
-def session(data, build, rows, limit, *, initialize=True):
+def session(data, build, rows, limit, *, initialize=True, file_tasks=FileTasks, movie_task=MovieTask,
+            event_capacity=32, media_alignment=0):
     sites = STOP_SITES[build]
-    with completion_fixture(data, build, event_capacity=32) as (t, flags, *_):
+    with completion_fixture(data, build, event_capacity=event_capacity) as (t, flags, *_):
         ring = prepare_encoder(t, build, create_flags=False)
         prepare_native_encoder(t, build)
         # Platform workspace #4: the original opener splits it into two
@@ -89,11 +90,11 @@ def session(data, build, rows, limit, *, initialize=True):
         t.run(start, stop=end + 6)
         assert t.unpack(CONTROLLER + 8, '2I') == (sites.output_receiver | 1,) * 2
         # The lower AVC and writer openers copy the same 0x80-byte input.
-        # Only the byte budget varies; this is NOT an FS free-space reply.
-        t.put(TCB + 0x300 + 0x48, 'Q', limit)
+        # Modeled media properties, NOT an FS success or free-space reply.
+        t.put(TCB + 0x300 + 0x48, 'QI', limit, media_alignment)
         service.open_session(NATIVE_ENCODER[build])
-        movie = MovieTask(service, build)  # includes the native second queue constructor
-        mux = FileTasks(service, build, rows, 'main')
+        movie = movie_task(service, build)  # includes the native second queue constructor
+        mux = file_tasks(service, build, rows, 'main')
         assert word(t, MUX_STATE + 0x18) == 0
         # The previous FS replay started at the registrar. Run the skipped
         # initialization before OPEN, including the writer sequence seed.
@@ -104,7 +105,7 @@ def session(data, build, rows, limit, *, initialize=True):
         assert t.unpack(mux.s.queue + 0xf8, '6I') == (0x93000000, 1024, 0, 0x93000400, 1024, 0)
         assert word(t, MUX_STATE + 8) == (sites.output_receiver - 0x26) | 1
         for config in (service.encoder.queue + 0x4c, mux.s.queue + 0x48):
-            assert t.unpack(config + 0x48, 'Q') == (limit,)
+            assert t.unpack(config + 0x48, 'QI') == (limit, media_alignment)
         assert word(t, MUX_STATE + 0x18) == 0
         yield service, alarm, mux, movie
 
@@ -120,7 +121,7 @@ def counts(t, q):
 
 
 class Flow:
-    def __init__(self, service, mux, build, payload):
+    def __init__(self, service, mux, build, payload, *, container=False):
         self.service, self.t, self.mux = service, service.trace, mux
         self.units, self.build = payload, build
         self.s = STOP_SITES[build]
@@ -138,7 +139,7 @@ class Flow:
         self.misses = 0
         self.fs = word(self.t, 0xc1811550)
         self.slot = self.fs + 0x3f0 + 0x88  # logical handle 1
-        assert word(self.t, self.slot + 0x2c) == 0
+        assert bool(word(self.t, self.slot + 0x2c)) == container
 
     def add(self, event, **info):
         self.rows.append(dict(event=event, **info))

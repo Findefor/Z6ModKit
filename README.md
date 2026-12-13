@@ -9,39 +9,37 @@ and checks what they read, change and pass to the next task. You can
 inspect the traces and run the public tests without a camera.
 
 **This is not installable firmware.** We have not demonstrated internal
-10-bit N-Log recording, a saved movie from this replay or a validated
-recovery procedure.
+10-bit N-Log recording on a camera or a validated recovery procedure.
 
 По-русски: это офлайн-исследование Nikon Z6 II. Штатный обработчик
-принимает тестовый поток AVC, но стенд пока не сохраняет MOV. Запись
+сохраняет тестовый поток AVC в MOV на компьютере. Запись
 10-битного N-Log на карту не подтверждена. Готовой прошивки здесь нет.
 
 ## From AVC output to the movie writer
 
-On **both builds**, the original movie writer accepts a group of
-**15 synthetic AVC (H.264) results** during STOP. It separates the
-decoder settings, repacks the stream and passes 15 sample descriptors
-to the file service. We reversed the conversion and recovered the exact
-input bytes. With only 14 results the group had not been sent.
+On **both builds**, Nikon's movie writer creates a local QuickTime MOV
+from **15 synthetic AVC (H.264) results** during STOP. An independent
+reader checks every sample against the input, including order and timing.
+FFmpeg decodes all 15 pictures. They look identical; the coded IDs differ.
 
 - **What runs unchanged:** the original code builds the group message
   (`0x420C0003`), moves the packet through the queues, checks it, handles
-  the file error and releases the queue entries.
+  the parameter sets, builds the sample tables and finalizes the container.
 - **What the test supplies:** decodable AVC bytes, completion events,
-  memory and scheduling. We have **not** traced these bytes back to
+  memory, scheduling and a small file service backed by real local I/O.
+  No host muxer builds the MOV. We have **not** traced these bytes back to
   the brightness and color planes (Y/C) of a particular frame.
-- **Why there is no MOV:** the file backend is missing. OPEN returns
-  −1. A logical handle is issued, but the first sample finds no
-  container. [The next milestone](docs/STATUS.md#next-milestone-a-verifiable-mov-from-the-existing-avc-fixture)
-  is to let the original writer save this same test stream and verify
-  the file independently.
+- **Why read the file back:** without the backend, OPEN still returns −1.
+  With the file but without the switch to a new segment, STOP reports
+  success even though the header overwrote video bytes.
 - **What the JPEGs are:** four preview and thumbnail images packed in
   Nikon `NCDT` metadata for the movie's `udta` section. They are not video
   samples. The scaling and chroma fixes are for the offline image model.
 
-[AVC trace and controls](docs/experiments/avc-stop-pending.md#avc-output-lane0) ·
+[MOV and controls](docs/experiments/avc-stop-pending.md#movie-file-backend) ·
+[AVC delivery](docs/experiments/avc-stop-pending.md#avc-output-lane0) ·
 [JPEG metadata](docs/experiments/avc-stop-pending.md#movie-jpeg-consumer) ·
-[Machine-readable results](docs/experiments/avc-output-trace.json)
+[Machine-readable results](docs/experiments/movie-file-trace.json)
 
 ## Project guide
 
@@ -161,12 +159,16 @@ addresses use load base `0x10020000`. Set the paths to your local copies:
 py=.venv/bin/python
 master162=/path/to/eg1850_mas_0162a.bin
 master170=/path/to/eg1850_mas_01700.bin
+"$py" scripts/check_movie_file.py C1.62 "$master162" --check-trace --output work/C1.62.MOV
+"$py" scripts/check_movie_file.py C1.70 "$master170" --check-trace --output work/C1.70.MOV
 "$py" scripts/check_avc_output.py C1.62 "$master162" --check-trace
 "$py" scripts/check_avc_output.py C1.70 "$master170" --check-trace
 "$py" scripts/replay_mipu_surface.py --source-162 "$master162" --master-170 "$master170"
 ```
 
-The AVC replay uses `ffmpeg` on PATH to decode its generated test stream.
+The MOV replay uses `ffprobe` and `ffmpeg` on PATH for readback only.
+Without `--output` the MOV stays in a temporary directory.
+The earlier AVC replay uses `ffmpeg` to decode its generated test stream.
 It does not need a recording or a QEMU checkout. Use `--trace` instead of
 `--check-trace` to inspect one build. The [STOP card](docs/experiments/avc-stop-pending.md#avc-output-lane0)
 also covers the empty queue, invalid results, budget limits and buffer

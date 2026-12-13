@@ -5,7 +5,7 @@
 
 Does either the ordinary AVC service reply or the STOP client's own acknowledgement retire an accepted input? If so, the marked record should leave the ring before that reply. The original controls below test the service reply; the [one-shot alarm control](#stop-alarm) follows the client to return.
 
-**C1.62 PASS; C1.70 PASS** for the STOP prefix, native alarm and client return. The inner service reply occurs even with an empty inlet. The later STOP reply acknowledges the outer worker's transition to state 3, not retirement of a tagged record. **BLOCKED on both** for encoder completion, physical buffer last use and output/container. For the later software releases and discards, see [movie teardown](#movie-teardown) and the [continuous mode-2 execution](#movie-mode2). See [worker payloads](#movie-worker-pixels) and the [pinned IIP and JPEG replay](#movie-iip-deadline). The [JPEG consumer and FS trace](#movie-jpeg-consumer) follows the four views to movie metadata. The [AVC output replay](#avc-output-lane0) follows a separate modeled stream to writer admission and FS rejection. No recording was made.
+**C1.62 PASS; C1.70 PASS** for the STOP prefix, native alarm and client return. The inner service reply occurs even with an empty inlet. The later STOP reply acknowledges the outer worker's transition to state 3, not retirement of a tagged record. **BLOCKED on both** for encoder completion, physical buffer last use and output/container. For the later software releases and discards, see [movie teardown](#movie-teardown) and the [continuous mode-2 execution](#movie-mode2). See [worker payloads](#movie-worker-pixels) and the [pinned IIP and JPEG replay](#movie-iip-deadline). The [JPEG consumer and FS trace](#movie-jpeg-consumer) follows the four views to movie metadata. The [AVC output replay](#avc-output-lane0) follows a separate modeled stream to writer admission and FS rejection. The [file replay](#movie-file-backend) then tests this same synthetic group with a local backend; no camera recording was made.
 
 <a id="stop-trace"></a>
 ## What executed
@@ -1209,7 +1209,7 @@ permutation reached the sample request. Both builds passed
 `replay_mipu_surface.py` (16/16 each). Dependency, repository, graph,
 45 unit tests with both local converters and both CLI help checks passed.
 
-**Next milestone:** let the original writer save the same AVC fixture
+**Next milestone at this checkpoint** (now [tested below](#movie-file-backend)): let the original writer save the same AVC fixture
 through a minimal local backend. Require a live descriptor from OPEN,
 stock container creation into slot `+2C`, observable writes, flush and
 close results, and independent verification of the MOV sample tables
@@ -1219,6 +1219,186 @@ or a movie assembled by a host muxer would not test this path.
 **Separate upstream question:** can a specific Y/C bank and generation
 be matched to the producer of the type-4 NAL records and stream bytes
 without the codec fixture?
+
+<a id="movie-file-backend"></a>
+## A verified MOV from the same 15 AVC results
+
+**13 December 2026 · C1.62 PASS · C1.70 PASS · `static`, `emulated`.**
+[Trace for both masters](movie-file-trace.json). **Supported:** the original
+writer can create and finalize a verifiable MOV from the previous test
+stream with a small local file service. **Refuted:** a zero STOP result
+and successful close suffice. We got both with a damaged file when only
+the segment switch was missing.
+
+### Inputs and scope
+
+Same masters and [hash checks](mipu-avc-frame-identity.md#inputs-and-method)
+as above, loaded at `0x10020000`. Code addresses below are runtime addresses.
+File positions are **bytes from offset zero**, not guest addresses.
+This extends [the no-backend run](#avc-output-lane0); that result remains
+valid for its own configuration.
+
+- Unchanged `check_avc_output.vectors()`: 15 synthetic Annex B IDRs,
+  486,232 bytes, SHA-256
+  `32a2ac93e60a750a35c2766d5476c7c82b0bdf9396f6048c4df426bcdb2554a7`.
+  Same 64 MiB limit, 52,428,800-byte reservation and 486,508-byte charge.
+  The harness supplies codec records and completions, **not** a hardware
+  encoder. A separate input descriptor follows the ordinary first-record
+  subscription into mode 2 so that STOP exercises the normal finalizer.
+  One input retirement hits and 14 miss. No pixel read is attributed to
+  the AVC data. The view resources are absent in this case: the guest
+  returns `0x041B0060=1` with four zero lengths. No JPEG is injected.
+- The harness supplies RAM, task/IRQ scheduling, list storage, a session
+  preset and a local test filename. It models large memory fills/copies
+  over the requested ranges, not the physical DMA engine. Workspace 4
+  (queried `0xADF800` bytes) starts at `0x93000000`. Its first two 1 KiB
+  areas receive parameter sets; the container starts at `0x93000800`.
+  Workspace 5 at `0xA0000000` has eleven 8 MiB buffers. A guest buffer
+  worker runs on its own saved context when the drain wait requires it.
+- The modeled medium supplies **128 KiB alignment**, not header bytes.
+  The active media slot provides the limit at `+0x10` and alignment at
+  `+0x18` (slot stride `0x20`, selector `+0x48`). The latter is copied into
+  OPEN `+0x50` at `10491A3E / 1049290E`, through writer `104A72DE / 104A81AE`,
+  FS slot `+0x50` and constructor parameter `+0x38` into context `+0x4D4`.
+  At `10537138 / 1053ABF4` the guest computes padding from the actual
+  header length, leaving at least 12 bytes for `free`. The earlier blank
+  alignment is not usable: for 694 bytes it wraps to `0xFFFFFD4A` on
+  this path. The file adapter bounds the test at 64 MiB.
+
+### Which file service is being modeled?
+
+| Original guest boundary | C1.62 | C1.70 |
+| --- | --- | --- |
+| Initialize six adapters; bind platform callbacks from OPEN `+4` | `105A6D78`; `104A7270` | `105B0950`; `104A8140` |
+| Lower OPEN; return to client | `1053463E`; `10535EA2` | `105380FA`; `1053995E` |
+| Container creation call; logical slot 1 | `104DE7E0`; `C1F2B250` | `104E20D0`; `C1F2DCD0` |
+| Buffered file worker handler | `10760934` | `1076349C` |
+| Switch call; sixth adapter | `104DDE3E`; `105346F6` | `104E172E`; `105381B2` |
+| Finalizer; return from descriptor close | `10538A00`; `104DDE9E` | `1053C4BC`; `104E178E` |
+
+The original writer copies a six-pointer table. The test implements only
+OPEN (`+0`, name and mode 1 → live handle or −1), CLOSE (`+4`), WRITE
+(`+0x0C`, handle, pointer, count, actual-count pointer), SEEK (`+0x10`,
+handle, 64-bit offset in R2:R3, origin on stack) and SWITCH (`+0x14`).
+CLOSE/WRITE/SEEK use 0 for success, −1 on error; the descriptor-close
+wrapper converts success to 1. The unused entry at `+8` is null. A host
+file descriptor is private, not the guest handle `0x31` or logical slot 1.
+The initial workspace is blank: the original creation call returns 0
+and installs the context in slot `+0x2C`. The OPEN reply `(1,0)` alone
+also occurs in the disabled control.
+
+**Why two extents?** Static registration `10476AF0 / 104779C4` selects
+`10476720 / 104775F4` for the sixth operation. It returns the **same**
+movie handle on success, while the lower service changes the backing
+descriptor. The FS stores the result in slot `+4` and binds it to
+context `+0x0C`. A missing operation falls back to the original descriptor.
+
+To check the ordering independently, `movie_extent_probe.py` runs the
+stock switch (`104690DC / 10469FB0`) and close (`104682FA / 104691CE`)
+on synthetic descriptors, volume geometry and a FAT cache page, with no
+I/O hooks. **Separate from STOP**, this probe stops immediately after
+the join, before any directory commit. FD 1 becomes `0x81`; FD 2 is
+`0x101`, refers to 1 and starts empty. Closing old FD 1 returns
+`0x80002002`. Closing 2 links its tail to old head 51 and sets size to
+`ceil(new_size / cluster) × cluster + old_size`. At a 131,072-byte cluster
+and 177,777 old bytes, prefixes of 131,072 and 131,073 bytes give
+308,849 and 439,921. Invalid tail 1 returns `0x88000108` without a FAT
+or size update. The join calls are `10467A9E / 10468972`.
+
+In the movie replay the **model** uses real local files for the two
+extents. On SWITCH it opens a fresh extent at position zero; on CLOSE
+it copies the old extent after the new, already aligned one, closes both
+and replaces the private test path. It neither parses atoms nor supplies
+header or sample data. The two host `fsync` calls (media before switch,
+joined file before close) are logged separately. The guest requested
+buffer drains; these extra host checks are not camera flush observations.
+
+### One execution per case, from OPEN through STOP
+
+1. After OPEN, one upper STOP arms the existing delayed path. In that
+   window the original callback groups 15 modeled results. `0x420C0003` →
+   output lane 0 → writer → FS `0x43060002`. All 15 container submissions
+   return 0. The FS reports count 15. The writer and output entries are
+   retired and credit returned **before** any host write.
+2. On the mode-2 result the upper handler takes `0x40`. Movie `0x04`
+   requests writer 2. FS bit 8 drains a provisional `mdat` and the
+   486,210 sample bytes. The buffer worker seeks to 0 and writes
+   **486,218/486,218** bytes from `0xA0000000`. FS `0x43060004` replies
+   `(1,0)` before writer ACK 2.
+3. Movie `0x08` requests writer 4. FS bit `0x20` rewinds media and
+   patches **8/8** bytes from `0xA0800000`. The sixth operation switches
+   backing. The stock finalizer writes **131,072/131,072** bytes from
+   `0xA1000000` at position 0 of the new extent. The original code
+   constructs `ftyp`, `moov`, AVC configuration, sample tables and `free`.
+   Finalizer result 0, actual host close 0 and FS `0x43060006` reply
+   `(1,0)` precede writer ACK 4. The upper task handles `0x80`, movie
+   `0x04` (no second writer stop) and `0x10`, and returns to idle.
+   Phase-10 output is 0. No second manual teardown or injected I/O reply.
+
+### File readback and counterexamples
+
+Both MOVs are **617,290 bytes**, SHA-256
+`799f4fe5e8b7a02389fecec51e896fa52770e2ab4cb40fdd34fd3d2d4ebfc37d`.
+The independent parser reads the closed file, not the guest tables:
+
+| Box | Position | Size |
+| --- | ---: | ---: |
+| `ftyp` (QuickTime) | 0 | 24 |
+| `moov` | 24 | 670 |
+| `free` | 694 | 130,378 |
+| `mdat` | 131,072 | 486,218 |
+
+One `avc1` track, Baseline level 5.1, 3840×2160. The `avcC` SPS and
+PPS match the fixture (10 and 4 bytes). `stsc`, `stco` and `stsz` give
+one chunk of 15 samples: `offset(i) = 131080 + 32414 × i`, zero-based.
+`stts` gives DTS = PTS = `1001 × i` at 30,000 ticks/s, duration
+15,015 ticks. Track, movie and media durations agree. The only edit starts
+at 0 at rate 1; `udta` is empty. `stss` lists only sample 1, even though all test pictures
+contain IDRs. Reversing length prefixes and reinserting parameter sets
+reproduces each Annex B unit and the IDs 0–14. `ffprobe` agrees on every
+offset, size and timestamp; `ffmpeg -xerror` decodes all 15.
+
+| Paired case | Sample / drain / final FS status | Writer error / phase 10 | File |
+| --- | --- | --- | --- |
+| Main | 0 / 0 / 0 | 0 / 0 | Verified |
+| No backend | 2 / 2 / 1 | 1 / 1 | OPEN −1; no file, first sample returns 3 |
+| First write through a read-only descriptor of the same file | 0 / 4 / 1 | 1 / 1 | Real `EBADF`, 0 of 486,218; only the 131,072-byte prefix survives |
+| Only SWITCH absent | 0 / 0 / 0 | 0 / 0 | 486,218 bytes; the prefix overwrites `mdat`. Parser rejects it. |
+
+On write failure the latch changes at `104A6964 / 104A7834`, and the media
+size update returns 5. The later finalizer and local close still return
+0. In all four cases the upper handler reaches `0x80`. Neither ACK nor
+the normal teardown route establishes file validity.
+
+### Reproduce
+
+From the repository root with the [local master paths](../../README.md#replay-the-movie-path)
+and pinned Python environment, `ffmpeg` and `ffprobe` on PATH (6.0 and
+4.4 here):
+
+```sh
+"$py" scripts/check_movie_file.py C1.62 "$master162" --check-trace --output work/C1.62.MOV
+"$py" scripts/check_movie_file.py C1.70 "$master170" --check-trace --output work/C1.70.MOV
+"$py" scripts/verify_movie_file.py work/C1.62.MOV
+"$py" scripts/verify_movie_file.py work/C1.70.MOV
+```
+
+Use `--trace` instead of `--check-trace` for JSON. Only verified outputs
+are retained; no private input or MOV is needed by public CI. The public
+test recomputes the expected sample hashes from the synthetic input.
+
+Independent Astra acceptance on both builds checked packet and extradata
+hashes, every decoded YUV byte (all 128), and a separate swap of inputs
+2 and 9. The same swap reached the file and failed original-order
+verification despite unchanged decoded pictures. Both builds also passed
+the previous eight-case output replay, STOP pending/group, teardown,
+mode 2, worker pixels, IIP deadline/phase/chroma, JPEG consumer and MIPU
+surface regressions.
+
+**Still open:** follow one Y/C generation to encoder output without the
+codec fixture. This test is not a full filesystem, a recorded camera
+clip, a combined JPEG/AVC test or evidence of internal 10-bit N-Log.
+
 
 <details>
 <summary>Evidence graph metadata</summary>
@@ -1602,7 +1782,7 @@ without the codec fixture?
     {"id":"claim.avc-output-writer","label":"Movie writer accepts the group and repacks the 15 supplied IDRs in place. At a limit below 52915308 it still queues but discards without payload access.","evidence":["static","emulated"],"hypothesis":"supported"},
     {"id":"claim.avc-output-storage","label":"Writer admission establishes a stored sample. In this replay FS receives 15 descriptors, but the first sample returns 3 on the null container and FS reports 2.","evidence":["static","emulated"],"hypothesis":"refuted"},
     {"id":"claim.avc-output-credit","label":"After FS refusal the odd sequence selects the callback, clearing both queue entries and returning 486508 bytes of credit. Without pre-OPEN initialization sequence zero leaves output lane 1 occupied.","evidence":["static","emulated"],"hypothesis":"supported"},
-    {"id":"question.avc-output-mov","label":"Can the stock movie writer save the same AVC fixture through a minimal file backend, with independently verified MOV samples and close?","evidence":["unverified"],"hypothesis":"open"},
+    {"id":"question.avc-output-mov","label":"The fixture is now verified with local storage. Does a physical recording follow the same path?","evidence":["unverified"],"hypothesis":"open"},
     {"id":"condition.avc-output-model","label":"Modeled stream, event, memory, session budget and IRQ schedule. No encoder or file backend. Releasing accounting credit does not prove storage reuse."}
   ],
   "edges": [
@@ -1627,11 +1807,64 @@ without the codec fixture?
     ["claim.avc-output-credit","depends_on","object.avc-output-release"],
     ["claim.avc-output-credit","depends_on","object.avc-output-credit"],
     ["claim.avc-output-credit","limited_by","condition.avc-output-model"],
+    ["question.avc-output-mov","depends_on","claim.movie-file-saved"],
+    ["question.avc-output-mov","depends_on","claim.movie-file-ack"],
+    ["question.avc-output-mov","depends_on","claim.movie-file-failure"],
     ["question.avc-output-mov","depends_on","claim.avc-output-writer"],
     ["question.avc-output-mov","depends_on","claim.avc-output-storage"],
     ["question.avc-output-mov","depends_on","claim.avc-output-credit"],
     ["question.avc-output-mov","limited_by","condition.avc-output-model"],
     ["claim.avc-output-group","limited_by","condition.avc-stop-output-identity"]
+  ]
+}
+```
+
+<!-- research-graph -->
+```json
+{
+  "id": "exp.movie-file-backend",
+  "label": "From 15 synthetic AVC results to a closed, independently verified local MOV",
+  "anchor": "movie-file-backend",
+  "runs": {
+    "C1.62": {"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"},
+    "C1.70": {"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"}
+  },
+  "scripts": ["scripts/check_movie_file.py","scripts/movie_file_backend.py","scripts/movie_extent_probe.py","scripts/verify_movie_file.py","scripts/movie_mode2_upper.py","scripts/movie_mode2_work.py","scripts/movie_tail_inventory.py","scripts/check_avc_output.py","scripts/avc_output_source.py","scripts/check_movie_jpeg_consumer.py","scripts/movie_jpeg_consumer.py","scripts/check_movie_teardown.py","scripts/movie_mux_worker.py","scripts/check_avc_stop_pending.py","scripts/avc_stop_timer.py","scripts/trace_avc_service.py","scripts/analyze_frame_input.py","scripts/analyze_frame_producer.py","scripts/trace_card_avc.py","scripts/trace_card_wait.py","scripts/trace_card_format.py","scripts/trace_iip_completion.py","scripts/trace_mipu_registration.py","scripts/trace_mipu_wait.py","scripts/trace_frame_identity.py"],
+  "conditions": "Continuous writer OPEN through STOP on the original synthetic AVC group, 64 MiB limit, 128 KiB media alignment, local file callbacks. No backend, failed first write and missing switch controls. Separate original FAT-cache probe.",
+  "limits": "Modeled storage extents, memory transfers and codec completions. No physical encoding, directory commit, JPEG integration or card recording.",
+  "nodes": [
+    {"id":"object.movie-file-open","label":"Original container creation after a live lower OPEN","space":"runtime-code","addresses":{"C1.62":"0x104DE7E0","C1.70":"0x104E20D0"}},
+    {"id":"object.movie-file-buffer","label":"Buffered write worker handler","space":"runtime-code","addresses":{"C1.62":"0x10760934","C1.70":"0x1076349C"}},
+    {"id":"object.movie-file-switch","label":"Sixth operation before finalization","space":"runtime-code","addresses":{"C1.62":"0x105346F6","C1.70":"0x105381B2"}},
+    {"id":"object.movie-file-join","label":"Lower close links the new tail to the old head","space":"runtime-code","addresses":{"C1.62":"0x10467A9E","C1.70":"0x10468972"}},
+    {"id":"object.movie-file-finalize","label":"Movie container finalizer","space":"runtime-code","addresses":{"C1.62":"0x10538A00","C1.70":"0x1053C4BC"}},
+    {"id":"object.movie-file-error","label":"Writer stores drain error after failed write","space":"runtime-code","addresses":{"C1.62":"0x104A6964","C1.70":"0x104A7834"}},
+    {"id":"claim.movie-file-extents","label":"A separate stock FAT-cache replay confirms that the new extent precedes the old one and rounds up to a cluster.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.movie-file-saved","label":"Stock writer with modeled local storage saves a verified 617290-byte MOV: 15 exact samples in ID order, 15 decoded frames and a real close.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.movie-file-ack","label":"Zero STOP and successful close suffice to prove a valid MOV. Without SWITCH the header overwrites media despite both results.","evidence":["emulated"],"hypothesis":"refuted"},
+    {"id":"claim.movie-file-failure","label":"A real first-write EBADF reaches drain status 4, writer error 1 and phase 10 result 1 despite a later zero finalizer and local close.","evidence":["emulated"],"hypothesis":"supported"},
+    {"id":"condition.movie-file-model","label":"Host files and fsync, 128 KiB alignment, modeled RAM and DMA, guest task scheduling, synthetic AVC. Separate FAT cache, not a mounted volume."},
+    {"id":"question.movie-file-source","label":"Can one Y/C generation be matched to the actual encoder job and bytes behind this AVC callback without a codec fixture?","evidence":["unverified"],"hypothesis":"open"}
+  ],
+  "edges": [
+    ["claim.movie-file-extents","depends_on","object.movie-file-join"],
+    ["claim.movie-file-extents","limited_by","condition.movie-file-model"],
+    ["claim.movie-file-saved","depends_on","claim.avc-output-writer"],
+    ["claim.movie-file-saved","depends_on","claim.movie-continuous-stop"],
+    ["claim.movie-file-saved","depends_on","claim.movie-file-extents"],
+    ["claim.movie-file-saved","depends_on","object.movie-file-open"],
+    ["claim.movie-file-saved","depends_on","object.movie-file-buffer"],
+    ["claim.movie-file-saved","depends_on","object.movie-file-finalize"],
+    ["claim.movie-file-saved","depends_on","object.movie-file-switch"],
+    ["claim.movie-file-saved","limited_by","condition.movie-file-model"],
+    ["claim.movie-file-ack","depends_on","claim.movie-file-saved"],
+    ["claim.movie-file-ack","depends_on","object.movie-file-switch"],
+    ["claim.movie-file-ack","limited_by","condition.movie-file-model"],
+    ["claim.movie-file-failure","depends_on","object.movie-file-error"],
+    ["claim.movie-file-failure","depends_on","object.movie-file-buffer"],
+    ["claim.movie-file-failure","limited_by","condition.movie-file-model"],
+    ["question.movie-file-source","depends_on","claim.movie-file-saved"],
+    ["question.movie-file-source","limited_by","condition.avc-stop-output-identity"]
   ]
 }
 ```

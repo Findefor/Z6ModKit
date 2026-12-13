@@ -4,66 +4,54 @@ Updated 13 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Current question and result
 
-**Can the original movie writer accept known H.264 data during STOP?**
-Yes, in the tested session on both builds. **Can this replay save a MOV?**
-No. The file service has no backend. The test starts with known H.264 data,
-not with an image recorded by a camera.
+**Can Nikon's movie writer save the existing AVC test stream?** Yes.
+The offline replay creates a real, independently verified QuickTime file on
+each build. Both files are 617,290 bytes and match byte for byte. No host
+muxer creates them. This is a file-path test, not a camera recording.
 
 | Replay | C1.62 | C1.70 | What was actually checked |
 | --- | --- | --- | --- |
-| [AVC delivery](experiments/avc-stop-pending.md#avc-output-lane0) | PASS | PASS | A group of 15 synthetic results reaches the writer. Its conversion can be reversed byte for byte. |
+| [MOV from the AVC fixture](experiments/avc-stop-pending.md#movie-file-backend) | PASS | PASS | 15/15 exact samples and 15/15 decoded pictures, 3840×2160, 1001/30000 s each. Local files closed. |
+| [AVC delivery](experiments/avc-stop-pending.md#avc-output-lane0) | PASS | PASS | The writer accepts one group of 15, not one message per picture. With 14, the group is still pending. |
 | [STOP and ownership](experiments/avc-stop-pending.md#movie-teardown) | PASS | PASS | A reply can arrive while inputs remain pending. Teardown can clear a queue without consuming its contents. |
-| [IIP and JPEG](experiments/avc-stop-pending.md#movie-jpeg-consumer) | PASS | PASS | Four JPEG still views go into Nikon `NCDT` metadata intended for `udta`. They are not video samples. |
+| [IIP and JPEG](experiments/avc-stop-pending.md#movie-jpeg-consumer) | PASS | PASS | Four still views go into Nikon `NCDT` metadata for `udta`. This separate run does not supply video samples. |
 | Input pixels → completed AVC | BLOCKED | BLOCKED | No observed encoder output links a particular Y/C buffer generation to these bytes. |
-| File write and successful MOV close | BLOCKED | BLOCKED | The lower OPEN returns −1. Logical handle 1 has no container behind it. |
 
-**What the test supplies.** A synthetic, independently decoded Annex B
-stream, 15 type-4 codec completions, memory, interrupt timing and a 64 MiB
-session budget. The STOP replay starts in an existing session. In separate
-preview tests, a pinned software model performs the pixel work. The
-[Y phase](experiments/avc-stop-pending.md#movie-iip-phase) and
-[chroma row](experiments/avc-stop-pending.md#movie-iip-chroma) fixes apply
-to that model, not to the camera.
+**Original code.** The writer opens the container, receives the group via
+`0x420C0003`, moves SPS/PPS into decoder configuration, changes NAL framing,
+builds the sample tables and finalizes the MOV. It returns stream credit
+before the first host write. During STOP the file worker drains buffered
+media, patches its size and writes the header into a separate file segment.
 
-**What the original code does.** With 14 results the worker is still
-waiting. At 15 it sends one `0x420C0003` with a group descriptor. Output
-lane 0 is separate from the Y/C input queue. The writer extracts the
-parameter sets, changes the NAL framing in place and asks the file service
-to handle 15 sample descriptors. An empty queue generates no packet.
-An invalid reported picture type leads to a rejected group. With the original
-zero budget the writer accepts the packet but discards it before reading
-the payload.
+**Model and inputs.** The same 15 synthetic Annex B results, completion
+events and 64 MiB budget as before; modeled RAM, memory transfers, task
+scheduling and a 128 KiB media alignment. The local backend performs real
+I/O and joins the two segments on close. A separate original-code test
+checks their order in a synthetic FAT cache. It does not mount a card.
+The [Y phase](experiments/avc-stop-pending.md#movie-iip-phase) and
+[chroma](experiments/avc-stop-pending.md#movie-iip-chroma) fixes apply
+to the preview model, not to the camera.
 
-**Where storage stops.** With sufficient budget, the first descriptor
-(`0x80001016`, 32,414 bytes) reaches the container helper. Its null-context
-check returns 3. The file service reports error 2. The writer releases its
-queue entry and invokes the AVC release callback. The output entry is
-retired and 486,508 bytes of stream credit are returned. The writer
-records an error. This does not prove that the underlying memory was
-reused or that any sample reached a file.
-[Ordered events and hashes](experiments/avc-output-trace.json) ·
-[Separate JPEG trace](experiments/movie-iip-deadline.json)
+**Controls.** The earlier [missing-backend result](experiments/avc-output-trace.json)
+still holds: OPEN returns −1, and logical handle 1 has no container. A real
+write error sets the writer error and STOP returns 1. Without the segment
+switch, STOP returns 0 but the header overwrites video bytes. Only the
+independently checked file counts as saved.
+[Traces, hashes and tables](experiments/movie-file-trace.json)
 
-## Next milestone: a verifiable MOV from the existing AVC fixture
+## Next question: where did the AVC data come from?
 
-Give the file service a **minimal local backend**. Keep the synthetic
-stream unchanged. Let the original writer open a real test file, create
-the container, submit samples and finish it. Preserve the missing-backend
-case as a negative control. Do not have a host muxer construct the result.
-
-Verify the resulting MOV independently: check track type, sample counts,
-offsets, sizes and timing against the media data, recover the expected
-AVC bytes and decode the pictures. Check write, flush and close results
-separately. This would test the writer and file path, **not** prove
-encoding from a specific Y/C surface or recording on a camera. See also
-`python3 scripts/research_graph.py context question.avc-output-mov --build C1.62`.
+Can one specific Y/C surface generation be followed through a real encoder
+job to the matching output bytes, without supplying a codec completion or
+a pre-encoded stream? The synthetic movie does not establish that link or
+internal 10-bit N-Log recording on a camera.
 
 ## What you can reproduce
 
 - **Without firmware:** [public checks](../README.md#quick-start) validate
   the tracked files, dependencies, evidence graph and synthetic tests.
-  Use `python3 scripts/research_graph.py index 420C0003`, then
-  `python3 scripts/research_graph.py context claim.avc-output-writer --build C1.70`
+  Use `python3 scripts/research_graph.py index movie-file`, then
+  `python3 scripts/research_graph.py context claim.movie-file-saved --build C1.70`
   (or `C1.62`). A graph link is not a continuous execution trace.
 - **With private inputs:** [replay commands and input hashes](../README.md#replay-the-movie-path)
   cover both builds. The [experiment card](experiments/avc-stop-pending.md)

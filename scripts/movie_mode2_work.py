@@ -86,7 +86,7 @@ class Mode2Work:
         self.first = self.receipt = None
 
     @contextmanager
-    def observe(self):
+    def observe(self, *, allow_output=False):
         def cache(cpu, pc, width, unused):
             if cpu.reg_read(LR) & ~1 == self.s.cache_return:
                 assert registers(cpu, R0, R1) == (BACKING, SIZE)
@@ -144,7 +144,7 @@ class Mode2Work:
         def avc(cpu, pc, width, unused):
             assert pc == receiver, f'unexpected AVC take or command at {pc:#x}'
             notice, argument = registers(cpu, R0, R1)
-            assert notice != 0x420c0003
+            assert allow_output or notice != 0x420c0003
             self.timeline.append(dict(event='avc_notice', pc=pc, notice=notice, argument=argument))
 
         accesses = []
