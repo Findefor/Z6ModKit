@@ -30,8 +30,8 @@ PC_MAP = {'C1.62': (0x102e78ce, 0x102cc806, 0x1036b90c),
 META = 0x30400000  # upstream metadata, not surface memory
 
 
-@lru_cache(maxsize=1)
-def library():
+@lru_cache(maxsize=2)
+def library(banked=False):
     sources = {}
     with TemporaryDirectory() as tmp:
         path = Path(tmp)
@@ -57,7 +57,8 @@ def library():
         )))
         dest = path / 'w8.so'
         subprocess.run(['cc', '-shared', '-std=c11', '-O2', '-fPIC', '-I', tmp,
-                        Path(__file__).with_name('avc_w8_probe.c'), path / 'fe_model.c',
+                        Path(__file__).with_name('avc_w8_bank.c' if banked else 'avc_w8_probe.c'),
+                        path / 'fe_model.c',
                         path / 'sensor_model.c', path / 'mipu_model.c', '-lm', '-o', dest], check=True)
         lib = ct.CDLL(str(dest))
     u, p = ct.c_uint32, ct.c_void_p
@@ -104,8 +105,12 @@ def target(variant):
 
 
 def packed(variant):
+    return pack12(raw14(variant))
+
+
+def pack12(raw):
     """Independent expected bytes for the upstream 12-bit fixture."""
-    data = raw14(variant) // 4
+    data = raw // 4
     left, right = data[:, ::2], data[:, 1::2]
     rows = np.zeros((RH, PITCH), np.uint8)
     triples = rows[:, :RW*3//2].reshape(RH, -1, 3)
@@ -116,6 +121,8 @@ def packed(variant):
 
 
 class Mipu:
+    banked = False
+
     def __init__(self, r):
         self.r, self.t, self.owner = r, r.t, r.src['owner']
         self.reg, self.m = r.reg, MIPU[r.build]
@@ -127,7 +134,7 @@ class Mipu:
         self.generations = []
         self.crop = {'zero_x': (0, 4), 'zero_y': (4, 0)}.get(r.case, (4, 4))
         self.callbacks = (BUS(self.read), BUS(self.write))
-        self.lib = library()
+        self.lib = library(self.banked)
         knots = np.cumsum([0] + [1 << i for i, n in enumerate((8, 4, 4, 12, 8, 24, 16, 16, 112))
                                 for _ in range(n)])
         tone = np.minimum(knots * 2, 32768).astype('<u2')
@@ -293,6 +300,7 @@ class Mipu:
         packet = cpu.reg_read(R1)
         assert t.unpack(packet + 8, '5I') == (packet, self.m.image_event | 1, 0x42190803, 0, 0)
         self.start_packet = t.unpack(packet, '7I')
+        self.resume_sender()
         lr = self.receive(self.task, STACK)
         t.advance(lr, self.go + 2, thumb=True)
         assert self.writes[-2:] == [(self.go - 12, 0x10, 1), (self.go, 8, 1)]
@@ -300,6 +308,9 @@ class Mipu:
         assert self.lib.w8_generation() == 1 and not self.error
         self.job = dict(traffic=self.check_bus('job'), surfaces=self.surfaces('A', first_only=True))
         assert self.status_at_write == [0]
+
+    def resume_sender(self):
+        """The original #26 control stops the sender at OS send."""
 
     def check_bus(self, stage):
         """Check every transaction, not just first addresses or surface hashes."""

@@ -4,6 +4,14 @@ Updated 14 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Current question and result
 
+**Does MIPU request new W8 descriptors?** Not with the pinned stream
+model. Its 120 callbacks leave 116 MIPU references pending even though
+the MOV is valid. Two experimental alternatives request a bank after
+three or four completed transfers. Either lets Nikon commit 29 refills
+and consume both W8 queues, with identical video. This establishes
+the software response, **not which device event raises bit 10**.
+All 120 frames still own their descriptors at movie STOP.
+
 **Who writes the live input to IIP?** In the Full HD mode-6 replay,
 Nikon programs MIPU with the same two Y/C pairs that IIP reads through
 window 8 (W8). Modeled MIPU writes both planes. The (4,4) offset crops
@@ -14,6 +22,9 @@ supplied-plane control. This is not a camera recording.
 
 | Replay | C1.62 | C1.70 | What was actually checked |
 | --- | --- | --- | --- |
+| [W8 status and refill](experiments/avc-stop-pending.md#avc-w8-refill) | PASS | PASS | Independent IRQ controls, START sender activation, full node 2 worker, first two bank changes and 29 total in each conditional model. |
+| [W8 controls and balance](experiments/avc-w8-refill.json) | PASS | PASS | Delayed IRQ, insufficient RAW, inactive sender and stale redelivery. Two descriptor queues peak at four under the tested hypotheses. Frame disposal is separate. |
+| Device origin of `0x400` | BLOCKED | BLOCKED | The pinned stream posts `0x1000`. Its status producers never set bit 10. |
 | [MIPU → W8 → IIP → AVC → MOV](experiments/avc-stop-pending.md#avc-w8-source) | PASS | PASS | Native resource 0x1A and frame+0x94, two modeled develops, IDRs 1/61, 120/120 decoded pictures per file. |
 | [Crop, freshness and cache controls](experiments/avc-w8-source.json) | PASS | PASS | Changing either crop axis moves the image. A repeated event with old bytes still passes submit. The old cache attempts writes to four pending inputs on generation change. |
 | [Live IIP → AVC → MOV](experiments/avc-stop-pending.md#avc-producer) | PASS | PASS | Mode 6, job 9. 120 original submissions, 194,400 rows written per build. Both IDRs and all 120 decoded pictures verified. |
@@ -63,21 +74,22 @@ switch, STOP returns 0 but the header overwrites video bytes. Only the
 independently checked file counts as saved.
 [Traces, hashes and tables](experiments/movie-file-trace.json)
 
-## Next question: what requests the next MIPU bank?
+## Next question: when does status bit 10 appear?
 
-The model posts `0x1000` but not the `0x400` that sets the MIPU refill
-gate. The original four entries keep serving the same two addresses.
-IIP consumes all 120 descriptors; the separate MIPU list ends with 116
-pending. Find the event source and trace refill and release before
-claiming a sustainable stream. Physical exposures, component order,
-hardware encoding and internal 10-bit N-Log are still unverified.
+Compare status before acknowledgement against actual transfer and
+line cursors, bank selection and commit near entries 3 and 4. A wake,
+the crop register and an empty queue cannot answer this. The conditional
+replay ends with +8C still set and no more inputs. Identify the capture
+task that disposes of frames after both subscribers finish before claiming
+bounded memory use. Physical exposures, component order, hardware
+encoding and internal 10-bit N-Log are still unverified.
 
 ## What you can reproduce
 
 - **Without firmware:** [public checks](../README.md#quick-start) validate
   the tracked files, dependencies, evidence graph and synthetic tests.
-  Use `python3 scripts/research_graph.py index avc-w8-source`, then
-  `python3 scripts/research_graph.py context question.avc-w8-source --build C1.70`
+  Use `python3 scripts/research_graph.py index avc-w8-refill`, then
+  `python3 scripts/research_graph.py context question.avc-w8-refill --build C1.70`
   (or `C1.62`). A graph link is not a continuous execution trace.
 - **With private inputs:** [replay commands and input hashes](../README.md#replay-the-movie-path)
   cover both builds. The [experiment card](experiments/avc-stop-pending.md)
