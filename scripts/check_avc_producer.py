@@ -45,14 +45,21 @@ def check_negative(case, inputs, positive):
 
 
 def summarize(run, planes, config):
-    r, frames, requests = planes.r, run['inputs'], run['requests']
-    cfg, file = run['setup'], run['file']
+    r, frames, cfg = planes.r, run['inputs'], run['setup']
     assert cfg['duration_ms'] == 2000 and cfg['preset'] == config['avc']['preset']
     for key in ('pool', 'mode', 'kind', 'backing', 'source_descriptor', 'card_descriptor'):
         assert r.src[key] == config[key]
+    assert len({f['y_sha256'] for f in frames}) == 120
+    return summarize_movie(run, planes, [SOURCE] * 120)
+
+
+def summarize_movie(run, planes, sources):
+    """Same two-group delivery and ownership checks for either upstream input."""
+    r, frames, requests = planes.r, run['inputs'], run['requests']
+    cfg, file = run['setup'], run['file']
+    assert len(sources) == 120 and cfg['duration_ms'] == 2000
     assert len(frames) == len(requests) == 120 and len(planes.refills) == 29
     assert all(f['fresh'] and f['transactions'] == 3240 and f['writes'] == 1620 for f in frames)
-    assert len({f['y_sha256'] for f in frames}) == 120
     assert [f['after_bank'] for f in planes.refills] == [1, 0] * 14 + [1]
     assert len(r.src['seeded']) == len(planes.work.retired) == 180
     assert len(planes.last) == 80 and all(f['slot'] != frames[0]['slot'] for f in frames[1:])
@@ -61,7 +68,8 @@ def summarize(run, planes, config):
     stores = [(pc, off, value) for pc, off, value in r.mmio
               if 0x2200 <= off < 0x2400 and off % 0x40 in (4, 32)]
     assert [(o, v) for _, o, v in stores] == [
-        item for f in frames for item in ((f['row'] + 4, f['y']), (f['row'] + 32, SOURCE))]
+        item for f, source in zip(frames, sources)
+        for item in ((f['row'] + 4, f['y']), (f['row'] + 32, source))]
     assert len({pc for pc, _, _ in stores}) == 1
     for f, req in zip(frames, requests):
         assert req['descriptor'] == f['slot'] + 0x18 == f['submit']['args'][0]
@@ -95,7 +103,7 @@ def summarize(run, planes, config):
     return dict(setup=cfg, initial_batch=r.request, aux=r.events[4:6], startup_sets=r.initial_sets,
                 node=r.events[0], window_commit_pc=stores[0][0], windows=r.ports,
                 first_refill=planes.refills[0], last_refill=planes.refills[-1],
-                row_shape=dict(source_y=SOURCE, source_c=SOURCE + GAP, read_pitch=2016,
+                row_shape=dict(source_y=sources[0], source_c=sources[0] + GAP, read_pitch=2016,
                                write_pitch=1920, row_bytes=1920, rows=[1080, 540]),
                 allocation=dict(slot_bytes=SIZE, capacity=r.src['capacity'], seeded=180, distinct=80,
                                 reused=len(reuse), min_completed_since_previous=23,

@@ -152,9 +152,10 @@ def prepare_fhd_pool(trace, build, *, backing=0xce000000, source=0x97000000, hdm
     assert (mode, kind, word(trace, CFG + 0xac)) == (6, 9, 0)
     trace.put(CTX + 0xd, 'B', mode)
     trace.put(CTX + 0x144, 'I', CFG)
-    trace.put(OBJ + 4, 'I', POOL)
-    trace.put(POOL, 'I', source)
-    trace.run(video.input_surface, OBJ, CFG, 0x1a)
+    if source is not None:
+        trace.put(OBJ + 4, 'I', POOL)
+        trace.put(POOL, 'I', source)
+        trace.run(video.input_surface, OBJ, CFG, 0x1a)
     hdmi_object = ARG + 0x700
     trace.put(hdmi_object + 4, 'I', POOL + 8)
     trace.put(POOL + 8, 'I', hdmi)
@@ -162,7 +163,8 @@ def prepare_fhd_pool(trace, build, *, backing=0xce000000, source=0x97000000, hdm
     # Use the same movie configuration; the display crop is explicitly supplied.
     trace.put(CFG + 0xec, '4H', 0, 0, 1920, 1080)
     trace.run(video.surface, hdmi_object, CFG)
-    trace.put(CTX + 0x94, 'I', OBJ)
+    if source is not None:
+        trace.put(CTX + 0x94, 'I', OBJ)
     trace.put(CTX + 0xa0, 'I', hdmi_object)
     trace.put(trace.pool_table + 4 * 0x2c, 'I', backing)
     acquire = surface.frame_source + 0x80
@@ -205,14 +207,18 @@ def prepare_fhd_pool(trace, build, *, backing=0xce000000, source=0x97000000, hdm
     allocator = ALLOCATOR[build]
     ensure_page(trace, word(trace, allocator + 0x428))
     trace.run(allocator - 0x4f8, stop=allocator - 0x474)
+    card.update(capacity=record[-1], hdmi_descriptor=descriptor(trace, hdmi_object),
+                card_descriptor=descriptor(trace, seeded[0][0]))
+    if source is None:
+        assert not word(trace, CTX + 0x94)
+        card['source'] = None
+        return card
     source_format = descriptor(trace, OBJ)
     aligned_source = (source + 511) & ~511
     assert source_format == dict(tag=2, format=0, pitch=(2016, 2016), storage=(2012, 1130),
                                  active=(2012, 1130), crop=(4, 4),
                                  planes=(aligned_source, aligned_source + 0x22c2c0))
-    card.update(capacity=record[-1], source_descriptor=source_format,
-                hdmi_descriptor=descriptor(trace, hdmi_object),
-                card_descriptor=descriptor(trace, seeded[0][0]))
+    card['source_descriptor'] = source_format
     return card
 
 

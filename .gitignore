@@ -13,6 +13,7 @@
 !/patches/iip-663416a2-phase-y.patch
 !/patches/iip-663416a2-chroma.patch
 !/patches/iip-663416a2-live-row.patch
+!/patches/iip-663416a2-w8-row.patch
 !/docs/
 /docs/*
 !/docs/RESEARCH.md
@@ -29,6 +30,7 @@
 !/docs/experiments/avc-pixel-trace.json
 !/docs/experiments/avc-next-idr-trace.json
 !/docs/experiments/avc-producer-trace.json
+!/docs/experiments/avc-w8-source.json
 !/docs/experiments/movie-mode2-trace.json
 !/docs/experiments/movie-worker-pixels.json
 !/docs/experiments/movie-iip-deadline.json
@@ -111,6 +113,11 @@
 !/scripts/avc_producer_config.py
 !/scripts/avc_producer_stream.py
 !/scripts/check_avc_producer.py
+!/scripts/avc_w8_owner.py
+!/scripts/avc_w8_crop.py
+!/scripts/avc_w8_mipu.py
+!/scripts/avc_w8_probe.c
+!/scripts/check_avc_w8.py
 !/scripts/movie_file_backend.py
 !/scripts/movie_extent_probe.py
 !/scripts/verify_movie_file.py
@@ -160,6 +167,7 @@
 !/tests/test_movie_file.py
 !/tests/test_avc_pixels.py
 !/tests/test_avc_producer.py
+!/tests/test_avc_w8.py
 !/tests/test_capture_rst.py
 !/tests/test_zrv_export_manifest.py
 !/tests/test_zrv_pcm_fix.py

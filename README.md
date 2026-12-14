@@ -22,16 +22,17 @@ in one continuous MOV**. The first 60 pictures show A. Picture 61 changes
 to B and the last 59 repeat it. An independent decoder checks every active
 pixel in all 120 pictures. No host muxer creates the movie.
 
-- **Nikon:** selects a Full HD preset, allocates card slots, programs
-  live IIP rows and the encoder, services their
+- **Nikon:** selects a Full HD preset, publishes two input surfaces,
+  allocates card slots, programs MIPU, live IIP rows and the encoder, services their
   interrupts, sends two groups of 60 results via `0x420C0003`, builds the
   sample tables and finalizes the MOV.
-- **Model:** the live IIP model writes the video planes. The
+- **Model:** MIPU crops the modeled RAW input and writes both planes
+  that IIP reads. IIP writes the video planes. The
   qemu-expeed H.264 core reads two different Y/C buffers
   and encodes two 8-bit I_PCM IDRs. The 118 P-skip pictures are repeats,
   not new pixel reads. The replay adds command synchronization:
   the unmodified model stalls before the first read.
-- **Test inputs:** marked Y and neutral C at the IIP input, modeled memory, task scheduling
+- **Test inputs:** two marked scenes, frontend settings, neutral color setup, modeled memory, task scheduling
   and a file service backed by real local I/O. The test sets a duration
   before OPEN; the old zero value drops group two. The original 15-sample
   pre-encoded test remains a separate regression, not the new input.
@@ -42,7 +43,8 @@ pixel in all 120 pictures. No host muxer creates the movie.
   Nikon `NCDT` metadata for the movie's `udta` section. They are not video
   samples. The scaling and chroma fixes are for the offline image model.
 
-[Live IIP → AVC → MOV](docs/experiments/avc-stop-pending.md#avc-producer) ·
+[MIPU → live IIP → AVC → MOV](docs/experiments/avc-stop-pending.md#avc-w8-source) ·
+[Earlier supplied IIP input](docs/experiments/avc-stop-pending.md#avc-producer) ·
 [Two GOPs with supplied planes](docs/experiments/avc-stop-pending.md#avc-next-idr) ·
 [Continuous trace](docs/experiments/avc-next-idr-trace.json) ·
 [Single GOP](docs/experiments/avc-stop-pending.md#avc-pixel-movie) ·
@@ -212,6 +214,16 @@ transfers and rejects stale bytes even when the guest accepts the slot.
 ```sh
 "$py" scripts/check_avc_producer.py C1.62 "$master162" --check-trace --output work/avc-upstream-producer
 "$py" scripts/check_avc_producer.py C1.70 "$master170" --check-trace --output work/avc-upstream-producer
+```
+
+For the [upstream W8 replay](docs/experiments/avc-stop-pending.md#avc-w8-source)
+also supply the pinned FE, sensor and MIPU sources listed there. The
+model generates two different images without host-supplied W8 pixels.
+This tests two generations, not sustained MIPU queue turnover.
+
+```sh
+"$py" scripts/check_avc_w8.py C1.62 "$master162" --check-trace --output work/avc-w8-source
+"$py" scripts/check_avc_w8.py C1.70 "$master170" --check-trace --output work/avc-w8-source
 ```
 
 For the **separate preview replay**, supply the pinned

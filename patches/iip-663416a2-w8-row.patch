@@ -1,0 +1,14 @@
+--- a/qemu/expeed6_iip.c
++++ b/qemu/expeed6_iip.c
+@@ -124,6 +124,7 @@
+         uint32_t buf = (uint32_t)p.dst.y;
+-        /* Without a developed MIPU frame there is no DRAM generation
+-         * key. Run the scheduled memory row once, never speculative rows
+-         * that still happen to appear in the encoder's input table. */
+-        if (!have && !p.stream) {
++        /* A developed frame is not a lease on earlier encoder inputs.
++         * For the W8 DRAM -> W1 movie path, run only the scheduled row,
++         * even when a new LV generation invalidates cached destinations.
++         * Retain the no-develop policy and leave stream windows alone. */
++        if (!p.stream && (!have || (p.src_win == 8 && p.win == 1))) {
+             if (!only_enc) {

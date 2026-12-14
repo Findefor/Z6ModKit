@@ -84,7 +84,12 @@ static int observe_run(IipEval *ev, unsigned out, IipOutPath *p)
 /* The movie test supplies a memory window, not a sensor stream. The
  * second LV pass consults the real encoder's 64-entry snapshot. */
 typedef struct { const uint8_t *y, *c; uint32_t w, h, gen; } Expeed6LvDevelop;
-static bool expeed6_mipu_lv_develop(Expeed6LvDevelop *d) { return false; }
+/* Optional device peer. Borrow the real develop pointers and generation;
+ * don't copy them onto the requested W8 DRAM surface. */
+typedef bool (*LvPeer)(Expeed6LvDevelop *);
+static LvPeer peer;
+void probe_peer(LvPeer fn) { peer = fn; }
+static bool expeed6_mipu_lv_develop(Expeed6LvDevelop *d) { return peer && peer(d); }
 static const uint32_t *encoder_inputs;
 static bool expeed6_h264_is_input_plane(uint32_t addr)
 {
@@ -104,6 +109,7 @@ void probe_init(void (*read)(void *, uint64_t, void *, size_t),
                 void (*write)(void *, uint64_t, const void *, size_t))
 {
     now = 0;
+    peer = NULL;
     timer.due = -1;
     bus = (MipuMem){NULL, read, write};
     dev = (Expeed6IipState){.master = true, .job_timer = &timer, .pixels = true, .as = &bus};

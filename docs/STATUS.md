@@ -1,18 +1,21 @@
 # Z6ModKit research status
 
-Updated 13 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
+Updated 14 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Current question and result
 
-**Who writes the Full HD planes read by AVC?** On both builds the
-live IIP model writes the card slots selected by Nikon. The test now
-supplies pixels **before IIP**, not at the encoder. Each MOV shows A
-for pictures 1–60 and B for 61–120. Only the two IDRs read fresh
-pixels. Both 6,432,754-byte files match the earlier supplied-plane
-control, byte for byte. This is not a camera recording.
+**Who writes the live input to IIP?** In the Full HD mode-6 replay,
+Nikon programs MIPU with the same two Y/C pairs that IIP reads through
+window 8 (W8). Modeled MIPU writes both planes. The (4,4) offset crops
+its RAW input; IIP starts at the resulting surface origin. Two synthetic
+scenes reach a closed MOV on each build: A for pictures 1–60, B for
+61–120. Both 6,432,754-byte files match each other, not the earlier
+supplied-plane control. This is not a camera recording.
 
 | Replay | C1.62 | C1.70 | What was actually checked |
 | --- | --- | --- | --- |
+| [MIPU → W8 → IIP → AVC → MOV](experiments/avc-stop-pending.md#avc-w8-source) | PASS | PASS | Native resource 0x1A and frame+0x94, two modeled develops, IDRs 1/61, 120/120 decoded pictures per file. |
+| [Crop, freshness and cache controls](experiments/avc-w8-source.json) | PASS | PASS | Changing either crop axis moves the image. A repeated event with old bytes still passes submit. The old cache attempts writes to four pending inputs on generation change. |
 | [Live IIP → AVC → MOV](experiments/avc-stop-pending.md#avc-producer) | PASS | PASS | Mode 6, job 9. 120 original submissions, 194,400 rows written per build. Both IDRs and all 120 decoded pictures verified. |
 | [Freshness controls](experiments/avc-producer-trace.json) | PASS | PASS | The guest accepts untouched poison and old pixels on replayed status. Without the live-row fix, generation 31 still contains generation 2. |
 | [Continuous A→B](experiments/avc-stop-pending.md#avc-next-idr) | PASS | PASS | One OPEN, two groups, one STOP and close. All 120 samples checked against output bytes, times and decoded pixels. |
@@ -24,8 +27,10 @@ control, byte for byte. This is not a camera recording.
 | [STOP and ownership](experiments/avc-stop-pending.md#movie-teardown) | PASS | PASS | A reply can arrive while inputs remain pending. Teardown can clear a queue without consuming its contents. |
 | [IIP and JPEG](experiments/avc-stop-pending.md#movie-jpeg-consumer) | PASS | PASS | Four still views go into Nikon `NCDT` metadata for `udta`. This separate run does not supply video samples. |
 
-**Original code.** Nikon selects the preset, builds card descriptors,
-programs the live IIP ring and submits the descriptors to AVC. The
+**Original code.** Nikon selects the preset, creates W8 descriptors
+from the profile table, publishes them to separate MIPU and IIP lists
+and starts MIPU. It builds card descriptors, programs the live IIP ring
+and submits the descriptors to AVC. The
 encoder driver programs six input pairs
 and subsequent refills, acknowledges device interrupts and reads the NAL
 records. The writer takes two groups of 60, sets `avcC` once, removes
@@ -33,10 +38,11 @@ the repeated SPS/PPS, changes NAL framing and builds the MOV. Encoder END cancel
 STOP alarm. The guest drains and closes the file; the host checks the
 actual file, not just the reply.
 
-**Model and inputs.** We supply marked 8-bit Y, neutral C, RAM and a
-scheduler. In the new run the live IIP reads window 8 with pitch 2016
-and writes window 1 with pitch 1920. A local model change refreshes
-the current DRAM row on reuse without repainting other encoder slots.
+**Model and inputs.** The bench supplies a marked scene, frontend settings,
+profile 2, neutral color setup, RAM and scheduling. The model generates
+RAW12; MIPU crops it to 2012×1130. IIP reads W8 at pitch 2016 and writes
+window 1 at pitch 1920. A local model change limits the DRAM operation to
+the current row even with a developed MIPU frame available.
 The input duration is set to 2,000 ms before OPEN; the preset,
 120000/1001 timing, pitch and 64 MiB budget are unchanged. The pinned
 H.264 core reads generations 1 and 61 through the same register pair;
@@ -57,19 +63,21 @@ switch, STOP returns 0 but the header overwrites video bytes. Only the
 independently checked file counts as saved.
 [Traces, hashes and tables](experiments/movie-file-trace.json)
 
-## Next question: what writes live IIP window 8?
+## Next question: what requests the next MIPU bank?
 
-Trace the producer of the input at `frame+0x94` in mode 6. Does MIPU
-write those exact generations and what happens to the (4,4) crop?
-The earlier 4K frontend test cannot answer this. Physical exposure,
-component order, hardware encoding and internal 10-bit N-Log remain open.
+The model posts `0x1000` but not the `0x400` that sets the MIPU refill
+gate. The original four entries keep serving the same two addresses.
+IIP consumes all 120 descriptors; the separate MIPU list ends with 116
+pending. Find the event source and trace refill and release before
+claiming a sustainable stream. Physical exposures, component order,
+hardware encoding and internal 10-bit N-Log are still unverified.
 
 ## What you can reproduce
 
 - **Without firmware:** [public checks](../README.md#quick-start) validate
   the tracked files, dependencies, evidence graph and synthetic tests.
-  Use `python3 scripts/research_graph.py index avc-producer`, then
-  `python3 scripts/research_graph.py context claim.avc-producer --build C1.70`
+  Use `python3 scripts/research_graph.py index avc-w8-source`, then
+  `python3 scripts/research_graph.py context question.avc-w8-source --build C1.70`
   (or `C1.62`). A graph link is not a continuous execution trace.
 - **With private inputs:** [replay commands and input hashes](../README.md#replay-the-movie-path)
   cover both builds. The [experiment card](experiments/avc-stop-pending.md)
