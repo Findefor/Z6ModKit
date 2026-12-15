@@ -26,6 +26,7 @@
 !/docs/experiments/avc-output-trace.json
 !/docs/experiments/movie-file-trace.json
 !/docs/experiments/avc-pixel-trace.json
+!/docs/experiments/avc-next-idr-trace.json
 !/docs/experiments/movie-mode2-trace.json
 !/docs/experiments/movie-worker-pixels.json
 !/docs/experiments/movie-iip-deadline.json

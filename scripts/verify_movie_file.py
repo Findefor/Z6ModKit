@@ -75,8 +75,9 @@ def offsets(sizes, chunks, mapping):
     return result
 
 
-def inspect(data, units, *, pcm=False):
-    dimensions, expected_count, rate = ((1920, 1080), 60, 120000) if pcm else ((3840, 2160), 15, 30000)
+def inspect(data, units, *, pcm=False, gops=1):
+    assert gops == 1 or (pcm and gops == 2)
+    dimensions, expected_count, rate = ((1920, 1080), 60 * gops, 120000) if pcm else ((3840, 2160), 15, 30000)
     def child(box, name, skip=0):
         return one(boxes(data, box.body + skip, box.end), name)
 
@@ -139,7 +140,9 @@ def inspect(data, units, *, pcm=False):
         sync = table(one(tables, 'stss'), 'I')
     else:
         sync = [(i + 1,) for i in range(count)]
-    assert sync == [(1,)]  # the writer marks the group start, not all synthetic IDRs
+    assert sync == [(1 + 60 * group,) for group in range(gops)]  # one sync entry per group
+    if pcm:
+        assert scale == rate
     samples = []
     end, dts = mdat.body, 0
     for i, (pos, size, delta) in enumerate(zip(positions, sizes, ticks)):
@@ -154,12 +157,13 @@ def inspect(data, units, *, pcm=False):
             assert 0 < n <= size - p
             parts.append(sample[p:p + n])
             p += n
-        is_idr = not pcm or i == 0
+        is_idr = not pcm or i % 60 == 0
         assert [x[0] & 31 for x in parts] == [9, 5 if is_idr else 1]
         ident = idr_pic_id(parts[1]) if is_idr else None
         if is_idr:
-            assert ident == i
-        rebuilt = [parts[0], sps, pps, parts[1]] if not i else parts
+            assert ident == (i // 60 if pcm else i)
+        # Reconstruct each group's in-band SPS/PPS from this one avcC.
+        rebuilt = [parts[0], sps, pps, parts[1]] if i % 60 == 0 else parts
         assert b''.join(start + n for n in rebuilt) == units[i]
         samples.append(dict(pos=pos, size=size, pts=dts, dts=dts, duration=delta,
                             idr_pic_id=ident, sha256=sha256(sample).hexdigest()))
@@ -173,9 +177,39 @@ def inspect(data, units, *, pcm=False):
                 stsc=mapping, stts=timing, sync=[i for i, in sync], samples=samples)
 
 
+class PixelMismatch(AssertionError):
+    def __init__(self, index):
+        self.index = index
+        super().__init__(f'decoded pixel mismatch at {index}')
+
+
+def decode_pixels(path, pictures):
+    """Compare every active byte. Finish decoding even on the negative control."""
+    size = 1920 * 1080 * 3 // 2
+    assert len(pictures) in (1, 2) and all(len(p) == size for p in pictures)
+    command = ['ffmpeg', '-v', 'error', '-xerror', '-i', str(path), '-map', '0:v:0',
+               '-vsync', '0', '-pix_fmt', 'yuv420p', '-f', 'rawvideo', 'pipe:1']
+    first_bad, hashes = None, []
+    with subprocess.Popen(command, stdout=subprocess.PIPE) as decoder:
+        for i in range(60 * len(pictures)):
+            frame = decoder.stdout.read(size)
+            assert len(frame) == size
+            if frame != pictures[i // 60] and first_bad is None:
+                first_bad = i
+            if i % 60 == 0:
+                hashes.append(sha256(frame).hexdigest())
+        assert not decoder.stdout.read(1) and decoder.wait() == 0
+    if first_bad is not None:
+        raise PixelMismatch(first_bad)
+    return hashes
+
+
 def verify(path, units, *, pixels=None):
     """Cross-check the parsed track against a separate demux and strict full decode."""
-    info = inspect(Path(path).read_bytes(), units, pcm=pixels is not None)
+    if isinstance(pixels, bytes):
+        pixels = (pixels,)
+    info = inspect(Path(path).read_bytes(), units, pcm=pixels is not None,
+                   gops=1 if pixels is None else len(pixels))
     report = subprocess.check_output([
         'ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries',
         'stream=codec_name,width,height,nb_frames,time_base:packet=pts,dts,duration,size,pos',
@@ -191,16 +225,9 @@ def verify(path, units, *, pixels=None):
         for key in ('pos', 'size', 'pts', 'dts', 'duration'):
             assert sample[key] == int(packet[key]), (sample, packet)
     if pixels is not None:
-        # Compare actual cropped Y/C bytes, not just picture IDs or a hash.
-        assert len(pixels) == 1920 * 1080 * 3 // 2
-        command = ['ffmpeg', '-v', 'error', '-xerror', '-i', str(path), '-map', '0:v:0',
-                   '-vsync', '0', '-pix_fmt', 'yuv420p', '-f', 'rawvideo', 'pipe:1']
-        with subprocess.Popen(command, stdout=subprocess.PIPE) as decoder:
-            for i in range(len(units)):
-                assert decoder.stdout.read(len(pixels)) == pixels, f'decoded pixel mismatch at {i}'
-            assert not decoder.stdout.read(1) and decoder.wait() == 0
+        hashes = decode_pixels(path, pixels)
         return dict(info, ffprobe_packets=len(units), decoded=len(units),
-                    decoded_sha256=sha256(pixels).hexdigest())
+                    decoded_sha256=hashes[0] if len(hashes) == 1 else hashes)
     hashes = subprocess.check_output([
         'ffmpeg', '-v', 'error', '-xerror', '-i', str(path), '-map', '0:v:0', '-vsync', '0',
         '-pix_fmt', 'yuv420p', '-f', 'framehash', '-hash', 'sha256', 'pipe:1'], text=True)

@@ -4,14 +4,16 @@ Updated 13 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Current question and result
 
-**Can we follow specific Y/C pixels to a saved movie?** Yes, for the
-first IDR in a modeled Full HD session on each build. Two runs per build
-change only a central Y rectangle. The decoded images differ at exactly
-220,800 pixels there and nowhere else. Each 3,281,917-byte MOV contains
-one fresh picture and 59 P-skip repeats. This is not a camera recording.
+**Does the next IDR read a new image without restarting the recording?**
+Yes, on both builds. A single Full HD MOV shows A for pictures 1–60
+and B for 61–120. The model reads two distinct buffers. The other 118
+pictures are P-skip repeats. The clips match byte for byte across builds
+(6,432,754 bytes each). This is not a camera recording.
 
 | Replay | C1.62 | C1.70 | What was actually checked |
 | --- | --- | --- | --- |
+| [Continuous A→B](experiments/avc-stop-pending.md#avc-next-idr) | PASS | PASS | One OPEN, two groups, one STOP and close. All 120 samples checked against output bytes, times and decoded pixels. |
+| [Controls](experiments/avc-next-idr-trace.json) | PASS | PASS | Valid A→A fails the A→B check at picture 61. With the previous zero duration, the second group is discarded before its sample request. |
 | [Pixels → AVC → MOV](experiments/avc-stop-pending.md#avc-pixel-movie) | PASS | PASS | Two IDRs per build across two files. All 60 samples per file matched bank bytes, timing and decoded pixels. |
 | Unmodified H.264 model | BLOCKED | BLOCKED | The driver waits for bit 1 after `+454=2`. The pinned model has disarmed its timer; no DMA or IRQ. |
 | [MOV from the AVC fixture](experiments/avc-stop-pending.md#movie-file-backend) | PASS | PASS | 15/15 exact samples and 15/15 decoded pictures, 3840×2160, 1001/30000 s each. Local files closed. |
@@ -21,17 +23,20 @@ one fresh picture and 59 P-skip repeats. This is not a camera recording.
 
 **Original code.** Nikon selects the preset, programs six input pairs
 and subsequent refills, acknowledges device interrupts and reads the NAL
-records. It sends one group to the writer, which moves SPS/PPS into
-`avcC`, changes NAL framing and builds the MOV. Encoder END cancels the
+records. The writer takes two groups of 60, sets `avcC` once, removes
+the repeated SPS/PPS, changes NAL framing and builds the MOV. Encoder END cancels the
 STOP alarm. The guest drains and closes the file; the host checks the
 actual file, not just the reply.
 
 **Model and inputs.** We supply marked 8-bit Y, neutral C, RAM and a
-scheduler. The pinned H.264 core reads generation 1 and creates the AVC;
+scheduler. The input duration is set to 2,000 ms before OPEN; the preset,
+120000/1001 timing, pitch and 64 MiB budget are unchanged. The pinned
+H.264 core reads generations 1 and 61 through the same register pair;
 the host adapter adds sync at pause, gates encoding on the picture
 command and preserves END. The model's virtual clock is not the MOV
 timebase. The local backend performs real I/O and joins two file extents.
-[Pixel trace, controls and hashes](experiments/avc-pixel-trace.json)
+[Two-GOP trace, controls and hashes](experiments/avc-next-idr-trace.json) ·
+[Earlier separate A and B files](experiments/avc-pixel-trace.json)
 
 The [Y phase](experiments/avc-stop-pending.md#movie-iip-phase) and
 [chroma](experiments/avc-stop-pending.md#movie-iip-chroma) fixes apply
@@ -44,19 +49,19 @@ switch, STOP returns 0 but the header overwrites video bytes. Only the
 independently checked file counts as saved.
 [Traces, hashes and tables](experiments/movie-file-trace.json)
 
-## Next question: does a later generation replace the first image?
+## Next question: where do the input pixels come from?
 
-Trace a second IDR across a live GOP boundary and prove which refilled
-slot it reads. Do not count P-skip as a new image. The marked inputs do
-not come from a sensor or prove a link to the earlier 4K frontend test.
+Can the Full HD submitter consume a surface actually populated by an
+upstream producer, with matching addresses, lifetime and content? The
+marked inputs here do not prove a link to the earlier 4K frontend test.
 Physical encoding, component order and internal 10-bit N-Log are open.
 
 ## What you can reproduce
 
 - **Without firmware:** [public checks](../README.md#quick-start) validate
   the tracked files, dependencies, evidence graph and synthetic tests.
-  Use `python3 scripts/research_graph.py index avc-pixel`, then
-  `python3 scripts/research_graph.py context claim.avc-pixel-movie --build C1.70`
+  Use `python3 scripts/research_graph.py index avc-next-idr`, then
+  `python3 scripts/research_graph.py context claim.avc-next-idr --build C1.70`
   (or `C1.62`). A graph link is not a continuous execution trace.
 - **With private inputs:** [replay commands and input hashes](../README.md#replay-the-movie-path)
   cover both builds. The [experiment card](experiments/avc-stop-pending.md)

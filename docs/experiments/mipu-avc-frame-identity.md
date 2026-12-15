@@ -1020,7 +1020,9 @@ read of sample memory. Actual DMA, pixel readiness, subsequent picture
 commands and encoded output remain unverified **for this 4K path**.
 The [Full HD pixel control](avc-stop-pending.md#avc-pixel-movie) uses
 different, explicitly supplied surfaces and a command-paced H.264 model.
-It does not join the card producer here to those pixels.
+Its [continuous two-GOP extension](avc-stop-pending.md#avc-next-idr)
+traces two actual reads of distinct allocations after a refill of the
+same indexed pair. It does not join the card producer here to those pixels.
 
 <a id="ev-avc-admission"></a>
 

@@ -74,7 +74,8 @@ def decode(data, pictures=1):
 
 @contextmanager
 def session(data, build, rows, limit, *, initialize=True, file_tasks=FileTasks, movie_task=MovieTask,
-            event_capacity=32, media_alignment=0, preset=(0, 2, 0), model=None, open_hooks=None):
+            event_capacity=32, media_alignment=0, preset=(0, 2, 0), model=None, open_hooks=None,
+            duration_ms=None):
     sites = STOP_SITES[build]
     with ExitStack() as stack:
         t, flags, *_ = stack.enter_context(completion_fixture(data, build, event_capacity=event_capacity))
@@ -95,6 +96,9 @@ def session(data, build, rows, limit, *, initialize=True, file_tasks=FileTasks, 
         # The lower AVC and writer openers copy the same 0x80-byte input.
         # Modeled media properties, NOT an FS success or free-space reply.
         t.put(TCB + 0x300 + 0x48, 'QI', limit, media_alignment)
+        if duration_ms is not None:
+            assert t.unpack(TCB + 0x300 + 0x58, '2I') == (0, 0)
+            t.put(TCB + 0x300 + 0x5c, 'I', duration_ms)
         with code_hooks(t, open_hooks or {}):
             service.open_session(NATIVE_ENCODER[build], preset)
         movie = movie_task(service, build)  # includes the native second queue constructor
@@ -134,6 +138,7 @@ class Flow:
         self.q = service.encoder.queue + 0x24
         self.w = mux.s.queue
         self.rows, self.notices, self.io = [], [], []
+        self.occupied = {}
         self.pending = None
         self.bundle = self.packet = None
         for queue, shape in ((self.q - 0x24, (2, 60, 32)), (self.q, (2, 20, 0x3f0)),
@@ -206,12 +211,16 @@ class Flow:
             raw = self.bundle if q == self.q else self.packet
             if kind in ('enqueue', 'peek'):
                 address = word(t, arg) if kind == 'peek' else word(t, q + 0x14) + word(t, q + 0x1c) * len(raw)
-                assert used == [0] and address == word(t, word(t, q + 0x10) + 4)
+                index, = used
+                assert address == word(t, word(t, q + 0x10) + index * 8 + 4)
+                if kind == 'enqueue':
+                    assert q not in self.occupied
+                    self.occupied[q] = address
                 row.update(storage=address)
                 assert bytes(cpu.mem_read(address, len(raw))) == raw
             if kind == 'pop' and arg:
                 assert bytes(cpu.mem_read(arg, len(raw))) == raw
-                storage = word(t, word(t, q + 0x10) + 4)
+                storage = self.occupied.pop(q)
                 assert not any(cpu.mem_read(storage, len(raw))) and not used
                 row.update(dst=arg, cleared=storage)
         self.add(obj + ' ' + kind, **row)
@@ -327,12 +336,15 @@ class Flow:
             elif name == 'sample request':
                 info.update(handle=x, parameters=t.unpack(y, '4I') if y else None, count=z, table=v)
                 self.table = [t.unpack(v + i * 24, '3IB3x2I') for i in range(z)]
-                self.request = (x, 1, *info['parameters'], z, v)
+                # With a null parameter argument the valid bit is cleared.
+                # The four previous words in the FS mailbox are not a new request.
+                params = info['parameters'] if y else t.unpack(self.fs + 0xe8, '4I')
+                self.request = (x, int(bool(y)), *params, z, v)
                 info.update(records=self.table)
                 self.check_samples(info)
             elif name == 'FS worker':
                 req = self.fs + 0xe0
-                assert word(t, self.fs + 0x54) == 1 and t.unpack(req, '8I') == self.request
+                assert word(t, self.fs + 0x54) == 1 and t.unpack(req, '8I') == self.request, t.unpack(req, '8I')
                 info.update(request=req, words=self.request, slot=self.slot)
             elif name == 'container parameters':
                 info.update(context=x, first=y, length=z, second=v, other_length=word(t, cpu.reg_read(SP)))
@@ -406,7 +418,7 @@ def arm_stop(service, alarm, movie):
                 outer_state=2, inner_state=5, **alarm.snapshot())
 
 
-def resume_loop(service, index):
+def resume_loop(service, index, *, alternate=None):
     # A prior lifecycle bit can already have woken the worker. Let its event
     # loop service coalesced bits via immediately satisfied waits, not a second
     # invocation of the receiver or a second injected wake.
@@ -419,8 +431,9 @@ def resume_loop(service, index):
         t.advance(wait.parked, wait.parked + 4)
         t.advance(wait.parked + 4, wait.parked)
     _, action, args, _ = service.flags.calls[-1]
-    assert action == WAIT and args[:3] == (*service.loops[index][1:3], 0x21)
+    assert action == WAIT and args[:3] in ((*service.loops[index][1:3], 0x21), alternate)
     service.park(index, *args[:3])
+    return args[:3]
 
 
 def resume_outer(service):

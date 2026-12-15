@@ -1566,8 +1566,134 @@ checked the coded blocks, P-skip syntax and 240/240 decoded images.
 the nominal track rate exceeds that level's macroblock rate. These
 files test decoded content and container transport, not level compliance,
 real-time hardware, bitrate control, actual sensor data or physical
-10-bit N-Log. Can a second IDR read a newly refilled slot across the
-next live GOP boundary instead of reusing the original picture?
+10-bit N-Log. The next experiment tests the second IDR in the same session.
+
+<a id="avc-next-idr"></a>
+## Two successive marked IDRs in one open MOV
+
+**C1.62 PASS · C1.70 PASS — supported, `static` and `emulated`.**
+Prediction: if the refilled pair is actually read, sample 61 must switch
+from A to B. If we leave A there, the file should still decode but fail
+the same pixel check at that sample. Both predictions held.
+[Per-build trace](avc-next-idr-trace.json) ·
+[Replay commands and input hashes](../../README.md#replay-the-movie-path)
+
+### What changed from the single-GOP replay
+
+Run [check_avc_pixels.py](../../scripts/check_avc_pixels.py) with
+`--two-gops --check-trace` for each master. The original single-GOP
+command, startup controls and [15-sample fixture](#movie-file-backend)
+remain independent regressions. Use the same hash-checked
+[H.264 core and synchronization adapter](#avc-pixel-movie). No change to
+either, the firmware, preset `(1,5,0)`, pitch 1920, timebase, GOP, media
+alignment or 64 MiB budget. Supply 120 inputs rather than 60. The one
+additional OPEN input is a duration of 2,000 ms, explained below.
+
+Each successful run instantiates the device, AVC service, writer and file
+context once. Only the packet observer starts a new window for the second
+group. The device counter advances from 0 to 120; no `+440` write sets
+bit 0 (the pin's counter reset), and there is no intervening END. The 362
+observed IRQs are two readiness signals and one data signal per job plus
+two for the sole final END. The model clock is not the track clock.
+
+Runtime PCs in the EG masters at `0x10020000`, not file offsets:
+
+| Observation | C1.62 | C1.70 |
+| --- | --- | --- |
+| Input submit / queue take | `10486644 / 104A385E` | `10487514 / 104A472E` |
+| Indexed MMIO store | `1051B900` | `1051F25C` |
+| Type-4 caller / callback | `105A1042 / 104A3D74` | `105AAC1A / 104A4C44` |
+| Duration read / compare / discard store | `10486DCA / 10486EB6 / 10486EBC` | `10487C9A / 10487D86 / 10487D8C` |
+| Writer gate / sample request | `104A6F34 / 104A7060` | `104A7E04 / 104A7F30` |
+
+### From submit to the second sample group
+
+1. The test allocates 120 disjoint Y/C pairs, 4 MiB apart, below
+   `80000000`. No occupied surface is overwritten. The first descriptor
+   is at `20006418`; the staging descriptor at `200A7010` is not the
+   pixel buffer. Generations 1 and 61 both pass through input ring slot
+   29, on different turns. The guest consumes the copied 20-byte records
+   during requests 3 and 63 respectively. Other input images are distinct
+   flat decoys. All C is 128.
+2. The first six submissions populate the indexed pairs. After 55 completed
+   AUs the bench submits generation 61. At zero-based job 57 Nikon writes
+   its two addresses through `+438/+43C` to indices 0 and 1. Five later
+   inputs are still in inlet lane 1 when group one is offered. At job 60
+   the concurrent refill is for generations 64–66 in the **other** trio:
+   `au.refill` lists those stores, not what the device reads.
+3. In `expeed6_h264_encode_frame` the low 12 bits of `+E10` are 60
+   (fallback 30 only if zero). A fresh IDR requires `frames % GOP == 0`.
+   The pair starts at `32*((frames/3)&1) + 4*(frames%3)` using integer
+   division. At frames 0 and 60 the indices are 0/1. Before each fire the
+   observer checks the live pair; the actual read callback transfers
+   2,073,600 Y and 1,036,800 C bytes. Their hashes, not just the indices,
+   must match the submitted content. P-skip reads neither plane.
+
+| Zero-based job | Generation | Y / C read | AVC bank / NAL ring | MOV sample / offset | PTS = DTS |
+| --- | --- | --- | --- | --- | --- |
+| 0 | 1 (A) | `60000000 / 601FE000` | `80000000 / 908F7000` | 1 / 131080 | 0 |
+| 60 | 61 (B) | `6F000000 / 6F1FE000` | `8030140D / 908F73D0` | 61 / 3281917 | 60060 |
+
+4. The two 3,149,799-byte IDR AUs include AUD, SPS, PPS and I_PCM.
+   `idr_pic_id` is 0 then 1; POC restarts at 0 and advances by 2 to 118
+   in each GOP. We check all 8,160 coded blocks per IDR, including cropped
+   rows, and all 118 full-picture skips. The first bank is 128 MiB at
+   `80000000`, confirmed against the guest on each build before mapping
+   8 MiB instead of 4. The device writes 6,301,722 bytes there and 244
+   records (1,952 bytes) in the 16 KiB NAL ring. No second bank, wrap or
+   write into either guarded tail. The guest reads all 1,952 bytes and
+   releases 120 callback objects. These releases are not sample writes.
+5. After 60 and 120 retire notices the original code publishes
+   `0x420C0003`, once per group. Output and writer lane 0 use slots 0
+   then 1. Both return credit (sequences 1 and 3). The writer strips
+   24 bytes of in-band SPS/PPS at **both** IDRs. Only the first request
+   supplies parameters. In the second FS mailbox the four old words
+   remain but their valid bit is zero. There is one parameter call and
+   two successful 60-sample requests for the same container. After the
+   second reply a single upper STOP reaches the driver on the first
+   periodic turn, then `+C00=2000` and `8080` cancel the alarm. One
+   finalization, extent join and real local close follow.
+
+### Duration control and negative image test
+
+**Zero duration retained from #23: second group rejected.** With
+`config+58` (hex) selecting mode 0, the outer task reads the word at
+`+5C` and compares that value plus 1,000 to elapsed milliseconds.
+The cumulative sample counts 60 and 120 give 500 and 1,001 ms at the
+selected rate. At zero, the first passes but `1001 >= 1000` sets the
+discard word at state `+6C`. The second offer still fits the byte budget
+(58,731,074 of 67,108,864) and reaches the writer. Its flag is 1,
+selection returns 0, and there is no second sample request. The inner
+task has already issued END before that outer comparison; we do **not**
+attribute the earlier END to the later store. This control stops at
+credit return, not a claimed closed file. The same 120 AU hashes are
+present. Setting only the input duration to 2,000 before OPEN makes the
+observed threshold 3,000 ms; both flags are zero. No gate, error, STOP
+timer or return value is patched.
+
+**A→A:** keep the same new buffer and addresses but put A in generation
+61. Both IDRs and all timings remain valid. Of the 120 submitted images,
+encoded AUs and stored samples only index 60 differs between runs. On
+decode the change propagates through all 59 repeats. The A→A file passes
+its own 120-picture readback and closes successfully. Reopening it against
+the A→B expectation raises `PixelMismatch(60)`. For A→B, 220,800 active
+Y values change inside the mark and none outside.
+
+Each delivered MOV is 6,432,754 bytes; SHA-256
+`8af6c7beeed3ff3c05f25683e177d4ccea1cd26f71062e4403cea1f8cfe2c247`.
+The [reader](../../scripts/verify_movie_file.py) checks one `avcC`,
+two chunks, `stss=[1,61]`, `stts=[(120,1001)]`, all offsets and sizes,
+and reconstructs all Annex B units. PTS and DTS are `1001*i` on a
+120,000 Hz track (1.001 s). Independent Astra replay on both masters
+matched the files byte for byte. A separate parser joined the actual
+DMA reads, NAL records and MOV; FFmpeg matched 480/480 pictures across
+the two A→B and two A→A runs. Public tests use only the sanitized
+trace and synthetic comparisons; firmware replays are local.
+
+**Limit:** these are supplied memory generations, not exposures. The
+single-GOP limits on chroma order, SPS level, real-time encoding and
+physical N-Log still apply. Next: can an upstream Full HD producer fill
+and hand off these planes with their content and lifetime verified?
 
 
 <details>
@@ -2050,8 +2176,8 @@ next live GOP boundary instead of reusing the original picture?
     "C1.70": {"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"}
   },
   "scripts": ["scripts/check_avc_pixels.py","scripts/avc_pixel_model.py","scripts/avc_pixel_planes.py","scripts/avc_pixel_request.py","scripts/check_movie_file.py","scripts/movie_file_backend.py","scripts/verify_movie_file.py","scripts/movie_mode2_upper.py","scripts/movie_mode2_work.py","scripts/movie_tail_inventory.py","scripts/check_avc_output.py","scripts/avc_output_source.py","scripts/check_movie_jpeg_consumer.py","scripts/movie_jpeg_consumer.py","scripts/check_movie_teardown.py","scripts/movie_mux_worker.py","scripts/check_avc_stop_pending.py","scripts/avc_stop_timer.py","scripts/trace_avc_service.py","scripts/analyze_frame_input.py","scripts/analyze_frame_producer.py","scripts/trace_card_avc.py","scripts/trace_card_wait.py","scripts/trace_card_format.py","scripts/trace_iip_completion.py","scripts/trace_mipu_registration.py","scripts/trace_mipu_wait.py","scripts/trace_frame_identity.py"],
-  "conditions": "Two marked 1920x1080 Y inputs in separate sessions, neutral C, stock 1/5/0 preset, pinned H.264 core and scripts/avc_pixel_probe.c. Pin and early-output controls.",
-  "limits": "Modeled command sync, scheduling, device and files. Only one IDR per session. No level, physical DMA, bitrate, sensor or N-Log claim.",
+  "conditions": "Marked 1920x1080 Y, neutral C, stock 1/5/0 preset, pinned H.264 core with scripts/avc_pixel_probe.c. Single-GOP controls and continuous A-to-B vs A-to-A with 2000 ms OPEN input; zero-duration discard.",
+  "limits": "Modeled command sync, scheduling, device and files. Two fresh IDRs at most, not real-time encoding. No level, physical DMA, bitrate, sensor or N-Log claim.",
   "nodes": [
     {"id":"object.avc-pixel-preset","label":"Original Full HD preset row copy","space":"runtime-code","addresses":{"C1.62":"0x105204C6","C1.70":"0x10523E22"}},
     {"id":"object.avc-pixel-start","label":"Guest call to issue picture command C00=8000","space":"runtime-code","addresses":{"C1.62":"0x105A190C","C1.70":"0x105AB4E4"}},
@@ -2062,7 +2188,12 @@ next live GOP boundary instead of reusing the original picture?
     {"id":"claim.avc-pixel-idr","label":"With readiness and command gating, the model reads the first guest-selected Y/C pair and writes an exact I_PCM IDR. P-skip reads no new pixels.","evidence":["static","emulated"],"hypothesis":"supported"},
     {"id":"claim.avc-pixel-movie","label":"Native IRQ processing and writer save an IDR and 59 P-skip samples. Two separate marked inputs differ at exactly 220800 decoded Y positions per build.","evidence":["emulated"],"hypothesis":"supported"},
     {"id":"condition.avc-pixel-model","label":"Supplied Y/C and descriptors, H.264 core at 663416a2, added readiness and END scheduling, local two-extent storage. No physical input or level validation."},
-    {"id":"question.avc-pixel-next","label":"Does a later IDR in this live session read a newly refilled generation across the GOP boundary?","evidence":["unverified"],"hypothesis":"open"}
+    {"id":"question.avc-pixel-next","label":"Does a later IDR in this live session read a newly refilled generation across the GOP boundary? See claim.avc-next-idr for the two-GOP answer.","anchor":"avc-next-idr","evidence":["unverified"],"hypothesis":"open"},
+    {"id":"object.avc-next-submit","label":"Full HD input submitter","anchor":"avc-next-idr","space":"runtime-code","addresses":{"C1.62":"0x10486644","C1.70":"0x10487514"}},
+    {"id":"object.avc-next-duration","label":"Compare configured duration plus 1000 against elapsed milliseconds","anchor":"avc-next-idr","space":"runtime-code","addresses":{"C1.62":"0x10486EB6","C1.70":"0x10487D86"}},
+    {"id":"claim.avc-next-duration","label":"At zero duration the 120-sample offer crosses the 1000 ms threshold. The writer discards group two despite sufficient byte budget.","anchor":"avc-next-idr","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.avc-next-idr","label":"One session reads generations 1 and 61 via pair 0/1 and saves A x 60 then B x 60. A valid A-to-A file fails the pixel check at index 60.","anchor":"avc-next-idr","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"question.avc-next-producer","label":"Can an upstream Full HD producer populate the submitted planes with verified content and lifetime?","anchor":"avc-next-idr","evidence":["unverified"],"hypothesis":"open"}
   ],
   "edges": [
     ["claim.avc-pixel-pin","depends_on","claim.cpu-command"],
@@ -2079,7 +2210,16 @@ next live GOP boundary instead of reusing the original picture?
     ["claim.avc-pixel-movie","limited_by","condition.avc-pixel-model"],
     ["claim.avc-pixel-movie","supports","question.movie-file-source"],
     ["question.avc-pixel-next","depends_on","claim.avc-pixel-movie"],
-    ["question.avc-pixel-next","limited_by","condition.avc-pixel-model"]
+    ["question.avc-pixel-next","limited_by","condition.avc-pixel-model"],
+    ["claim.avc-next-duration","depends_on","object.avc-next-duration"],
+    ["claim.avc-next-duration","limited_by","condition.avc-pixel-model"],
+    ["claim.avc-next-idr","supports","question.avc-pixel-next"],
+    ["claim.avc-next-idr","depends_on","object.avc-next-submit"],
+    ["claim.avc-next-idr","depends_on","claim.avc-pixel-movie"],
+    ["claim.avc-next-idr","depends_on","claim.avc-next-duration"],
+    ["claim.avc-next-idr","limited_by","condition.avc-pixel-model"],
+    ["question.avc-next-producer","depends_on","claim.avc-next-idr"],
+    ["question.avc-next-producer","limited_by","condition.avc-pixel-model"]
   ]
 }
 ```
