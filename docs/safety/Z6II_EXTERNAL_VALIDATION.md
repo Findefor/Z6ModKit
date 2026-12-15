@@ -2,6 +2,27 @@
 
 Read-only public-source snapshot, 15 December 2026. Target is Nikon Z6 II C1.70. This review includes local digest and report checks, not an independent hardware run or execution of the four upstream projects. External `hardware-reported` results are attributed to the reporters; running a model or reading a camera file is not independent proof of camera safety, fault tolerance or complete restoration. Related methods are candidates, not code transferred into this project. The upstream projects and dates below may change.
 
+## Stage 3 delta
+
+15 December 2026, after `5b8266f`. Read-only default-branch SHA, issue/PR,
+release and issue-comment checks against the dated records below. No repeated
+analysis of unchanged code or reports. No new public evidence of repeatable
+physical Z6 II boot after failure, independent rescue or per-unit restoration
+was identified in this scope.
+
+| Watch | Change from stage 2 |
+| --- | --- |
+| [xioi](https://github.com/xioi/z6iifw_patch) | None at `caa77dd`. Latest release `v0.5.0` (14 December); [#1](https://github.com/xioi/z6iifw_patch/issues/1) remains an orientation report, not a recovery trial. |
+| [xtd1145](https://github.com/xtd1145/z6ii-fw-lab) | None at `3303c5f`; no issues/PRs. The existing model results remain model-only. |
+| [iampaulc](https://github.com/iampaulc/nikon-z6ii-firmware-tools) | None at `8b1961e`; no new issue, PR or release. |
+| [Z5 rescue](https://github.com/WonderLantern/z5-sapp-rescue/issues/2) | None at `e361fcb`. Issue #2 open, same four comments through [7734694241](https://github.com/WonderLantern/z5-sapp-rescue/issues/2#issuecomment-7734694241), 15 December 12:19:53 UTC. No build-matched Z6 II failure → recovery record added. |
+
+The older [watch list](EXTERNAL_EVIDENCE.md) also had no default-head
+change for Z30, Z30 SAPP, Z5 QEMU, Z fc patchkit or the Z62 QEMU comparison.
+[NikonUnlock PR 1](https://github.com/summershrimp/NikonUnlock/pull/1)
+remained open at `68e07f1`, no comments. This is a bounded delta check,
+not evidence that private work or a working recovery path cannot exist.
+
 ## Project and evidence boundaries
 
 ### **Z6ModKit**, local `codex/hardware-safety-recovery` from `ccbe00e17287fa787b70dc7bf660ac77157220ff`

@@ -170,6 +170,9 @@ sensor exposure, component order, hardware encoding and internal
   old IRQ at F13 expiry from a reset, and shows why even 15 decoded
   pictures are insufficient. [External claims](safety/Z6II_EXTERNAL_VALIDATION.md)
   are not reproduced camera results.
+  [Stage 3](experiments/safety-frame-chain.md) follows IIP and IPCU
+  separately through F22. A resumed wait cadence need not restore +90;
+  [physical recovery](safety/STATE_PERSISTENCE.md) remains unverified.
 - [Frontend slot writes](experiments/frontend-surface-request.md#preview-writer):
   the model writes 1,146,840 new bytes per slot on each build; without
   launch it writes none. This does not raise group-5 bits 26/27.

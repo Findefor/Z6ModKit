@@ -36,9 +36,35 @@ an admission decision, not a technical assertion that recovery is impossible.
 | Prepare and execute fault models | PASS, scoped | [20 synthetic scenarios](FAILURE_SCENARIOS.md), [writer cuts](../experiments/hardware-safety-recovery.md), [F13 schedules, partial restarts, torn bytes and MOV controls](../experiments/safety-recovery-validation.md). |
 | Check recovery in the model | PASS for same-session reinit; **FAIL** after loss of local epoch | With a surviving late peer reply a recreated local session accepts stale data. Reinit does not repair persistent write faults or restore a failed clip. |
 | Prepare stock validation | PASS for method; target execution UNVERIFIED | [Method and negative controls](HARDWARE_VALIDATION.md). No qualifying stock C1.70 input here. |
+| Bound frame-to-frame state | PASS in schedule; **FAIL** for guaranteed freshness | [F13–F22](../experiments/safety-frame-chain.md). Signal, counter, owner and actual traffic disagree. No physical reset observation. |
+| Bound partial and full reset | PASS only for named host replacements; guest **BLOCKED** | [Lifetime and failure matrix](STATE_PERSISTENCE.md). No guest-wide restart or proof of independent rail/reset coverage. |
+| Distinguish structural and content faults | PASS on host fixtures | [Seven decodable negatives and three isolated header changes](../experiments/safety-frame-chain.md#safety-av-sequence). No actual camera A/V measurement. |
 | Confirm Z6 II reversibility | UNVERIFIED | No controlled restoration of a specified temporary or persistent change across the affected domains. |
 | Confirm Z6 II emergency recovery | UNVERIFIED | No independent C1.70 failure-to-recovery comparison. Other bodies and normal OFF/ON do not count. |
 | Allow hardware modifications | **NO-GO** | No L3–L5 admission. A new task alone cannot supply missing technical evidence. |
+
+## Stage 3 — state persistence and recovery boundaries
+
+**NO-GO unchanged.** [The evidence required per failure class](STATE_PERSISTENCE.md)
+now separates a restored wake cadence from restored internal state and from
+verified data. Preserved `5b8266f`. [Public delta](Z6II_EXTERNAL_VALIDATION.md#stage-3-delta):
+no new matched stability or recovery evidence in the checked sources.
+
+| Check | Result and boundary |
+| --- | --- |
+| [IIP](../experiments/safety-frame-chain.md#safety-image-chain) | F12's old report satisfies F14 at +90 = 0 or 1. With MIPU held a different timeout still causes skip. F13 can finish non-skip without T3. Continued post-store delivery stays displaced through F22; eight later turns have no modeled W8 reads or output writes. |
+| [Counter and branch](../experiments/safety-frame-chain.md#safety-counter-fork) | After six timeouts, renewed service need not restore +90. With the bit clear F18 parks at 4 but omits WAIT at 5. The separate 4.2 counter crosses its threshold one frame earlier. No-WAIT is not a successful wait. |
+| [IPCU](../experiments/safety-frame-chain.md#safety-reply-chain) | Old F12 reply can satisfy F16. A separate command-only displacement persists to F22 until the schedule changes. No Core B computation or image inferred. |
+| [Host lifetime](../experiments/safety-frame-chain.md#safety-host-lifetime) | Even without delayed replies a surviving orphan stage spoils a new STOP after local replacement. The previous commit survives. Not the stale-commit case. |
+| [MOV](../experiments/safety-frame-chain.md#safety-av-sequence) | A new label can cover an old picture. A real 400-sample audio lag can leave all packet times intact. Equal PTS can coexist with correct decoded bytes. |
+| [Replay and review](../experiments/safety-frame-chain.md) | PASS: C1.70 24 schedules; C1.62 15 confirmations. Stage 2 F13 and 16 MIPU surface regressions per build unchanged. These are replay counts, not reliability estimates. |
+
+[Independent Astra review](../experiments/safety-frame-chain.md#acceptance-and-next-question):
+PASS in scope, including direct WAIT-site checks and retest after the movie
+header correction. Repository, dependency, graph and CLI checks PASS.
+139 tests run, 132 passed, 7 optional RST/ZRV checks skipped. All 32 safety
+tests passed. The [full guest reference](../experiments/safety-frame-chain.json)
+is distinct from the host-only synthetic MOV and session tests.
 
 ## Stage 2 — external evidence and recovery validation
 
@@ -101,13 +127,14 @@ allowlist entries and one link from the main status page.
 
 ## Reproduce and continue
 
-Start at the [stage 2 card](../experiments/safety-recovery-validation.md) and [original controls](../experiments/hardware-safety-recovery.md) for
+Start at the [stage 3 card](../experiments/safety-frame-chain.md), [stage 2 card](../experiments/safety-recovery-validation.md) and [original controls](../experiments/hardware-safety-recovery.md) for
 methods, hashes, addresses, expected vs actual bytes and commands.
 The [host-only policy](FAILURE_SCENARIOS.md) has no EG build. It is
 linked from the card, not registered as a fictitious firmware run.
 
 ```sh
 python3 scripts/research_graph.py index safety
+python3 scripts/research_graph.py context exp.safety-frame-chain --build C1.70
 python3 scripts/research_graph.py context exp.safety-short-write --build C1.70
 python3 scripts/research_graph.py context question.safety-recovery --build C1.70
 python3 scripts/research_graph.py context exp.safety-late-event --build C1.70
@@ -116,9 +143,9 @@ python3 scripts/research_graph.py context exp.safety-external-identity --build C
 ```
 
 **Next:** prioritize attributable board/revision evidence for reset
-scope and per-unit preservation. At L1, test the next original wait
-with retained bit but differing +90, with and without a fresh LV turn.
-Observe actual consumption rather than inferring it from a snapshot.
+scope and per-unit preservation. At L1, trace output-specific writes after
+ring wrap. Keep both lane schedules fixed and require an independent
+content witness.
 The practical L0 baseline needs an
 unaltered C1.70 recording with known take and mode. None of these
 results alone would establish safe modification.
