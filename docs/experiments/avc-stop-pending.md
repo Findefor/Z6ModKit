@@ -5,7 +5,7 @@
 
 Does either the ordinary AVC service reply or the STOP client's own acknowledgement retire an accepted input? If so, the marked record should leave the ring before that reply. The original controls below test the service reply; the [one-shot alarm control](#stop-alarm) follows the client to return.
 
-**C1.62 PASS; C1.70 PASS** for the STOP prefix, native alarm and client return. The inner service reply occurs even with an empty inlet. The later STOP reply acknowledges the outer worker's transition to state 3, not retirement of a tagged record. **BLOCKED on both** for encoder completion, physical buffer last use and output/container. For the later software releases and discards, see [movie teardown](#movie-teardown) and the [continuous mode-2 execution](#movie-mode2). See [worker payloads](#movie-worker-pixels) and the [pinned IIP and JPEG replay](#movie-iip-deadline). The [JPEG consumer and FS trace](#movie-jpeg-consumer) follows the four views to movie metadata. The [AVC output replay](#avc-output-lane0) follows a separate modeled stream to writer admission and FS rejection. The [file replay](#movie-file-backend) then tests this same synthetic group with a local backend; no camera recording was made.
+**C1.62 PASS; C1.70 PASS** for the STOP prefix, native alarm and client return. The inner service reply occurs even with an empty inlet. The later STOP reply acknowledges the outer worker's transition to state 3, not retirement of a tagged record. **BLOCKED on both** for encoder completion, physical buffer last use and output/container. For the later software releases and discards, see [movie teardown](#movie-teardown) and the [continuous mode-2 execution](#movie-mode2). See [worker payloads](#movie-worker-pixels) and the [pinned IIP and JPEG replay](#movie-iip-deadline). The [JPEG consumer and FS trace](#movie-jpeg-consumer) follows the four views to movie metadata. The [AVC output replay](#avc-output-lane0) follows a separate modeled stream to writer admission and FS rejection. The [file replay](#movie-file-backend) then tests this same synthetic group with a local backend; no camera recording was made. The [Full HD run](#avc-pixel-movie) replaces the supplied AVC with an encoder model and marked Y/C inputs.
 
 <a id="stop-trace"></a>
 ## What executed
@@ -1395,9 +1395,179 @@ the previous eight-case output replay, STOP pending/group, teardown,
 mode 2, worker pixels, IIP deadline/phase/chroma, JPEG consumer and MIPU
 surface regressions.
 
-**Still open:** follow one Y/C generation to encoder output without the
-codec fixture. This test is not a full filesystem, a recorded camera
+**At this checkpoint** the source of the AVC was still open. See the
+[separate pixel replay](#avc-pixel-movie) below. This test is not a full filesystem, a recorded camera
 clip, a combined JPEG/AVC test or evidence of internal 10-bit N-Log.
+
+
+<a id="avc-pixel-movie"></a>
+## Marked Full HD pixels to a movie, without a supplied AVC stream
+
+**C1.62 PASS · C1.70 PASS — supported in the command-paced model.**
+Two independent sessions per build produced **A** and **B**, each a
+3,281,917-byte MOV. Changing only active Y in the first submitted
+generation changed precisely the expected 220,800 decoded Y bytes.
+All other pixels, all 59 subsequent P-skip samples and the packet times
+were unchanged. This tests one IDR per session, not 60 fresh images.
+[Trace and file hashes](avc-pixel-trace.json) ·
+[Runner](../../scripts/check_avc_pixels.py) ·
+[Plane and slice checks](../../scripts/avc_pixel_planes.py)
+
+**Prediction.** If the first IDR uses the address programmed at indices
+0/1, the central mark in that pair alone must survive the NAL ring,
+type-4 callback, framing change and file readback. A different slot, the
+model's fallback fill or the previous AVC fixture cannot satisfy the
+pixel comparison. Neither successful STOP nor a changed hash suffices.
+
+### Original code and host inputs
+
+Runtime addresses in the EG masters, load base `0x10020000`. Both
+[master hashes and input paths](../../README.md#replay-the-movie-path)
+are checked separately. No instruction patches, second receiver launch,
+direct flag post, supplied NAL descriptors, ready-made AVC, container or
+successful file return are used in this path.
+
+| Stock operation | C1.62 | C1.70 |
+| --- | --- | --- |
+| Preset row copy / ROM source | `105204C6 / 1091AC94` | `10523E22 / 1091D814` |
+| Common MMIO store / branch for `+454=2` | `1051B900 / 104BA458` | `1051F25C / 104BDF14` |
+| First pause call / picture `+C00=8000` store call | `105A184C / 105A190C` | `105AB424 / 105AB4E4` |
+| IRQ 110 entry / H264EV1 task handler | `1051B90C / 1051B8A0` | `1051F268 / 1051F1FC` |
+| Status callback / pause after result | `105A1414 / 105A1024` | `105AAFEC / 105AABFC` |
+| Type-4 dispatch call / result receiver | `105A1042 / 104A3D74` | `105AAC1A / 104A4C44` |
+| Group sender / outer receiver | `104A3AB0 / 10487C0A` | `104A4980 / 10488ADA` |
+| Sample request | `104A7060` | `104A7F30` |
+
+The bench selects `(1,5,0)` at session configuration `+66..68` and
+provides RAM, scheduler turns, timer expirations, the earlier OPEN and
+pool prerequisites and local two-extent storage. Nikon copies preset row
+20: 1920×1080 at 120000/1001, ordering field 1, group 60, also seen in
+the live codec configuration. The service timer reload is 417082.
+This is a compatible **layout and ordering**, not proof of throughput.
+In a C1.70 selection probe, `(1,2,0)` instead gave ordering 3 and
+presentation positions 2,0,1 per trio, unlike this model's increasing
+POC. The shorter `(1,7,0)` case had a 15-result group but its stored
+configuration did not decode correctly. Neither probe counts as a pass
+for those modes. We did not change SPS bytes to force compatibility.
+
+The [request replay](../../scripts/avc_pixel_request.py) supplies a
+28-byte descriptor to the original submitter, not to the MMIO page.
+Input `i` (1–60) has a distinct allocation at
+`Y = 0x60000000 + (i−1) × 0x400000`, `C = Y + 1920 × 1088`.
+Generation 1 uses the existing first-slot object `0x20006400` (pool
+lookup key `+0x0C`, descriptor `+0x18`). Subsequent descriptors reuse
+a staging address, not the underlying pixel allocations. Crop is zero.
+The pitch is 1920 bytes for both planes. The model reads 1080 Y rows and
+540 interleaved C rows, not the padded 1088/544. Neutral C=128 does not
+identify camera chroma order. A and B have an asymmetric border, row
+marks and a ramp; the only edit is inside `[640,1280) × [360,720)`.
+This starts **after** pixel production. There is no inferred identity
+with the [earlier 4K card series](mipu-avc-frame-identity.md#ev-avc-device).
+
+The first five inputs do not launch the codec. The sixth completes both
+groups of three. Guest writes to `0x24070000 + 438/43C` select and
+populate pairs `00/01,04/05,08/09,20/21,24/25,28/29` in input order.
+`+480=40000780` agrees with pitch `0x780`; `+E10=3C` selects GOP 60.
+We check all 120 indexed stores including refills, every dequeue and
+the modeled data accesses separately. The original task constructor
+and IRQ registration execute against host task/interrupt services.
+
+### Why the pinned model alone stops
+
+The [host adapter](../../scripts/avc_pixel_model.py) SHA-checks Arne
+Baeyens' [qemu-expeed H.264 source at 663416a2eebf9ea67c6e4fd3bfe5e05606525975](https://github.com/abaeyens/qemu-expeed/blob/663416a2eebf9ea67c6e4fd3bfe5e05606525975/qemu/expeed6_h264.c)
+(`2bc03759342dda93cb8a76b722826ebbc44c2b14f91f6176d3c760420db0d4d1`).
+It compiles the original core, including `expeed6_h264_write/read`,
+`expeed6_h264_sync` and `expeed6_h264_encode_frame`, in a temporary
+directory. The [GPL shim](../../scripts/avc_pixel_probe.c) substitutes
+host RAM access, timer, IRQ line and C allocation helpers for the QEMU
+environment. It is not a full-machine QEMU run.
+
+- **Pin alone: BLOCKED on both.** `+440=3000` lacks bit 0; `+454=2`
+  deletes the timer. The worker waits on bit 1 of the group at `C1806FA8`.
+  No device timer, IRQ, DMA, frame or media write follows. This refutes
+  treating `+454=2` as a picture start.
+- **Sync without command gating: rejected on both.** A single modeled
+  sync wakes the blocked worker. Nikon writes `+C00=1000` and `+454=1`,
+  then waits again. The upstream callback would already emit the IDR
+  (`1080` status) before Nikon issues `+C00=8000`. Even its correct
+  bytes would not establish the requested command order.
+- **Bounded scheduling extension.** Only for the tested `+440=3000`
+  sequence, schedule a one-shot at pause, keep encoding off during
+  readiness and allow it after the guest picture command. During END
+  the following pause would cancel the ending timer; preserve the
+  ending one-shot instead. The original core computes every status,
+  NAL and transfer. No guest status or result is written by the test.
+  The two 1 ms model sync intervals and 8,341,667 ns frame period are
+  explicit simulation inputs, not camera measurements or MOV timestamps.
+
+Each of 60 jobs follows `+454=2 → IRQ 80 → +C00=1000 → +454=1 →
+IRQ 80 → +C00=8000 → data IRQ`. The IRQ reads `+C28`, acknowledges
+`+C30` and wakes the original H264EV1 worker. The data status is
+`1080`, with alternating `10000/20000` bits every third AU. A new
+periodic service turn, not a direct command write, drives the next
+job. The two readiness callbacks transfer no data.
+
+### Byte provenance, STOP and independent checks
+
+1. The core selects `32 × ((k // 3) & 1) + 4 × (k % 3)` and its neighbor
+   **only on an IDR**. Here `k=0` reads 2,073,600 bytes at `60000000`
+   and 1,036,800 at `601FE000`. The host checks both actual read hashes.
+   The 8,160 I_PCM blocks reconstruct the full Y plane; rows 1080–1087
+   replicate row 1079 and are cropped in the SPS. All chroma is neutral.
+   The other 59 AUs each encode a full-picture skip run with no plane read.
+2. The guest programs bank 0 at `80000000` via `+490` (128 MiB at `+494`);
+   group limit 67,500,000 bytes. It programs `+498=88000000` and `+49C`
+   for another 64 MiB, but the model takes bank 1 from `+474`, which is
+   zero. **No second bank or wrap is needed or validated.** Only the first
+   4 MiB are mapped for payload; 3,150,861 bytes are written. The first
+   AU has AUD/SPS/PPS/IDR lengths 6/16/8/3,149,769 including start codes.
+   Subsequent AUs are 18 bytes each. The 16 KiB NAL ring at `908F7000`
+   receives 122 eight-byte records, 976 bytes in total. Addresses, sizes,
+   type bits, bytes, access bounds and untouched tails are checked.
+3. Guest code reads all 976 ring bytes, builds the type-4 objects and
+   releases each after copying. Their type is a byte, not the padding in
+   the next three bytes. The 60 input retire notices are not individual
+   samples. One `0x420C0003` goes through output lane 0 and the writer.
+   The first sample begins 24 bytes into the first AU's storage after
+   SPS/PPS removal. The writer accounts for 3,151,137 bytes; that is
+   neither the AVC payload size nor the MOV length.
+4. After the sample reply and credit return, upper STOP requires 135
+   periodic turns in this session. A readiness IRQ lets Nikon issue
+   `+C00=2000`. END `8080` publishes the bank offset via `+4AC` and
+   cancels the alarm before its deadline. This is **not** the older
+   alarm-expiry path. The file worker writes 3,150,845 bytes, patches
+   the eight-byte `mdat` header and writes the 131,072-byte prefix.
+   The host joins the extents and performs its own syncs and real close.
+   The [file model limits](#movie-file-backend) still apply.
+5. The [reader](../../scripts/verify_movie_file.py) checks QuickTime
+   atoms, `avcC` against SPS/PPS, sync and sample tables, then rebuilds
+   every Annex B AU from the stored NALs. `ffprobe` confirms offsets,
+   lengths and DTS=PTS=1001·k at 120,000 ticks/s (0.5005 s total).
+   First sample: offset 131080, length 3149775. All 59 others are 18
+   bytes with increasing POC. Strict FFmpeg decoding compares the actual
+   Y/U/V bytes for **every** picture. No host encoder or muxer is used.
+
+| Local MOV, identical across builds | SHA-256 |
+| --- | --- |
+| A | `976f20126d7944590a552cf743d081457f94d7c5f3dc7afc76fb7018245fa9ab` |
+| B | `a89d68737119101c19625c68bc44c314740370b4e7ed0b82f6734ae6aa42476c` |
+
+**Reproduce:** use [both commands and dependencies](../../README.md#replay-the-movie-path)
+with `--check-trace`. `--trace` prints one build. Keep the two original
+15-sample `check_movie_file.py` files as controls: both still match
+`799f4fe5e8b7a02389fecec51e896fa52770e2ab4cb40fdd34fd3d2d4ebfc37d`.
+The public tests exercise range rejection, slice order, marker isolation
+and trace consistency, not either private master. Independent Astra
+replay reproduced all four files byte-for-byte; a separate parser
+checked the coded blocks, P-skip syntax and 240/240 decoded images.
+
+**Limits and next question.** The SPS still advertises High level 4.0;
+the nominal track rate exceeds that level's macroblock rate. These
+files test decoded content and container transport, not level compliance,
+real-time hardware, bitrate control, actual sensor data or physical
+10-bit N-Log. Can a second IDR read a newly refilled slot across the
+next live GOP boundary instead of reusing the original picture?
 
 
 <details>
@@ -1865,6 +2035,51 @@ clip, a combined JPEG/AVC test or evidence of internal 10-bit N-Log.
     ["claim.movie-file-failure","limited_by","condition.movie-file-model"],
     ["question.movie-file-source","depends_on","claim.movie-file-saved"],
     ["question.movie-file-source","limited_by","condition.avc-stop-output-identity"]
+  ]
+}
+```
+
+<!-- research-graph -->
+```json
+{
+  "id": "exp.avc-pixel-movie",
+  "label": "From marked Full HD Y/C through modeled I_PCM and native IRQ delivery to a verified MOV",
+  "anchor": "avc-pixel-movie",
+  "runs": {
+    "C1.62": {"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"},
+    "C1.70": {"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"}
+  },
+  "scripts": ["scripts/check_avc_pixels.py","scripts/avc_pixel_model.py","scripts/avc_pixel_planes.py","scripts/avc_pixel_request.py","scripts/check_movie_file.py","scripts/movie_file_backend.py","scripts/verify_movie_file.py","scripts/movie_mode2_upper.py","scripts/movie_mode2_work.py","scripts/movie_tail_inventory.py","scripts/check_avc_output.py","scripts/avc_output_source.py","scripts/check_movie_jpeg_consumer.py","scripts/movie_jpeg_consumer.py","scripts/check_movie_teardown.py","scripts/movie_mux_worker.py","scripts/check_avc_stop_pending.py","scripts/avc_stop_timer.py","scripts/trace_avc_service.py","scripts/analyze_frame_input.py","scripts/analyze_frame_producer.py","scripts/trace_card_avc.py","scripts/trace_card_wait.py","scripts/trace_card_format.py","scripts/trace_iip_completion.py","scripts/trace_mipu_registration.py","scripts/trace_mipu_wait.py","scripts/trace_frame_identity.py"],
+  "conditions": "Two marked 1920x1080 Y inputs in separate sessions, neutral C, stock 1/5/0 preset, pinned H.264 core and scripts/avc_pixel_probe.c. Pin and early-output controls.",
+  "limits": "Modeled command sync, scheduling, device and files. Only one IDR per session. No level, physical DMA, bitrate, sensor or N-Log claim.",
+  "nodes": [
+    {"id":"object.avc-pixel-preset","label":"Original Full HD preset row copy","space":"runtime-code","addresses":{"C1.62":"0x105204C6","C1.70":"0x10523E22"}},
+    {"id":"object.avc-pixel-start","label":"Guest call to issue picture command C00=8000","space":"runtime-code","addresses":{"C1.62":"0x105A190C","C1.70":"0x105AB4E4"}},
+    {"id":"object.avc-pixel-irq","label":"Stock IRQ 110 entry for the H.264 device","space":"runtime-code","addresses":{"C1.62":"0x1051B90C","C1.70":"0x1051F268"}},
+    {"id":"object.avc-pixel-worker","label":"H264EV1 worker handler","space":"runtime-code","addresses":{"C1.62":"0x1051B8A0","C1.70":"0x1051F1FC"}},
+    {"id":"object.avc-pixel-type4","label":"Native dispatch of type 4 from device records","space":"runtime-code","addresses":{"C1.62":"0x105A1042","C1.70":"0x105AAC1A"}},
+    {"id":"claim.avc-pixel-pin","label":"The unchanged pin starts encoding on +454=2. Instead it disarms the timer and the guest blocks before DMA.","evidence":["static","emulated"],"hypothesis":"refuted"},
+    {"id":"claim.avc-pixel-idr","label":"With readiness and command gating, the model reads the first guest-selected Y/C pair and writes an exact I_PCM IDR. P-skip reads no new pixels.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.avc-pixel-movie","label":"Native IRQ processing and writer save an IDR and 59 P-skip samples. Two separate marked inputs differ at exactly 220800 decoded Y positions per build.","evidence":["emulated"],"hypothesis":"supported"},
+    {"id":"condition.avc-pixel-model","label":"Supplied Y/C and descriptors, H.264 core at 663416a2, added readiness and END scheduling, local two-extent storage. No physical input or level validation."},
+    {"id":"question.avc-pixel-next","label":"Does a later IDR in this live session read a newly refilled generation across the GOP boundary?","evidence":["unverified"],"hypothesis":"open"}
+  ],
+  "edges": [
+    ["claim.avc-pixel-pin","depends_on","claim.cpu-command"],
+    ["claim.avc-pixel-idr","depends_on","object.avc-pixel-preset"],
+    ["claim.avc-pixel-idr","depends_on","object.avc-pixel-start"],
+    ["claim.avc-pixel-idr","limited_by","condition.avc-pixel-model"],
+    ["claim.avc-pixel-idr","supports","question.pixel-read"],
+    ["claim.avc-pixel-movie","depends_on","claim.avc-pixel-idr"],
+    ["claim.avc-pixel-movie","depends_on","object.avc-pixel-irq"],
+    ["claim.avc-pixel-movie","depends_on","object.avc-pixel-worker"],
+    ["claim.avc-pixel-movie","depends_on","object.avc-pixel-type4"],
+    ["claim.avc-pixel-movie","depends_on","claim.movie-file-extents"],
+    ["claim.avc-pixel-movie","depends_on","claim.avc-output-writer"],
+    ["claim.avc-pixel-movie","limited_by","condition.avc-pixel-model"],
+    ["claim.avc-pixel-movie","supports","question.movie-file-source"],
+    ["question.avc-pixel-next","depends_on","claim.avc-pixel-movie"],
+    ["question.avc-pixel-next","limited_by","condition.avc-pixel-model"]
   ]
 }
 ```

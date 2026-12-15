@@ -11,24 +11,28 @@ inspect the traces and run the public tests without a camera.
 **This is not installable firmware.** We have not demonstrated internal
 10-bit N-Log recording on a camera or a validated recovery procedure.
 
-По-русски: это офлайн-исследование Nikon Z6 II. Штатный обработчик
-сохраняет тестовый поток AVC в MOV на компьютере. Запись
+По-русски: это офлайн-исследование Nikon Z6 II. Код Nikon задаёт адреса
+плоскостей Y/C и собирает MOV. AVC из этих пикселей создаёт модель. Запись
 10-битного N-Log на карту не подтверждена. Готовой прошивки здесь нет.
 
 ## From AVC output to the movie writer
 
-On **both builds**, Nikon's movie writer creates a local QuickTime MOV
-from **15 synthetic AVC (H.264) results** during STOP. An independent
-reader checks every sample against the input, including order and timing.
-FFmpeg decodes all 15 pictures. They look identical; the coded IDs differ.
+On **C1.62 and C1.70**, changing a marked rectangle in a test image now
+changes the same pixels in the MOV. In two separate runs per build,
+Nikon's code programs the input addresses and saves the AVC output to a
+local QuickTime file. An independent decoder matches all 1920 × 1080
+active pixels. No host muxer creates the movie.
 
-- **What runs unchanged:** the original code builds the group message
-  (`0x420C0003`), moves the packet through the queues, checks it, handles
-  the parameter sets, builds the sample tables and finalizes the container.
-- **What the test supplies:** decodable AVC bytes, completion events,
-  memory, scheduling and a small file service backed by real local I/O.
-  No host muxer builds the MOV. We have **not** traced these bytes back to
-  the brightness and color planes (Y/C) of a particular frame.
+- **Nikon:** selects a Full HD preset, programs the encoder, services its
+  interrupts, sends a group of 60 results via `0x420C0003`, builds the
+  sample tables and finalizes the MOV.
+- **Model:** the qemu-expeed H.264 core reads the first Y/C pair and
+  encodes one 8-bit I_PCM IDR. The next 59 pictures repeat it (P-skip);
+  they are not 59 new pixel reads. The replay adds command synchronization:
+  the unmodified model stalls before the first read.
+- **Test inputs:** marked Y, neutral C, modeled memory, task scheduling
+  and a file service backed by real local I/O. The original 15-sample
+  pre-encoded test remains a separate regression, not the new input.
 - **Why read the file back:** without the backend, OPEN still returns −1.
   With the file but without the switch to a new segment, STOP reports
   success even though the header overwrote video bytes.
@@ -36,10 +40,11 @@ FFmpeg decodes all 15 pictures. They look identical; the coded IDs differ.
   Nikon `NCDT` metadata for the movie's `udta` section. They are not video
   samples. The scaling and chroma fixes are for the offline image model.
 
-[MOV and controls](docs/experiments/avc-stop-pending.md#movie-file-backend) ·
+[Pixels to MOV](docs/experiments/avc-stop-pending.md#avc-pixel-movie) ·
+[Fixture MOV and controls](docs/experiments/avc-stop-pending.md#movie-file-backend) ·
 [AVC delivery](docs/experiments/avc-stop-pending.md#avc-output-lane0) ·
 [JPEG metadata](docs/experiments/avc-stop-pending.md#movie-jpeg-consumer) ·
-[Machine-readable results](docs/experiments/movie-file-trace.json)
+[Pixel traces](docs/experiments/avc-pixel-trace.json)
 
 ## Project guide
 
@@ -174,6 +179,17 @@ It does not need a recording or a QEMU checkout. Use `--trace` instead of
 also covers the empty queue, invalid results, budget limits and buffer
 release. Examples there use `work/.venv` and sometimes a local C1.62
 package; the two extracted masters above avoid the optional package loader.
+
+For the [**pixel-to-MOV replay**](docs/experiments/avc-stop-pending.md#avc-pixel-movie)
+also provide a local copy of [expeed6_h264.c at 663416a2](https://github.com/abaeyens/qemu-expeed/blob/663416a2eebf9ea67c6e4fd3bfe5e05606525975/qemu/expeed6_h264.c)
+and a GNU C11-compatible `cc` (Clang or GCC). The runner verifies the full
+source hash before compiling a temporary shared library. It does not fetch files.
+
+```sh
+model=/path/to/expeed6_h264.c
+"$py" scripts/check_avc_pixels.py C1.62 "$master162" --model "$model" --check-trace --output work/pixel-movies
+"$py" scripts/check_avc_pixels.py C1.70 "$master170" --model "$model" --check-trace --output work/pixel-movies
+```
 
 For the **separate preview replay**, supply the pinned
 [qemu-expeed source files and JPEG dependencies](docs/experiments/avc-stop-pending.md#movie-iip-deadline).
@@ -314,7 +330,8 @@ remaining gaps. This is independent research and is not affiliated with Nikon.
 
 ## License
 
-The two [IIP/JPEG model patches](docs/experiments/avc-stop-pending.md#movie-iip-deadline)
+The [H.264 host shim](scripts/avc_pixel_probe.c) and the two
+[IIP/JPEG model patches](docs/experiments/avc-stop-pending.md#movie-iip-deadline)
 are based on Arne Baeyens’ qemu-expeed and retain
 [GPL-2.0-or-later](patches/COPYING). The [ZRV PCM patch](patches/zrv-v043-pcm-timeline.patch)
 retains its upstream MIT notice. These are host changes, not firmware updates.

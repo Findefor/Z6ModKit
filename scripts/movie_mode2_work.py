@@ -86,7 +86,7 @@ class Mode2Work:
         self.first = self.receipt = None
 
     @contextmanager
-    def observe(self, *, allow_output=False):
+    def observe(self, *, allow_output=False, running_encoder=False):
         def cache(cpu, pc, width, unused):
             if cpu.reg_read(LR) & ~1 == self.s.cache_return:
                 assert registers(cpu, R0, R1) == (BACKING, SIZE)
@@ -158,11 +158,14 @@ class Mode2Work:
             self.timeline.append(row)
 
         markers = {
-            receiver: avc, AVC[self.build].ring_take: avc, NATIVE_ENCODER[self.build].command_issue: avc,
+            receiver: avc,
             self.s.cache: cache, self.receiver: capture, self.emitter + 4: capture,
             branch: route, branch + 0x34: route, branch + 0x52: route,
             compare: route, compare + 0x4a: route,
         }
+        if not running_encoder:
+            markers.update({AVC[self.build].ring_take: avc,
+                            NATIVE_ENCODER[self.build].command_issue: avc})
         # The two one-generation address windows include both Y and C planes.
         source = self.source_planes[0]
         assert trace.unpack(SLOT + 0x2c, '2I') == self.source_planes
