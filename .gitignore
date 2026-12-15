@@ -34,6 +34,7 @@
 !/docs/experiments/avc-w8-refill.json
 !/docs/experiments/avc-w8-lifetime.json
 !/docs/experiments/avc-w8-admission.json
+!/docs/experiments/avc-w8-raw.json
 !/docs/experiments/movie-mode2-trace.json
 !/docs/experiments/movie-worker-pixels.json
 !/docs/experiments/movie-iip-deadline.json
@@ -134,6 +135,9 @@
 !/scripts/avc_w8_wake.py
 !/scripts/avc_w8_property.py
 !/scripts/check_w8_admission.py
+!/scripts/avc_w8_holder.py
+!/scripts/avc_w8_raw.py
+!/scripts/check_w8_raw.py
 !/scripts/check_w8_refill.py
 !/scripts/movie_file_backend.py
 !/scripts/movie_extent_probe.py
@@ -188,6 +192,7 @@
 !/tests/test_w8_refill.py
 !/tests/test_w8_lifetime.py
 !/tests/test_w8_admission.py
+!/tests/test_w8_raw.py
 !/tests/test_capture_rst.py
 !/tests/test_zrv_export_manifest.py
 !/tests/test_zrv_pcm_fix.py

@@ -43,6 +43,7 @@ pixel in all 120 pictures. No host muxer creates the movie.
   Nikon `NCDT` metadata for the movie's `udta` section. They are not video
   samples. The scaling and chroma fixes are for the offline image model.
 
+[Capture source and RAW lists](docs/experiments/avc-stop-pending.md#avc-w8-raw) ·
 [First capture graph](docs/experiments/avc-stop-pending.md#avc-w8-admission) ·
 [W8 lifetime and repeat START](docs/experiments/avc-stop-pending.md#avc-w8-lifetime) ·
 [W8 refill](docs/experiments/avc-stop-pending.md#avc-w8-refill) ·
@@ -260,9 +261,19 @@ image**. With a separate metadata window the worker sees one RAW entry
 where it checks for four. Neither case assigns W8 or creates a new MOV.
 A separate test identifies the publisher of `1B0C`, not a second recording.
 
+The [source replay](docs/experiments/avc-stop-pending.md#avc-w8-raw)
+removes those work and metadata inputs. A second factory call makes
+the first frame ready. The original capture callback selects it even
+with the supplier queue empty. Nikon publishes both metadata records
+and checks a shared RAW list. Seven entries refer to just four buffers.
+After aligning the list, the request builder finds a **different**
+pool with no pending entries. This path has not reached W8 or AVC.
+
 ```sh
 "$py" scripts/check_w8_admission.py C1.62 "$master162" --check-trace
 "$py" scripts/check_w8_admission.py C1.70 "$master170" --check-trace
+"$py" scripts/check_w8_raw.py C1.62 "$master162" --check-trace
+"$py" scripts/check_w8_raw.py C1.70 "$master170" --check-trace
 ```
 
 For the **separate preview replay**, supply the pinned

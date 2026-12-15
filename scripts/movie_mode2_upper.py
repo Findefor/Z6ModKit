@@ -132,7 +132,7 @@ class FlagTask:
 
 
 class Mode2Movie(MovieTask):
-    def __init__(self, service, build, timeline):
+    def __init__(self, service, build, timeline, *, mutex_capacity=16):
         super().__init__(service, build)
         self.u = u = SITES[build]
         self.timeline = timeline
@@ -143,7 +143,7 @@ class Mode2Movie(MovieTask):
                         u.dispatch_state, u.owner, ORIGIN_TCB, ORIGIN_STACK - 1, u.owner_task,
                         wait_lock, gate_lock, OWNER_RESOURCE, u.message_locks):
             ensure_page(trace, address)
-        prepare_mutex_pool(trace, self.flags, build, 16, 0x2008c000)
+        prepare_mutex_pool(trace, self.flags, build, mutex_capacity, 0x2008c000)
         # Intercept only thread creation. Register the real handler/mask and
         # run the original task loop below on a model scheduler stack.
         with code_hooks(trace, {service.s.task_start: return_from_service}):

@@ -287,7 +287,7 @@ def stop(p, m, movie, alarm):
 
 
 def execute(data, build, lib, variant, path, *, zero_limit=False, producer=None, target=luma,
-            after_stop=None):
+            after_stop=None, event_capacity=48, mutex_capacity=16):
     rows = []
     control = variant in ('pin', 'early')
     total = COUNT if control else COUNT * len(variant)
@@ -309,8 +309,9 @@ def execute(data, build, lib, variant, path, *, zero_limit=False, producer=None,
             return disk
 
         s, alarm, mux, movie = stack.enter_context(session(
-            data, build, rows, LIMIT, event_capacity=48, media_alignment=ALIGNMENT, file_tasks=files,
-            movie_task=lambda service, version: Recording(service, version, rows), preset=PRESET, model=model,
+            data, build, rows, LIMIT, event_capacity=event_capacity, media_alignment=ALIGNMENT, file_tasks=files,
+            movie_task=lambda service, version: Recording(service, version, rows, mutex_capacity=mutex_capacity),
+            preset=PRESET, model=model,
             open_hooks={copy: preset_copy}, duration_ms=duration,
             prepare_card=producer.prepare if producer else None))
         p = PixelRequests(s, build)
@@ -319,6 +320,7 @@ def execute(data, build, lib, variant, path, *, zero_limit=False, producer=None,
         assert t.unpack(config, '4BH') == (1, 5, 1, 0, COUNT)
         assert selected == [(1920, 1080, 120000, 1001, 0, 1, 60, 144000000, 120000000, 0)]
         assert t.unpack(mux.s.queue + 0x48 + 0x66, '3B') == PRESET
+        s.alarm = alarm  # same guest clock for producer task delays before submit
         planes = (producer.connect(s, model, build, variant) if producer else
                   Planes(t, model, build, 'A' if control else variant))
         flow = PixelFlow(s, mux, build, planes.units, container=True)
