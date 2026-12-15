@@ -4,8 +4,16 @@ Start with [STATUS.md](docs/STATUS.md) for the current question and run status,
 [RESEARCH.md](docs/RESEARCH.md) for evidence, and [CONTRIBUTING.md](CONTRIBUTING.md)
 for evidence tags and publication rules. Use the local audit when available.
 
-- Target Nikon Z6 II C1.62 and C1.70. Verify module hashes, addresses, and
-  conclusions per version. Record load base and distinguish file offsets from
+- Use Nikon Z6 II C1.70 alone for exploratory research, tracing, hypothesis
+  tests, and intermediate controls.
+- Run C1.62 only to verify key findings or check for regressions. Once C1.70
+  establishes or overturns a mechanism or resolves a blocker, repeat the
+  decisive test and its controls on C1.62. For regressions, rerun the affected
+  checks against their recorded baselines. Skip duplicate exploratory runs.
+- Limit claims and graph entries to the builds tested. If C1.62 verification
+  is blocked, record why and keep the C1.70 result scoped to C1.70.
+  Verify module hashes, addresses, and conclusions per tested version.
+  Record load base and distinguish file offsets from
   runtime addresses. Keep external Z30, Z7 II, and stabilization findings as
   candidates with source URL, commit SHA, transferable method, and the Z6 II
   check still needed. Search results can add candidates to review.
@@ -14,7 +22,8 @@ for evidence tags and publication rules. Use the local audit when available.
   separate, specific user task.
 - Before an experiment, read STATUS, find the relevant ID with
   `python3 scripts/research_graph.py index <keyword>`, and run
-  `context <id> --build C1.70` (or C1.62) with the same script. Open the
+  `context <id> --build C1.70` with the same script. Substitute C1.62
+  only for the verification or regression checks above. Open the
   cited card sections. A missing link is a gap in pilot coverage.
 - Update the card and its structured relations in the same commit. For a
   shared script, use `python3 scripts/research_graph.py impact scripts/<file>.py`
@@ -49,8 +58,8 @@ Use the existing analysis environment with the pinned packages in
 .venv/bin/python scripts/analyze_ptp.py --help
 ```
 
-GitHub Actions runs these on public inputs. To replay the selected firmware
-experiment locally, supply the exact masters as documented in the
+GitHub Actions runs these on public inputs. For the two-build regression
+replay only, supply the exact masters as documented in the
 [MIPU → AVC card](docs/experiments/mipu-avc-frame-identity.md).
 
 ```sh
