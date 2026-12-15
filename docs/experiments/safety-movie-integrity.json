@@ -1,0 +1,272 @@
+{
+  "C1.70": {
+    "build": "C1.70",
+    "status": "PASS",
+    "master_sha256": "bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4",
+    "load_base": 268566528,
+    "annex_b_sha256": "32a2ac93e60a750a35c2766d5476c7c82b0bdf9396f6048c4df426bcdb2554a7",
+    "expected": {
+      "count": 15,
+      "time_base": "1/30000",
+      "sample_delta": 1001,
+      "last_sample": {
+        "status": "PASS",
+        "bytes": 32414,
+        "sha256": "67c51448c6bbd2a165a00c6ee4d667948335f38355fab94518946d15498161c3",
+        "idr_id": 14
+      },
+      "gray_sha256": "dcce5c118e478e0465fce00005b36db6431439d7861f9edeb35b9c5fa388fd82"
+    },
+    "cases": {
+      "control": {
+        "complete_file": "PASS",
+        "sha256": "799f4fe5e8b7a02389fecec51e896fa52770e2ab4cb40fdd34fd3d2d4ebfc37d",
+        "container": {"status": "PASS", "reasons": [], "top_boxes": ["ftyp", "moov", "free", "mdat"], "mdat_start": 131072, "mdat_payload_start": 131080, "declared_mdat_size": 486218, "mdat_end": 617290, "file_end": 617290, "sample_extents": "PASS", "table_last_sample": [584876, 32414]},
+        "demux": {"status": "PASS", "declared_frames": 15, "declared_duration": 15015, "time_base": "1/30000", "expected_metadata": "PASS"},
+        "timing": {"count": 15, "timing": "PASS", "prefix_timing": "PASS", "first_timing_mismatch": null, "last": {"pts": 14014, "dts": 14014, "duration": 1001, "pos": 584876, "size": 32414}},
+        "compressed": {"status": "PASS", "ids": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], "last_seen": {"status": "PASS", "bytes": 32414, "sha256": "67c51448c6bbd2a165a00c6ee4d667948335f38355fab94518946d15498161c3", "idr_id": 14}},
+        "decoded": {"status": "PASS", "count": 15, "last_sha256": "dcce5c118e478e0465fce00005b36db6431439d7861f9edeb35b9c5fa388fd82", "expected_pictures": "PASS"},
+        "known_media_extent": {"exact_prefix": 15, "unmatched_bytes": 0, "declared_mdat": 486218, "expected_tail": {"status": "PASS", "bytes": 32414, "sha256": "67c51448c6bbd2a165a00c6ee4d667948335f38355fab94518946d15498161c3", "idr_id": 14}},
+        "guest": {"admitted": 15, "writer_error": 0, "phase10": 0, "close": 0}
+      },
+      "last_byte": {
+        "complete_file": "FAIL",
+        "sha256": "2bc7ae5707393ec5008b5c6b013ea463fed96d799893acf6bca5c7aa7dd41ac7",
+        "container": {"status": "FAIL", "reasons": ["unpatched-mdat-length", "sample-ranges-do-not-fill-mdat"], "top_boxes": ["ftyp", "moov", "free", "mdat"], "mdat_start": 131072, "mdat_payload_start": 131080, "declared_mdat_size": 0, "mdat_end": 617289, "file_end": 617289, "sample_extents": "FAIL", "table_last_sample": [584876, 32414]},
+        "demux": {"status": "PASS", "declared_frames": 15, "declared_duration": 15015, "time_base": "1/30000", "expected_metadata": "PASS"},
+        "timing": {"count": 15, "timing": "PASS", "prefix_timing": "PASS", "first_timing_mismatch": null, "last": {"pts": 14014, "dts": 14014, "duration": 1001, "pos": 584876, "size": 32413}},
+        "compressed": {"status": "FAIL", "ids": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, null], "last_seen": {"status": "FAIL", "bytes": 32413, "sha256": "0a27905e445255cef4982c70c3343779510813edfbb85a77942e3e7d6105be2f", "idr_id": null}},
+        "decoded": {"status": "FAIL", "reason": "invalid-nal", "count": null, "last_sha256": null, "expected_pictures": "UNAVAILABLE"},
+        "known_media_extent": {"exact_prefix": 14, "unmatched_bytes": 32413, "declared_mdat": 0, "expected_tail": {"status": "FAIL", "bytes": 32413, "sha256": "0a27905e445255cef4982c70c3343779510813edfbb85a77942e3e7d6105be2f", "idr_id": null}},
+        "guest": {"admitted": 15, "writer_error": 1, "phase10": 1, "close": 0}
+      },
+      "last_sample": {
+        "complete_file": "FAIL",
+        "sha256": "e35fc123099fbf16e5319be68d7facdffc3d65d07d74e7348517379d7cb9ac33",
+        "container": {"status": "FAIL", "reasons": ["unpatched-mdat-length", "sample-ranges-do-not-fill-mdat"], "top_boxes": ["ftyp", "moov", "free", "mdat"], "mdat_start": 131072, "mdat_payload_start": 131080, "declared_mdat_size": 0, "mdat_end": 584876, "file_end": 584876, "sample_extents": "FAIL", "table_last_sample": [584876, 32414]},
+        "demux": {"status": "PASS", "declared_frames": 15, "declared_duration": 15015, "time_base": "1/30000", "expected_metadata": "PASS"},
+        "timing": {"count": 14, "timing": "FAIL", "prefix_timing": "PASS", "first_timing_mismatch": null, "last": {"pts": 13013, "dts": 13013, "duration": 1001, "pos": 552462, "size": 32414}},
+        "compressed": {"status": "FAIL", "ids": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], "last_seen": {"status": "PASS", "bytes": 32414, "sha256": "190f838c243188643b9862cef3ecfe68b539e625f188f10e3baf0f79e912f326", "idr_id": 13}},
+        "decoded": {"status": "PASS", "count": 14, "last_sha256": "dcce5c118e478e0465fce00005b36db6431439d7861f9edeb35b9c5fa388fd82", "expected_pictures": "FAIL"},
+        "known_media_extent": {"exact_prefix": 14, "unmatched_bytes": 0, "declared_mdat": 0, "expected_tail": {"status": "UNAVAILABLE", "bytes": null, "sha256": null, "idr_id": null}},
+        "guest": {"admitted": 15, "writer_error": 1, "phase10": 1, "close": 0}
+      },
+      "size_only": {
+        "complete_file": "FAIL",
+        "sha256": "0d232f6f72e8a053424212ea23495aaa0db66d19c7a4e8504e749e165e552b52",
+        "container": {"status": "FAIL", "reasons": ["unexpected-top-layout"], "top_boxes": ["mdat"], "mdat_start": 0, "mdat_payload_start": 8, "declared_mdat_size": 486218, "mdat_end": 486218, "file_end": 486218, "sample_extents": "UNAVAILABLE", "table_last_sample": null},
+        "demux": {"status": "FAIL", "reason": "no-moov", "expected_metadata": "UNAVAILABLE"},
+        "timing": {"count": null, "timing": "UNAVAILABLE", "prefix_timing": "UNAVAILABLE", "last": null, "first_timing_mismatch": null},
+        "compressed": {"status": "UNAVAILABLE", "ids": null, "last_seen": null},
+        "decoded": {"status": "FAIL", "reason": "no-moov", "count": null, "last_sha256": null, "expected_pictures": "UNAVAILABLE"},
+        "known_media_extent": {"exact_prefix": 15, "unmatched_bytes": 0, "declared_mdat": 486218, "expected_tail": {"status": "PASS", "bytes": 32414, "sha256": "67c51448c6bbd2a165a00c6ee4d667948335f38355fab94518946d15498161c3", "idr_id": 14}},
+        "guest": {"admitted": 15, "writer_error": 1, "phase10": 1, "close": 0}
+      },
+      "no_prefix": {
+        "complete_file": "FAIL",
+        "sha256": "0d232f6f72e8a053424212ea23495aaa0db66d19c7a4e8504e749e165e552b52",
+        "container": {"status": "FAIL", "reasons": ["unexpected-top-layout"], "top_boxes": ["mdat"], "mdat_start": 0, "mdat_payload_start": 8, "declared_mdat_size": 486218, "mdat_end": 486218, "file_end": 486218, "sample_extents": "UNAVAILABLE", "table_last_sample": null},
+        "demux": {"status": "FAIL", "reason": "no-moov", "expected_metadata": "UNAVAILABLE"},
+        "timing": {"count": null, "timing": "UNAVAILABLE", "prefix_timing": "UNAVAILABLE", "last": null, "first_timing_mismatch": null},
+        "compressed": {"status": "UNAVAILABLE", "ids": null, "last_seen": null},
+        "decoded": {"status": "FAIL", "reason": "no-moov", "count": null, "last_sha256": null, "expected_pictures": "UNAVAILABLE"},
+        "known_media_extent": {"exact_prefix": 15, "unmatched_bytes": 0, "declared_mdat": 486218, "expected_tail": {"status": "PASS", "bytes": 32414, "sha256": "67c51448c6bbd2a165a00c6ee4d667948335f38355fab94518946d15498161c3", "idr_id": 14}},
+        "guest": {"admitted": 15, "writer_error": 1, "phase10": 1, "close": 0}
+      },
+      "tail_replaced": {
+        "complete_file": "FAIL",
+        "sha256": "689ea923a5847489103215ecc0383ab540528e0c2c74ec8db89222da098bc0ff",
+        "container": {"status": "PASS", "reasons": [], "top_boxes": ["ftyp", "moov", "free", "mdat"], "mdat_start": 131072, "mdat_payload_start": 131080, "declared_mdat_size": 486218, "mdat_end": 617290, "file_end": 617290, "sample_extents": "PASS", "table_last_sample": [584876, 32414]},
+        "demux": {"status": "PASS", "declared_frames": 15, "declared_duration": 15015, "time_base": "1/30000", "expected_metadata": "PASS"},
+        "timing": {"count": 15, "timing": "PASS", "prefix_timing": "PASS", "first_timing_mismatch": null, "last": {"pts": 14014, "dts": 14014, "duration": 1001, "pos": 584876, "size": 32414}},
+        "compressed": {"status": "FAIL", "ids": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 13], "last_seen": {"status": "PASS", "bytes": 32414, "sha256": "190f838c243188643b9862cef3ecfe68b539e625f188f10e3baf0f79e912f326", "idr_id": 13}},
+        "decoded": {"status": "PASS", "count": 15, "last_sha256": "dcce5c118e478e0465fce00005b36db6431439d7861f9edeb35b9c5fa388fd82", "expected_pictures": "PASS"},
+        "known_media_extent": {"exact_prefix": 14, "unmatched_bytes": 32414, "declared_mdat": 486218, "expected_tail": {"status": "PASS", "bytes": 32414, "sha256": "190f838c243188643b9862cef3ecfe68b539e625f188f10e3baf0f79e912f326", "idr_id": 13}}
+      },
+      "wrong_stts": {
+        "complete_file": "FAIL",
+        "sha256": "305ef1d59924dea21e79b744e65b402fc5e436147dc8f3bef7de7ebdc59446bc",
+        "container": {"status": "PASS", "reasons": [], "top_boxes": ["ftyp", "moov", "free", "mdat"], "mdat_start": 131072, "mdat_payload_start": 131080, "declared_mdat_size": 486218, "mdat_end": 617290, "file_end": 617290, "sample_extents": "PASS", "table_last_sample": [584876, 32414]},
+        "demux": {"status": "PASS", "declared_frames": 15, "declared_duration": 15015, "time_base": "1/30000", "expected_metadata": "PASS"},
+        "timing": {"count": 15, "timing": "FAIL", "prefix_timing": "FAIL", "first_timing_mismatch": 1, "last": {"pts": 14028, "dts": 14028, "duration": 987, "pos": 584876, "size": 32414}},
+        "compressed": {"status": "PASS", "ids": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], "last_seen": {"status": "PASS", "bytes": 32414, "sha256": "67c51448c6bbd2a165a00c6ee4d667948335f38355fab94518946d15498161c3", "idr_id": 14}},
+        "decoded": {"status": "PASS", "count": 15, "last_sha256": "dcce5c118e478e0465fce00005b36db6431439d7861f9edeb35b9c5fa388fd82", "expected_pictures": "PASS"},
+        "known_media_extent": {"exact_prefix": 15, "unmatched_bytes": 0, "declared_mdat": 486218, "expected_tail": {"status": "PASS", "bytes": 32414, "sha256": "67c51448c6bbd2a165a00c6ee4d667948335f38355fab94518946d15498161c3", "idr_id": 14}}
+      },
+      "mdat_beyond_eof": {
+        "complete_file": "FAIL",
+        "sha256": "06a92399e9b9f50cb973c176f4f5242ca44a5c5527530883d01886e1490e54c7",
+        "container": {"status": "FAIL", "reasons": ["top-box-outside-file", "unexpected-top-layout", "sample-ranges-do-not-fill-mdat"], "top_boxes": ["ftyp", "moov", "free"], "mdat_start": 131072, "mdat_payload_start": 131080, "declared_mdat_size": 486226, "mdat_end": 617298, "file_end": 617290, "sample_extents": "FAIL", "table_last_sample": [584876, 32414]},
+        "demux": {"status": "PASS", "declared_frames": 15, "declared_duration": 15015, "time_base": "1/30000", "expected_metadata": "PASS"},
+        "timing": {"count": 15, "timing": "PASS", "prefix_timing": "PASS", "first_timing_mismatch": null, "last": {"pts": 14014, "dts": 14014, "duration": 1001, "pos": 584876, "size": 32414}},
+        "compressed": {"status": "PASS", "ids": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], "last_seen": {"status": "PASS", "bytes": 32414, "sha256": "67c51448c6bbd2a165a00c6ee4d667948335f38355fab94518946d15498161c3", "idr_id": 14}},
+        "decoded": {"status": "PASS", "count": 15, "last_sha256": "dcce5c118e478e0465fce00005b36db6431439d7861f9edeb35b9c5fa388fd82", "expected_pictures": "PASS"},
+        "known_media_extent": {"exact_prefix": 15, "unmatched_bytes": 0, "declared_mdat": 486226, "expected_tail": {"status": "PASS", "bytes": 32414, "sha256": "67c51448c6bbd2a165a00c6ee4d667948335f38355fab94518946d15498161c3", "idr_id": 14}}
+      }
+    },
+    "host_pixel_control": {
+      "expected_last_frame_sha256": "721b95caf9d709541adb10bee7c4bb03e5ab79b362d12cfc5a925b6da41876bb",
+      "results": {
+        "marked_last": {
+          "sha256": "fbccd4a586e62ae90653a5f963f1ceade9c671adfd8a3be22d388d2c1caea8e0",
+          "bytes": 617675,
+          "container": "PASS",
+          "timing": "PASS",
+          "last_packet": {"pts": 14014, "dts": 14014, "duration": 1001, "pos": 584876, "size": 32799},
+          "ids": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+          "decoded_count": 15,
+          "last_sample": {"status": "PASS", "bytes": 32799, "sha256": "d3975df859a3a948be88665c04fb30e026baff5e59de585a01f15a2c52f1511b", "idr_id": 14},
+          "last_frame_sha256": "721b95caf9d709541adb10bee7c4bb03e5ab79b362d12cfc5a925b6da41876bb",
+          "matches": "PASS"
+        },
+        "stale_gray_last": {
+          "sha256": "9bbd627137311a6387708ae09985afecd37c3ae858f6c090e89120c3d7727a83",
+          "bytes": 617675,
+          "container": "PASS",
+          "timing": "PASS",
+          "last_packet": {"pts": 14014, "dts": 14014, "duration": 1001, "pos": 584876, "size": 32799},
+          "ids": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+          "decoded_count": 15,
+          "last_sample": {"status": "PASS", "bytes": 32799, "sha256": "9df9861ec874dedd7e767957a07590c3455f6ca2eba46b246e951a8f5ba1e580", "idr_id": 14},
+          "last_frame_sha256": "dcce5c118e478e0465fce00005b36db6431439d7861f9edeb35b9c5fa388fd82",
+          "matches": "FAIL"
+        }
+      }
+    }
+  },
+  "C1.62": {
+    "build": "C1.62",
+    "status": "PASS",
+    "master_sha256": "cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b",
+    "load_base": 268566528,
+    "annex_b_sha256": "32a2ac93e60a750a35c2766d5476c7c82b0bdf9396f6048c4df426bcdb2554a7",
+    "expected": {
+      "count": 15,
+      "time_base": "1/30000",
+      "sample_delta": 1001,
+      "last_sample": {
+        "status": "PASS",
+        "bytes": 32414,
+        "sha256": "67c51448c6bbd2a165a00c6ee4d667948335f38355fab94518946d15498161c3",
+        "idr_id": 14
+      },
+      "gray_sha256": "dcce5c118e478e0465fce00005b36db6431439d7861f9edeb35b9c5fa388fd82"
+    },
+    "cases": {
+      "control": {
+        "complete_file": "PASS",
+        "sha256": "799f4fe5e8b7a02389fecec51e896fa52770e2ab4cb40fdd34fd3d2d4ebfc37d",
+        "container": {"status": "PASS", "reasons": [], "top_boxes": ["ftyp", "moov", "free", "mdat"], "mdat_start": 131072, "mdat_payload_start": 131080, "declared_mdat_size": 486218, "mdat_end": 617290, "file_end": 617290, "sample_extents": "PASS", "table_last_sample": [584876, 32414]},
+        "demux": {"status": "PASS", "declared_frames": 15, "declared_duration": 15015, "time_base": "1/30000", "expected_metadata": "PASS"},
+        "timing": {"count": 15, "timing": "PASS", "prefix_timing": "PASS", "first_timing_mismatch": null, "last": {"pts": 14014, "dts": 14014, "duration": 1001, "pos": 584876, "size": 32414}},
+        "compressed": {"status": "PASS", "ids": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], "last_seen": {"status": "PASS", "bytes": 32414, "sha256": "67c51448c6bbd2a165a00c6ee4d667948335f38355fab94518946d15498161c3", "idr_id": 14}},
+        "decoded": {"status": "PASS", "count": 15, "last_sha256": "dcce5c118e478e0465fce00005b36db6431439d7861f9edeb35b9c5fa388fd82", "expected_pictures": "PASS"},
+        "known_media_extent": {"exact_prefix": 15, "unmatched_bytes": 0, "declared_mdat": 486218, "expected_tail": {"status": "PASS", "bytes": 32414, "sha256": "67c51448c6bbd2a165a00c6ee4d667948335f38355fab94518946d15498161c3", "idr_id": 14}},
+        "guest": {"admitted": 15, "writer_error": 0, "phase10": 0, "close": 0}
+      },
+      "last_byte": {
+        "complete_file": "FAIL",
+        "sha256": "2bc7ae5707393ec5008b5c6b013ea463fed96d799893acf6bca5c7aa7dd41ac7",
+        "container": {"status": "FAIL", "reasons": ["unpatched-mdat-length", "sample-ranges-do-not-fill-mdat"], "top_boxes": ["ftyp", "moov", "free", "mdat"], "mdat_start": 131072, "mdat_payload_start": 131080, "declared_mdat_size": 0, "mdat_end": 617289, "file_end": 617289, "sample_extents": "FAIL", "table_last_sample": [584876, 32414]},
+        "demux": {"status": "PASS", "declared_frames": 15, "declared_duration": 15015, "time_base": "1/30000", "expected_metadata": "PASS"},
+        "timing": {"count": 15, "timing": "PASS", "prefix_timing": "PASS", "first_timing_mismatch": null, "last": {"pts": 14014, "dts": 14014, "duration": 1001, "pos": 584876, "size": 32413}},
+        "compressed": {"status": "FAIL", "ids": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, null], "last_seen": {"status": "FAIL", "bytes": 32413, "sha256": "0a27905e445255cef4982c70c3343779510813edfbb85a77942e3e7d6105be2f", "idr_id": null}},
+        "decoded": {"status": "FAIL", "reason": "invalid-nal", "count": null, "last_sha256": null, "expected_pictures": "UNAVAILABLE"},
+        "known_media_extent": {"exact_prefix": 14, "unmatched_bytes": 32413, "declared_mdat": 0, "expected_tail": {"status": "FAIL", "bytes": 32413, "sha256": "0a27905e445255cef4982c70c3343779510813edfbb85a77942e3e7d6105be2f", "idr_id": null}},
+        "guest": {"admitted": 15, "writer_error": 1, "phase10": 1, "close": 0}
+      },
+      "last_sample": {
+        "complete_file": "FAIL",
+        "sha256": "e35fc123099fbf16e5319be68d7facdffc3d65d07d74e7348517379d7cb9ac33",
+        "container": {"status": "FAIL", "reasons": ["unpatched-mdat-length", "sample-ranges-do-not-fill-mdat"], "top_boxes": ["ftyp", "moov", "free", "mdat"], "mdat_start": 131072, "mdat_payload_start": 131080, "declared_mdat_size": 0, "mdat_end": 584876, "file_end": 584876, "sample_extents": "FAIL", "table_last_sample": [584876, 32414]},
+        "demux": {"status": "PASS", "declared_frames": 15, "declared_duration": 15015, "time_base": "1/30000", "expected_metadata": "PASS"},
+        "timing": {"count": 14, "timing": "FAIL", "prefix_timing": "PASS", "first_timing_mismatch": null, "last": {"pts": 13013, "dts": 13013, "duration": 1001, "pos": 552462, "size": 32414}},
+        "compressed": {"status": "FAIL", "ids": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], "last_seen": {"status": "PASS", "bytes": 32414, "sha256": "190f838c243188643b9862cef3ecfe68b539e625f188f10e3baf0f79e912f326", "idr_id": 13}},
+        "decoded": {"status": "PASS", "count": 14, "last_sha256": "dcce5c118e478e0465fce00005b36db6431439d7861f9edeb35b9c5fa388fd82", "expected_pictures": "FAIL"},
+        "known_media_extent": {"exact_prefix": 14, "unmatched_bytes": 0, "declared_mdat": 0, "expected_tail": {"status": "UNAVAILABLE", "bytes": null, "sha256": null, "idr_id": null}},
+        "guest": {"admitted": 15, "writer_error": 1, "phase10": 1, "close": 0}
+      },
+      "size_only": {
+        "complete_file": "FAIL",
+        "sha256": "0d232f6f72e8a053424212ea23495aaa0db66d19c7a4e8504e749e165e552b52",
+        "container": {"status": "FAIL", "reasons": ["unexpected-top-layout"], "top_boxes": ["mdat"], "mdat_start": 0, "mdat_payload_start": 8, "declared_mdat_size": 486218, "mdat_end": 486218, "file_end": 486218, "sample_extents": "UNAVAILABLE", "table_last_sample": null},
+        "demux": {"status": "FAIL", "reason": "no-moov", "expected_metadata": "UNAVAILABLE"},
+        "timing": {"count": null, "timing": "UNAVAILABLE", "prefix_timing": "UNAVAILABLE", "last": null, "first_timing_mismatch": null},
+        "compressed": {"status": "UNAVAILABLE", "ids": null, "last_seen": null},
+        "decoded": {"status": "FAIL", "reason": "no-moov", "count": null, "last_sha256": null, "expected_pictures": "UNAVAILABLE"},
+        "known_media_extent": {"exact_prefix": 15, "unmatched_bytes": 0, "declared_mdat": 486218, "expected_tail": {"status": "PASS", "bytes": 32414, "sha256": "67c51448c6bbd2a165a00c6ee4d667948335f38355fab94518946d15498161c3", "idr_id": 14}},
+        "guest": {"admitted": 15, "writer_error": 1, "phase10": 1, "close": 0}
+      },
+      "no_prefix": {
+        "complete_file": "FAIL",
+        "sha256": "0d232f6f72e8a053424212ea23495aaa0db66d19c7a4e8504e749e165e552b52",
+        "container": {"status": "FAIL", "reasons": ["unexpected-top-layout"], "top_boxes": ["mdat"], "mdat_start": 0, "mdat_payload_start": 8, "declared_mdat_size": 486218, "mdat_end": 486218, "file_end": 486218, "sample_extents": "UNAVAILABLE", "table_last_sample": null},
+        "demux": {"status": "FAIL", "reason": "no-moov", "expected_metadata": "UNAVAILABLE"},
+        "timing": {"count": null, "timing": "UNAVAILABLE", "prefix_timing": "UNAVAILABLE", "last": null, "first_timing_mismatch": null},
+        "compressed": {"status": "UNAVAILABLE", "ids": null, "last_seen": null},
+        "decoded": {"status": "FAIL", "reason": "no-moov", "count": null, "last_sha256": null, "expected_pictures": "UNAVAILABLE"},
+        "known_media_extent": {"exact_prefix": 15, "unmatched_bytes": 0, "declared_mdat": 486218, "expected_tail": {"status": "PASS", "bytes": 32414, "sha256": "67c51448c6bbd2a165a00c6ee4d667948335f38355fab94518946d15498161c3", "idr_id": 14}},
+        "guest": {"admitted": 15, "writer_error": 1, "phase10": 1, "close": 0}
+      },
+      "tail_replaced": {
+        "complete_file": "FAIL",
+        "sha256": "689ea923a5847489103215ecc0383ab540528e0c2c74ec8db89222da098bc0ff",
+        "container": {"status": "PASS", "reasons": [], "top_boxes": ["ftyp", "moov", "free", "mdat"], "mdat_start": 131072, "mdat_payload_start": 131080, "declared_mdat_size": 486218, "mdat_end": 617290, "file_end": 617290, "sample_extents": "PASS", "table_last_sample": [584876, 32414]},
+        "demux": {"status": "PASS", "declared_frames": 15, "declared_duration": 15015, "time_base": "1/30000", "expected_metadata": "PASS"},
+        "timing": {"count": 15, "timing": "PASS", "prefix_timing": "PASS", "first_timing_mismatch": null, "last": {"pts": 14014, "dts": 14014, "duration": 1001, "pos": 584876, "size": 32414}},
+        "compressed": {"status": "FAIL", "ids": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 13], "last_seen": {"status": "PASS", "bytes": 32414, "sha256": "190f838c243188643b9862cef3ecfe68b539e625f188f10e3baf0f79e912f326", "idr_id": 13}},
+        "decoded": {"status": "PASS", "count": 15, "last_sha256": "dcce5c118e478e0465fce00005b36db6431439d7861f9edeb35b9c5fa388fd82", "expected_pictures": "PASS"},
+        "known_media_extent": {"exact_prefix": 14, "unmatched_bytes": 32414, "declared_mdat": 486218, "expected_tail": {"status": "PASS", "bytes": 32414, "sha256": "190f838c243188643b9862cef3ecfe68b539e625f188f10e3baf0f79e912f326", "idr_id": 13}}
+      },
+      "wrong_stts": {
+        "complete_file": "FAIL",
+        "sha256": "305ef1d59924dea21e79b744e65b402fc5e436147dc8f3bef7de7ebdc59446bc",
+        "container": {"status": "PASS", "reasons": [], "top_boxes": ["ftyp", "moov", "free", "mdat"], "mdat_start": 131072, "mdat_payload_start": 131080, "declared_mdat_size": 486218, "mdat_end": 617290, "file_end": 617290, "sample_extents": "PASS", "table_last_sample": [584876, 32414]},
+        "demux": {"status": "PASS", "declared_frames": 15, "declared_duration": 15015, "time_base": "1/30000", "expected_metadata": "PASS"},
+        "timing": {"count": 15, "timing": "FAIL", "prefix_timing": "FAIL", "first_timing_mismatch": 1, "last": {"pts": 14028, "dts": 14028, "duration": 987, "pos": 584876, "size": 32414}},
+        "compressed": {"status": "PASS", "ids": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], "last_seen": {"status": "PASS", "bytes": 32414, "sha256": "67c51448c6bbd2a165a00c6ee4d667948335f38355fab94518946d15498161c3", "idr_id": 14}},
+        "decoded": {"status": "PASS", "count": 15, "last_sha256": "dcce5c118e478e0465fce00005b36db6431439d7861f9edeb35b9c5fa388fd82", "expected_pictures": "PASS"},
+        "known_media_extent": {"exact_prefix": 15, "unmatched_bytes": 0, "declared_mdat": 486218, "expected_tail": {"status": "PASS", "bytes": 32414, "sha256": "67c51448c6bbd2a165a00c6ee4d667948335f38355fab94518946d15498161c3", "idr_id": 14}}
+      },
+      "mdat_beyond_eof": {
+        "complete_file": "FAIL",
+        "sha256": "06a92399e9b9f50cb973c176f4f5242ca44a5c5527530883d01886e1490e54c7",
+        "container": {"status": "FAIL", "reasons": ["top-box-outside-file", "unexpected-top-layout", "sample-ranges-do-not-fill-mdat"], "top_boxes": ["ftyp", "moov", "free"], "mdat_start": 131072, "mdat_payload_start": 131080, "declared_mdat_size": 486226, "mdat_end": 617298, "file_end": 617290, "sample_extents": "FAIL", "table_last_sample": [584876, 32414]},
+        "demux": {"status": "PASS", "declared_frames": 15, "declared_duration": 15015, "time_base": "1/30000", "expected_metadata": "PASS"},
+        "timing": {"count": 15, "timing": "PASS", "prefix_timing": "PASS", "first_timing_mismatch": null, "last": {"pts": 14014, "dts": 14014, "duration": 1001, "pos": 584876, "size": 32414}},
+        "compressed": {"status": "PASS", "ids": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], "last_seen": {"status": "PASS", "bytes": 32414, "sha256": "67c51448c6bbd2a165a00c6ee4d667948335f38355fab94518946d15498161c3", "idr_id": 14}},
+        "decoded": {"status": "PASS", "count": 15, "last_sha256": "dcce5c118e478e0465fce00005b36db6431439d7861f9edeb35b9c5fa388fd82", "expected_pictures": "PASS"},
+        "known_media_extent": {"exact_prefix": 15, "unmatched_bytes": 0, "declared_mdat": 486226, "expected_tail": {"status": "PASS", "bytes": 32414, "sha256": "67c51448c6bbd2a165a00c6ee4d667948335f38355fab94518946d15498161c3", "idr_id": 14}}
+      }
+    },
+    "host_pixel_control": {
+      "expected_last_frame_sha256": "721b95caf9d709541adb10bee7c4bb03e5ab79b362d12cfc5a925b6da41876bb",
+      "results": {
+        "marked_last": {
+          "sha256": "fbccd4a586e62ae90653a5f963f1ceade9c671adfd8a3be22d388d2c1caea8e0",
+          "bytes": 617675,
+          "container": "PASS",
+          "timing": "PASS",
+          "last_packet": {"pts": 14014, "dts": 14014, "duration": 1001, "pos": 584876, "size": 32799},
+          "ids": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+          "decoded_count": 15,
+          "last_sample": {"status": "PASS", "bytes": 32799, "sha256": "d3975df859a3a948be88665c04fb30e026baff5e59de585a01f15a2c52f1511b", "idr_id": 14},
+          "last_frame_sha256": "721b95caf9d709541adb10bee7c4bb03e5ab79b362d12cfc5a925b6da41876bb",
+          "matches": "PASS"
+        },
+        "stale_gray_last": {
+          "sha256": "9bbd627137311a6387708ae09985afecd37c3ae858f6c090e89120c3d7727a83",
+          "bytes": 617675,
+          "container": "PASS",
+          "timing": "PASS",
+          "last_packet": {"pts": 14014, "dts": 14014, "duration": 1001, "pos": 584876, "size": 32799},
+          "ids": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+          "decoded_count": 15,
+          "last_sample": {"status": "PASS", "bytes": 32799, "sha256": "9df9861ec874dedd7e767957a07590c3455f6ca2eba46b246e951a8f5ba1e580", "idr_id": 14},
+          "last_frame_sha256": "dcce5c118e478e0465fce00005b36db6431439d7861f9edeb35b9c5fa388fd82",
+          "matches": "FAIL"
+        }
+      }
+    }
+  }
+}

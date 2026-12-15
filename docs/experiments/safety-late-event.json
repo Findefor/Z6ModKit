@@ -1,0 +1,330 @@
+{
+  "C1.70": {
+    "build": "C1.70",
+    "sha256": "bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4",
+    "load_base": "0x10020000",
+    "prefix": "avc-w8-lane3.json",
+    "pin": "663416a2eebf9ea67c6e4fd3bfe5e05606525975",
+    "held": {
+      "before": "0x62800000",
+      "carry": "0x62800000",
+      "identity": ["0x3003c000", "0x3003c800", "0x3003d000"],
+      "tc": "0x31100500",
+      "packet": "0x3003c970",
+      "wait": ["0x10104a24", "0x80300500", [16777217, "0x81000000", 1, "0x31103fa0"], 1000],
+      "initial": "0x81000000",
+      "state": 2,
+      "pattern": "0x81000000",
+      "pending": [0, 0, 1852],
+      "bits": "0x62800000",
+      "count": 0
+    },
+    "transfers": 25080,
+    "lv_turns": 2,
+    "cases": {
+      "held": {
+        "due": 2106,
+        "history": [
+          {"step": "park", "tick": 1105, "bits": "0x62800000", "state": 2, "result": "0xffce0000", "head": "0x31100500", "pattern": "0x81000000", "pending": 0, "count": 0, "level": 1, "status": [0, 0, 1852]},
+          {"step": "before_due", "tick": 2105, "bits": "0x62800000", "state": 2, "result": "0xffce0000", "head": "0x31100500", "pattern": "0x81000000", "pending": 0, "count": 0, "level": 1, "status": [0, 0, 1852]},
+          {"step": "timeout_scan", "tick": 2106, "bits": "0x62800000", "state": 1, "result": "0xffce0000", "head": "0x20002000", "pattern": "0x81000000", "pending": 0, "count": 0, "level": 1, "status": [0, 0, 1852]},
+          {"step": "cleared", "tick": 2106, "pc": "0x102694cc", "bits": "0x62800000", "pending": 0, "count": 0, "level": 1, "status": [0, 0, 1852]},
+          {"step": "stored", "tick": 2106, "pc": "0x102694ce", "bits": "0x62800000", "pending": 0, "count": 0, "level": 1, "status": [0, 0, 1852]}
+        ],
+        "returned": 0,
+        "output": "0x81000000",
+        "completion": [
+          "0x30000000",
+          "0x3003c800"
+        ],
+        "skip": 1,
+        "bits": "0x62800000",
+        "pending": 0,
+        "count": 0,
+        "level": 1,
+        "status": [
+          0,
+          0,
+          1852
+        ],
+        "job9_r3": null
+      },
+      "irq_first": {
+        "due": 2106,
+        "history": [
+          {"step": "park", "tick": 1105, "bits": "0x62800000", "state": 2, "result": "0xffce0000", "head": "0x31100500", "pattern": "0x81000000", "pending": 0, "count": 0, "level": 1, "status": [0, 0, 1852]},
+          {"step": "before_due", "tick": 2105, "bits": "0x62800000", "state": 2, "result": "0xffce0000", "head": "0x31100500", "pattern": "0x81000000", "pending": 0, "count": 0, "level": 1, "status": [0, 0, 1852]},
+          {"step": "irq", "tick": 2106, "bits": "0x63800000", "state": 1, "result": 0, "head": "0x20002000", "pattern": "0x63800000", "pending": 1, "count": 0, "level": 0, "status": [0, 0, 0]},
+          {"step": "timeout_scan", "tick": 2106, "bits": "0x63800000", "state": 1, "result": 0, "head": "0x20002000", "pattern": "0x63800000", "pending": 1, "count": 0, "level": 0, "status": [0, 0, 0]},
+          {"step": "cleared", "tick": 2106, "pc": "0x102694cc", "bits": "0x62800000", "pending": 1, "count": 0, "level": 0, "status": [0, 0, 0]},
+          {"step": "stored", "tick": 2106, "pc": "0x102694ce", "bits": "0x62800000", "pending": 0, "count": 0, "level": 0, "status": [0, 0, 0]}
+        ],
+        "returned": 1,
+        "output": "0x63800000",
+        "completion": [
+          "0x30000000",
+          "0x3003c800"
+        ],
+        "skip": 0,
+        "bits": "0x62800000",
+        "pending": 0,
+        "count": 0,
+        "level": 0,
+        "status": [
+          0,
+          0,
+          0
+        ],
+        "job9_r3": 128
+      },
+      "timeout_first": {
+        "due": 2106,
+        "history": [
+          {"step": "park", "tick": 1105, "bits": "0x62800000", "state": 2, "result": "0xffce0000", "head": "0x31100500", "pattern": "0x81000000", "pending": 0, "count": 0, "level": 1, "status": [0, 0, 1852]},
+          {"step": "before_due", "tick": 2105, "bits": "0x62800000", "state": 2, "result": "0xffce0000", "head": "0x31100500", "pattern": "0x81000000", "pending": 0, "count": 0, "level": 1, "status": [0, 0, 1852]},
+          {"step": "timeout_scan", "tick": 2106, "bits": "0x62800000", "state": 1, "result": "0xffce0000", "head": "0x20002000", "pattern": "0x81000000", "pending": 0, "count": 0, "level": 1, "status": [0, 0, 1852]},
+          {"step": "irq", "tick": 2106, "bits": "0x63800000", "state": 1, "result": "0xffce0000", "head": "0x20002000", "pattern": "0x81000000", "pending": 1, "count": 0, "level": 0, "status": [0, 0, 0]},
+          {"step": "cleared", "tick": 2106, "pc": "0x102694cc", "bits": "0x62800000", "pending": 1, "count": 0, "level": 0, "status": [0, 0, 0]},
+          {"step": "stored", "tick": 2106, "pc": "0x102694ce", "bits": "0x62800000", "pending": 0, "count": 0, "level": 0, "status": [0, 0, 0]}
+        ],
+        "returned": 0,
+        "output": "0x81000000",
+        "completion": [
+          "0x30000000",
+          "0x3003c800"
+        ],
+        "skip": 1,
+        "bits": "0x62800000",
+        "pending": 0,
+        "count": 0,
+        "level": 0,
+        "status": [
+          0,
+          0,
+          0
+        ],
+        "job9_r3": 128
+      },
+      "after_clear": {
+        "due": 2106,
+        "history": [
+          {"step": "park", "tick": 1105, "bits": "0x62800000", "state": 2, "result": "0xffce0000", "head": "0x31100500", "pattern": "0x81000000", "pending": 0, "count": 0, "level": 1, "status": [0, 0, 1852]},
+          {"step": "before_due", "tick": 2105, "bits": "0x62800000", "state": 2, "result": "0xffce0000", "head": "0x31100500", "pattern": "0x81000000", "pending": 0, "count": 0, "level": 1, "status": [0, 0, 1852]},
+          {"step": "timeout_scan", "tick": 2106, "bits": "0x62800000", "state": 1, "result": "0xffce0000", "head": "0x20002000", "pattern": "0x81000000", "pending": 0, "count": 0, "level": 1, "status": [0, 0, 1852]},
+          {"step": "cleared", "tick": 2106, "pc": "0x102694cc", "bits": "0x62800000", "pending": 0, "count": 0, "level": 1, "status": [0, 0, 1852]},
+          {"step": "irq", "tick": 2106, "pc": "0x102694cc", "bits": "0x63800000", "pending": 1, "count": 0, "level": 0, "status": [0, 0, 0]},
+          {"step": "stored", "tick": 2106, "pc": "0x102694ce", "bits": "0x63800000", "pending": 0, "count": 0, "level": 0, "status": [0, 0, 0]}
+        ],
+        "returned": 0,
+        "output": "0x81000000",
+        "completion": [
+          "0x30000000",
+          "0x3003c800"
+        ],
+        "skip": 1,
+        "bits": "0x63800000",
+        "pending": 0,
+        "count": 0,
+        "level": 0,
+        "status": [
+          0,
+          0,
+          0
+        ],
+        "job9_r3": 0
+      },
+      "after_store": {
+        "due": 2106,
+        "history": [
+          {"step": "park", "tick": 1105, "bits": "0x62800000", "state": 2, "result": "0xffce0000", "head": "0x31100500", "pattern": "0x81000000", "pending": 0, "count": 0, "level": 1, "status": [0, 0, 1852]},
+          {"step": "before_due", "tick": 2105, "bits": "0x62800000", "state": 2, "result": "0xffce0000", "head": "0x31100500", "pattern": "0x81000000", "pending": 0, "count": 0, "level": 1, "status": [0, 0, 1852]},
+          {"step": "timeout_scan", "tick": 2106, "bits": "0x62800000", "state": 1, "result": "0xffce0000", "head": "0x20002000", "pattern": "0x81000000", "pending": 0, "count": 0, "level": 1, "status": [0, 0, 1852]},
+          {"step": "cleared", "tick": 2106, "pc": "0x102694cc", "bits": "0x62800000", "pending": 0, "count": 0, "level": 1, "status": [0, 0, 1852]},
+          {"step": "stored", "tick": 2106, "pc": "0x102694ce", "bits": "0x62800000", "pending": 0, "count": 0, "level": 1, "status": [0, 0, 1852]},
+          {"step": "irq", "tick": 2106, "pc": "0x102694ce", "bits": "0x63800000", "pending": 1, "count": 0, "level": 0, "status": [0, 0, 0]}
+        ],
+        "returned": 0,
+        "output": "0x81000000",
+        "completion": [
+          "0x30000000",
+          "0x3003c800"
+        ],
+        "skip": 1,
+        "bits": "0x63800000",
+        "pending": 1,
+        "count": 0,
+        "level": 0,
+        "status": [
+          0,
+          0,
+          0
+        ],
+        "job9_r3": 0
+      }
+    }
+  },
+  "C1.62": {
+    "build": "C1.62",
+    "sha256": "cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b",
+    "load_base": "0x10020000",
+    "prefix": "avc-w8-lane3.json",
+    "pin": "663416a2eebf9ea67c6e4fd3bfe5e05606525975",
+    "held": {
+      "before": "0x62800000",
+      "carry": "0x62800000",
+      "identity": ["0x3003c000", "0x3003c800", "0x3003d000"],
+      "tc": "0x31100500",
+      "packet": "0x3003c970",
+      "wait": ["0x101049f0", "0x80300500", [16777217, "0x81000000", 1, "0x31103fa0"], 1000],
+      "initial": "0x81000000",
+      "state": 2,
+      "pattern": "0x81000000",
+      "pending": [0, 0, 1852],
+      "bits": "0x62800000",
+      "count": 0
+    },
+    "transfers": 25080,
+    "lv_turns": 2,
+    "cases": {
+      "held": {
+        "due": 2106,
+        "history": [
+          {"step": "park", "tick": 1105, "bits": "0x62800000", "state": 2, "result": "0xffce0000", "head": "0x31100500", "pattern": "0x81000000", "pending": 0, "count": 0, "level": 1, "status": [0, 0, 1852]},
+          {"step": "before_due", "tick": 2105, "bits": "0x62800000", "state": 2, "result": "0xffce0000", "head": "0x31100500", "pattern": "0x81000000", "pending": 0, "count": 0, "level": 1, "status": [0, 0, 1852]},
+          {"step": "timeout_scan", "tick": 2106, "bits": "0x62800000", "state": 1, "result": "0xffce0000", "head": "0x20002000", "pattern": "0x81000000", "pending": 0, "count": 0, "level": 1, "status": [0, 0, 1852]},
+          {"step": "cleared", "tick": 2106, "pc": "0x10269390", "bits": "0x62800000", "pending": 0, "count": 0, "level": 1, "status": [0, 0, 1852]},
+          {"step": "stored", "tick": 2106, "pc": "0x10269392", "bits": "0x62800000", "pending": 0, "count": 0, "level": 1, "status": [0, 0, 1852]}
+        ],
+        "returned": 0,
+        "output": "0x81000000",
+        "completion": [
+          "0x30000000",
+          "0x3003c800"
+        ],
+        "skip": 1,
+        "bits": "0x62800000",
+        "pending": 0,
+        "count": 0,
+        "level": 1,
+        "status": [
+          0,
+          0,
+          1852
+        ],
+        "job9_r3": null
+      },
+      "irq_first": {
+        "due": 2106,
+        "history": [
+          {"step": "park", "tick": 1105, "bits": "0x62800000", "state": 2, "result": "0xffce0000", "head": "0x31100500", "pattern": "0x81000000", "pending": 0, "count": 0, "level": 1, "status": [0, 0, 1852]},
+          {"step": "before_due", "tick": 2105, "bits": "0x62800000", "state": 2, "result": "0xffce0000", "head": "0x31100500", "pattern": "0x81000000", "pending": 0, "count": 0, "level": 1, "status": [0, 0, 1852]},
+          {"step": "irq", "tick": 2106, "bits": "0x63800000", "state": 1, "result": 0, "head": "0x20002000", "pattern": "0x63800000", "pending": 1, "count": 0, "level": 0, "status": [0, 0, 0]},
+          {"step": "timeout_scan", "tick": 2106, "bits": "0x63800000", "state": 1, "result": 0, "head": "0x20002000", "pattern": "0x63800000", "pending": 1, "count": 0, "level": 0, "status": [0, 0, 0]},
+          {"step": "cleared", "tick": 2106, "pc": "0x10269390", "bits": "0x62800000", "pending": 1, "count": 0, "level": 0, "status": [0, 0, 0]},
+          {"step": "stored", "tick": 2106, "pc": "0x10269392", "bits": "0x62800000", "pending": 0, "count": 0, "level": 0, "status": [0, 0, 0]}
+        ],
+        "returned": 1,
+        "output": "0x63800000",
+        "completion": [
+          "0x30000000",
+          "0x3003c800"
+        ],
+        "skip": 0,
+        "bits": "0x62800000",
+        "pending": 0,
+        "count": 0,
+        "level": 0,
+        "status": [
+          0,
+          0,
+          0
+        ],
+        "job9_r3": 128
+      },
+      "timeout_first": {
+        "due": 2106,
+        "history": [
+          {"step": "park", "tick": 1105, "bits": "0x62800000", "state": 2, "result": "0xffce0000", "head": "0x31100500", "pattern": "0x81000000", "pending": 0, "count": 0, "level": 1, "status": [0, 0, 1852]},
+          {"step": "before_due", "tick": 2105, "bits": "0x62800000", "state": 2, "result": "0xffce0000", "head": "0x31100500", "pattern": "0x81000000", "pending": 0, "count": 0, "level": 1, "status": [0, 0, 1852]},
+          {"step": "timeout_scan", "tick": 2106, "bits": "0x62800000", "state": 1, "result": "0xffce0000", "head": "0x20002000", "pattern": "0x81000000", "pending": 0, "count": 0, "level": 1, "status": [0, 0, 1852]},
+          {"step": "irq", "tick": 2106, "bits": "0x63800000", "state": 1, "result": "0xffce0000", "head": "0x20002000", "pattern": "0x81000000", "pending": 1, "count": 0, "level": 0, "status": [0, 0, 0]},
+          {"step": "cleared", "tick": 2106, "pc": "0x10269390", "bits": "0x62800000", "pending": 1, "count": 0, "level": 0, "status": [0, 0, 0]},
+          {"step": "stored", "tick": 2106, "pc": "0x10269392", "bits": "0x62800000", "pending": 0, "count": 0, "level": 0, "status": [0, 0, 0]}
+        ],
+        "returned": 0,
+        "output": "0x81000000",
+        "completion": [
+          "0x30000000",
+          "0x3003c800"
+        ],
+        "skip": 1,
+        "bits": "0x62800000",
+        "pending": 0,
+        "count": 0,
+        "level": 0,
+        "status": [
+          0,
+          0,
+          0
+        ],
+        "job9_r3": 128
+      },
+      "after_clear": {
+        "due": 2106,
+        "history": [
+          {"step": "park", "tick": 1105, "bits": "0x62800000", "state": 2, "result": "0xffce0000", "head": "0x31100500", "pattern": "0x81000000", "pending": 0, "count": 0, "level": 1, "status": [0, 0, 1852]},
+          {"step": "before_due", "tick": 2105, "bits": "0x62800000", "state": 2, "result": "0xffce0000", "head": "0x31100500", "pattern": "0x81000000", "pending": 0, "count": 0, "level": 1, "status": [0, 0, 1852]},
+          {"step": "timeout_scan", "tick": 2106, "bits": "0x62800000", "state": 1, "result": "0xffce0000", "head": "0x20002000", "pattern": "0x81000000", "pending": 0, "count": 0, "level": 1, "status": [0, 0, 1852]},
+          {"step": "cleared", "tick": 2106, "pc": "0x10269390", "bits": "0x62800000", "pending": 0, "count": 0, "level": 1, "status": [0, 0, 1852]},
+          {"step": "irq", "tick": 2106, "pc": "0x10269390", "bits": "0x63800000", "pending": 1, "count": 0, "level": 0, "status": [0, 0, 0]},
+          {"step": "stored", "tick": 2106, "pc": "0x10269392", "bits": "0x63800000", "pending": 0, "count": 0, "level": 0, "status": [0, 0, 0]}
+        ],
+        "returned": 0,
+        "output": "0x81000000",
+        "completion": [
+          "0x30000000",
+          "0x3003c800"
+        ],
+        "skip": 1,
+        "bits": "0x63800000",
+        "pending": 0,
+        "count": 0,
+        "level": 0,
+        "status": [
+          0,
+          0,
+          0
+        ],
+        "job9_r3": 0
+      },
+      "after_store": {
+        "due": 2106,
+        "history": [
+          {"step": "park", "tick": 1105, "bits": "0x62800000", "state": 2, "result": "0xffce0000", "head": "0x31100500", "pattern": "0x81000000", "pending": 0, "count": 0, "level": 1, "status": [0, 0, 1852]},
+          {"step": "before_due", "tick": 2105, "bits": "0x62800000", "state": 2, "result": "0xffce0000", "head": "0x31100500", "pattern": "0x81000000", "pending": 0, "count": 0, "level": 1, "status": [0, 0, 1852]},
+          {"step": "timeout_scan", "tick": 2106, "bits": "0x62800000", "state": 1, "result": "0xffce0000", "head": "0x20002000", "pattern": "0x81000000", "pending": 0, "count": 0, "level": 1, "status": [0, 0, 1852]},
+          {"step": "cleared", "tick": 2106, "pc": "0x10269390", "bits": "0x62800000", "pending": 0, "count": 0, "level": 1, "status": [0, 0, 1852]},
+          {"step": "stored", "tick": 2106, "pc": "0x10269392", "bits": "0x62800000", "pending": 0, "count": 0, "level": 1, "status": [0, 0, 1852]},
+          {"step": "irq", "tick": 2106, "pc": "0x10269392", "bits": "0x63800000", "pending": 1, "count": 0, "level": 0, "status": [0, 0, 0]}
+        ],
+        "returned": 0,
+        "output": "0x81000000",
+        "completion": [
+          "0x30000000",
+          "0x3003c800"
+        ],
+        "skip": 1,
+        "bits": "0x63800000",
+        "pending": 1,
+        "count": 0,
+        "level": 0,
+        "status": [
+          0,
+          0,
+          0
+        ],
+        "job9_r3": 0
+      }
+    }
+  }
+}

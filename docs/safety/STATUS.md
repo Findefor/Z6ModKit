@@ -6,7 +6,7 @@ record. This independent track changes no recording-pipeline result.
 
 **NO-GO for physical modification or deliberate faults.** No independently
 verified Z6 II C1.70 emergency recovery or complete per-body restore was
-found. A [December claim](EXTERNAL_EVIDENCE.md#z5-rescue-a-narrowly-scoped-induced-failure-and-recovery)
+found. A [December claim](Z6II_EXTERNAL_VALIDATION.md#six-independent-recovery-questions)
 has no public matched fault, build and post-recovery record. Nikon's
 [normal updater](https://downloadcenter.nikonimglib.com/en/download/fw/560.html)
 lists C1.00–1.62 as source versions, not a rescue path for an unbootable
@@ -30,17 +30,41 @@ an admission decision, not a technical assertion that recovery is impossible.
 
 | Criterion | Status | Evidence / boundary |
 | --- | --- | --- |
-| Review named external projects | PASS, dated scope | [Six projects, other bodies, history and issue/PR ledger](EXTERNAL_EVIDENCE.md). No independent reproduction of their hardware reports. |
+| Review named external projects | PASS, dated scope | [Six projects, other bodies, history and issue/PR ledger](EXTERNAL_EVIDENCE.md). [Four priority sources and six recovery questions](Z6II_EXTERNAL_VALIDATION.md). Hardware reports not independently reproduced. |
 | Classify risks | PASS, policy | [L0–L5 and architectural gates](RISK_MATRIX.md). Only L0–L1 in this task. |
-| Bound permanent state | BLOCKED | [Known retention, exclusions and unknowns](RECOVERY.md). SPI2 identity, reset/rail coverage, all writers and per-unit state incomplete. |
-| Prepare and execute fault models | PASS, scoped | [20 synthetic scenarios](FAILURE_SCENARIOS.md), plus [four write cuts and a control per build](../experiments/hardware-safety-recovery.md). |
+| Bound permanent state | BLOCKED | [Known retention, exclusions and unknowns](RECOVERY.md). Reported dual NOR images do not identify SPI2, reset/rail coverage, all writers or all per-unit state. |
+| Prepare and execute fault models | PASS, scoped | [20 synthetic scenarios](FAILURE_SCENARIOS.md), [writer cuts](../experiments/hardware-safety-recovery.md), [F13 schedules, partial restarts, torn bytes and MOV controls](../experiments/safety-recovery-validation.md). |
 | Check recovery in the model | PASS for same-session reinit; **FAIL** after loss of local epoch | With a surviving late peer reply a recreated local session accepts stale data. Reinit does not repair persistent write faults or restore a failed clip. |
 | Prepare stock validation | PASS for method; target execution UNVERIFIED | [Method and negative controls](HARDWARE_VALIDATION.md). No qualifying stock C1.70 input here. |
 | Confirm Z6 II reversibility | UNVERIFIED | No controlled restoration of a specified temporary or persistent change across the affected domains. |
 | Confirm Z6 II emergency recovery | UNVERIFIED | No independent C1.70 failure-to-recovery comparison. Other bodies and normal OFF/ON do not count. |
 | Allow hardware modifications | **NO-GO** | No L3–L5 admission. A new task alone cannot supply missing technical evidence. |
 
-## What changed
+## Stage 2 — external evidence and recovery validation
+
+**What changed:** two independent failure mechanisms can mimic current
+work. Clearing local state is not enough if old replies survive. Conversely
+a stale interrupt can satisfy a fresh wait **without any reset**. Require
+operation identity, observable quiescence and independent content checks.
+No evidence justifies a lower hardware risk classification.
+
+| Check | Result and boundary |
+| --- | --- |
+| [Public sources and controls](Z6II_EXTERNAL_VALIDATION.md#l0-cross-checks-not-more-boot-trials) | PASS: C1.70 raw prefix SHA and 129 published row classifications at >30. **FAIL** for agreement with the lab README >50 threshold (0/100 stock, 0/29 variants at >50). No QEMU reruns, no new camera observations. |
+| [Generation and restart](../experiments/safety-recovery-validation.md#safety-restart) | **FAIL** for stale rejection: 12 of 96 constructed orderings commit stale data. Silence and old data with a fresh token are distinct controls. In 64 synthetic persistence states cached reads cannot distinguish a torn or collateral change. These counts are not frequencies. |
+| [PR #32 extension](../experiments/safety-recovery-validation.md#safety-late-event) | PASS C1.70, C1.62 confirmation. Reversing delivery and expiry at one virtual tick changes the wait result despite identical final flags. No inference of physical scheduling or reset. |
+| [MOV acceptance](../experiments/safety-recovery-validation.md#safety-movie-integrity) | PASS both builds: prior outputs unchanged. Three host negatives decode 15/15 but fail integrity. Two equal-size host MOVs with the same final ID and times differ in the last picture. |
+| [External video graph](../experiments/safety-recovery-validation.md#safety-external-video) | C1.70 only: ZRV, RAW10/RAW12, Waveform and video metadata recorded as **open**, not reproduction. |
+| [Evidence still needed](Z6II_EXTERNAL_VALIDATION.md#evidence-required-before-reconsidering-no-go) | BLOCKED for physical admission: missing exact fault, independent recovery, repeated stock-function checks and matched per-unit preservation. No outreach or device actions. |
+
+Base `ccbe00e` preserved. [Independent acceptance](../experiments/safety-recovery-validation.md#critical-acceptance)
+PASS in scope. W8 lane-3 reference and all 16 MIPU surface cases per build
+passed unchanged. Public repository, graph, dependency and CLI checks PASS;
+123 tests run, 116 passed, 7 optional external-tool checks skipped. The new
+card, three graph records, two traces, four offline runners and two test
+files are local to the separate safety branch.
+
+## Stage 1 — accepted baseline (`ccbe00e`)
 
 * The prior [failed-write and false-success controls](../experiments/avc-stop-pending.md#movie-file-backend)
   were retained. One new cut removes a complete sample: FFmpeg exits
@@ -55,7 +79,7 @@ an admission decision, not a technical assertion that recovery is impossible.
   use are still missing. A [valid modeled MOV](../experiments/avc-stop-pending.md#avc-w8-lifetime)
   is not evidence that all owners have retired.
 
-## Acceptance checks
+### Stage 1 acceptance checks
 
 Base `d06810a`, no open project PRs at the 15 December snapshot.
 Existing service, power and EX evidence was reviewed, not reclassified
@@ -77,7 +101,7 @@ allowlist entries and one link from the main status page.
 
 ## Reproduce and continue
 
-Start at [the card](../experiments/hardware-safety-recovery.md) for
+Start at the [stage 2 card](../experiments/safety-recovery-validation.md) and [original controls](../experiments/hardware-safety-recovery.md) for
 methods, hashes, addresses, expected vs actual bytes and commands.
 The [host-only policy](FAILURE_SCENARIOS.md) has no EG build. It is
 linked from the card, not registered as a fictitious firmware run.
@@ -86,11 +110,15 @@ linked from the card, not registered as a fictitious firmware run.
 python3 scripts/research_graph.py index safety
 python3 scripts/research_graph.py context exp.safety-short-write --build C1.70
 python3 scripts/research_graph.py context question.safety-recovery --build C1.70
+python3 scripts/research_graph.py context exp.safety-late-event --build C1.70
+python3 scripts/research_graph.py context exp.safety-movie-integrity --build C1.70
+python3 scripts/research_graph.py context exp.safety-external-identity --build C1.70
 ```
 
 **Next:** prioritize attributable board/revision evidence for reset
-scope and per-unit preservation. In parallel at L1, discriminate a
-one-sided restart from full peer quiescence and test durability after
-an apparently successful write. The practical L0 baseline needs an
+scope and per-unit preservation. At L1, test the next original wait
+with retained bit but differing +90, with and without a fresh LV turn.
+Observe actual consumption rather than inferring it from a snapshot.
+The practical L0 baseline needs an
 unaltered C1.70 recording with known take and mode. None of these
 results alone would establish safe modification.
