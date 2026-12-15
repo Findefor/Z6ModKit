@@ -4,19 +4,27 @@ Updated 15 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Current question and result
 
-**What wakes the first assigned frame?** On both builds the
-[channel 0x154 replay](experiments/avc-stop-pending.md#avc-w8-port)
-shows two different waits. The model acknowledges the send, then Nikon
-needs a second interrupt for the reply. In the late-delivery control
-**frame 13 accepts frame 12's reply** while its own reply interrupt
-is still pending. The model only signals. It does not execute Core B's
-program or process the request data.
+**What wakes lane 3?** On both builds the [live IIP replay](experiments/avc-stop-pending.md#avc-w8-lane3)
+follows frame 12 through a real wait. The first interrupt report
+from IIP job 8 reduces a shared count from one to zero. The second
+signals the waiting task before its deadline. The START workers are
+asleep. The model supplies the interrupts; Nikon dispatches the
+reports, updates the counter and resumes the graph.
 
-**Where is the next barrier?** F12 lane 1 finishes, but lane 3 waits for
-`0x81000000`. Only `0x20000000` is present. When the kernel timer
-expires, Nikon skips processing, clears this frame's companion, W8 and
-card references and reduces the owner mask from 3 to 1. F16 still refers
-to the same companion. Neither final use nor safe reuse is established.
+**Did any pixels move?** Yes, in the model. MIPU writes two W8
+surfaces from one test image. IIP reads both and writes matching
+1920×1080 windows to the video slots. But the same wake occurs with
+only test fill in both surfaces. A delayed image interrupt can let
+frame 13 through without another IIP turn. This is separate from the
+[earlier IPCU result](experiments/avc-stop-pending.md#avc-w8-port):
+frame 13 can accept frame 12's reply even when no new reply is generated.
+Neither result establishes camera timing or execution of Core B's program.
+
+**Where does the graph stop short of AVC?** With skip clear, node 5.2
+reads zero at `frame+30` and returns before submit. The terminal drops
+the owner mask from 3 to 1 but keeps the W8, card and companion
+references. Timeout clears them instead. Frame 16 still shares the
+first companion in both cases. Final use and safe reuse remain open.
 
 **Why was the request empty?** The [RAW replay](experiments/avc-stop-pending.md#avc-w8-raw)
 started one call too late in pool setup. On both builds the [extended replay](experiments/avc-stop-pending.md#avc-w8-companion)
@@ -76,7 +84,8 @@ supplied-plane control. This is not a camera recording.
 | [Capture source and RAW](experiments/avc-w8-raw.json) | PASS | PASS | Same frame through list membership, paired metadata and RAW 3→3→4. Alignment at depths 3/4/6/7: −1/−1/−1/3. |
 | [Companion and W8 assignment](experiments/avc-w8-companion.json) | PASS | PASS | Delay/resume fourth publication, omit constructor and profile-2 controls. Assignment F12–18, four companion records and two W8 spans. |
 | [F12 request, ACK, reply and continuation](experiments/avc-w8-port.json) | PASS | PASS | Pinned signalling only. Delay IRQ1 past timeout: the old signal can satisfy F13. Lane 3 expiry takes the skip path. |
-| Core B work / image completion / AVC submit / second clip | BLOCKED | BLOCKED | No job execution, pixel generation or joined movie. Last use and reuse safety remain OPEN. |
+| [Live IIP, lane 3 and the card slot](experiments/avc-w8-lane3.json) | PASS | PASS | Two serviced rows, wait vs timeout, no-develop and stale interrupt controls; old IPCU reply still accepted with only a second ACK. |
+| Core B work / W2 companion / joined AVC submit / second clip | BLOCKED | BLOCKED | Unsupported IIP unit `28` on W2. The AVC gate reads `frame+30=0`. The movie tests below run separately. |
 | [W8 status and refill](experiments/avc-stop-pending.md#avc-w8-refill) | PASS | PASS | Independent IRQ controls, START sender activation, full node 2 worker, first two bank changes and 29 total in each conditional model. |
 | [W8 controls and balance](experiments/avc-w8-refill.json) | PASS | PASS | Delayed IRQ, insufficient RAW, inactive sender and stale redelivery. Two descriptor queues peak at four under the tested hypotheses. Frame disposal is separate. |
 | Device origin of `0x400` | BLOCKED | BLOCKED | The pinned stream posts `0x1000`. Its status producers never set bit 10. |
@@ -129,24 +138,22 @@ switch, STOP returns 0 but the header overwrites video bytes. Only the
 independently checked file counts as saved.
 [Traces, hashes and tables](experiments/movie-file-trace.json)
 
-## Next question: what supplies the lane 3 event before expiry?
+## Next question: who enables AVC submission for a recording frame?
 
-Trace the live job to the `42193081` listener, its initial count of
-one and the first qualifying `0x01000000` signal. Installing the listener
-alone did not invoke it. Track actual reads and writes before inferring
-last use of +AC or W8. Separately, establish the missing Core B operation
-and table contents rather than treating a reply as its output. A second clip also
-needs the property reports and two complete recordings in one guest.
-Physical bit 10 (`0x400`), sensor exposure, component order, hardware
-encoding and internal 10-bit N-Log remain unverified.
+Find the original source of `frame+30` and the related `+34` before
+node 5.2. Compare recording and idle admission without supplying the
+fields from the separate movie fixture. Keep companion processing,
+Core B and the second recording separate. Physical bit 10 (`0x400`),
+sensor exposure, component order, hardware encoding and internal
+10-bit N-Log remain unverified.
 
 ## What you can reproduce
 
 - **Without firmware:** [public checks](../README.md#quick-start) validate
   the tracked files, dependencies, evidence graph and synthetic tests.
-  Use `python3 scripts/research_graph.py index avc-w8-lane3`, then
-  `python3 scripts/research_graph.py context question.avc-w8-lane3 --build C1.70`
-  (or `C1.62`). A graph link is not a continuous execution trace.
+  Use `python3 scripts/research_graph.py index avc-w8-frame30`, then
+  `python3 scripts/research_graph.py context question.avc-w8-frame30 --build C1.70`
+  (use `C1.62` for verification or regression). A graph link is not a continuous execution trace.
 - **With private inputs:** [replay commands and input hashes](../README.md#replay-the-movie-path)
   cover both builds. The [experiment card](experiments/avc-stop-pending.md)
   lists the original code addresses, supplied events, controls and optional

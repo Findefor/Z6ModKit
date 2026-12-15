@@ -27,6 +27,8 @@ PLANE_START, PLANE_SPAN = 0xedb82c00, 0x1a23e00
 
 
 class Port(Prepared):
+    second_ack_only = False
+
     def init_port(self):
         self.irq.init()
 
@@ -288,6 +290,9 @@ class Port(Prepared):
         self.call(self.gs.receiver, stop, task, stack=WORK_BASE+0x4000)
         return tc, packet
 
+    def resolve_lane(self, wait):
+        self.expire(wait)
+
     def continue_graph(self):
         t, gs = self.t, self.gs
         release = self.owner.surface.heap_free
@@ -315,7 +320,7 @@ class Port(Prepared):
                         barrier = self.park(tc, self.group, 0x81000000, timeout=1000)
                         self.mark('other_wait', pc=branch, wait=barrier[0], state=barrier[1],
                                   pattern=word(t, addr))
-                        self.expire(barrier[0])
+                        self.resolve_lane(barrier[0])
                         self.resume_wait(barrier, branch+4)
                         self.mark('check_sign', pattern=word(t, addr))
                         self.until(branch+4, gs.complete)
@@ -331,12 +336,9 @@ class Port(Prepared):
         return dict(turns=turns, heap=release, heap_calls=calls, terminal=self.excluded['terminal'],
                     single=self.pool_watch.s.single_gate, submit=self.excluded['submit'])
 
-    def next_request(self, variant):
-        """Hold the *second* reply IRQ. Can F12's first response cross the SEND?"""
+    def send_next(self):
+        """Serve the next real FIFO packet up to the transport ACK wait."""
         t, k = self.t, self.wait
-        s, group = self.payload.s, self.reply_group
-        if variant == 'prior':
-            self.interrupt(1, 'rx12')
         self.stage = 'F13'
         self.subject = 13
         if self.flags.bits(self.admission['worker_group']):
@@ -360,11 +362,22 @@ class Port(Prepared):
         first = self.park(tc, self.port_group)
         self.mark('next_send', task=tc, packet=packet, identity=(f, g, a), command=command,
                   refs=self.references()['refs'][1], raw=word(t, request['pack_source']),
-                  busy=word(t, s.envelope), wait=first[0], state=first[1])
+                  busy=word(t, self.payload.s.envelope), wait=first[0], state=first[1])
+        return first
+
+    def next_request(self, variant):
+        """Hold the *second* reply IRQ. Can F12's first response cross the SEND?"""
+        t, k = self.t, self.wait
+        s, group = self.payload.s, self.reply_group
+        if variant == 'prior':
+            self.interrupt(1, 'rx12')
+        first = self.send_next()
+        tc = first[0]['task']
+        g = frame_addresses(13)[1]
         if variant == 'late':
             self.interrupt(1, 'rx12')
             assert wait_state(t, self.flags, first[0]) == first[1]
-        self.fire()
+        self.fire(ack_only=self.second_ack_only)
         self.interrupt(0, 'ack13')
         self.resume_wait(first, self.route.post+0x4a)
         offset = len(self.flags.calls)
@@ -376,6 +389,6 @@ class Port(Prepared):
             self.until(self.route.post+0x4a, k.parked)
             second = self.park(tc, group, timeout=10000)
             self.mark('next_blocked', wait=second[0], state=second[1])
-        assert self.peer_device.irq == (0, 1)
+        assert self.peer_device.irq == (0, int(not self.second_ack_only or variant == 'held'))
         assert [(a[:3], limit) for _, op, a, limit in self.flags.calls[offset:] if op == WAIT] == [
             ((group, 1, 1), 10000)]
