@@ -785,7 +785,7 @@ INPUT_SUPPLIER = {
 SUPPLIER_STACK = RAM + 0xa1000
 
 
-def prepare_input_supplier(trace, flags, version):
+def prepare_input_supplier(trace, flags, version, *, extra_semaphores=0):
     """Initialize the supplier and feeder locks and the stock frame callback."""
     from analyze_frame_producer import STOP
 
@@ -805,8 +805,10 @@ def prepare_input_supplier(trace, flags, version):
     if not any(word(trace, field) for field, setup in locks):
         pool = kernel.pool_state - 0x5c
         assert trace.unpack(pool, '2I') == (0, 0) and word(trace, kernel.names + 12) == 0
-        trace.put(pool, '2I', len(locks), storage)
-        trace.put(kernel.names + 12, 'I', storage + len(locks) * 0x24)
+        capacity = len(locks) + extra_semaphores
+        assert extra_semaphores >= 0 and capacity * (0x24 + 4) <= 0x1000
+        trace.put(pool, '2I', capacity, storage)
+        trace.put(kernel.names + 12, 'I', storage + capacity * 0x24)
         table = word(trace, word(trace, word(trace, 0x10100024) + 0x3c) + 0x1bc)
         for selector in (0x80220100, 0x80240200, 0x80250300):
             flags.services[selector] = word(trace, table + 4 * ((selector >> 16) - 0x10000))

@@ -4167,6 +4167,150 @@ passed: 119/119 with the optional tools; 112 passed and seven skipped
 without them. These are local results, not public CI.
 
 
+<a id="avc-w8-media-admission"></a>
+### Media admission: a slot notification is not an attached card
+
+[Per-build traces](avc-w8-media-admission.json) · [replay and validator](../../scripts/check_w8_media.py) ·
+[device boundary and scheduler](../../scripts/avc_w8_media.py) · [upper START baseline](#avc-w8-upper-start).
+
+**C1.70 primary / C1.62 confirmation.** `static`, `emulated`. Same two EG
+masters (SHA-256 in the trace and graph), Thumb runtime addresses, load
+base `10020000`. Four pre-OPEN captures per build, plus three separate
+property controls. **PASS** for the measured refusals. **Refuted**:
+detecting a card, receiving a callback or seeing slot byte 1 is enough
+to use it. **BLOCKED**: upper OPEN → connected MOV. No camera.
+
+#### Prediction and controls
+
+If the earlier refusal only needed presence, running the original probe
+with CD bit 10 and servicing the request should remove the low error bit
+without a replacement. Instead the **reason** for refusal changes. Each
+row starts a fresh cold guest. Numbers in this table are hex. Only slot
+0 is under test; the slot-1 job is not completed.
+
+| Model input and schedule | Slot 0 command → result | Notification → slot byte → selected status | Upper START mask |
+| --- | --- | --- | --- |
+| `absent`: CD=0 | `043A0001` removal → `043A0041(043A0080,0)` | `043A0023` → 2 → 1 | `80000001` |
+| `held`: CD=400, withhold driver turn | `043A0000` → waiting for reply bit 2; no callback | No final notification → 0 → 0 | `80000001` |
+| `reply_pending`: same missing device, run driver only | Reply 2 stored, worker runnable; no callback | No final notification → 0 → 0 | `80000001` |
+| `no_endpoint`: CD=400, dispatch driver and resume worker, no PCI function | `043A0000` → `043A0040(043A0089,0)` | `043A002E` → 1 → 2 | `80000002` |
+
+**Nikon code.** Continue the previous pre-OPEN setup, now running
+the registration, pin and driver constructor windows and the remaining
+storage and two-slot setup after acquiring and launching F1 and the
+first upper check, but before `issue(1)`. The existing phase-1 UI object
+is bound by `102017DC..102017E4`: store `102459D2 / 10245896` to
+`C1811E3C`. The phase-1 probe `1042EF52 / 1042E06A` reads `2B000010`
+at `10519590 / 10515C34`, shifts right 2 and masks with `101`.
+This is **not** the MIPU status register. The probe returns 0 with
+both slot bytes still zero. `043A002D` is a preliminary notice.
+
+- Queue `C2A5FF04 / C2A5D244`: observe all six words at
+  `1049A108 / 10499238` and after extraction at `105090F4 / 10505798`.
+  With presence, the first packet is `(043A0000,callback,0,1,1,0)`.
+  Slot 1 is queued second in every case. The first worker turn in
+  all three presence cases posts `(2,0,0)` to the driver and blocks in
+  `WAIT(01000035,2,1)`. The first difference from `held` is whether
+  the runnable driver gets a turn.
+- **First missing positive input:** a real configuration-space response
+  at `2A80003C`, LDR `1051B1C4 / 10517868`. The negative device returns
+  `FFFFFFFF` at offsets `3C,04,34`. The first read by itself is not
+  the reject. The status advertises a capability list; its pointer
+  is `FF`. The accessor rejects that unaligned offset **before** a bus
+  read (`1051B1AC / 10517850`, result 6). Three walks return −1 at
+  `10518E32 / 105154D6` and take the zero-return branch. A fourth
+  triplet and alignment rejection occur on the other caller. The
+  driver observes −1 at `1048538C / 104844BC` and stores reply 2 at
+  `1048598E / 10484ABE` before waking the worker. The reply **value**
+  is read at `1048575A / 1048488A`, returned at `10485764 / 10484894`
+  and later overwritten by slot 1 at `10485736 / 10484866`. Withhold
+  only the worker's second turn: all 12 config reads and the store
+  remain. The driver itself reads the cell at `10485852 / 10484982`,
+  but there is no worker load at `1048575A / 1048488A`, callback,
+  slot change or query. The worker is runnable with mask 2. That mask
+  alone is not the reply.
+- The worker selects the presence recheck (`1049691E / 10495A4E`);
+  it returns 1. Kind 4 misses required kind 1 at `1049894A / 10497A7A`.
+  `10509088 / 1050572C` compares the resulting `043A0089` against
+  `043A0080`, takes the failure path and posts `043A002E`. The subscriber
+  stores 1 at `104775CE / 104766FA`. The indirect callback still runs.
+  Next `(2,1,0)` is **slot 1**, not a second slot-0 return.
+- The subsequent information query itself returns `043A0080`, but
+  byte +1 is **4** (`10477A80 / 10476BAC`). The selected record is
+  classified **2** at +48. `10459BF8 / 10458D24` ORs 2 if either
+  status equals 2; only slot 0 does here.
+  The independent high bit persists. In every case START returns
+  `(0,mask)` and self-posts STOP before the six later submit calls.
+
+**Model and harness.** Bounded register semantics based on Arne Baeyens'
+qemu-expeed, GPL-2.0-or-later, commit `663416a2eebf9ea67c6e4fd3bfe5e05606525975`:
+[cd_read and master presence](https://github.com/abaeyens/qemu-expeed/blob/663416a2eebf9ea67c6e4fd3bfe5e05606525975/qemu/expeed6_cd.c),
+[pcieglue_read/write, DBI, npcie_cfg_read and expeed6_install_xqd](https://github.com/abaeyens/qemu-expeed/blob/663416a2eebf9ea67c6e4fd3bfe5e05606525975/qemu/expeed6_pcie.c),
+[generic all-ones fallback](https://github.com/abaeyens/qemu-expeed/blob/663416a2eebf9ea67c6e4fd3bfe5e05606525975/qemu/expeed6.c).
+The adapter checks aligned word accesses and logs the config reads and
+a digest of every bus transaction. No PCI function, card IRQ or disk
+success is invented. Presence plus **no endpoint** is deliberately a
+negative test, **not** the normal QEMU machine: `Z6II_XQD` would also
+install an NVMe device backed by an image. The isolated file backend
+acts much later and cannot answer a PCI read.
+
+The host selects setup windows and task turns, supplies fresh RAM,
+one extra kernel semaphore slot, TCBs and stacks, and enters the
+stock flag task loops instead of running a full OS boot. Original code
+creates the flag groups and issues the commands, waits and responses.
+DELAY uses the guest deadlines and alarm dispatch (tick 100 → 996 →
+1216 in the failed attach, decimal). No conversion to wall seconds.
+This happens **before** timed capture waits; it is not evidence that
+storage enumeration can block in the middle of those waits safely.
+
+#### Separate property control and capture scope
+
+In an independent guest the early call `10200634 → 1010096C →
+10101D10` changes key 0 to `FFFFFFFF` and explicitly stores zero to
+key 4 (`1035D208 → C253D804 / 1035C2B0 → C253AB5C`). Omitting the
+first BL leaves both zero. The next BL handles only `045D..0462`
+and `0B1C..0B21` in both runs. The group-0 resource check branches
+on a zero selector (`1010262E / 101025FA`) and returns 1 without a
+store. These are bounded caller checks, not a full settings restore.
+The capture uses the prior group initializer, not imported test values.
+A live update of key 4 or an applicable selector override before `168C`
+is still missing: snapshot `+18C=1` but `+35=0`.
+
+The trace stores common capture columns once, plus case-specific
+changes from [the cold baseline](avc-w8-upper-start.json). The replay
+compares the underlying graph, pictures, timing and references against
+the earlier capture. Account for the measured preflight ticks and
+three (worker still waiting or runnable) or four 12-byte allocations
+rounded to 16. W8 descriptor
+addresses from F14 on move by `30` or `40` hex. No relocation of Y/C,
+no timestamp rewrite in the guest. The images at F12 and F13 differ,
+but AVC is inactive. Six notifications, zero accepts, no new encoded
+pictures, writer data, file or close. F12's owner mask remains 1.
+A drained STOP FIFO does not authorize recycling that video buffer.
+The delayed-IRQ, stale and untouched controls and the 120-frame MOV
+from the separate lower-session experiment remain regressions only.
+STANDARD versus N-Log in a connected video: **not run**.
+
+Reproduce with [the pinned local inputs](../../README.md#replay-the-movie-path):
+`scripts/check_w8_media.py C1.70 "$master170" --check-trace` and
+`C1.62 "$master162" --check-trace` under the analysis Python.
+Use `--trace` instead for JSON. Public tests validate the evidence,
+not the private masters. Next: follow a backed PCI function through
+the stock capability walk and slot classification, independently of
+the setting branch. Do not satisfy either check with an edited result.
+
+Independent Astra 6.3/xhigh replays matched the four captures and
+three startup checks per master, including the withheld worker turn.
+The validator rejected 12 additional mutations per build. Local
+regressions passed on both: the 16 surface cases, STOP, W8 lifetime,
+admission, RAW, companion, IPCU, lane 3, frame, upper START, refill,
+W8, producer, AVC output, file and one/two GOP checks. The earlier
+limitations remain. Both lower-session W8 files matched the previous
+SHA-256; ffprobe and FFmpeg confirmed 120 pictures over 1.001 seconds,
+PTS=DTS with 1001/120000-second steps, and two distinct luma hashes
+switching on picture 61. This is not a movie from the new guest.
+
+
 <details>
 <summary>Evidence graph metadata</summary>
 
@@ -5467,6 +5611,89 @@ without them. These are local results, not public CI.
     ["claim.avc-w8-boot-ready","supports","question.avc-w8-upper-start"],
     ["claim.avc-w8-boot-sufficient","supports","question.avc-w8-upper-start"],
     ["claim.avc-w8-boot-owner","supports","question.avc-w8-upper-start"]
+  ]
+}
+```
+
+<!-- research-graph -->
+```json
+{
+  "id": "exp.avc-w8-media-admission",
+  "label": "Media admission before issue(1): slot queue, driver failure, two START masks and early property controls",
+  "anchor": "avc-w8-media-admission",
+  "runs": {
+    "C1.62": {
+      "module": "eg1850_mas_0162a",
+      "sha256": "cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b",
+      "status": "PASS"
+    },
+    "C1.70": {
+      "module": "eg1850_mas_01700",
+      "sha256": "bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4",
+      "status": "PASS"
+    }
+  },
+  "scripts": ["scripts/check_w8_media.py","scripts/avc_w8_media.py","scripts/check_w8_upper.py","scripts/avc_w8_upper.py","scripts/check_w8_frame.py","scripts/avc_w8_frame.py","scripts/check_w8_lane.py","scripts/avc_w8_lane.py","scripts/check_w8_port.py","scripts/avc_w8_port.py","scripts/avc_w8_payload.py","scripts/avc_w8_irq.py","scripts/w8_ipcu_model.py","scripts/trace_resource50.py","scripts/check_w8_raw.py","scripts/avc_w8_prepared.py","scripts/avc_w8_companion.py","scripts/avc_w8_raw.py","scripts/avc_w8_holder.py","scripts/check_surface_producer.py","scripts/compare_hdmi_card.py","scripts/check_w8_admission.py","scripts/avc_w8_admit.py","scripts/avc_w8_wake.py","scripts/avc_w8_metadata.py","scripts/avc_w8_property.py","scripts/trace_card_controller.py","scripts/avc_w8_graph.py","scripts/avc_w8_lifetime.py","scripts/avc_w8_restart.py","scripts/avc_w8_refill.py","scripts/avc_w8_status.py","scripts/avc_w8_retire.py","scripts/avc_w8_mipu.py","scripts/avc_w8_owner.py","scripts/avc_w8_crop.py","scripts/check_pool_origin.py","scripts/movie_worker_resources.py","scripts/check_frontend_model_writer.py","scripts/movie_chroma_stock.py","scripts/avc_producer_stream.py","scripts/avc_producer_config.py","scripts/movie_iip_model.py","scripts/trace_mipu_image_wait.py","scripts/trace_frame_identity.py","scripts/check_avc_pixels.py","scripts/avc_pixel_model.py","scripts/avc_pixel_planes.py","scripts/avc_pixel_request.py","scripts/check_movie_file.py","scripts/movie_file_backend.py","scripts/verify_movie_file.py","scripts/movie_mode2_upper.py","scripts/movie_mode2_work.py","scripts/movie_tail_inventory.py","scripts/check_avc_output.py","scripts/avc_output_source.py","scripts/check_movie_jpeg_consumer.py","scripts/movie_jpeg_consumer.py","scripts/check_movie_teardown.py","scripts/movie_mux_worker.py","scripts/check_avc_stop_pending.py","scripts/avc_stop_timer.py","scripts/trace_avc_service.py","scripts/analyze_frame_input.py","scripts/analyze_frame_producer.py","scripts/trace_card_avc.py","scripts/trace_card_wait.py","scripts/trace_card_format.py","scripts/trace_iip_completion.py","scripts/trace_mipu_registration.py","scripts/trace_mipu_wait.py"],
+  "conditions": "Four cold captures and three separate group-0 checks per master. Native setup windows and worker turns, modeled CD and PCIe, no endpoint or lower OPEN.",
+  "limits": "No attached volume, nonzero key 4, accepted cold AVC input, connected MOV, last release or camera evidence.",
+  "nodes": [
+    {"id":"condition.avc-w8-media-admission","label":"Partial boot and scheduled tasks. Modeled CD and link registers, no PCI function. Slot 1 left pending. Separate early property callers."},
+    {"id":"object.avc-w8-media-bind","label":"Publish the UI context for the media callback","space":"runtime-code","addresses":{"C1.62":"0x10245896","C1.70":"0x102459D2"}},
+    {"id":"object.avc-w8-media-put","label":"Copy a six-word command to the media queue","space":"runtime-code","addresses":{"C1.62":"0x10499238","C1.70":"0x1049A108"}},
+    {"id":"object.avc-w8-media-take","label":"Media task after queue extraction","space":"runtime-code","addresses":{"C1.62":"0x10505798","C1.70":"0x105090F4"}},
+    {"id":"object.avc-w8-media-task","label":"Driver result store before SET 2","space":"runtime-code","addresses":{"C1.62":"0x10484ABE","C1.70":"0x1048598E"}},
+    {"id":"object.avc-w8-media-config","label":"PCI function config read, first at 2A80003C","space":"runtime-code","addresses":{"C1.62":"0x10517868","C1.70":"0x1051B1C4"}},
+    {"id":"object.avc-w8-media-align","label":"Return 6 for unaligned config offset FF","space":"runtime-code","addresses":{"C1.62":"0x10517850","C1.70":"0x1051B1AC"}},
+    {"id":"object.avc-w8-media-kind","label":"Kind 4 misses required kind 1","space":"runtime-code","addresses":{"C1.62":"0x10497A7A","C1.70":"0x1049894A"}},
+    {"id":"object.avc-w8-media-error","label":"Compare attach result 043A0089 with 043A0080","space":"runtime-code","addresses":{"C1.62":"0x1050572C","C1.70":"0x10509088"}},
+    {"id":"object.avc-w8-media-subscriber","label":"Slot subscriber receives 043A0023 or 043A002E","space":"runtime-code","addresses":{"C1.62":"0x1047668A","C1.70":"0x1047755E"}},
+    {"id":"object.avc-w8-media-class","label":"Class from query output byte +1","space":"runtime-code","addresses":{"C1.62":"0x10476BAC","C1.70":"0x10477A80"}},
+    {"id":"object.avc-w8-media-status2","label":"OR 2 for rejected slot information","space":"runtime-code","addresses":{"C1.62":"0x10458D24","C1.70":"0x10459BF8"}},
+    {"id":"object.avc-w8-media-default","label":"Early caller explicitly writes key 4 zero","space":"runtime-code","addresses":{"C1.62":"0x1035C2B0","C1.70":"0x1035D208"}},
+    {"id":"object.avc-w8-media-import","label":"Zero resource selector for group 0","space":"runtime-code","addresses":{"C1.62":"0x101025FA","C1.70":"0x1010262E"}},
+    {"id":"claim.avc-w8-media-queue","label":"Presence changes the first packet, not its completion. Hold the driver or the worker after the reply: neither updates the slot. Absence runs removal instead.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.avc-w8-media-endpoint","label":"With modeled presence and no endpoint, FF capability pointer fails alignment. Reply 2, kind 4 and 043A0089 lead to 043A002E. A later successful information query still reports class 4.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.avc-w8-media-ready","label":"Device presence or slot byte 1 suffices for upper OPEN. Instead the selected status becomes 2; 80000002 self-stops and AVC stays inactive.","evidence":["static","emulated"],"hypothesis":"refuted"},
+    {"id":"claim.avc-w8-media-key","label":"The early default call explicitly writes key 4 zero. The next 12 selectors and the group-0 resource check do not change it.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"question.avc-w8-media-endpoint","label":"Can a backed PCI function pass the native capability scan and produce usable slot information? Independently find a live key-4 update or selector override before 168C. No spliced lower OPEN.","evidence":["unverified"],"hypothesis":"open"}
+  ],
+  "edges": [
+    ["claim.avc-w8-media-queue","depends_on","object.avc-w8-media-bind"],
+    ["claim.avc-w8-media-queue","depends_on","object.avc-w8-media-put"],
+    ["claim.avc-w8-media-queue","depends_on","object.avc-w8-media-take"],
+    ["claim.avc-w8-media-queue","depends_on","object.avc-w8-media-task"],
+    ["claim.avc-w8-media-queue","depends_on","claim.avc-w8-boot-medium"],
+    ["claim.avc-w8-media-queue","limited_by","condition.avc-w8-media-admission"],
+    ["claim.avc-w8-media-endpoint","depends_on","claim.avc-w8-media-queue"],
+    ["claim.avc-w8-media-endpoint","depends_on","object.avc-w8-media-config"],
+    ["claim.avc-w8-media-endpoint","depends_on","object.avc-w8-media-align"],
+    ["claim.avc-w8-media-endpoint","depends_on","object.avc-w8-media-kind"],
+    ["claim.avc-w8-media-endpoint","depends_on","object.avc-w8-media-error"],
+    ["claim.avc-w8-media-endpoint","depends_on","object.avc-w8-media-subscriber"],
+    ["claim.avc-w8-media-endpoint","depends_on","object.avc-w8-media-class"],
+    ["claim.avc-w8-media-endpoint","limited_by","condition.avc-w8-media-admission"],
+    ["claim.avc-w8-media-ready","depends_on","claim.avc-w8-media-endpoint"],
+    ["claim.avc-w8-media-ready","depends_on","object.avc-w8-media-status2"],
+    ["claim.avc-w8-media-ready","depends_on","claim.avc-w8-boot-notice"],
+    ["claim.avc-w8-media-ready","limited_by","condition.avc-w8-media-admission"],
+    ["claim.avc-w8-media-key","depends_on","object.avc-w8-media-default"],
+    ["claim.avc-w8-media-key","depends_on","object.avc-w8-media-import"],
+    ["claim.avc-w8-media-key","depends_on","claim.avc-w8-boot-ready"],
+    ["claim.avc-w8-media-key","depends_on","claim.avc-w8-boot-sufficient"],
+    ["claim.avc-w8-media-key","limited_by","condition.avc-w8-media-admission"],
+    ["question.avc-w8-media-endpoint","depends_on","claim.avc-w8-media-queue"],
+    ["question.avc-w8-media-endpoint","depends_on","claim.avc-w8-media-endpoint"],
+    ["question.avc-w8-media-endpoint","depends_on","claim.avc-w8-media-ready"],
+    ["question.avc-w8-media-endpoint","depends_on","claim.avc-w8-media-key"],
+    ["question.avc-w8-media-endpoint","depends_on","claim.avc-w8-boot-owner"],
+    ["question.avc-w8-media-endpoint","depends_on","claim.avc-w8-boot-repeat"],
+    ["question.avc-w8-media-endpoint","depends_on","object.avc-w8-media-config"],
+    ["question.avc-w8-media-endpoint","depends_on","object.avc-w8-media-align"],
+    ["question.avc-w8-media-endpoint","depends_on","object.avc-w8-media-class"],
+    ["question.avc-w8-media-endpoint","limited_by","condition.avc-w8-media-admission"],
+    ["claim.avc-w8-media-queue","supports","question.avc-w8-media-admission"],
+    ["claim.avc-w8-media-endpoint","supports","question.avc-w8-media-admission"],
+    ["claim.avc-w8-media-key","supports","question.avc-w8-media-admission"]
   ]
 }
 ```

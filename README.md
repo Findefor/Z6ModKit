@@ -300,7 +300,13 @@ but still rejects START. Two distinct images reach the six submit calls;
 the inactive encoder accepts none. Six notifications do not mean six
 encoded pictures.
 
-For the port, lane, recording-field and upper START replays also place
+The [media replay](docs/experiments/avc-stop-pending.md#avc-w8-media-admission)
+follows the slot request to the driver. Reporting a card without an
+actual PCI device changes the START error; it does not open a file.
+The controls distinguish a missing card, a driver waiting to run and a
+driver reply the storage task has not read yet.
+
+For the port, lane, recording-field, upper START and media replays also place
 [expeed6_dsp.c at 663416a2](https://github.com/abaeyens/qemu-expeed/blob/663416a2eebf9ea67c6e4fd3bfe5e05606525975/qemu/expeed6_dsp.c)
 in `work/vendor/frontend-model-663416a2/`. The runner checks its hash
 and compiles the IPCU functions in a temporary directory.
@@ -320,6 +326,8 @@ and compiles the IPCU functions in a temporary directory.
 "$py" scripts/check_w8_frame.py C1.62 "$master162" --check-trace
 "$py" scripts/check_w8_upper.py C1.70 "$master170" --check-trace
 "$py" scripts/check_w8_upper.py C1.62 "$master162" --check-trace
+"$py" scripts/check_w8_media.py C1.70 "$master170" --check-trace
+"$py" scripts/check_w8_media.py C1.62 "$master162" --check-trace
 ```
 
 For the **separate preview replay**, supply the pinned

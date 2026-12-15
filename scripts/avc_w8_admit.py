@@ -63,7 +63,7 @@ def _prepare_controller(r):
     handles = [word(t, cell) for cell in locks]
     assert all(handles) and len(set(handles)) == len(locks)
     t.native_mutex_fields.update(locks)
-    prepare_input_supplier(t, r.flags, build)
+    prepare_input_supplier(t, r.flags, build, extra_semaphores=getattr(r, 'extra_semaphores', 0))
 
     # Stop before kernel task creation; turn selection is provided by the
     # serialized bench. Firmware stores both the handle and the callback.
