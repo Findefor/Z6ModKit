@@ -371,11 +371,11 @@ class Mode2Movie(MovieTask):
         outer = self.finish_outer_teardown(tail_inventory)
         closed = self.finish_teardown(self.mux)
         self.log('movie ACK 0x10', result=closed['phase10_output'], state=self.snapshot()['state'])
-        higher_idle = self.finish_upper_cleanup(closed['higher_resume'])
+        higher_idle = self.finish_upper_cleanup(closed['higher_resume'], closed['phase10_output'])
         return dict(phase4=phase4, close_requested=request, inner=inner, outer=outer,
                     closed=closed, higher_idle=higher_idle)
 
-    def finish_upper_cleanup(self, resume_pc):
+    def finish_upper_cleanup(self, resume_pc, phase10):
         trace, u = self.trace, self.u
         command_sender, pool_allocator = 0x10100640, 0x101010de
         commands, requests = [], []
@@ -390,8 +390,10 @@ class Mode2Movie(MovieTask):
         state = trace.unpack(u.state + 1, 'B')[0]
         assert state == 0 and self.higher.state()['state'] == 2
         assert commands[0][0] == 0x2e02 and requests[0][0] == 1
-        assert [row.get('notice') for row in self.timeline if row['event'] == 'higher emit'][-2:] == [
-            0x04180101, 0x04180003]
+        assert phase10 in (0, 1)
+        expected = [0x04180101, 0x04180003] if phase10 else [
+            0x04180200, 0x04180203, 0x04180202, 0x04180003]
+        assert [r['notice'] for r in self.timeline if r['event'] == 'higher emit'][-len(expected):] == expected
         final = dict(higher_state=state, higher_wait=self.higher.state(), media_table=u.media_table,
                      command_sender=command_sender, commands=commands, allocator=pool_allocator,
                      allocations=requests, free_head_field=u.free_message_head,
