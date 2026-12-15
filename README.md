@@ -43,6 +43,7 @@ pixel in all 120 pictures. No host muxer creates the movie.
   Nikon `NCDT` metadata for the movie's `udta` section. They are not video
   samples. The scaling and chroma fixes are for the offline image model.
 
+[W8 refill and lifetime](docs/experiments/avc-stop-pending.md#avc-w8-refill) ·
 [MIPU → live IIP → AVC → MOV](docs/experiments/avc-stop-pending.md#avc-w8-source) ·
 [Earlier supplied IIP input](docs/experiments/avc-stop-pending.md#avc-producer) ·
 [Two GOPs with supplied planes](docs/experiments/avc-stop-pending.md#avc-next-idr) ·
@@ -224,6 +225,17 @@ This tests two generations, not sustained MIPU queue turnover.
 ```sh
 "$py" scripts/check_avc_w8.py C1.62 "$master162" --check-trace --output work/avc-w8-source
 "$py" scripts/check_avc_w8.py C1.70 "$master170" --check-trace --output work/avc-w8-source
+```
+
+The [refill replay](docs/experiments/avc-stop-pending.md#avc-w8-refill)
+uses the same private inputs. The pinned stream never requests a new
+bank. Two conditional models give identical movies and 29 refills each,
+but cannot determine the actual device trigger. Empty queues do not
+mean the frame objects were freed. Output names include `-conditional`.
+
+```sh
+"$py" scripts/check_w8_refill.py C1.62 "$master162" --check-trace --output work/avc-w8-refill
+"$py" scripts/check_w8_refill.py C1.70 "$master170" --check-trace --output work/avc-w8-refill
 ```
 
 For the **separate preview replay**, supply the pinned

@@ -31,6 +31,7 @@
 !/docs/experiments/avc-next-idr-trace.json
 !/docs/experiments/avc-producer-trace.json
 !/docs/experiments/avc-w8-source.json
+!/docs/experiments/avc-w8-refill.json
 !/docs/experiments/movie-mode2-trace.json
 !/docs/experiments/movie-worker-pixels.json
 !/docs/experiments/movie-iip-deadline.json
@@ -118,6 +119,11 @@
 !/scripts/avc_w8_mipu.py
 !/scripts/avc_w8_probe.c
 !/scripts/check_avc_w8.py
+!/scripts/avc_w8_status.py
+!/scripts/avc_w8_retire.py
+!/scripts/avc_w8_bank.c
+!/scripts/avc_w8_refill.py
+!/scripts/check_w8_refill.py
 !/scripts/movie_file_backend.py
 !/scripts/movie_extent_probe.py
 !/scripts/verify_movie_file.py
@@ -168,6 +174,7 @@
 !/tests/test_avc_pixels.py
 !/tests/test_avc_producer.py
 !/tests/test_avc_w8.py
+!/tests/test_w8_refill.py
 !/tests/test_capture_rst.py
 !/tests/test_zrv_export_manifest.py
 !/tests/test_zrv_pcm_fix.py
