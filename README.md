@@ -43,6 +43,7 @@ pixel in all 120 pictures. No host muxer creates the movie.
   Nikon `NCDT` metadata for the movie's `udta` section. They are not video
   samples. The scaling and chroma fixes are for the offline image model.
 
+[First capture graph](docs/experiments/avc-stop-pending.md#avc-w8-admission) ·
 [W8 lifetime and repeat START](docs/experiments/avc-stop-pending.md#avc-w8-lifetime) ·
 [W8 refill](docs/experiments/avc-stop-pending.md#avc-w8-refill) ·
 [MIPU → live IIP → AVC → MOV](docs/experiments/avc-stop-pending.md#avc-w8-source) ·
@@ -248,6 +249,20 @@ result establishes a memory leak or a fixed pool limit on the camera.
 ```sh
 "$py" scripts/check_w8_lifetime.py C1.62 "$master162" --check-trace
 "$py" scripts/check_w8_lifetime.py C1.70 "$master170" --check-trace
+```
+
+The [first-graph replay](docs/experiments/avc-stop-pending.md#avc-w8-admission)
+starts earlier. The original factory admits a frame. The bench schedules
+the move to ready and supplies work. Nikon then selects that frame and
+wakes both waiting tasks.
+Without published metadata the graph returns **without processing the
+image**. With a separate metadata window the worker sees one RAW entry
+where it checks for four. Neither case assigns W8 or creates a new MOV.
+A separate test identifies the publisher of `1B0C`, not a second recording.
+
+```sh
+"$py" scripts/check_w8_admission.py C1.62 "$master162" --check-trace
+"$py" scripts/check_w8_admission.py C1.70 "$master170" --check-trace
 ```
 
 For the **separate preview replay**, supply the pinned

@@ -35,6 +35,8 @@ def states(t, graph):
 
 
 class Graph(Producer):
+    initial_mailboxes = 4
+
     def bind(self):
         super().bind()
         t, g = self.t, self.gs
@@ -67,7 +69,7 @@ class Graph(Producer):
         assert t.unpack(field, '2I') == (0, 0)
         ensure_page(t, MAIL)
         t.put(self.wait.names+0x1c, 'I', RAM+0x2c00)
-        t.put(field, '2I', 4 if self.initial else 2, MAIL)
+        t.put(field, '2I', self.initial_mailboxes if self.initial else 2, MAIL)
         t.cpu.reg_write(R0, MAIL)
         t.cpu.reg_write(R4, field)
         t.advance(site, site+0x50)
