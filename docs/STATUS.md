@@ -1,8 +1,98 @@
 # Z6ModKit research status
 
-Updated 4 December 2026. Target Nikon Z6 II C1.62 and C1.70.
+Updated 13 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
-## Current question
+## Current question and result
+
+**Can the original movie writer accept known H.264 data during STOP?**
+Yes, in the tested session on both builds. **Can this replay save a MOV?**
+No. The file service has no backend. The test starts with known H.264 data,
+not with an image recorded by a camera.
+
+| Replay | C1.62 | C1.70 | What was actually checked |
+| --- | --- | --- | --- |
+| [AVC delivery](experiments/avc-stop-pending.md#avc-output-lane0) | PASS | PASS | A group of 15 synthetic results reaches the writer. Its conversion can be reversed byte for byte. |
+| [STOP and ownership](experiments/avc-stop-pending.md#movie-teardown) | PASS | PASS | A reply can arrive while inputs remain pending. Teardown can clear a queue without consuming its contents. |
+| [IIP and JPEG](experiments/avc-stop-pending.md#movie-jpeg-consumer) | PASS | PASS | Four JPEG still views go into Nikon `NCDT` metadata intended for `udta`. They are not video samples. |
+| Input pixels → completed AVC | BLOCKED | BLOCKED | No observed encoder output links a particular Y/C buffer generation to these bytes. |
+| File write and successful MOV close | BLOCKED | BLOCKED | The lower OPEN returns −1. Logical handle 1 has no container behind it. |
+
+**What the test supplies.** A synthetic, independently decoded Annex B
+stream, 15 type-4 codec completions, memory, interrupt timing and a 64 MiB
+session budget. The STOP replay starts in an existing session. In separate
+preview tests, a pinned software model performs the pixel work. The
+[Y phase](experiments/avc-stop-pending.md#movie-iip-phase) and
+[chroma row](experiments/avc-stop-pending.md#movie-iip-chroma) fixes apply
+to that model, not to the camera.
+
+**What the original code does.** With 14 results the worker is still
+waiting. At 15 it sends one `0x420C0003` with a group descriptor. Output
+lane 0 is separate from the Y/C input queue. The writer extracts the
+parameter sets, changes the NAL framing in place and asks the file service
+to handle 15 sample descriptors. An empty queue generates no packet.
+An invalid reported picture type leads to a rejected group. With the original
+zero budget the writer accepts the packet but discards it before reading
+the payload.
+
+**Where storage stops.** With sufficient budget, the first descriptor
+(`0x80001016`, 32,414 bytes) reaches the container helper. Its null-context
+check returns 3. The file service reports error 2. The writer releases its
+queue entry and invokes the AVC release callback. The output entry is
+retired and 486,508 bytes of stream credit are returned. The writer
+records an error. This does not prove that the underlying memory was
+reused or that any sample reached a file.
+[Ordered events and hashes](experiments/avc-output-trace.json) ·
+[Separate JPEG trace](experiments/movie-iip-deadline.json)
+
+## Next milestone: a verifiable MOV from the existing AVC fixture
+
+Give the file service a **minimal local backend**. Keep the synthetic
+stream unchanged. Let the original writer open a real test file, create
+the container, submit samples and finish it. Preserve the missing-backend
+case as a negative control. Do not have a host muxer construct the result.
+
+Verify the resulting MOV independently: check track type, sample counts,
+offsets, sizes and timing against the media data, recover the expected
+AVC bytes and decode the pictures. Check write, flush and close results
+separately. This would test the writer and file path, **not** prove
+encoding from a specific Y/C surface or recording on a camera. See also
+`python3 scripts/research_graph.py context question.avc-output-mov --build C1.62`.
+
+## What you can reproduce
+
+- **Without firmware:** [public checks](../README.md#quick-start) validate
+  the tracked files, dependencies, evidence graph and synthetic tests.
+  Use `python3 scripts/research_graph.py index 420C0003`, then
+  `python3 scripts/research_graph.py context claim.avc-output-writer --build C1.70`
+  (or `C1.62`). A graph link is not a continuous execution trace.
+- **With private inputs:** [replay commands and input hashes](../README.md#replay-the-movie-path)
+  cover both builds. The [experiment card](experiments/avc-stop-pending.md)
+  lists the original code addresses, supplied events, controls and optional
+  model sources. Short historical revision IDs in the cards refer to the
+  original research checkouts; they are not required to run the published code.
+
+## Related video work
+
+- [Frontend slot writes](experiments/frontend-surface-request.md#preview-writer):
+  the model writes 1,146,840 new bytes per slot on each build; without
+  launch it writes none. This does not raise group-5 bits 26/27.
+  [Pool ownership](experiments/pool-origin.md) and a PREVIEW index
+  change cannot identify an exposure.
+- [MIPU callback timing](experiments/mipu-callback-order.md) separates
+  interrupt assertion, actual plane writes and guest reads. The
+  [tone-bank replay](experiments/mipu-tone-bank-pixels.md) changes modeled
+  pixels. The [host color fit](experiments/host-tone-fit.md) is not
+  in-camera LUT support.
+- [Capture diagnostics](experiments/frontend-owner.md) and the
+  [ZRV export manifest](experiments/zrv-export-manifest.md) distinguish
+  captured data from donor copies. A host PCM fix restores sample
+  positions, not just track length. [IMU timing](experiments/imu-sidecar.md)
+  uses external sources and host fixtures, not a verified Z6 II gyro stream.
+- [Open Gate comparison](experiments/open-gate-transfer.md) and
+  [source decisions](RESEARCH.md#external-methods-and-integration-decisions-6-december-2026)
+  identify which methods transfer and which camera claims remain untested.
+
+## Earlier package and recording evidence
 
 Which incoming file span supplies the two sample bytes in resource
 `0x50` backing before the worker uses them? The conditional data call
@@ -21,7 +111,7 @@ The shared-surface trace is covered in the research notes. Earlier
 completion and descriptor controls are recorded in the experiment card.
 [Shared-surface evidence](RESEARCH.md#profile-controls-on-the-shared-surface)
 
-## Latest verification
+## Group 0x20 route verification
 
 On C1.62 and C1.70 the five decoded members reached their respective
 first consumers. Resource `0x4F` exceeded its group `0x1F` length limit.
@@ -147,7 +237,7 @@ Earlier controls distinguish the per-job IIP event from the shared image
 event and establish the native F1 callback and scheduler release.
 [F1 and release](experiments/mipu-avc-frame-identity.md#per-job-f1-completion-and-resource-release) · [IIP event controls](experiments/mipu-avc-frame-identity.md#image-poll-and-per-job-iip-wait)
 
-## Next experiment
+## Open question about resource 0x50
 
 Watch the first producer of the two bytes at resource `0x50` backing +
 `0xCA0F0` before the resource worker reads its source pointer. Identify

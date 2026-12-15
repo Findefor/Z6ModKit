@@ -1,0 +1,1639 @@
+# AVC STOP with an accepted input still pending
+
+<a id="avc-stop-pending"></a>
+## Question and prediction
+
+Does either the ordinary AVC service reply or the STOP client's own acknowledgement retire an accepted input? If so, the marked record should leave the ring before that reply. The original controls below test the service reply; the [one-shot alarm control](#stop-alarm) follows the client to return.
+
+**C1.62 PASS; C1.70 PASS** for the STOP prefix, native alarm and client return. The inner service reply occurs even with an empty inlet. The later STOP reply acknowledges the outer worker's transition to state 3, not retirement of a tagged record. **BLOCKED on both** for encoder completion, physical buffer last use and output/container. For the later software releases and discards, see [movie teardown](#movie-teardown) and the [continuous mode-2 execution](#movie-mode2). See [worker payloads](#movie-worker-pixels) and the [pinned IIP and JPEG replay](#movie-iip-deadline). The [JPEG consumer and FS trace](#movie-jpeg-consumer) follows the four views to movie metadata. The [AVC output replay](#avc-output-lane0) follows a separate modeled stream to writer admission and FS rejection. No recording was made.
+
+<a id="stop-trace"></a>
+## What executed
+
+The stock movie handler checks event mask `0x02` and movie state 1, then calls the STOP client. The replay starts at that **client**, not at a button press or a fabricated flag post. Its handshake posts `0x02` to the outer worker, then waits for **`0x04` on its own reply object**. This is distinct from the timer-driven inner worker's **`0x10` service reply**.
+
+| Checkpoint (independent fresh sessions) | One accepted 32-byte input at STOP | Empty inlet at STOP |
+| --- | --- | --- |
+| STOP request, before timer delivery | Inlet depth 1; ring write/read `(28,28)`; pending byte set, client waiting | Depth 0; same ring cursors, pending byte and wait |
+| First timer delivery | Inlet reads **hit, miss**; depth becomes 0. Adapter appends a 20-byte record for Y/C `50C6CC80/514B5380` to ring entry 29. Inner depth **1**, no take. | Inlet **miss**; adapter not called; inner depth **0**. No ring bytes change. |
+| Inner reply and deliveries through 199 | Service replies `0x10`; ring stays `(29,28)` with the exact same bytes. STOP client remains parked. | Same `0x10` replies and parked client; ring stays `(28,28)`. |
+| Delivery 200, no additional input or codec response | After the same service reply the outer worker posts **`0x02` to the inner worker** and changes outer state 1 → 2. Pending record still unread. | Same post and state change with an empty ring. |
+
+The full ring and both cursors were checked after every turn. The STOP fallback compares a software counter with `0xC8`; 200 here counts **delivered IRQs in this fixture**, not wall-clock milliseconds or frames. In both primary runs the monitored frame-slot pointer (`frame+0xA8 = 0x20006400`) and pool field (`pool+0x78 = 1`) stayed unchanged; no slot return is inferred from a queue pop. No `0x04` satisfied the client before the observation boundary.
+
+**Late-input control:** in a third, independent session with the first record still pending, offer a *different* Y/C pair (`51C6CC00/524B5300`) through the original submit entry after outer state 2 but **before scheduling inner stop**. Native enqueue returns 1; inlet depth rises 0 → 1; ring remains `(29,28)`. Thus the STOP request does not itself close this upload entry. This does not say that the upstream producer normally makes such a late call, or what eventually happens to either packet.
+
+| Stock landmark (runtime PC) | C1.62 | C1.70 |
+| --- | --- | --- |
+| Movie-handler STOP call → client → handshake | `10488204 → 10487F48 → 10487D2C` | `104890D4 → 10488E18 → 10488BFC` |
+| Submit entry → upload body (tail branch) | `10486644 → 10487DC6` | `10487514 → 10488C96` |
+| Set pending byte / advance outer state | `10487934 / 104879F4` | `10488804 / 104888C4` |
+| Increment ring write cursor / compare stop counter to 200 | `104A4226 / 10487288` | `104A50F6 / 10488158` |
+| Inner codec-stop call / timer setup call | `104A4094 / 104A40A0` | `104A4F64 / 104A4F70` |
+| End of the historical prefix, before ARM `svc #6` (selector `0x805A0200`) | `101048E0` | `10104914` |
+
+<a id="stop-checkpoints"></a>
+## Five checkpoints, not five observations of one frame
+
+The comparison uses JKWTCN's MIT-licensed Z7 II C1.70 release on `main`, [tag v0.30.0](https://github.com/JKWTCN/z7ii-extensions/commit/bcfd45e50b46fd7a8c26b1bd935380d45bd217f1) (`bcfd45e50b46fd7a8c26b1bd935380d45bd217f1`). The diff adds Open Gate telemetry; not every function it observes is new. VFR also changes behavior: it fences new submissions during stop, uses elapsed recording time for the drain gate, and changes audio/tail bookkeeping. No Z7 II code, addresses or event ordering were transplanted. The two Z6 II columns below are **C1.62 / C1.70**, Thumb runtime PCs, not file offsets.
+
+| Checkpoint | What the Z7 II extension measures or changes | What the two stock Z6 II masters establish |
+| --- | --- | --- |
+| Stop new input | [VFR encoder task](https://github.com/JKWTCN/z7ii-extensions/blob/bcfd45e50b46fd7a8c26b1bd935380d45bd217f1/extensions/plugins/movie_slow_shutter/movie_slow_shutter_vfr.h#L93-L107) latches the first stop time on mask `0x02`. [The input gate](https://github.com/JKWTCN/z7ii-extensions/blob/bcfd45e50b46fd7a8c26b1bd935380d45bd217f1/extensions/plugins/movie_slow_shutter/movie_slow_shutter_vfr.h#L34-L37) checks that latch **or** stopping. [Graph upload](https://github.com/JKWTCN/z7ii-extensions/blob/bcfd45e50b46fd7a8c26b1bd935380d45bd217f1/extensions/plugins/movie_slow_shutter/movie_slow_shutter_frames.h#L326-L379) avoids both submission and native fallback when closed; [`vfr_submit`](https://github.com/JKWTCN/z7ii-extensions/blob/bcfd45e50b46fd7a8c26b1bd935380d45bd217f1/extensions/plugins/movie_slow_shutter/movie_slow_shutter_vfr.h#L306-L328) checks again under the video mutex. Open Gate's first stop-event timestamp is not an admission fence. | Native upload at `10487DC6 / 10488C96` tests the outer state against **0 and 3**, not the STOP request bit. A stop request and a closed inlet are distinct checkpoints. |
+| Acknowledge accepted work | Open Gate [counts successful fresh/repeat enqueues separately from queue-full](https://github.com/JKWTCN/z7ii-extensions/blob/bcfd45e50b46fd7a8c26b1bd935380d45bd217f1/extensions/plugins/movie_open_gate/open_gate_native_record.h#L318-L345). [Bank notices and acknowledgements](https://github.com/JKWTCN/z7ii-extensions/blob/bcfd45e50b46fd7a8c26b1bd935380d45bd217f1/extensions/plugins/movie_open_gate/open_gate_native_record.h#L133-L173) credit matching Y **and** C on eligible type-2/3 notices. The [VFR drain](https://github.com/JKWTCN/z7ii-extensions/blob/bcfd45e50b46fd7a8c26b1bd935380d45bd217f1/extensions/plugins/movie_slow_shutter/movie_slow_shutter_vfr_dispatch.h#L85-L95) still distinguishes produced from submitted. | The original 32-byte inlet, 20-byte ring and service reply are different objects. The [original timer/control](frame-event-contract.md#frame-avc-wake) returns the same bit with no work. Following the stored record, not counting wakes, distinguishes STOP progress below. |
+| Release a buffer | [Slow-shutter lease checks](https://github.com/JKWTCN/z7ii-extensions/blob/bcfd45e50b46fd7a8c26b1bd935380d45bd217f1/extensions/plugins/movie_slow_shutter/movie_slow_shutter_frames.h#L61-L134) require no pending uses and no remaining bank reference or applicable cached-Y reference. A notice or zero counter alone is insufficient. | Z6 II type-2/3 notice controls latch bank events; the [six-request replay](mipu-avc-frame-identity.md#ev-avc-depth) follows Y/C into two banks. [IIP F1](mipu-avc-frame-identity.md#ev-f1-writes) releases scheduler ownership, not the watched Y/C slot. Neither control proves last use of the pending STOP record. |
+| Reject an output packet | [Open Gate output observer](https://github.com/JKWTCN/z7ii-extensions/blob/bcfd45e50b46fd7a8c26b1bd935380d45bd217f1/extensions/plugins/movie_open_gate/open_gate_live_codec.h#L176-L206) saves bundle status and payload for the expected output notice before calling stock code, then samples the rejection latch afterwards. It records fault events separately; this is not input-queue-full. | **Static:** independently found the registered output receiver at `10487C0A / 10488ADA` via the stock event literal and registrar. For `0x420C0003`, with the prior latch clear: status other than 1 or zero [member count](#avc-output-lane0) sets the latch (`10487C8A / 10488B5A`, post `0x1000`); failed output enqueue sets the same latch (`10487C80 / 10488B50`, post `0x800`); successful enqueue posts `0x40`. No codec output bundle for the pending input was supplied. |
+| Finish the container | Open Gate records a header update and observes encoder phase zero on finish event 4; neither proves a closed file. [VFR mux finalizer](https://github.com/JKWTCN/z7ii-extensions/blob/bcfd45e50b46fd7a8c26b1bd935380d45bd217f1/extensions/plugins/movie_slow_shutter/movie_slow_shutter_vfr.h#L151-L249) compares submissions with mux samples, permits fewer samples on a bounded clean tail, adjusts sample timing, calls native `finish` and distinguishes its success from failure. | **Static landmarks only:** `10536594 / 1053A050` load the `moov` type for a box header; `105372E8 / 1053ADA4` load the `stts` type. Neither a header write nor the AVC reply is execution of the mux finalizer or a successful close of this clip. |
+
+JKWTCN [reports](https://github.com/JKWTCN/z7ii-extensions/blob/bcfd45e50b46fd7a8c26b1bd935380d45bd217f1/Version.md#L28-L33) matching audio and video durations in a 6 min 43 s FX 4K 30p / one-second shutter / AAC test (`hardware-reported`, Z7 II only). VFR can extend the last written picture over submitted but unwritten positions. Equal track lengths therefore cannot distinguish an intact sequence from missing tail pictures; this would require per-input identity compared with output samples.
+
+<a id="stop-boundary"></a>
+## Reproduce and interpret the boundary
+
+[Runner](../../scripts/check_avc_stop_pending.py), extended from the prefix at `afd7440`. Inputs are the [stock packages/EG masters and SHA-256 provenance](mipu-avc-frame-identity.md#inputs-and-method); the runner verifies the selected master. ARM Thumb image base `0x10020000` (file offset = runtime PC minus base); SVC stubs enter ARM state. Tested on macOS arm64, Python 3.9.6 with [pinned dependencies](../../requirements.txt). The default runs the original three controls and the extension. Add `--prefix-only` for the old boundary alone.
+
+```sh
+py=work/.venv/bin/python
+"$py" -B scripts/check_avc_stop_pending.py C1.62 'Библиотека старых прошивок/Z6_2_0162.bin'
+"$py" -B scripts/check_avc_stop_pending.py C1.70 work/analysis/Z6_2_0170/eg1850_mas_01700.bin
+```
+
+The session opener, queue, adapter, task handlers and original kernel flag operations execute locally. The model supplies the card descriptor/backing, open and timer IRQ delivery, task scheduling and uncontended locks. It supplies **no codec completion, output packet or finalizer return**. The late offer is deliberately scheduled by the harness. `static`, `emulated`; the hypothesis that a wake retires the pending record is **refuted** for the tested preset. Astra independently replayed all three cases on both masters and accepted this boundary.
+
+**Why the original prefix ended at `afd7440`:** the inner worker called timer setup with argument `3000` and reached the kernel service with handle zero. The fixture omitted the timer constructor at `104A3242 / 104A4112`. This was a fixture limit, not a stock timeout or failed encode.
+The three original controls were replayed on that revision before extending the fixture. The extended prefix retains their measured outcomes; it additionally logs the codec-stop return value between the same two previously observed calls.
+
+<a id="stop-alarm"></a>
+## Which transition does the one-shot alarm permit?
+
+**Prediction:** if alarm delivery, rather than a periodic AVC turn or an encoder result, permits the STOP reply, holding only the registered callback at its deadline should keep both waiters parked. Releasing it should change the inner task first, not the client or packet. Tested on both stock masters; no output bundle or success code was injected.
+
+| Runtime landmark (original code unless noted) | C1.62 | C1.70 |
+| --- | --- | --- |
+| Alarm wrapper in RAM → registered Thumb callback PC | `C1D3F1C0 → 104A3214` | `C1D41C40 → 104A40E4` |
+| Kernel handlers: create / start or replace / cancel | `1011B9F4 / 1011BD9C / 1011C09C` | `1011BA28 / 1011BDD0 / 1011C0D0` |
+| Due-list adapter → deferred dispatch | `1011CABC → 1011B990` | `1011CAF0 → 1011B9C4` |
+| Receiver of lifecycle notice → outer state 3 store | `10487C0A → 10487ACE` | `10488ADA → 1048899E` |
+| Separate client-delay kernel handler | `1011A060` | `1011A094` |
+
+**Initialization and expiry.** [The clock fixture](../../scripts/avc_stop_timer.py) supplies one kernel alarm block at model RAM `20008600`, a name table, empty list sentinels, a clock (now 100, quantum 1) and controlled scheduling; it does not emulate whole-camera boot. The stock boot loop links the free block. The inner setup runs its constructor, calls `0x80580100` with the wrapper, attributes 1 and callback, and stores the allocated handle in the wrapper. In these sessions the handle is `0x01000001`, **not** the wrapper address, the kernel block or a flag recipient. Each SVC selector resolves through that master's own table.
+
+On inner STOP the stock codec-stop call returns **4**: the fixture has no matching active encoder lane (wrapper lookup at `104D5BDA / 104D94CA`). The caller does not branch on this return. It starts the alarm, passing the wrapper and a relative duration of 3000. The stub supplies the wrapper's **handle** and the duration to `0x805A0200`; the kernel schedules the node at 3101. This is a modeled clock deadline, **not milliseconds** or a measured camera timeout. The earlier 200 periodic `IRQ 0xAC` deliveries belong to a different scheduler input.
+
+| Matched A+B controls | Both builds: first difference and consequence |
+| --- | --- |
+| At 3100; then at 3101, hold at the registered callback | Nothing is due at 3100. At 3101 **both** execute the kernel due scan, unlink the same node and enter deferred dispatch with the wrapper as callback argument. No flag post yet. Inner state 5, outer state 2, inner and client parked. |
+| Run just that callback and the woken workers | First new operation: `SET(inner,0x100)`. The callback targets the inner task pointer at `CONTROLLER+4` and the task's own flag group. Inner 5→6 emits lifecycle notice `0x420C0001,0`; the registered receiver posts `0x80` to the outer worker. The outer worker goes **2→3**, then posts **`0x04` to the client's group** (handle stored at `AVC_ACTIVE+8`). The inner service-reply group at `CONTROLLER+0x10` is separate. These are session registrations, not global meanings for masks. |
+| Client consumes the reply | State 3 already refuses a new marked input **before the client runs**. The client clears its own bit with `0xFFFFFFFB`, requests delay 100 via `0x80520100`, becomes runnable at model time 3202 via the stock clock scan and returns. The fixture selects runnable tasks; no manual ring advance or client reply. |
+
+**Cancel and restart.** In an independent fresh alarm session, starting the same handle again replaces deadline 104 with 109; 104 produces no callback. Native cancel (`0x805B0100`) unlinks 109 without posting an event. Restart at 109 gives exactly one callback at 113. These wrapper calls are deliberate API controls, not an observed cancellation of this STOP. **Static alternative:** the codec notice type-8 branch calls cancel at `104A3DF4 / 104A4CC4` and then independently posts inner `0x100`; the state-5 reset branch can do likewise at `104A40D2 / 104A4FA2`. Thus a bare inner `0x100` would not identify expiry. No such codec notice was supplied in the paired runs.
+
+<a id="stop-tail"></a>
+## What happened to each generation?
+
+| Input and schedule | Admission → inlet → ring | Consumer selection / encoder handoff |
+| --- | --- | --- |
+| A before STOP; all A+B schedules | Accepted. Original service copied the 32-byte input to 20-byte ring entry 29 (cropped Y/C `50C6CC80/514B5380`); identical bytes still there at the boundary. | Not selected; no encoder command. |
+| B in outer state 2; no additional periodic service | Accepted. Native non-destructive queue peek still returns the exact 32 bytes (input Y/C `51C6CC00/524B5300`); not in the ring. Same result with callback held or after client return. | Neither selected nor submitted to encoder. |
+| Same late generation B in a fresh session; one extra periodic IRQ after arming but before expiry | Accepted. IRQ `0xAC` alone moves B to ring entry 0 (cropped `51C6CC80/524B5380`). A and B remain unread, write/read `(0,28)`, inlet **lane 0** empty; same STOP reply. | No consumer selection or encoder command. |
+| C offered in state 3, before the client consumes its reply | Upload does **not call enqueue**. Never accepted; not an output rejection. | Not applicable. |
+
+The [group-size control](#stop-group) follows three other marked generations through selection. In none of these runs was a corresponding codec completion/cancellation, last-use release, rejected output packet, written sample or closed container observed. The code reaches the receiver for **lifecycle** event `0x420C0001`, not **output** event `0x420C0003`. Neither the absence of that output in the fixture nor the [external RAW counts](zrv-export-manifest.md#pin-and-method) establishes a lost exposure.
+
+**Boundary of the earlier client-only run** (followed below in [movie teardown](#movie-teardown)): the upstream *movie task* is not the AVC outer worker. After the ordinary stop call its handler stores movie state 2. A separate movie-task mask `0x04` with state 2 can advance it to 3 (`10488216 / 104890E6`); this is not the AVC client's `0x04`. Movie-task mask `0x10` with state 3 gates teardown (`10488276 → 1048859A / 10489146 → 1048946A`). These events were not delivered by the traced client return. Which original sender supplies the subsequent movie-task phases in this session, and does teardown consume or discard A/B, rather than merely resetting queue metadata?
+
+**Acceptance:** `static`, `emulated`. C1.62 and C1.70 separately **PASS** for alarm delivery versus delay, cancel/restart, phase acknowledgement, admission closure and the group comparison; **BLOCKED** for per-packet completion/release/output. Astra independently reran the default CLI and the group CLI on both masters, checking the same first differing post, packet locations, rejected admission and absence of an encoder command. The project regression checks also passed: 45 unit tests with both local converter binaries, and the MIPU surface replay's 16 cases on each master.
+
+<a id="stop-group"></a>
+## Does STOP itself prevent consumption of the tail?
+
+On each SHA-verified master, the non-override consumer compares ring depth with **3** and branches if lower (`104A383C / 104A470C`). In two independent sessions the **same** STOP client was already pending; only the number of admitted inputs changed. A single delivery of the original periodic service ran in each. The submission reuses a descriptor address, but each generation has a different Y/C payload. The check compares all 20 bytes in append and dequeue order, then reads the Y/C pairs back from the grouped descriptor. This tests the threshold **under STOP**, not just the earlier [running-session result](mipu-avc-frame-identity.md#ev-avc-depth).
+
+| Inputs present at STOP | First service turn (both builds) | Last proven location |
+| --- | --- | --- |
+| G1, G2 | Depth 2; no take, write/read `(0,28)` | Both records in the ring |
+| G1, G2, G3 in another session | Depth 3 then 0; three successful takes in order, write/read `(1,1)` | All three Y/C pairs in the first encoder input bank; **no** plane-writer or device-command call |
+
+Thus STOP does not by itself prohibit a take. The ordinary depth check explains the unread singleton on that service turn. It does **not** make a later timer acknowledgement a flush or prove that a group was encoded. `static`, `emulated`; **C1.62 PASS, C1.70 PASS**. Reproduce with [check_avc_stop_group.py](../../scripts/check_avc_stop_group.py) and the same two build/master arguments as above.
+
+<a id="movie-teardown"></a>
+## Does movie-session teardown consume the two marked inputs?
+
+**C1.62 PASS; C1.70 PASS** (`static`, `emulated`). In these two schedules the stock code **discards** the unread ring records. The 32-byte input descriptors have a different lifetime from their 20-byte ring copies. No marked payload was read by the CPU during the observed teardown. This is not a last-use measurement of the Y/C surfaces.
+
+### Who sends the movie events?
+
+These are runtime Thumb addresses (load base `0x10020000`), not file offsets. The phase caller, movie task, outer and inner AVC tasks, and writer task use **different flag objects**. The registration subscribes the phase client to eleven notices starting at `0x43040100`.
+
+| Stock landmark | C1.62 | C1.70 |
+| --- | --- | --- |
+| Movie task object → handler (wait mask `0x771F`) | `C1F565C8 → 104881CA` | `C1F59048 → 1048909A` |
+| Phase clients for movie `0x02 / 0x04 / 0x10` | `10491BAE / 10491BD6 / 10491C28` | `10492A7E / 10492AA6 / 10492AF8` |
+| Movie posters for the same three masks | `1048856C / 10488574 / 10488592` | `1048943C / 10489444 / 10489462` |
+| Common teardown caller → calls for `0x04`, then `0x10` | `10459454 → 10459462, 104594A6` | `1045A328 → 1045A336, 1045A37A` |
+| Phase-reply handle field (not the AVC client's reply field) | `C188A72C` | `C188ABCC` |
+| Writer task → handler | `C1F567C8 → 104A7522` | `C1F59248 → 104A83F2` |
+| Lifecycle lane-1 pop / ring clear / outer input-queue reset call sites | `10487C2A / 104A33C6 / 104874FE` | `10488AFA / 104A4296 / 104883CE` |
+
+Observation starts with A admitted and the movie task parked, **before** its STOP event. The native upper STOP helper (`1045B61A / 1045C4EE`) enters the phase client, which posts movie `0x02`. The real movie handler calls the AVC client, survives its wait, resumes at the state-2 store and emits `0x43040101` to acknowledge that phase. The upper STOP helper consumes the response and returns (cancel of its absent, separate cyclic returns `FFEE0000`, ignored by the caller). No movie `0x04` or `0x10` was posted before the AVC client returned **in this schedule**; writer cyclic posts on a different group are not movie phases.
+
+The common teardown caller is entered separately. From **that entry** the two sends are continuous: the caller posts movie `0x04`, waits, resumes its saved stack after notice `0x43040102`, then posts movie `0x10` and waits for `0x43040104`. The replay never writes either movie bit or calls the mask-10 sender to advance a stalled task. In movie state 2, mask 4 asks the writer to stop and waits for its separate reply 2. In state 3, mask 10 requests AVC outer close (4/reply 8); the outer worker requests inner close (4/reply 4). After both close, the movie handler obtains writer reply 8, stores movie state 0, and the original phase caller consumes reply 0x10.
+
+**Writer control.** The writer starts before STOP via its native opener, a modeled 4K config, a filename in guest RAM, and the registered file-service task. No host file is opened. Its stock 50-unit cyclic is independent of the AVC one-shot and of IRQ `0xAC`. On the tested stop path, the writer's close helper returns 1 (return PC `104A690A / 104A77DA`); the error latch at `C18117A8+0x18` becomes 1, but the writer still replies. The upper phase-10 result word is **1**, not evidence of a successful clip.
+
+### Fate of A and B
+
+The earlier “inlet empty” observation counted only lane 0. Service first moves the allocated slot **index** to lane 1 (`10487364 / 10488234`), then appends the cropped coordinates to the ring. At each checkpoint the [inventory](../../scripts/movie_tail_inventory.py) traverses each live list, checks the allocation flags, and compares the full records; bank references and the ring's separate read/write cursors are not inferred from leftover bytes.
+
+| Schedule (separate fresh sessions per master) | At AVC client return | Inner close | Outer close |
+| --- | --- | --- | --- |
+| A in ring; no extra IRQ for B | A: slot 0/lane 1 **and** ring[29]. B: slot 1/lane 0. Ring write/read (29,28). | One `0x420C0002,0`: the receiver pops A from lane 1 with **null copy destination**. Inner reset discards ring[29]. B remains allocated on lane 0. | The original queue reset invalidates B without a pop or payload read. |
+| One extra periodic IRQ before AVC alarm expiry | A and B: slots 0,1 on lane 1 **and** ring[29], ring[0]. Ring write/read (0,28). | Two `0x420C0002,0` notices: A, then B, popped with null output. Inner reset discards both ring copies. | Both lanes already empty; no further marked record to retire. |
+
+The lifecycle-loop count comes from the difference of the two controller counters at offsets `+0x5C/+0x60`; the notice carries no A/B identity. The trace identifies each removed generation at the **actual pop**, checks success and the allocation transition, then records the live set at each reset. The ring zero-fill covers `0x260` bytes including both cursors, which finish at **(0,0)** without a ring take. Across teardown, watches on the marked input/ring bytes, native ring-take entry and encoder-command entry record **zero reads/takes/commands**. Both encoder input banks were empty before teardown. Queue ownership was retired; neither an encoder handoff, output rejection, sensor frame loss nor a written sample follows from that.
+
+**Independent reference to A's source slot.** Unlike the earlier client-only run, the integrated run executes the original list constructor and the registration for first-record notice `0x43040200`. On the first AVC service turn, **after the STOP request but before its reply**, the native sender at `10487482 / 10488352` forwards A's first 28 bytes plus a zero trailer. Its registered receiver (`103CE9E8 / 103CF818`) uses A's **uncropped** Y address `50C6CC00`. The two guarded pool lists change from (1,0) to (0,1): the original slot moves from `pool+0x10` to `pool+0x30`. The subscriber appends an **8-byte receipt** `{1, 20006400}` to its own ten-entry list (`C2377C54 / C237A8D4`); the second word is the same modeled source-slot pointer, not a copy of ring[29]. B does not produce that notice even when it reaches ring[0]. The receipt and the slot in the second pool list are **still logically live at the last checkpoint**, in both schedules. The upper worker consuming that list has not been scheduled. Thus the negative claim about AVC ring consumption does not establish that all owners have released A.
+
+### Paired delayed-event control
+
+In two otherwise matched runs, native `SET(movie,4)` has **already happened**: movie is runnable in state 2; the phase producer is parked waiting for 4. In the held run only dispatch of that movie task is deferred. The writer cyclic still runs at the same deadline **3251**. The producer stays parked, no movie 0x10 is posted, and the full A/B inventory and cursors match the checkpoint. In the released run the **first** movie-handler entry has argument 4; its first flag operation is `SET(writer,2)`, followed by `WAIT(writer_reply,2)`. Neither record has moved at that point. Only after the writer reply does the movie reach state 3 and the common caller proceed to phase 0x10.
+
+**Upstream timing boundary of the separate-entry run.** Static analysis finds the higher receiver (`10459C26 / 1045AAFA`): in state 1 its mask `0x20` requests movie phase 2; in state 2 its `0x80` reaches the common teardown caller. A separate `0x40` branch can also request phase 4. In the mode-2 route, notice `0x04180001`, the callback for `0x0416001B`, and the work result `0x041B0060` participate in scheduling stage 7, which posts the *higher* 0x80. That separate-entry run did **not** execute the asynchronous bridge. The [continuous run below](#movie-mode2) now does. The standalone teardown entry tests disposition *if requested*, not whether the AVC client return alone requests it or when every possible producer posts in a camera session.
+
+**Reproduce.** Use the [teardown CLI](../../scripts/check_movie_teardown.py) on each SHA-verified master; its JSON includes both schedules, held event, checkpoints, all marked discard sites and phase replies. The [writer fixture](../../scripts/movie_mux_worker.py) uses native task handlers and kernel flag/timer implementations, with modeled scheduler, clock, workspace, heap, cache and uncontended mutexes. Movie recording state is supplied; neither the physical codec lane nor media is supplied.
+
+```sh
+work/.venv/bin/python -B scripts/check_movie_teardown.py C1.62 'Библиотека старых прошивок/Z6_2_0162.bin'
+work/.venv/bin/python -B scripts/check_movie_teardown.py C1.70 work/analysis/Z6_2_0170/eg1850_mas_01700.bin
+```
+
+Astra independently reproduced both dispositions, the surviving source-slot reference and the matched, delayed movie event on **each** master. Regression checks: original STOP and group-size CLIs on both builds, MIPU 16/16 per build, 45 unit tests, dependency smoke, repository and graph validation. **Supported:** software release and reset in the two schedules. **Refuted here:** teardown drains the short ring tail to the encoder. **Question carried into the [next run](#movie-mode2):** can the real mode-2 worker consume A's queued receipt, produce its work result `0x041B0060` and reach stage 7 / higher `0x80` (possibly via `0x40`), without a second caller entry? The marked input → codec output → MOV sample relation remains **BLOCKED**.
+
+<a id="movie-mode2"></a>
+## One mode-2 STOP, including the first-record list
+
+**C1.62 PASS; C1.70 PASS** (`static`, `emulated`; base `0x10020000`, master hashes above). The same upper task that stops AVC reaches the common teardown **once**, without a second caller entry. The prediction was that if the list result selected a detour rather than authorizing teardown, an empty list would change the intermediate requests but still reach upper `0x80`. It does. This extends the [separate-entry control](#movie-teardown) at `f11a76d`; it does not change that control's observations.
+
+### One execution, distinct owners
+
+Runtime Thumb PCs are listed as C1.62 / C1.70. The [machine trace](movie-mode2-trace.json) orders guest observations, not camera timestamps. Each case starts with a new session. The model schedules the two dispatcher queues and resumes flag waits when their own kernel results are ready. Offsets and masks below are hexadecimal; indices, counts and clock ticks are decimal. The rows below describe the **subscribed A** case.
+
+| Order | Original code and observed transition |
+| --- | --- |
+| 1 | Call the session owner's STOP entry `103E7EF0 / 103E67A4` once with 5. The dispatcher delivers mode 2, stage 4. Upper mask `0x20` in state 1 requests movie 2. A was already admitted; late B enters lane 0. No upper bit or movie phase is injected. |
+| 2 | **Before** the AVC reply, the first service emits `0x43040200`. The registered subscriber looks up Y `50C6CC00`, queues receipt `200A1088 = {1,20006400}`, and moves the original source slot from pool list +10 to +30. At the AVC reply A still occupies ring[29] (write/read 29/28) and input lane 1; B is still on lane 0. |
+| 3 | Movie enters state 2 and acknowledges 2. Upper state becomes 2. `0x04180001` schedules stage 5; the owner's `0x0416001B` callback uses its **own** dispatcher (mask `0x8000`) to reach `103EB45C / 103E9D26`. Stage 6 requests one item. The original enqueue `103D2D90 / 103D3BC0` installs the pending work pointer and posts `0x100000` to the list worker. |
+| 4 | Worker `103CE292 / 103CF0C2` pops the same receipt, handles the slot and requests frees **before** its result callback (details below). It stores 1 at work+0x28, clears the pending pointer and branches at `103CE32A / 103CF15A` to `1031D5B0 / 1031DF24` with **R0 = 0x041B0060, R1 = C23D8F50 / C23DBBF0**. This is a work notification with a pointer, not a codec output or a file status. |
+| 5 | The receiver queues substage 3. The result test at `10326686 / 10326FFA` takes the nonzero path, increments current 0→1 and copies a 36-byte report (index plus four address/length pairs in view order 3,0,1,2). All lengths are zero. Upper `0x40` at index 0 calls movie 4 at `1045B4AA / 1045C37E`. Movie state 2 → SET(writer,2) → wait → cyclic at 3251 → close return 1, error latch 1 → writer ACK 2 → movie state 3, ACK 4. |
+| 6 | In this session the index is below the available count and 10: `1045B4F2 / 1045C3C6` requests **movie 8**. In state 3 this posts writer 4, waits for writer ACK 4 and acknowledges movie 8. Upper `0x04180002` then queues substage 4. |
+| 7 | At `103193EC / 10319D60` the unsigned test is **current ≥ target** (1 ≥ 1); a smaller value would re-enqueue work. Mode 2 takes the 1/2 branch to stage 7. Stage 7 stores 7 at `10326486 / 10326DFA` and posts upper **0x80** via `1045AAE2 / 1045B9B6`. The high-level handler is in state 2 and enters `10459454 / 1045A328`. This is a teardown request, **not** a success flag. |
+| 8 | Common teardown posts **another** movie 4. In state 3 the handler replies without another writer 2. The same saved caller posts movie `0x10`. Inner close pops lane 1 with null output and clears ring[29] without a take; outer reset discards B. After writer reply 8 the code reads `C18117C0` at `104A79C0 / 104A8890`, propagates 1 to movie+4 at `104885F4 / 104894C4`, returns movie state 0 and ACKs `0x10` with result 1. |
+| 9 | After the ACK the **same upper stack** continues. Command-sender entries include `2E02, 2E03, 1918` (not device confirmations). The final upper notifications are `04180101(3)` then `04180003(0)`. Upper returns to state 0 and parks on its original mask. The dispatcher has one unconsumed substage-1 item (`10319817 / 1031A18B`, payload `01`); this is not global quiescence. |
+
+### What the worker consumed
+
+The slot watch starts at the initial 28-byte input-descriptor copy and stays active through teardown. After two subscriber reads of slot+0C, the worker path reads only +22 (width 3840), +2C and +0C (uncropped Y key), and +04 (pointer `20006470`). No slot write. The work list loses its logical entry. Pool counts at +18/+38/+78 change **(1,0,1) → (0,1,1) → (1,0,1) → (0,0,0)**. Pool cleanup `102CDCB2 / 102CE066` requests frees of `20006470` and the slot; the worker requests a free of the receipt. The native heap registry does **not** match these model allocations. These are software removals and free **requests**, not observed reclamation. The frame pointer remains `20006400`; it no longer demonstrates a live list owner.
+
+The descriptor routine `102B5984 / 102B5D38` initializes its return to **1**. Resource lookups 0x2D and 0x0C both return null in this bootstrap. The branch at `102B59CC / 102B5D80` skips both processing calls and preserves that default. Thus even a nonzero result and a copied report do **not** establish processed data. No guest CPU access to the watched A/B plane windows or view backing, no ring take or codec command, and only lifecycle `0x420C0001/2` (not output `0x420C0003`) were seen. There are two accepted inputs but no observed job launch for either. Codec completion, sample delivery or rejection, physical surface lifetime and successful MOV close remain **unverified**. No pixel or storage device is modeled.
+
+### Paired controls and scope
+
+| Condition | work+28 | Upper masks | Movie masks (hex) | Writer latch before writer 2 → after ACK |
+| --- | --- | --- | --- | --- |
+| A via subscriber | 1 | 20, 40, 80 | 2, 4, 8, 4, 10 | 0 → 1 |
+| Empty ten-entry list; only the first-record subscription omitted | 0 | 20, 80 | 2, 4, 10 | 0 → 1 |
+| A; writer error already latched before STOP | 1 | 20, 40, 80 | 2, 4, 8, 4, 10 | 1 → 1 |
+
+All three have identical AVC inventory at reply. Empty does not remove A from AVC: the worker sees no receipt, returns 0, sets current to target and schedules substage 4 directly. The first writer STOP now occurs **after** upper 0x80. The error control changes just the initial latch, not the result or route; the baseline itself fails during close. There is **no successful-close control**. The [held movie 4](#movie-teardown) comparison is reused for dispatch versus mere posting in state 2, not as evidence about the second, state-3 ACK.
+
+**Fixture.** Inherit the alarm, recording preset, synthetic IRQs, writer open, model stacks, scheduler, RAM, heap, cache and uncontended lock boundaries above. Supply recording checkpoints (owner 3, dispatcher stage 3/mode 2, upper state 1), one free 0x0F allocator node for the stock view initializer (model span `56000000 + 34C800`, no payload), and space for a 12-byte pool node. Before STOP, the original ROM selector/binder at `10484800 / 104856D0` installs the media table `108ADA68 / 108B05E8`; `10101044` and `1010107A` initialize the command locks and 256-node pool. These permit the upper handler to return without fabricating command replies. Original constructors/registrars, wait results, FIFO callbacks, relative task order and model substitutions are inspectable in [upper dispatch](../../scripts/movie_mode2_upper.py), [work](../../scripts/movie_mode2_work.py) and [the replay](../../scripts/check_movie_mode2.py). No event completion, upper mask, work result, successful close or tail flush is supplied.
+
+### External checks, not ports
+
+The five files below were read at the requested immutable revisions; branch membership was not inferred. Only the observation methods transfer:
+
+- JKWTCN/z7ii-extensions `ff115cf4f6fc9b679b4765bb1532d428edaeffde`: [vfr_codec_task](https://github.com/JKWTCN/z7ii-extensions/blob/ff115cf4f6fc9b679b4765bb1532d428edaeffde/extensions/plugins/movie_slow_shutter/movie_slow_shutter_vfr.h#L83-L112) packs **completed** partial bundles while input is **open**; it is not a STOP flush. [vfr_build_dispatch](https://github.com/JKWTCN/z7ii-extensions/blob/ff115cf4f6fc9b679b4765bb1532d428edaeffde/extensions/plugins/movie_slow_shutter/movie_slow_shutter_vfr_dispatch.h#L68-L95) distinguishes the elapsed-time gate from produced/submitted counts. [z72_slow_shutter_mux](https://github.com/JKWTCN/z7ii-extensions/blob/ff115cf4f6fc9b679b4765bb1532d428edaeffde/extensions/plugins/movie_slow_shutter/movie_slow_shutter_vfr.h#L266-L302) checks sample count separately. Here the marked items are still inputs, not pending compressed samples. Neither equal durations nor ACKs identify a sample.
+- The same revision's [frame_ready](https://github.com/JKWTCN/z7ii-extensions/blob/ff115cf4f6fc9b679b4765bb1532d428edaeffde/extensions/sdk/display/live_frame.c#L7-L28) observes a descriptor at a display handoff; [screenshots_frame](https://github.com/JKWTCN/z7ii-extensions/blob/ff115cf4f6fc9b679b4765bb1532d428edaeffde/extensions/plugins/screenshots/capture.c#L183-L209) checks metadata around actual Y/UV copies. On both Z6 II builds we instead watched the AVC source slot, list membership and CPU accesses. Display is **not** AVC; unchanged metadata does not establish pixel preservation.
+- WonderLantern/wonder-lantern-z30 `61c9e381fd8f5fb63ce23187fd9794cdc117d438`: [codec event and first stop-reason observations](https://github.com/WonderLantern/wonder-lantern-z30/blob/61c9e381fd8f5fb63ce23187fd9794cdc117d438/docs/movie-slow-shutter-research.md#L414-L458) distinguish bank release, encoded output and the first latched reason. Here the observed 0x80 belongs to the **upper task**, not a Z30 codec bank. No external address, structure, event identity or patch was reused.
+
+```sh
+work/.venv/bin/python -B scripts/check_movie_mode2.py C1.62 'Библиотека старых прошивок/Z6_2_0162.bin' --check-trace
+work/.venv/bin/python -B scripts/check_movie_mode2.py C1.70 work/analysis/Z6_2_0170/eg1850_mas_01700.bin --check-trace
+```
+
+Use `--trace` instead for the per-build reference fields, or omit both switches for the full diagnostic. Astra independently verified all three cases on both masters. **Supported:** one STOP reaches upper 0x80 and movie teardown. **Refuted:** a nonzero work result requires completed payloads, or writer success is required to reach 0x80.
+
+**[Follow-up below](#movie-worker-pixels):** give the two missing resources their stock initialization. Does the handler then read A's planes and fill any view before the free requests? This is separate from finding an AVC sample. Regression results: STOP, group-size and legacy conditional teardown PASS on both builds; MIPU 16/16 per build. Dependency, repository, graph and CLI smoke checks passed; 45 unit tests passed with both local converters enabled.
+
+<a id="movie-worker-pixels"></a>
+## With both resources, does the list worker use A's pixels before free?
+
+**C1.62 PASS; C1.70 PASS** for the negative result below (`static`, `emulated`). In the [previous run](#movie-mode2) both lookups failed. If the missing allocations alone explained the lack of payload, supplying both would produce a CPU access to A or a changed output before slot cleanup. **Refuted in this schedule.** What changed was the work issued and the route through STOP. The CPU programs both devices, but does not touch the watched payloads. DMA and the successful-completion path are **BLOCKED**.
+
+### Resource selection precedes STOP
+
+The [startup slices](../../scripts/movie_worker_resources.py) execute the original common iteration, profile selector and selected profile iteration. The model supplies the profile byte and loop indices, **not** resource records, registry pointers, typed objects or allocation results. Runtime Thumb addresses are C1.62 / C1.70; base `10020000`, hashes as above. Table entries and address pairs below are hexadecimal.
+
+| Resource | Startup iteration | ROM table → record | Stock span and allocation |
+| --- | --- | --- | --- |
+| Common `0C` | `10302BE2 / 1030341A` | `1197AB38 → 1197B448 / 11993480 → 11993D90` | `CEA00000`, 3 × `49B600`; first object `200B0054` |
+| Profile 3 `2D` | `10302C24 / 1030345C` | `1197AE30 → 1197B8F8 / 11993778 → 11994240` | `A6C0D800`, 2 × `FD2000`; first object `200B0438` |
+
+The inspected startup caller (`103243D4 / 10324D48`) passes **2**. The selector (`10302BFE / 10303436`) then picks `1197ACB4 / 119935FC`, where entry `2D` is null. **Profile 3 is an explicit test input**, compatible with the 3840 × 2160 allocation; we have not established when a real recording selects it. Neither resource profile is the movie dispatcher's mode 2.
+
+### One STOP, two devices, no synthetic completion
+
+The [ordered trace](movie-worker-pixels.json) starts before the one owner STOP and ends at movie ACK `0x10`. Each replay keeps A, late B and the original `0x43040200` subscriber. It resumes the waiting tasks through the same upper dispatch and teardown as before. Times are model ticks, not milliseconds.
+
+1. The worker pops `{1,20006400}`. Both typed allocations succeed. The image builder reads slot offsets `+2C/+30` at `102BF010/16 / 102BF3C4/CA`, **addresses**, not the planes. The kernel delivers `42193009` to `103B3820 / 103B457C`. The image task passes a seven-entry job to the IIP worker (`103B6184 / 103B6EE0`). Stores at `103BF528 / 103C02C4` put A's `50C6CC00/514B5300` in `20100564/568` and the `2D` destination `A6C0D800/A73F6800` in `201005A4/5A8`. This is the uncropped slot pair, not the AVC ring's +80 pair.
+2. IIP waits indefinitely for mask `4`. Without a channel IRQ the **list worker's separate** mask-1 wait (3000 ticks) expires at 6203. The transform returns 0. The caller at `102B59DE / 102B5D92` proceeds anyway. There is no completed transform and no evidence that `2D` reached `0C`.
+3. Packet `42191801` reaches `103C7F7C / 103C8DAC`. Its first attempted view is **index 1**: `0C` pair `CEA00000/CEA38400` (640 × 360) to `56292200`, capacity `12600`. Stores program `24072430/434/440` and `24072004` changes from `80000000` to `80000001`. These are MMIO writes, not output bytes or an AVC sample.
+4. The sender waits on mask `10` for up to 5000 ticks. The receiver waits on **the same group**, mask `5` for 1000 ticks. The latter expires first at 7204. Native callbacks `42191806` then `42191803` leave status **2**; only the second sets `10`. The sender's kernel wait returns **0** (awakened), but the operation fails. A real store at `102B41B0 / 102B4564` writes **zero over zero** to view 1's length at `200A217C`. No further view is attempted.
+5. The two objects are now on their managers' `+2F2C` lists. The source pool requests frees of `20006470` and `20006400`; the worker then requests a free of its receipt. The model heap declines all three requests. **At the slot free request**, IIP is still parked, bits 0, active mask 1. Bank `+28` still points to packet `C235B32C / C235DF6C` → image job `C235AB9C / C235D7DC` → `+75C = 20006418`. A parked wait's prefilled timeout word is **not** an expiry. This reference establishes neither physical retention nor reuse.
+6. Only then does `041B0060` carry work+28 = **0**. Upper `20 → 80` requests common teardown once, movie `2 → 4 → 10`. The list was **not empty**. Writer close returns 1 with the error latch set. No AVC take, AVC encode command, `420C0003` or matching writer sample was observed.
+
+### Controls and limits
+
+- Watch guest reads **and** writes over the 16 MiB A window, both complete resource spans and all `34C800` bytes of the four-view backing. Zero accesses; all four SHA-256 values match at the slot free call. All four lengths remain zero. Inverting just A (`5A → A5`) changes only the source marker and hashes, not the retained trace.
+- Profile 2 with common `0C`, or profile 3 omitting common `0C`: exactly one lookup succeeds. The null gate at `102B59CC/CE / 102B5D80/82` skips both submissions, preserves default 1 and restores upper `20 → 40 → 80`, movie `2 → 4 → 8 → 4 → 10`. This narrows the previous association of nonempty A with `40` to the tested result path.
+- [Replay](../../scripts/check_movie_worker_pixels.py) inherits the [single-STOP fixture](#movie-mode2), including its model `0F` node, with RAM patterns instead of camera data. Additional model boundaries: empty metadata heap blocks (`1D4` and `108`), packet and list-node space, cache service, task stacks, mailbox storage and task scheduling at the activation boundary. The original kernel creates both mailboxes, transfers their packets and expires waits. MMIO is storage only. No new completion IRQ, file outcome, work result or tail drain is injected.
+
+```sh
+work/.venv/bin/python -B scripts/check_movie_worker_pixels.py C1.62 'Библиотека старых прошивок/Z6_2_0162.bin' --check-trace
+work/.venv/bin/python -B scripts/check_movie_worker_pixels.py C1.70 work/analysis/Z6_2_0170/eg1850_mas_01700.bin --check-trace
+```
+
+Use `--trace` for the retained fields. Astra independently replayed both builds and blocked guest access to the payloads with page permissions. STOP still completed; separate CPU probes after STOP faulted on Y and C reads and a view-1 write on each build. Regressions: previous mode-2 reference unchanged (including empty and writer error), STOP and group controls PASS, MIPU 16/16 per build. Project checks: dependencies, repository, graph, both CLI help checks and 45 unit tests PASS.
+
+**[Follow-up below](#movie-iip-deadline):** separate the IIP timer, actual pixel writes and the view encoder.
+
+<a id="movie-iip-deadline"></a>
+## Can the modeled IIP deliver this job before the list worker expires?
+
+**C1.62 PASS; C1.70 PASS** for the controlled replays below (`static`, `emulated`).
+The [single-STOP trace](movie-iip-deadline.json) separates three tests:
+did the peripheral write the submitted destination, did the original scheduler
+complete *that* request, and did the separate view encoder return anything?
+A timely IIP callback by itself proves neither of the other two.
+**Supported:** the model transforms A and the guest obtains JPEGs 0–2
+that change with A. **Refuted:** reaching upper `40` requires that
+transformation. **Blocked:** a faithful fourth view of A and hardware
+format equivalence.
+
+### Where A and the outputs actually live
+
+Same two master hashes and runtime base `10020000` as above; address pairs
+are C1.62 / C1.70, hexadecimal. The [resource setup](#movie-worker-pixels)
+is unchanged: **profile 3 is a harness input**. `2D` provides two `FD2000`
+chunks; `0C` provides three `49B600` chunks. The first typed objects live in
+the modeled metadata heap, *not* at the pixel addresses. The stock allocator
+and image builder supply the following descriptors and ports on both builds:
+
+| Source or destination | Descriptor | Y / C start | Pitch × storage rows | Active | Tag |
+| --- | --- | --- | --- | --- | --- |
+| A (slot `20006400`) | `20006418` | `90C6CC00 / 914B5300` | 3984 × 2176 | 3840 × 2160 at x=128 | 2 |
+| Pass 1, `2D` | `200B0438+18` | `A6C0D800 / A73F6800` | 3840 × 2160 | 3840 × 2160 | 1 |
+| Pass 2, `0C` | `200B0054+30` | `CEA70800 / CEC6E800` | 1920 × 1088 | 1920 × 1080 | 1 |
+| Pass 3, `0C` | `200B0054+14` | `CEA00000 / CEA38400` | 640 × 360 | 640 × 360 | 1 |
+| Pass 4, `0C` | `200B0054+4C` | `CEE6C800 / CEE71300` | 160 × 120 | 160 × 120 | 1 |
+
+Every pass uses the preceding row as input. A is a synthetic row/column and
+two-lane pattern, with guard columns, not sensor data. Window 5 reads 3968
+bytes per source row on pass 1; the 128-column offset is in the scale phase.
+The original slot capacity is `C6CC00`, smaller than the 16 MiB watch window.
+The only placement change in the DRAM cases is the **initial fixture**
+`2C` base, `50000000 → 90000000`, before construction. The guest derives
+slot 1, all pointers and MMIO writes. No translation at the ports or bus.
+
+### Data before the model's interrupt
+
+We ran the hash-checked one-shot code from abaeyens/qemu-expeed, main
+[`663416a2`](https://github.com/abaeyens/qemu-expeed/tree/663416a2eebf9ea67c6e4fd3bfe5e05606525975/qemu):
+[`iip_write` and `expeed6_iip_job_done`](https://github.com/abaeyens/qemu-expeed/blob/663416a2eebf9ea67c6e4fd3bfe5e05606525975/qemu/expeed6_iip.c#L188-L255)
+with pixels enabled, the original DMA guard, and
+[`iip_out_trace` / `iip_out_run`](https://github.com/abaeyens/qemu-expeed/blob/663416a2eebf9ea67c6e4fd3bfe5e05606525975/qemu/iip_model.c#L628-L879).
+The [host adapter](../../scripts/movie_iip_probe.c) replaces QEMU plumbing,
+not the renderer: it bridges to the same guest RAM, supplies a virtual clock
+and exposes the IRQ level. CPU hooks, model bus callbacks and verifier reads
+are separate. The [verifier](../../scripts/movie_iip_model.py) compares the
+entire ordered payload bus log and every produced byte against independent
+NumPy box sums from pre-transfer RAM and the submitted scale descriptor.
+It also checks bytes outside the written portion; no result buffer is seeded
+with an expected image.
+
+* **Counterexample:** with the previous fixture addresses
+  `50C6CC00/514B5300`, `ev_window` rejects window 5 below `80000000`.
+  Pass 1 makes 18 metadata reads, zero payload reads and zero writes. Yet
+  the timer publishes the same unit bit. Four callbacks follow; later
+  passes consume the original `2D` marker, **not A**.
+* **DRAM input:** the path `w6<32<4a<2c<(9)w5` reads 2160 distinct Y and
+  1080 distinct C rows (4319 and 2159 reads with repeats). Pass 1 writes
+  8,294,400 + 4,147,200 bytes before the unit IRQ. Passes 2 and 3 write
+  3,110,400 and 345,600 bytes. The plane hashes at the first view submission
+  equal the verified pass-3 output.
+* **Limit of the format:** all source/destination format bytes here are 0,
+  but window controls change from `09000201` to `09000001`. The tag-1
+  allocations have room for full-height C. The pinned resampler uses a
+  half-height, interleaved C plane regardless of tag (NV12-like); 4,147,200
+  active-capacity C bytes of the first destination retain their marker.
+  The same is true of the lower half of each smaller C plane. This verifies
+  the model's layout, not a hardware conversion or full-height C.
+* **Pass 4:** the pinned signed-32 interpretation of vertical phase
+  `7FC48000` (scale descriptor +4 at `C2BC0604 / C2BC07AC`) gives
+  +32708.5 rows. All boxes are outside the 360-row
+  source. No source pixels are read; 28,800 bytes of Y=0 and C=128 are
+  written. This is a real model write, **not** a thumbnail derived from A.
+  No alternate sign convention is applied.
+
+### Binding a callback to this submission
+
+The original mailbox handler activates the native task loop. Its seven-entry
+request commits both windows and writes `20100960=1` at
+`103BEA14 / 103BF7B0`. The active bank `C1D4F5C8 / C1D52048` holds
+`+28` packet `C235B32C / C235DF6C` and the list `C2375E08 / C2378A88`.
+The scheduler job is `C1D4F940 / C1D523C0`, not the caller's image object
+`C235AB9C / C235D7DC`. These addresses repeat. Sequence, observed port
+commits, activation, packet, bank clear and the next wait distinguish passes.
+
+After the configuration interrupt, the timer raises raw unit bit `2`
+for channel `32`. Stock ISR `103BE7C8 / 103BF564` acknowledges it and
+satisfies job mask `4`. Event `421930F1` enters the scheduler. Its write
+to `20100004` causes a separate flag interrupt (idle wait mask `2`).
+Translation at `103B393C / 103B4698` passes the bank packet to the
+`42193009` path. Callback `102B48D6 / 102B4C8A` receives the original
+image object and posts bit 1 for the list worker. The bank clears. No
+completion message, length, work result, writer outcome or upper mask is supplied.
+
+The original waits request **3000 ticks per pass**. The host advances the
+kernel counter at `C18AADF8 / C18AD878` (quantum 1) and dispatches actual
+deadline processing. At 3202 the first TCB deadline is 6203. The independent
+device clock advances to each timer's due time (+1000 virtual µs); interrupt
+delivery and task scheduling are harness choices, **not** a measured rate
+or a conversion from ticks to seconds. The ordered trace uses hex numbers;
+times here are decimal.
+
+| Schedule | IIP list callback ticks | At slot free request | Views / work+28 / upper (hex) |
+| --- | --- | --- | --- |
+| `no_irq` and `dram_no_irq` | none; timeout 6203 | active, still references A | all zero / 0 / 20 → 80 |
+| `pinned`, low A | 3205, 3208, 3211, 3214 | inactive, no A pixels read | all zero / 0 / 20 → 80 |
+| `dram_late` | 6205, after timeout 6203 | inactive, only `2D` changed | all zero / 0 / 20 → 80 |
+| `dram_early`, IIP only | 3205, 3208, 3211, 3214 | inactive, both resources changed | all zero / 0 / 20 → 80 |
+| `dram_output`, IIP + JPEG | 3205, 3208, 3211, 3214 | inactive, views from modeled passes | see below / 1 / 20 → 40 → 80 |
+| `dram_jpeg_only`, JPEG only | none; timeout 6203 | active; JPEG reads unchanged markers | other JPEGs / 1 / 20 → 40 → 80 |
+
+In the late case the host holds the timer until **after** the original
+expiry. The same bytes reach `2D` and the bank clears, but the callback
+does not undo the wait result `FFCE0000`. No second IIP pass starts.
+The caller at `102B59DE / 102B5D92` continues even after transform result 0.
+With no JPEG peripheral, the [earlier receiver timeout](#movie-worker-pixels)
+still produces status 2. Thus IIP completion alone is neither necessary nor
+sufficient for the upper `40` in this fixture.
+
+### The four lengths are JPEG view lengths, not IIP or AVC byte counts
+
+The next stock request `42191801` programs a **different device**. The first
+rising GO on `24072404` (bit 14) with `24072004` bit 0 set is at
+`103C0206 / 103C0FA2`. We connected the same pin's
+[`jpegco_write`, `jpegco_run` and `jpegco_done`](https://github.com/abaeyens/qemu-expeed/blob/663416a2eebf9ea67c6e4fd3bfe5e05606525975/qemu/expeed6_jpeg.c)
+and [`jpeg_model_encode`](https://github.com/abaeyens/qemu-expeed/blob/663416a2eebf9ea67c6e4fd3bfe5e05606525975/qemu/jpeg_model.c).
+The model reads one C row per two Y rows, uses the guest quantization tables
+and libjpeg-turbo, and emits baseline **4:2:2 JPEG**. The source layout and
+encoded sampling are not the same. The four-view storage belongs to the
+separate modeled `0F` resource, not to the two scratch resources.
+
+| View | Input descriptor | Destination / capacity | Length field | Final bytes, both devices | JPEG only |
+| --- | --- | --- | --- | ---: | ---: |
+| 0, 3840 × 2160 | `2D+18` | `56000000 / 292200` | `200A2168` | 2,406,068 | 162,614 |
+| 1, 640 × 360 | `0C+14` | `56292200 / 12600` | `200A217C` | 59,199 | 5,114 |
+| 2, 1920 × 1080 | `0C+30` | `562A4800 / A4A00` | `200A2190` | 441,918 | 41,114 |
+| 3, 160 × 120 | `0C+4C` | `56349200 / 3600` | `200A21A4` | 986 (black) | 989 |
+
+* The dispatch table at `102B58BA / 102B5C6E` maps codes 1, 2, 3, 5 to
+  views **1, 2, 3, 0**. Codes 0 and 4 or missing entries can be skipped.
+  Report order is **3, 0, 1, 2**. The length belongs at `view+C`; a stale
+  tail beyond that count is not another image.
+* The device writes first. Its timer publishes `+020` = bytes written,
+  `+02C` bit 31 and `+480=08001000`. The host dispatches IRQ `69` to
+  the stock binding `103BF97A / 103C0716`. The ISR acknowledges the
+  interrupt and reads `24072020` twice on this path. Both stores to
+  configuration `+90` (`103BF8E6 / 103C0682` and `103BFAF0 / 103C088C`)
+  carry the model's actual byte count, including on clipped attempts.
+  On `41051401`, `103C7E52 / 103C8C82` translates configuration `+98`
+  (observed 3) to status 0 at output-job `+40` and copies `+90` into
+  `+48`. These are **not** the scheduler job or the original image object.
+* A device IRQ is not a final view. The receiver reprograms the device
+  and waits again. With both devices the four sends take **7, 5, 5, 6**
+  starts (23 total). Nine intermediate JPEGs hit the programmed cap
+  (`+458 × 512`) and lack EOI, despite the normal unit status. For
+  instance, 135,677 bytes become 75,264 on view 1's third attempt.
+  The final four are uncut. The adapter checks each transfer and parses
+  complete JPEGs; the worker's final length and RAM hash must agree with
+  the last model write, not a prior attempt.
+* The receiver posts `10` to the sender. The original sender stores
+  lengths at `102B41B0 / 102B4564`. The gate at
+  `102B593E–44 / 102B5CF2–F8` tests submit success and local result[0]
+  (derived from job status), **not the numeric length**. All four happen
+  to be nonzero here. In the JPEG-only control 16 starts produce four
+  other valid streams from the original markers; the work result is still
+  1. No test requires a nonzero length to decide whether to resume.
+
+### Release, result and STOP
+
+At tick 3237 with both devices, typed objects return to the managers'
+`+2F2C` lists. Stock insertion at `102CE018 / 102CE3CC` returns slot
+`20006400` to pool list `+10`: the node actually points to A and counts
+change `(0,0,1) → (1,0,1)`. Cleanup then clears the pool. The model heap
+declines free requests for `20006470`, `20006400` and receipt `200A1088`.
+No occupied object was handed out again. Without IIP completion the very
+same pool return occurs with an active job; it does not prove last use.
+
+Only then does `103CE32A / 103CF15A` deliver `041B0060` to
+`1031D5B0 / 1031DF24`. The test at `10326686 / 10326FFA` selects on
+`work+28`: 1 adds upper `40` (movie `2 → 4 → 8 → 4 → 10`), 0 skips
+it (movie `2 → 4 → 10`). Both reach stage 7 and upper `80` for one
+teardown. Writer close returns 1 with the error latch set. A's lane-1
+descriptor is discarded, ring[29] cleared unread and B reset in lane 0.
+**No AVC sample, successful MOV close, physical DMA or last use is proven.**
+
+### Reproduction and acceptance
+
+[Replay](../../scripts/check_movie_iip_deadline.py) each master separately.
+Use the [previous fixture](#movie-worker-pixels) with the original task
+activation loop, synthetic stacks and empty packet allocations, explicit
+scheduling at kernel waits, IRQ entry rather than a full GIC, and the
+peripheral slices above. No second STOP, manual movie events, injected
+lengths or success flags. `--trace` emits the retained fields; `order` is
+the event ordinal in that continuous run, `now` the guest clock when
+sampled, `due_us` the separate virtual device deadline.
+
+**Model patch notices.** The [Y phase](../../patches/iip-663416a2-phase-y.patch)
+and [chroma layout](../../patches/iip-663416a2-chroma.patch) changes
+(Z6ModKit, 13 December 2026) are for the host model only. Based on
+[abaeyens/qemu-expeed, qemu/ at 663416a2](https://github.com/abaeyens/qemu-expeed/tree/663416a2eebf9ea67c6e4fd3bfe5e05606525975/qemu),
+copyright (c) 2026 Arne Baeyens. Both patches retain
+[GPL-2.0-or-later](../../patches/COPYING). They are applied to temporary
+copies after checking the upstream files; the trace pins the patch bytes.
+
+Place the exact upstream `qemu/` files listed in `movie_iip_model.HASHES`
+in `work/vendor/frontend-model-663416a2/` (local only). Build requires
+`cc` and libjpeg headers/library (`-ljpeg`). On this arm64 Mac the optional
+local `libjpeg.62.4.0.dylib` in the same folder is an existing libjpeg-turbo
+3.1.1 binary. The [LP64 declarations](../../scripts/movie_jpeg62.h) apply
+**only** to its checked SHA-256. No download, installation or binary is
+part of the replay or commit. Codec versions can change bitstream hashes.
+
+```sh
+work/.venv/bin/python -B scripts/check_movie_iip_deadline.py C1.62 'Библиотека старых прошивок/Z6_2_0162.bin' --check-trace
+work/.venv/bin/python -B scripts/check_movie_iip_deadline.py C1.70 work/analysis/Z6_2_0170/eg1850_mas_01700.bin --check-trace
+```
+
+Astra 6.3/xhigh independently replayed both builds. A separate integer reference
+matched every modeled plane; inverting only A's active bytes changed
+passes 1–3, not 4. In a separate synthetic wrong-channel control, raw 1
+did not wake either task; raw 2 and the subsequent idle transition did.
+Before slot insertion, all eight final JPEGs from the full runs matched
+the last writes. Both Pillow and FFmpeg decoded them; view 3 is uniformly
+black. The eight JPEG-only controls also decode, but are solid fills.
+The `inverted_active` digest pairs show that complementing only the active
+bytes of A changes JPEGs 0–2 (lengths 2,414,358 / 59,901 / 458,692),
+not view 3, and changes **none** of the JPEG-only controls. These checks
+do not turn an IRQ or a JPEG into a recorded frame.
+
+Regression results: both `--check-trace` runs PASS, including the two
+inversions per build. The shared [worker](../../scripts/check_movie_worker_pixels.py)
+and [list](../../scripts/movie_mode2_work.py) hooks preserve the previous
+worker and mode-2 references on both builds. STOP, group, teardown and MIPU
+(16/16 each) PASS. Dependency, tracked-file, graph and CLI checks PASS;
+45 unit tests PASS with both local converters. No firmware or modeled
+pixel data is committed.
+
+**[Follow-up below](#movie-iip-phase):** identify the numeric field before
+changing the pass-4 decoder. The pinned controls above remain reproducible.
+
+<a id="movie-iip-phase"></a>
+## Why does pass 4 read no rows at 0x7FC48000?
+
+**C1.62 PASS; C1.70 PASS** (`static`, `emulated`). **Supported:** the
+stock Y field is signed bits 30:0 with 16 fractional bits. **Refuted:**
+the entire 32-bit word is the coordinate. If the high bit belongs to the
+number, toggling it must change the stock reader's result. It does not.
+An opt-in Y-only correction restores the rows predicted from the fitted
+rectangle. **Open:** physical filter, chroma conversion and hardware
+meaning (if any) of preserved bits. The [trace](movie-iip-deadline.json)
+adds `vertical_phase` per build; the two original timelines are unchanged.
+
+### Derivation before the model change
+
+[Stock replay](../../scripts/movie_iip_phase_stock.py), same masters,
+load base `10020000`. PCs below are runtime hex, C1.62 / C1.70; the trace
+also gives file offsets. During one `dram_early` STOP the scaler builder
+`102B8350 / 102B8704` receives this geometry. The source, storage and
+origin are the descriptors [above](#movie-iip-deadline). Only pass 1
+has a nonzero origin (128, 0). The post stage reduces the canvas to the
+requested output; the observed width quotient / factor is 1/1, 2/1, 3/2, 4/2.
+
+| Pass | Active input → output | Canvas → fit | Top margin | Step X,Y (hex) | Packed X / Y (hex) | Native Y, rows |
+| --- | --- | --- | ---: | --- | --- | ---: |
+| 1 | 3840×2160 → 3840×2160 | 3840×2160, no fit | 0 | 10000 | 00800000 / 00000000 | 0 |
+| 2 | 3840×2160 → 1920×1080 | 1920×1080, no fit | 0 | 20000 | 00008000 / 00008000 | +0.5 |
+| 3 | 1920×1080 → 640×360 | 1280×720, no fit | 0 | 18000 | 00004000 / 00004000 | +0.25 |
+| 4 | 640×360 → 160×120 | 320×240 → 320×180 | 30 | 20000 | 00008000 / 7FC48000 | −59.5 |
+
+For the tested downscales and unity, fit off uses the canvas. Fit on
+tries `floor(srcH × canvasW / srcW)`; if not below canvasH, it instead
+fits width to height. Per axis let S be active source size, O the crop
+origin, N the canvas and D the fitted size. For these positive operands:
+
+```text
+U = 65536;  margin = floor((N − D)/2);  step = floor(S × U / D)
+half = floor((D − 1) × step / 2)         // signed long product, then divide
+P = O × U + (S − 1) × U / 2 − half − margin × step
+word = (old & 0x80000000) | (P & 0x7fffffff)
+Y = ((word & 0x3fffffff) − (word & 0x40000000)) / U
+```
+
+The phase is not rounded to whole rows. On pass 4 the measured X/Y half
+products are `013F0000 / 00B30000`. Y is `179.5 − 179 − 30×2 = −59.5`;
+LR is `FFC48000` **before** `BFI r3,lr,#0,#31` at
+`102B8468 / 102B881C`. The old bit 31 is zero: scatter record `10034020`
+initializes both words from file offset `2445B40 / 24611A8`, then each
+pass sees the previous one's words. X at +0 also uses BFI width 31.
+Steps +8/+14 use low 24 bits, +C/+10 clear low 24, and +18 uses two
+14-bit sizes at shifts 0 and 16. The untouched bits are not coordinates.
+
+`STRD` at `102B8482 / 102B8836` writes two **32-bit words**: Y at
+`C2BC0604 / C2BC07AC` and X step. No direct store of Y to an MMIO port:
+`102B9262 / 102B9616` stores the scaler pointer at list+58;
+`103BF870 / 103C060C` sends list address `C2BC0620 / C2BC07C8` to
+`20100C90` before `20100960=1`. Header `111C0000` maps list+58 to
+unit register +54 in `iip_unit_regs_load`; `iip_scale_from_desc` reads
+32 bytes there via the pointer. Neither the store width nor the eventual
+JPEG determines signedness.
+
+**Independent stock consumer.** A separate caller at `102BD5B2 / 102BD966`
+passes the same descriptor (`C2BBFDA8 / C2BBFF50`) to this builder and
+then to `102B944A / 102B97FE`. Replaying that slice, skipping only cache
+maintenance, gives `7FFFE000 → −8192` in fixed units for 640×180 →
+320×240, fit off. The reader loads +4 and executes `SBFX #0,#31` at
+`102B9454 / 102B9808`, subtracts from `limit << 16`, and extracts +14
+with `SBFX #0,#24`. It uses signed division of `limit×U − P + step − 1`
+by step, then aligns up to two or four rows by flag. Replaying pass 4
+with limit 360 and flag 0 gives 210. This is **not** the requested height:
+that helper is never called on this STOP.
+
+* Separate builder invocations with 640×360 give 0 at unity, +0.5 at
+  320×180, −1.5 at 320×182 and −179.5 at 320×360 (last three with fit).
+  The last word `7F4C8000` would give **+76.5** as signed 24, although
+  signed 24 also explains the original −59.5. Starting only the old phase
+  high bits clear/set gives `7FC48000 / FFC48000`, identical native Y.
+* 640×360 → 426×240 fits height 239, truncating a one-line gap to top
+  margin 0. For 640×352 → 336×240, D=184, step=125373 and
+  `183 × 125373 / 2` truncates to 11471629, not 11471630. P=−3480505.
+  These are arithmetic probes, not extra movie modes.
+* Geometry alone does not distinguish every nearby field width. In
+  addition to the instruction and common caller, isolated **word probes**
+  compare the native extract to both compiled parsers. `3FC48000` is
+  positive (not −59.5 as signed 30); `40000000` and `C0000000` both yield
+  −1073741824 in fixed units. No extreme coordinate is submitted as a job.
+
+### Row prediction, bus and JPEG
+
+On a temporary hash-checked copy of qemu-expeed main
+[`663416a2`, scaler and box filter](https://github.com/abaeyens/qemu-expeed/blob/663416a2eebf9ea67c6e4fd3bfe5e05606525975/qemu/iip_model.c#L105-L215),
+the [patch](../../patches/iip-663416a2-phase-y.patch) changes **only** the
+Y decode. The default bridge still builds the original. X, steps, phase
+words, windows, filter, event delivery and JPEG code are unchanged.
+The stock reader, patched parser and modulo-based NumPy check agree
+on corrected Y; the pinned signed-32 parser starts at +32708.5. Every
+center then fails `scaled_span` before the row read. With zero samples
+`scaled_plane` emits Y=0, C=128. This is the source of the constant fill.
+
+Independently of either decoder, 640×360 at a width ratio of 4 fits
+**160×90**, centered in 160×120. Pixel centers map to
+`(j − 15 + 0.5) × 4 − 0.5` in source Y. Test the center against [0,360)
+**before** clipping the box: floor the left endpoint and ceil the right,
+radius 2. Thus j=15,16,104 read [0,4), [3,8), [355,360); j=14 and 105
+read nothing. The model rounds the positive box mean via `(sum+n/2)/n`
+(integer division). These are the model's sampling rules, not a sensor claim.
+
+* A separate A pattern codes each group of six lines with left/right Y
+  levels and interleaved C levels. The pass-3 control (ratio 3, no bars)
+  reads 1,439 Y and 719 C rows with repeats; its 360 Y and 180 C rows are
+  individually distinct. Pass 4 goes from **0/0** to **449/223** reads,
+  covering Y 0–359 and C 1–179. Every address, output byte and flat-strip
+  prediction was checked. On the model's half-height C grid the center
+  is `4j − 28.25`; j=7 fails, j=8 reads [1,6), j=52 [177,180).
+* FFmpeg decoded the actual JPEG bytes at free request. The labelled
+  160×120 JPEG changes from 986 bytes (uniform black) to 7,906 bytes.
+  Its active Y rows are **15–104**. Measured left/right levels at rows
+  15, 16, 104 are 28/48, 28/82, 218/182. Maximum median errors Y/C
+  versus pre-JPEG strips: 1/2 for view 1, 0/1 for view 3 (limit <4.5).
+  Different content changes retry count (16 → 15) and free tick (3230 →
+  3229), not the four IIP callbacks.
+* With the original pattern, passes 1–3 and JPEGs 0–2 are byte-identical
+  to the pinned reference. View 3 changes **986 → 7,220 bytes**; inverting
+  active A changes all four JPEGs (view 3: 7,241). Astra 6.3/xhigh
+  independently verified both builds with an integer area-sum oracle.
+  Inverting only Y or only C changes just the corresponding decoded plane.
+
+### Which C rows are active?
+
+Allocation size alone is insufficient. Separate stock Y/C origin helpers
+`103A493C,103A4960 / 103A5668,103A568C` on cloned descriptors address
+C as `base + x + pitchC × y` for tag 1, versus `floor(y/2)` for tag 2.
+The span slice `1026A0A0 / 1026A1DC` uses `(C−Y) + pitchY × storedH`
+(tag 2 halves the product). Pitches coincide here. The window builder
+`102B8294 / 102B8648` maps tag 1/2 to byte +21 = 0/2, matching controls
+`09000001 / 09000201`; data-format byte is 0. These are **descriptor**
+contracts: full-height interleaved pairs (4:2:2-like) versus half-height
+(4:2:0-like), not proof of hardware filtering or pair order.
+
+| Surface | Active C pairs × rows / pitch bytes | Stored rows | Modeled C write and JPEG read [start,end), hex |
+| --- | --- | ---: | --- |
+| A | 1920×1080 / 3984 | 1088 | input only; IIP reads 3968 bytes at each pitch, including left guard |
+| 1 | 1920×2160 / 3840 | 2160 | A73F6800–A77EB000 |
+| 2 | 960×1080 / 1920 | 1088 | CEC6E800–CED6BA00 |
+| 3 | 320×360 / 640 | 360 | CEA38400–CEA54600 |
+| 4 | 80×120 / 160 | 120 | CEE71300–CEE73880 |
+
+The pinned IIP halves **both** C heights even for tag 1; JPEG reads each
+of these rows twice and emits 4:2:2, not evidence for the source layout.
+For pass 4 the next 9,600 bytes [CEE73880,CEE75E00) remain unchanged.
+Replacing just the lower active halves by `AB` before each modeled pass
+changes neither reads nor output hashes, JPEGs or schedule. The missing
+half is a **model omission relative to tag 1**, not the eight extra storage
+rows of pass 2, nor tag-2 subsampling of A. No writes were widened.
+
+### Timing, checks and limit
+
+Same [scheduler and fixture](#movie-iip-deadline): profile 3, initial
+pool base `90000000`, one STOP per case. On the original pattern 23 JPEG
+starts, IIP callbacks 3205/3208/3211/3214 before 6203/6206/6209/6212,
+A back in the pool before free request at 3237, `041B0060` result 1 and
+`20 → 40 → 80`. Late control: expiry 6203, callback 6205, no pass 2,
+result 0, `20 → 80`. Kernel wait remains 3000 ticks plus one quantum.
+Writer close still returns 1 with the latch set. **No AVC sample,
+successful MOV close, physical DMA or hardware last-use claim.**
+
+Use the same local dependencies plus Git for the temporary patch and
+FFmpeg (tested 6.0). [Phase replay](../../scripts/check_movie_iip_phase.py)
+uses `--trace` to emit one build's `vertical_phase` entry. Addresses and
+offsets in `stock` are integers; Q16 values there are signed integer units.
+
+```sh
+work/.venv/bin/python -B scripts/check_movie_iip_phase.py C1.62 'Библиотека старых прошивок/Z6_2_0162.bin' --check-trace
+work/.venv/bin/python -B scripts/check_movie_iip_phase.py C1.70 work/analysis/Z6_2_0170/eg1850_mas_01700.bin --check-trace
+```
+
+Acceptance: both builds PASS in the lead and independent Astra replays,
+including all 17 native/parser probes. Per-build regressions PASS for
+`check_movie_iip_deadline.py`, `check_movie_worker_pixels.py` and
+`check_movie_mode2.py` (same arguments with `--check-trace`), and
+`replay_mipu_surface.py` (16/16 each). Dependency, repository, graph
+and both CLI checks PASS; 45 unit tests PASS with both local converters.
+
+**[Follow-up below](#movie-iip-chroma):** determine the C row selectors on
+both sides of the IIP → JPEG handoff. The Y-only comparison above is retained.
+
+<a id="movie-iip-chroma"></a>
+## Which C rows do the movie IIP windows and JPEG request?
+
+**C1.62 PASS; C1.70 PASS** (`static`, `emulated`). **Supported** for this
+two-plane, data-format-0 path: one interleaved C row per Y row on the four
+outputs, versus one per two Y rows on A. **Refuted:** the unwritten half
+is padding or can be fixed by changing the producer alone. Within this
+experiment both models use the [same corrected Y phase](#movie-iip-phase).
+The [trace](movie-iip-deadline.json) adds only `vertical_chroma`; original
+timelines and phase references are preserved.
+
+### Stock code and paired field tests
+
+[Native replay](../../scripts/movie_chroma_stock.py), same two checked masters,
+load base `10020000`. Runtime PCs below are C1.62 / C1.70 hex; trace
+`stock.addresses` and `stock.offsets` distinguish PCs from file offsets.
+
+* `102BF006 / 102BF3BA` calls `102B8294 / 102B8648` for **each** memory
+  window. With a C pointer the descriptor tag selects window byte +21.
+  The packer `103BF3AE / 103C014A` inserts its low nibble at **[11:8]**
+  in `20100400 + 40×window`; stores at `103BF528 / 103C02C4`.
+  Input 5 is `20100540`, output 6 `20100580`. Relative to each port,
+  +10/+14 hold byte pitches, +20 the extent, +24/+28 the plane bases.
+  Neither pitch nor the direction word is a subsampling denominator.
+* `102B4B7C / 102B4F30` builds the JPEG job from the **output** descriptor.
+  Its tag determines job byte 0, copied to config +18 by
+  `103C819E / 103C8FCE`. `103BFCF4 / 103C0A90` packs
+  **`24072000[2:0]`**, stored at `103BFD10 / 103C0AAC`.
+  Job +C/+10 → JPEG +410/+414 (pitches), +14/+18 → +430/+434 (bases);
+  +418/+41C are input W/H. All four JPEG sources have zero crop.
+  These assignments were checked on every GO, not inferred from SOF.
+
+| Same 160×120 descriptor, pitch 160 | IIP +21 / control | JPEG job[0] / config[18] / control | C row for Y y | C rows |
+| --- | --- | --- | --- | ---: |
+| tag 1, format 0 | 0 / 09000001 | 1 / 1 / 31 | y | 120 |
+| tag 2, format 0 | 2 / 09000201 | 2 / 2 / 32 | floor(y/2) | 60 |
+
+Changing only the tag in isolated native builders changes only those
+fields. Changing data format 0 → 2 or 5 instead changes IIP byte +22
+and bits [18:16] to 1 or 2, not the C code. A missing C pointer selects
+6, not the tag-1 case. These are register probes, not submitted jobs.
+Changing JPEG shift 0 → 1 halves the output dimensions (+1C/+18) and
+changes +400[5:4], not +000. On the STOP retries the initial job byte 1
+is zero but current config +56 selects shift 2 or 0. Config +54 supplies
++400[3:2] separately. JPEG sampling factors are an **output** property.
+
+One C row here means W/2 **two-byte pairs**, not W samples of each
+component. In stored coordinates for pixel (x,y), the pair starts at
+`C + floor(y/v) × pitchC + 2 × floor(x/2)` and Y at
+`Y + y × pitchY + x`. Apply crop offsets before indexing. The origin
+helpers `103A4960 / 103A568C` give the C addresses for even x and
+both even and odd y; the latter are arithmetic probes only. v=1 for
+IIP code 0 / JPEG code 1, v=2 for IIP code 2 / JPEG code 2. This
+mapping is **not** a universal definition of a tag.
+
+Independent component check: in a separate CPU path the wrapper at
+`102C32E4 / 102C3698` with third argument 1 calls `102B49EA / 102B4D9E`.
+For tag 1, the luma weights are (77,150,29); the even/odd chroma bytes
+use (−43,−85,128) and (128,−107,−20), arithmetic shift 8, bias 128,
+then the rounded pair mean. Red/red, blue/blue, green/green and red/blue
+give `55 FF / FF 6C / 2B 15 / AA B6` on two successive rows. Thus
+**Cb then Cr** in this tag-1 ABI. Tag 2 returns 0 with both planes
+untouched. This test stops before cache maintenance, not in the movie
+worker. Even Cb / odd Cr on tag-2 A is a **model input assumption**.
+
+### Input, output and consumer footprints
+
+Each pass consumes the previous row of the table. Y and C are separate
+8-bit planes with equal byte pitches here. Addresses are hex; dimensions,
+counts and pitch are decimal. The last column is the corrected model's
+number of **distinct** source C rows at the next consumer.
+
+| Surface | Y / C base | Active Y | Active C pairs × rows | Pitch | IIP input → output v | JPEG view / C rows |
+| --- | --- | --- | --- | ---: | --- | --- |
+| A | 90C6CC00 / 914B5300 | 3840×2160 at x=128 | 1920×1080 | 3984 | 2 (4:2:0-like input) | no JPEG; pass 1 reads 1080 |
+| 1 | A6C0D800 / A73F6800 | 3840×2160 | 1920×2160 | 3840 | 2 → 1 | 0 / 2160 |
+| 2 | CEA70800 / CEC6E800 | 1920×1080 | 960×1080 | 1920 | 1 → 1 | 2 / 1080 |
+| 3 | CEA00000 / CEA38400 | 640×360 | 320×360 | 640 | 1 → 1 | 1 / 360 |
+| 4 | CEE6C800 / CEE71300 | 160×120 | 80×120 | 160 | 1 → 1 | 3 / 120 |
+
+A's window reads 3968 bytes at each pitch, including the 128-byte left
+guard; horizontal phase supplies the crop. All outputs have 4:2:2-like
+storage. Pass 2 stores 1088 rows but writes only 1080: the last 15,360
+bytes of C are alignment. Pass 4 writes **[CEE71300,CEE75E00)**, not
+just [CEE71300,CEE73880). Exact write lists, the entire active area and
+padding plus 32 bytes beyond it were checked before the consumer ran.
+
+### Why change both model components?
+
+The [opt-in patch](../../patches/iip-663416a2-chroma.patch) is applied
+only to temporary hash-checked sources from abaeyens/qemu-expeed main
+`663416a2eebf9ea67c6e4fd3bfe5e05606525975`:
+
+1. [`ev_window`, `ev_image` and the resamplers](https://github.com/abaeyens/qemu-expeed/blob/663416a2eebf9ea67c6e4fd3bfe5e05606525975/qemu/iip_model.c)
+   previously discarded the format and halved both C heights. For these
+   one-shot modes, propagate the input grid through the scaler, keep
+   horizontal pairs, then use the destination window's grid in the final
+   resample. Pass 1 repeats each scaled C row twice. This placement of
+   conversion uses the existing model filter; it is **not** a discovery
+   of hardware interpolation. The model routes through unit 4A but does
+   not apply its color arithmetic. The first six words at unit +20 differ
+   on pass 1 versus passes 2–4 and are retained, not used as row selectors.
+2. [`jpegco_run`](https://github.com/abaeyens/qemu-expeed/blob/663416a2eebf9ea67c6e4fd3bfe5e05606525975/qemu/expeed6_jpeg.c#L59-L88)
+   used the format only for a diagnostic. [`jpeg_model_encode`](https://github.com/abaeyens/qemu-expeed/blob/663416a2eebf9ea67c6e4fd3bfe5e05606525975/qemu/jpeg_model.c#L78-L114)
+   read `sy/2` unconditionally. Pass the selector into the source
+   lookup **before** JPEG downscaling. The emitted SOF remains 21/11/11.
+
+### Discriminating replays
+
+One fresh STOP per run, same profile-3 and DRAM fixture as
+[before](#movie-iip-deadline). Set Y=96; label each input C row r by
+`(24 + 5×(r mod 20), 138 + 2×floor(r/20))`. The two non-overlapping
+ranges distinguish all 1080 rows and swapped lanes. Compare the bus with
+integer boxes derived from active rectangles, all pre-JPEG bytes with
+independent reference sums, then JPEG reads and FFmpeg decoded pairs.
+
+* **Old → corrected**, Y fix in both: C writes in rows go from
+  1080/540/180/60 to 2160/1080/360/120. C read transactions including
+  repeated filter taps go from 2159/1619/719/223 to 2159/3239/1439/449.
+  All four Y hashes match. At pass 4 the 160×90 image occupies rows
+  15–104. Rows 14 and 105 are neutral (128,128); 15,16,17 and 104 use
+  [0,4), [3,8), [7,12), [355,360) and give (47,138), (80,138), (62,140),
+  (78,244). The old model instead pairs 14/15 and 104/105. Corrected
+  decoded center-column errors are at most one code per component across
+  all views, zero on view 3.
+* **Change only the first output descriptor tag to 2** before the stock
+  window builder (fixture, not a claimed camera mode). No register,
+  payload, completion or result override. Window 6 on pass 1 and window
+  5 on pass 2 both switch to `09000201`. The first output now writes
+  1080 C rows. Pass 2 and JPEG view 0 both read 1080 distinct rows;
+  JPEG selects `32`. Later outputs remain full height. View 0 encodes
+  **identically** despite different bus addresses, because the two ways
+  of repeating the same samples agree.
+* **Same full-height surface, same final view-3 registers**, isolated
+  model replay in private RAM after STOP. For Y row 1 the old reader
+  fetches `CEE71300`, the corrected reader `CEE713A0`. Distinct C rows
+  are 60 vs 120. Mean absolute error against the full-height pairs is
+  27.238 vs 0 at the sampled column. The corrected JPEG matches the
+  continuous run byte-for-byte. Changing only the lower 60 C rows to
+  neutral 128 leaves the old JPEG unchanged but changes the corrected
+  one. This isolates the consumer error.
+* **Timing:** IIP callbacks 3205/3208/3211/3214, deadlines
+  6203/6206/6209/6212, unchanged 3000-tick waits plus quantum. The labelled
+  cases take 16 JPEG starts; the earlier textured pattern takes 21 instead
+  of 23 (free request tick 3235 instead of 3237). On late expiry at 6203
+  the callback at 6205 does not start pass 2. Early/late work results
+  1/0 give `20 → 40 → 80` / `20 → 80`. Writer close still returns 1
+  with the latch set. Neither an AVC sample nor MOV finalization follows.
+
+[Replay](../../scripts/check_movie_chroma.py) with the same local build
+dependencies and FFmpeg. Use `--trace` instead to emit one build's
+`vertical_chroma` record. `labelled_y_only` preserves the old discrepancy.
+
+```sh
+work/.venv/bin/python -B scripts/check_movie_chroma.py C1.62 'Библиотека старых прошивок/Z6_2_0162.bin' --check-trace
+work/.venv/bin/python -B scripts/check_movie_chroma.py C1.70 work/analysis/Z6_2_0170/eg1850_mas_01700.bin --check-trace
+```
+
+Acceptance PASS on both builds: the lead and Astra 6.3/xhigh independently
+replayed the native controls, tag switch, C reads/writes and consumer
+counterexample. Five earlier Y-corrected deadline/phase cases per build
+(pattern, inversion, labelled, lower-half marker, late) match their saved
+records. Worker and mode-2 references and MIPU 16/16 per build PASS.
+Project checks: dependencies, repository, graph, both CLI help checks and
+45 unit tests with both local converters PASS.
+
+**Remaining color limitation:** the tag-2 component order still needs a
+native producer or CPU reader independent of the tag-1 converter. The
+physical vertical filter and actual JPEG hardware sampling remain open.
+
+<a id="movie-jpeg-consumer"></a>
+## STOP JPEGs: four still views inside Nikon movie metadata
+
+**C1.62 PASS; C1.70 PASS** (13 December 2026, offline). **Supported**
+(`static`, `emulated`): the four results feed the private `NCDT` box for
+movie `udta`. They are not four file writes or four AVC samples.
+**Refuted** in this replay: admission by the FS task, a close callback,
+or upper `0x80` establishes a saved movie. **BLOCKED** for a real file,
+sample and successful close. No file backend was supplied.
+
+Prediction: if these are distinct views, changing just one valid JPEG
+should move exactly that change into one delimited child and the stock
+reader should select the corresponding span. If they are video samples,
+the report alone is insufficient: require an encoded AVC payload and
+a matching sample entry. The two paths have different queues and events.
+
+### What follows the report
+
+[Trace](movie-iip-deadline.json), key `jpeg_consumer`, one fresh session
+per case. Step numbers are indices in the original event sequence, **not**
+ticks. Addresses below are runtime hex, C1.62 / C1.70, master base
+`10020000` (subtract for a file offset). Both masters were hash-checked
+individually; the graph below records their digests.
+
+1. With [the corrected model](#movie-iip-chroma), the list worker emits
+   `041B0060=1` once. The dispatcher takes the nonzero arm and builds
+   `[0,(address,length) × 4]` in **3,0,1,2** order at `20089FB8`.
+   Native copies at `1045AAD0 / 1045B9A4` and `1045B4A0 / 1045C374`
+   move **36 bytes**, via `C2971F7C / C2974C3C`, to `20086788` on
+   upper `40`. These are references, not JPEG data.
+2. Before packing, movie `04` requests writer 2; FS `08` runs and
+   replies. For index 0 the report consumer calls `1045B6C0 / 1045C594`.
+   Slot 5 supplies a separate destination. Pair offsets in the pack
+   arguments are `+18,+28,+38,+48`. The stock composer writes an outer
+   `NCDT`, `NCHD` with Nikon ID, `NCTG` tags, the four children below,
+   and an empty `NCDB` in this fixture.
+3. The four large-copy calls reach `103A51F0 / 103A5F1C`. The original
+   driver writes count−1, source and destination at `04251070/74/78`,
+   starts `11109003` at `+18` and waits on mask 4. **The host bus model**
+   reads the indicated byte range and writes the destination. After
+   byte comparison it supplies device status 8; the stock channel ISR
+   `10295D76 / 10295FA2` acknowledges, calls back and wakes that same
+   task. No CPU JPEG loads in this interval. This is not a measurement
+   of physical DMA. A host verification read is not a guest access.
+
+| JPEG | Source | Bytes | Copy BL, C1.62 / C1.70 | Payload offset in NCDT | Read request → selector | Observed use |
+|---|---|---:|---|---|---|---|
+| 3 | `56349200` | 8,197 | `104AEDDE / 104B25DA` | `736` | 2 → 0 | `NCTH`, basic thumbnail, 160×120 |
+| 0 | `56000000` | 2,406,068 | `104AED80 / 104B257C` | `2743` | 1 → 1 | `NCVW`, main still preview, 3840×2160 |
+| 1 | `56292200` | 62,232 | `104AED22 / 104B251E` | `24DDFF` | 4 → 2 | `NCM1`, large thumbnail, 640×360 |
+| 2 | `562A4800` | 453,591 | `104AECAE / 104B24AA` | `25D11F` | 5 → 3 | `NCM2`, Full HD still preview, 1920×1080 |
+
+The offsets are relative to the **RAM box**, not the start of a file.
+The resulting 2,931,966 bytes at `84000000` match between builds (SHA-256
+`7a42c309e1212a2d55e7fa72b3f60064839d8f4333b640039651adbf8c0e141e`).
+An independent box walk verified lengths, order and all four bodies before
+publication. FFmpeg decoded all four.
+
+### Independent consumption and provenance
+
+The stock **read side** is a separate RAM replay, not an in-camera
+playback event or a file reopened by STOP. Feed the exact box to
+`1051FD84 / 105236E0` with a separate non-null context. Absent capacity
+returns 1; sufficient capacity returns 0, stores the pointer at `+410`,
+and produces `002CBD06 75647461` (big-endian total and `udta`) at `+408`.
+Only the reader fixture joins those eight bytes and the box. No I/O
+response is supplied. Stock parser `104AD896 / 104B1092`, tag decoder
+`104AD80E / 104B100A` and selector `104AD61C / 104B0E18` recover all
+four offsets, lengths and dimensions. No SOF-derived dimension is fed
+to that reader. A second small-span test executes requests through
+`104ADE24 / 104B1620` and actual CPU copies of distinct **non-JPEG**
+markers. Renaming NCVW breaks parsing. Static ROM registrations and
+call sites independently link operations `90C4` and `920F` to requests
+4 and 5. No camera operation ran. This establishes view roles, not which
+camera screen displays them.
+
+- **marked:** after verifying all model output, the host changes only
+  JPEG2 byte 7 (first 8-bit luma DQT entry 33 → 34). Scan, size,
+  descriptors and callback stay untouched. Both decode; 1,465,942
+  decoded Y values differ. Exactly **one** packet byte differs:
+  `NCM2[7]` at `25D126`, destination `8425D126`. Its new digest is
+  recovered through the separate reader. Neither FS outcome changes.
+- **format1:** change only the OPEN metadata format byte from 2 to 1,
+  not the encoder or JPEGs. At `104F4532 / 104F7E8E` the guest reads
+  this byte; the NCM1 and NCM2 writers require nonzero pairs at
+  `+B6/B8` and `+BA/BC` of the tag context. The latter becomes 0×0.
+  NCM2 is header-only; **no** JPEG2 transfer. Selector 3 instead returns
+  NCVW, tagged 1920×1080 even though its actual SOF is still 3840×2160.
+  This deliberately mismatched control distinguishes metadata selection
+  from image parsing; it is not an observed recording mode.
+
+### File boundary and ownership
+
+**The first break is at OPEN, before STOP.** The fixture supplies
+`A:/DCIM/TEST.MOV` at `200087A0`; the same path reaches the original
+open adapter as a copy at `C1F2B2B4 / C1F2DD34`. The backend field `C1F2AB18 / C1F2D598` is null, so
+the branch at `10534650 / 1053810C` yields −1 at the caller
+`10535EA2 / 1053995E`. The wrapper returns 0 at
+`104DE692 / 104E1F82` and bypasses container creation. The native
+`43060001(1,0)` reply still names logical handle 1. Its FS slot
+`C1F2B250 / C1F2DCD0` has **null +2C container**, not an open file.
+The ten backing descriptors remain −1 at the checked boundaries.
+
+| Main run, both builds | Observed consequence |
+|---|---|
+| Steps 517–526, FS 8 | Submission 0. Descriptor 0 lookup misses at `10536290 / 10539D4C`; `43060004(1,0)` wakes writer `20000`. Writer ACK 2 with latch **0**. No evidence of a flush. |
+| Before the JPEG copies | Container query with null argument returns 3 at `104DEEBA / 104E27AA`; first error **1** is stored in slot +20 at `104DDC3A / 104E152A`. This is not yet the writer latch. |
+| Steps 558–570 | `10491BFE / 10492ACE` publishes `(0,C5AB4D50,84000000,2CBCFE)`. Movie 8 copies the four words via `C1F567B8 / C1F59238`, writer 4 via `C1F56EC8 / C1F59948`. `104DEF7E / 104E286E` submits handle 1 and the same pair; returns **0**. FS receives `20`, not a sample request. The auxiliary word is not a file offset. |
+| Steps 571–588 | FS worker `104DDDA4 / 104E1694` calls the udta helper and finalizer `10538A00 / 1053C4BC` with null context. Both return **3**. Transient status 2 then 4 is replaced by the earlier slot error 1 at `104DDEC0 / 104E17B0`. `43060006(1,1)` is observed **before** slot clearing. No CPU read of packed bytes, file write, file offset, confirmed flush or successful close. |
+| Writer and teardown | Writer wakes on `80000`, reads 1, latches error at `104A7D22 / 104A8BF2`, yet ACKs 4. The dispatcher reaches upper `80`; movie `10` receives the latch. This is teardown, not success. |
+
+The FS record copies **a pointer and length**, not ownership of four
+individual allocations. After movie `10`, stock release at
+`10476496 / 1047736A` returns the **type 31** scratch object `200F0040`
+via node `200F1000` to `C1DFCFC8 / C1DFFA48`; slot 5 is cleared.
+The four JPEGs share **type 0F** backing. Its node `200A2100` is still
+linked at manager +20, not the free head +14, through upper repark;
+no CPU writes to those links. The modeled count at +28 is zero even
+while linked. No later return or exclusive ownership inferred. This
+is distinct from the earlier return of A's `20006400` descriptor.
+
+**Controls and remaining model inputs.** `original` retains the earlier
+already-recording checkpoint. Slot 5 is absent at `104764F4 / 104773C8`;
+same JPEGs, no copies, published pair (0,0). In `unbound` the **same
+NCDT as main** is produced, but the omitted OPEN size query leaves the FS
+bound 0. Handle 1 fails the signed comparison at `104DF038 / 104E2928`;
+both submissions return 1, no FS 8/20, two writer latch stores. All
+cases keep `041B0060=1` and upper `20→40→80`. This is a submission
+control, not an injected write failure. No run reached a file write to
+fault.
+
+The extended bench executes bounded original OPEN copies on a blank
+metadata argument, registers tag tables and runs the final allocation
+window on one modeled free type-31 node (size `599008`, slot 5 capacity
+`500000`). It does **not** replay all of OPEN. Native descriptor-list
+initialization and the sizing query `(3,0,0,2)` at `10491938 / 10492808`
+set up a ten-slot limit before the writer opener `104A78E6 / 104A87B6`.
+DRAM pool `90000000`, profile 3, input pattern, metadata byte 2, memory,
+cache boundaries and scheduling remain fixtures.
+Each run has one uninterrupted STOP, including real waits, dispatch and
+FS replies. No successful I/O, JPEG lengths, writer replies or file were supplied.
+Input tag-2 lane order remains a color limitation; the finding uses exact
+byte identity, not color.
+
+**[Follow-up below](#avc-output-lane0).** In the JPEG replay only lifecycle notices
+`420C0001/2` ran. The [AVC output receiver](#stop-checkpoints) at
+`10487C0A / 10488ADA` takes a different path for `420C0003`.
+Static only: successful lane-0 enqueue at `10487C78 / 10488B48`
+posts **another task's** bit 40, not the upper report event. In states
+1/2 the handler tests it at `10487A5C / 1048892C`, enters
+`10486DE0 / 10487CB0`, peeks the same queue `C1F563A8 / C1F58E28`
+at `10486E0E / 10487CDE` and copies a 3F0-byte bundle. Can one real
+completed AVC output be identified there, then distinguished from a
+discard and matched to a writer sample? The bundle is not itself proof
+of encoded bytes or a container sample.
+
+### Reproduce
+
+[Continuous runner](../../scripts/check_movie_jpeg_consumer.py) ·
+[Stock reader and controls](../../scripts/movie_jpeg_consumer.py).
+Same local dependencies as the chroma replay. No images or firmware
+included in the trace.
+
+```sh
+work/.venv/bin/python -B scripts/check_movie_jpeg_consumer.py C1.62 'Библиотека старых прошивок/Z6_2_0162.bin' --check-trace
+work/.venv/bin/python -B scripts/check_movie_jpeg_consumer.py C1.70 work/analysis/Z6_2_0170/eg1850_mas_01700.bin --check-trace
+```
+
+Astra 6.3/xhigh independently replayed main, marked, unbound and
+the original checkpoint on both builds, parsed the boxes, decoded the
+four bodies with CoreGraphics and checked callbacks before slot clearing.
+Both builds PASS. Chroma, worker-pixels, mode-2 and MIPU (16/16 each)
+references PASS. Dependencies, repository, graph, 45 unit tests with
+both local converters and both CLI help checks PASS.
+
+<a id="avc-output-lane0"></a>
+## AVC output: one group through lane 0 to the movie writer
+
+**C1.62 PASS; C1.70 PASS** (`static`, `emulated`). Does `0x420C0003`
+identify just a wake, one picture, or a group? A group should survive a
+lane change as one queue entry with the same spans, then yield multiple
+sample descriptors. **Supported**: 15 supplied completions produced one
+notice, one writer packet and a request for 15 samples. At 14 there was
+no notice. **Refuted**: writer acceptance proves storage. FS tried only
+sample 0 and returned an error. **BLOCKED on both**: an observed encoder
+completion for a known Y/C input, sample storage and successful MOV close.
+
+[Per-build events, pointers, lengths and hashes](avc-output-trace.json) ·
+[Source and publication](../../scripts/avc_output_source.py) ·
+[Continuous replay and byte checks](../../scripts/check_avc_output.py).
+Addresses and masks below are hexadecimal; address pairs are C1.62 /
+C1.70. Thumb PCs are runtime addresses (subtract `10020000` for offsets
+in the matching EG master, **not** for RAM). The trace and graph pin both
+master hashes. The starting checkpoint is `7c1c0d2`.
+
+### Where the model stops and stock code starts
+
+- The existing offline service, movie caller and partial writer OPEN
+  supply a 4K/29.97 preset, work areas 0 and 3, RAM, scheduler choices,
+  IRQ delivery and lock/cache boundaries. Area 4 is one modeled page at
+  `93000000` passed
+  to the stock setter. OPEN splits it into two `400`-byte buffers.
+  Session `+48` is a 64-bit byte limit supplied **before** OPEN (64 MiB
+  in main), not a successful free-space query. The original zero limit
+  is a separate control. No JPEG worker is run.
+- Include the pre-OPEN initializer at `104A7850 / 104A8720` while the
+  writer error is already zero. It calls `104A71A8 / 104A8078` and
+  seeds writer `+38` with 1 at `104A71DE / 104A80AE`. As in the
+  [metadata replay](#movie-jpeg-consumer), the FS sizing call sets a
+  bound of 10. OPEN of `A:/DCIM/TEST.MOV` finds the backend function
+  `C1F2AB18 / C1F2D598` null at `10534650 / 1053810C`. Raw result
+  **−1**, wrapper 0, `43060001(1,0)`. Logical handle 1 exists; no
+  container was created. No error was cleared or operation result supplied.
+- One movie STOP and 200 periodic IRQs reach outer 2, inner 5 with the
+  [one-shot](#stop-alarm) armed (kernel tick 100, deadline 3101).
+  At that point the fixture supplies the **type-4 event, NAL records and
+  bytes** to the registered callback at `104A3D74 / 104A4C44`. This is
+  the first missing upstream transition, not evidence of hardware output.
+  The original workers run from their waits. Neither the output receiver
+  nor the writer's packet handler is invoked manually. Observation ends before
+  alarm expiry, not at a second STOP or a file close.
+
+### What the codec worker publishes
+
+`vectors()` generates 15 distinct Annex B IDR access units, neutral
+3840×2160 pictures with `idr_pic_id` 0…14. These are provenance markers
+in a decodable synthetic stream, not Nikon frame numbers or timestamps.
+The raw ranges start at `80001000 + i × 8000` in the registered
+`80000000` stream area (128 MiB). Each stock allocation at
+`104BB61C / 104BF0D8` yields a `C4`-byte descriptor: count followed by
+12-byte {type, length, pointer} records. The first has AUD/SPS/PPS/IDR
+(types 9/7/8/5, lengths 6/14/8/32,408 bytes), subsequent ones AUD/IDR.
+No PTS, DTS or mapping to a bank was established.
+
+The callback copies the descriptor to the result ring, releases the
+source at `104BB634 / 104BF0F0` and wakes the inner worker (bit `40`).
+The pool flag goes 1 → 0 before each reuse of `C1D4BAFC / C1D4E57C`.
+This is **not** a release of the stream bytes. The worker at
+`104A39D8 / 104A48A8` emits `420C0002` and stages each record unchanged.
+All 15 attempts to pop **input** lane 1 miss. The result ring at
+`C1D3F4D0 / C1D41F50` goes from cursors (0,0) to (15,15); staging is
+at `C1D47EA8 / C1D4A928`.
+
+The halfword at `C1D3F1D0 / C1D41C50` is 15 in this configuration.
+On reaching it, `104A369A / 104A456A` formats the group. At
+`104A3800 / 104A46D0`, 486,232 raw bytes fit the 67,500,000-byte
+stream limit. The formatter adds `114` (276 decimal) for accounting.
+`104A358E / 104A445E` charges 486,508 **before** publication.
+The inner worker's `BLX R2` at `104A3AB0 / 104A4980` calls the registered
+AVC receiver `10487C0A / 10488ADA` once with `R0=420C0003` and
+`R1=C1D4AC9C / C1D4D71C`. It passes a pointer to a group descriptor,
+not inline samples. The receiver queues a **copy** of the `3F0` bytes:
+
+| Offset | Observed value or use |
+| --- | --- |
+| `+0 / +4` | Status 1 / charge 486,508. Neither is the sample length. |
+| `+8` | Space for 60 × 16-byte {pointer, size, second pointer, second size}; 15 used, only single spans exercised. |
+| `+3C8` | **Member count** 15. This corrects the earlier “zero payload” wording at [the checkpoints](#stop-checkpoints); the receiver tests count, not byte length. |
+| `+3CC / +3D0 / +3E0` | Parameter-set flag 1 and separate SPS/PPS span records including start codes (`80001006`, 14 and `80001014`, 8). |
+
+### Three queues and one trace
+
+| Queue object | C1.62 | C1.70 | Lanes; shared capacity × entry bytes |
+| --- | --- | --- | --- |
+| Y/C inlet | `C1F56384` | `C1F58E04` | 2; 60 × 32 |
+| AVC output | `C1F563A8` | `C1F58E28` | 2; 20 × `0x3F0` |
+| Movie writer | `C1F56E00` | `C1F59880` | 3; 20 × `0x3F8` |
+
+1. Status 1 at `10487C68 / 10488B38` and nonzero count at
+   `10487C6E / 10488B3E` lead to **output lane 0** enqueue
+   `10487C78 / 10488B48` → 1, outer bit `40` (not upper STOP `40`).
+   Outer dispatch sees `100` then `140` with the lifecycle bit.
+   Peek `10486E0E / 10487CDE` → 1; move `10486E5A / 10487D2A`
+   changes lane 0 → 1 with slot 0 still busy. The next peek misses.
+2. The unsigned check at `10486FB8 / 10487E88` compares the session
+   limit with 52,428,800 reserved + 486,508 charged = **52,915,308**.
+   `104871A0 / 10488070` calls `104A79C6 / 104A8896`. The writer
+   packet starts (0, 0, 486508), with `packet[8:3F4] = bundle[4:3F0]`.
+   `+3F4` receives sequence 1; the counter advances by two on admission.
+   Writer enqueue `104A79D8 / 104A88A8` and caller return both give 1.
+   All source spans still match. Writer bit `10` only wakes it; the
+   cyclic IRQ at tick 151 dispatches `100`. `104A6EC2 / 104A7D92`
+   moves the packet from writer lane 0 to 2 before the discard test.
+3. CPU hooks see **16 bytes read** (two AUD bytes and SPS/PPS bodies)
+   and **122 byte stores** in the stream area. Stock code extracts the
+   parameter sets to `93000000` (10) and `93000400` (4), repositions
+   the first AUD and writes big-endian NAL lengths 2 and 32,404 in
+   place. Sample 0 changes from `80001000` / 32,436 to `80001016` /
+   32,414. Other starts are unchanged. All 15 now total **486,210**
+   bytes. These are referenced, not copied wholesale by the writer.
+4. `104A7060 / 104A7F30` submits handle 1, parameter sets and 15
+   24-byte descriptors at `C1F567F4 / C1F59274`. FS admission returns
+   **0** and writer selection returns **1**. Host readback checks every
+   length and NAL, restores Annex B byte-for-byte, and decodes all 15
+   pictures before and after the conversion with FFmpeg. These host reads
+   are not guest I/O. The trace records each input hash, the packed hash,
+   the table and the guest access counts.
+5. FS dispatch `2` reaches `104DE434 / 104E1D24` with the same request.
+   Slot `+2C` is still null. Parameter setup returns **3**. Only the
+   **first** sample descriptor reaches `104DE528 / 104E1E18`:
+   (`80001016`, 32414, 1, 0, 0, 0). The zero-context branch at
+   `105201B8 / 10523B14` goes to `10520214 / 10523B70` → **3**,
+   before a payload read. FS maps the failure to **2**, stores (2,2)
+   at slot `+20/+24` and replies `43060002` (handle 1, error 2, 0).
+   The missing backend blocks **storage**, not packet admission. No
+   sample write, file offset, flush or successful close was observed.
+6. Writer `200` pops lane 2. The low bit of `+3F4` at
+   `104A676E / 104A763E` selects the registered release callback
+   `10487BE4 / 10488AB4` (reason 1). It pops output lane 1. Both
+   queue slots are cleared and no longer busy. Inner `20` returns
+   the stream credit at `104A3B0A / 104A49DA` (486,508 → 0).
+   Writer `1000` then latches error 1 at `104A76DC / 104A85AC`,
+   still in state 1. The packed bytes hash identically after release;
+   this proves neither exclusive ownership nor physical reuse.
+
+### Discriminating controls on both masters
+
+| Change from main | First difference and outcome |
+| --- | --- |
+| `empty`: no completions | Identical OPEN and STOP window. No publication or debit. The cyclic writer peek misses; no sample request. |
+| `below`: only 14 | All 14 staged, original descriptors released, no formatter, notice or debit yet. Not a claim about a later tail flush. |
+| `reject`: first reported VCL type 5 → 0, valid bytes unchanged | The first four-NAL path expects type 1 or 5; `104A3710 / 104A45E0` takes the failure branch. One **all-zero** bundle still travels via `420C0003`. Status 0 skips the count test, sets the receiver latch at `10487C8A / 10488B5A` and posts `1000`. All 15 source descriptors returned; no debit or queue entry. Status 1 with count 0 is static only. |
+| `equal`: limit 52,915,308 | Same request, rejection and credit as main. |
+| `short`: limit one byte lower; `zero_budget`: original zero | Outer `800` and packet word 0 = 1. Both enqueues still return 1, but `104A6F34 / 104A7E04` discards: selection 0, no payload access or FS request, credit returned. |
+| `unseeded`: omit pre-OPEN initializer | Same FS failure. Sequence 0 skips the release callback: writer slot free, output lane 1 still occupied, 486,508 outstanding. A partial checkpoint can look like a leak. |
+
+### Reproduce and next question
+
+With the pinned analysis environment (Python 3.9.6 here) and local
+`ffmpeg` (6.0 here), from the project root:
+
+```sh
+work/.venv/bin/python -B scripts/check_avc_output.py C1.62 'Библиотека старых прошивок/Z6_2_0162.bin' --check-trace
+work/.venv/bin/python -B scripts/check_avc_output.py C1.70 work/analysis/Z6_2_0170/eg1850_mas_01700.bin --check-trace
+```
+
+Use `--trace` instead for one build's JSON. Astra 6.3/xhigh independently
+replayed all eight cases per build and swapped IDs 2 and 9: the same
+permutation reached the sample request. Both builds passed
+`check_avc_stop_pending.py`, `check_avc_stop_group.py`,
+`check_movie_teardown.py`, `check_movie_mode2.py --check-trace` and
+`replay_mipu_surface.py` (16/16 each). Dependency, repository, graph,
+45 unit tests with both local converters and both CLI help checks passed.
+
+**Next milestone:** let the original writer save the same AVC fixture
+through a minimal local backend. Require a live descriptor from OPEN,
+stock container creation into slot `+2C`, observable writes, flush and
+close results, and independent verification of the MOV sample tables
+and media bytes. Keep the missing-backend case. A forced success code
+or a movie assembled by a host muxer would not test this path.
+
+**Separate upstream question:** can a specific Y/C bank and generation
+be matched to the producer of the type-4 NAL records and stream bytes
+without the codec fixture?
+
+<details>
+<summary>Evidence graph metadata</summary>
+
+<!-- research-graph -->
+```json
+{
+  "id": "exp.avc-stop-pending",
+  "label": "Native AVC STOP: periodic service, one-shot alarm, client return and marked tail inputs",
+  "anchor": "avc-stop-pending",
+  "runs": {
+    "C1.62": {"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"},
+    "C1.70": {"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"}
+  },
+  "scripts": ["scripts/check_avc_stop_pending.py","scripts/avc_stop_timer.py","scripts/check_avc_stop_group.py","scripts/trace_avc_service.py","scripts/trace_card_avc.py","scripts/trace_card_wait.py","scripts/trace_iip_completion.py","scripts/analyze_frame_input.py","scripts/analyze_frame_producer.py","scripts/trace_mipu_wait.py"],
+  "conditions": "Modeled 4K session, original STOP client. Three historical controls plus matched alarm-callback hold/delivery, one optional periodic service before expiry, replace/cancel/restart, and below/at-group controls with distinct input payloads.",
+  "limits": "Synthetic clock, bootstrap RAM, explicit scheduling and no matching active codec lane. Client returns, but this client-only prefix establishes no marked codec completion, last use, output bundle, finalized clip or movie teardown.",
+  "nodes": [
+    {"id":"object.avc-stop-client","label":"Original movie-control STOP client entry","anchor":"stop-trace","space":"runtime-code","addresses":{"C1.62":"0x10487F48","C1.70":"0x10488E18"}},
+    {"id":"object.avc-output-notice-receiver","label":"Registered receiver: lifecycle notice reached; output-bundle branches static only in the original STOP prefix","anchor":"stop-checkpoints","space":"runtime-code","addresses":{"C1.62":"0x10487C0A","C1.70":"0x10488ADA"}},
+    {"id":"object.movie-moov-type-load","label":"Load of the moov box type (static mux landmark, not a successful file close)","anchor":"stop-checkpoints","space":"runtime-code","addresses":{"C1.62":"0x10536594","C1.70":"0x1053A050"}},
+    {"id":"claim.avc-stop-pending-record","label":"One accepted inlet record reaches the ring under STOP and remains unread across 200 service replies; the empty control receives the same replies with no append.","anchor":"stop-trace","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.avc-stop-wake-retires-job","label":"The inner service reply under STOP retires the marked record or satisfies the STOP caller.","anchor":"stop-trace","evidence":["emulated"],"hypothesis":"refuted"},
+    {"id":"claim.avc-stop-admission","label":"At outer state 2, before inner stop runs, the original upload still admits a separately marked late input.","anchor":"stop-trace","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"object.avc-stop-alarm-callback","label":"Callback registered on the inner worker's one-shot alarm","anchor":"stop-alarm","space":"runtime-code","addresses":{"C1.62":"0x104A3214","C1.70":"0x104A40E4"}},
+    {"id":"claim.avc-stop-alarm","label":"The native kernel starts, replaces and cancels this alarm. Holding its due callback suppresses the inner 0x100; running it wakes the inner worker.","anchor":"stop-alarm","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.avc-stop-phase-reply","label":"The inner lifecycle notice wakes the outer worker, whose transition to state 3 closes admission and posts the client's separate 0x04. The client clears it, delays and returns.","anchor":"stop-alarm","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.avc-stop-late-location","label":"At client return A is unread in the ring. B remains in the inlet or, with one additional periodic IRQ before expiry, is unread at ring entry zero.","anchor":"stop-tail","evidence":["emulated"],"hypothesis":"supported"},
+    {"id":"claim.avc-stop-group-gate","label":"With STOP already pending, two marked records remain unread; three are selected in order into a single input bank without issuing a device command.","anchor":"stop-group","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"condition.avc-stop-output-identity","label":"No device-produced codec output or per-input sample mapping is established. Neither duration nor another recorder's repeated exports identify these stock AVC samples.","anchor":"stop-tail"},
+    {"id":"question.avc-stop-retirement","label":"Can one identified Y/C bank generation be linked to a type-4 completion with actual NAL records and stream bytes without the codec fixture?","anchor":"avc-output-lane0","evidence":["unverified"],"hypothesis":"open"}
+  ],
+  "edges": [
+    ["claim.avc-stop-pending-record","depends_on","object.avc-stop-client"],
+    ["claim.avc-stop-pending-record","depends_on","claim.avc-wake-without-packet"],
+    ["claim.avc-stop-wake-retires-job","depends_on","claim.avc-stop-pending-record"],
+    ["question.avc-stop-retirement","depends_on","claim.avc-stop-pending-record"],
+    ["question.avc-stop-retirement","depends_on","claim.avc-stop-admission"],
+    ["claim.avc-stop-alarm","depends_on","object.avc-stop-alarm-callback"],
+    ["claim.avc-stop-phase-reply","depends_on","claim.avc-stop-alarm"],
+    ["claim.avc-stop-phase-reply","depends_on","object.avc-output-notice-receiver"],
+    ["claim.avc-stop-late-location","depends_on","claim.avc-stop-phase-reply"],
+    ["claim.avc-stop-late-location","depends_on","claim.timer-service"],
+    ["claim.avc-stop-group-gate","depends_on","claim.two-banks"],
+    ["question.avc-stop-retirement","depends_on","claim.avc-stop-late-location"],
+    ["question.avc-stop-retirement","depends_on","claim.avc-stop-group-gate"],
+    ["question.avc-stop-retirement","depends_on","claim.movie-tail-disposition"],
+    ["question.avc-stop-retirement","depends_on","claim.movie-source-reference"],
+    ["question.avc-stop-retirement","depends_on","claim.movie-continuous-stop"],
+    ["question.avc-stop-retirement","depends_on","claim.movie-receipt-retired"],
+    ["question.avc-stop-retirement","depends_on","claim.movie-worker-resources"],
+    ["question.avc-stop-retirement","depends_on","claim.movie-worker-timeout"],
+    ["question.avc-stop-retirement","depends_on","claim.movie-worker-payload"],
+    ["question.avc-stop-retirement","depends_on","claim.movie-iip-data"],
+    ["question.avc-stop-retirement","depends_on","claim.movie-iip-irq-implies-data"],
+    ["question.avc-stop-retirement","depends_on","claim.movie-jpeg-views"],
+    ["question.avc-stop-retirement","depends_on","claim.movie-upper40-needs-iip"],
+    ["question.avc-stop-retirement","depends_on","claim.movie-iip-phase"],
+    ["question.avc-stop-retirement","depends_on","claim.movie-iip-phase-rows"],
+    ["question.avc-stop-retirement","depends_on","claim.movie-iip-chroma-layout"],
+    ["question.avc-stop-retirement","depends_on","claim.movie-chroma-selectors"],
+    ["question.avc-stop-retirement","depends_on","claim.movie-chroma-components"],
+    ["question.avc-stop-retirement","depends_on","claim.movie-chroma-replay"],
+    ["question.avc-stop-retirement","limited_by","condition.movie-chroma-hardware"],
+    ["question.avc-stop-retirement","depends_on","claim.movie-jpeg-roles"],
+    ["question.avc-stop-retirement","depends_on","claim.movie-jpeg-fs"],
+    ["question.avc-stop-retirement","depends_on","claim.movie-jpeg-saved"],
+    ["question.avc-stop-retirement","depends_on","claim.movie-avc-lane0"],
+    ["question.avc-stop-retirement","depends_on","claim.avc-output-group"],
+    ["question.avc-stop-retirement","depends_on","claim.avc-output-writer"],
+    ["question.avc-stop-retirement","depends_on","claim.avc-output-storage"],
+    ["question.avc-stop-retirement","depends_on","claim.avc-output-credit"],
+    ["question.avc-stop-retirement","limited_by","condition.avc-stop-output-identity"]
+  ]
+}
+```
+
+<!-- research-graph -->
+```json
+{
+  "id": "exp.movie-stop-teardown",
+  "label": "Movie phase senders, delayed dispatch, and disposition of both AVC tail generations",
+  "anchor": "movie-teardown",
+  "runs": {
+    "C1.62": {"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"},
+    "C1.70": {"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"}
+  },
+  "scripts": ["scripts/check_movie_teardown.py","scripts/movie_tail_inventory.py","scripts/movie_mux_worker.py","scripts/check_avc_stop_pending.py","scripts/avc_stop_timer.py","scripts/trace_avc_service.py","scripts/analyze_frame_input.py","scripts/trace_card_avc.py","scripts/trace_card_wait.py","scripts/trace_iip_completion.py","scripts/trace_mipu_wait.py"],
+  "conditions": "Observe before AVC STOP, then enter the common upper teardown caller separately. The same saved caller sends movie 4 then 16. Compare an additional IRQ moving B to ring[0], and a matched held movie 4 with the writer cyclic still delivered.",
+  "limits": "Modeled recording state, scheduler, clock and heaps, no active codec lane or real media. Upper mode-2 stage-6 work is not run; a source reference survives this observed window, not necessarily a complete physical STOP.",
+  "nodes": [
+    {"id":"object.movie-phase-caller","label":"Common stock movie 0x04 and 0x10 caller","space":"runtime-code","addresses":{"C1.62":"0x10459454","C1.70":"0x1045A328"}},
+    {"id":"object.movie-first-record-subscriber","label":"Subscriber for the first-record source-slot lookup","space":"runtime-code","addresses":{"C1.62":"0x103CE9E8","C1.70":"0x103CF818"}},
+    {"id":"claim.movie-phase-order","label":"In the separate-entry run, movie 4 arrives in state 2 and requests writer 2; the phase reply lets the common caller post movie 16.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.movie-source-reference","label":"A, not B, produces first-record notice. Without worker dispatch, the work receipt still points to A's source slot when conditional teardown ends.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.movie-tail-disposition","label":"Inner close drops lane-1 A (or A and B), zeroes the unread ring; outer reset discards B if still on lane 0. No marked payload read, ring take or encoder command during teardown.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.movie-tail-flush","label":"The observed movie teardown drains these short AVC tails into the encoder.","evidence":["emulated"],"hypothesis":"refuted"},
+    {"id":"condition.movie-upper-entry","label":"The modeled upper STOP returns; a separate invocation of the native common teardown caller is not evidence that a continuous upstream sequence scheduled it."}
+  ],
+  "edges": [
+    ["claim.movie-phase-order","depends_on","object.movie-phase-caller"],
+    ["claim.movie-phase-order","limited_by","condition.movie-upper-entry"],
+    ["claim.movie-phase-order","depends_on","claim.avc-stop-phase-reply"],
+    ["claim.movie-tail-disposition","depends_on","claim.movie-phase-order"],
+    ["claim.movie-tail-disposition","depends_on","claim.avc-stop-late-location"],
+    ["claim.movie-tail-flush","depends_on","claim.movie-tail-disposition"],
+    ["claim.movie-source-reference","depends_on","object.movie-first-record-subscriber"],
+    ["claim.movie-tail-disposition","limited_by","condition.avc-stop-output-identity"]
+  ]
+}
+```
+
+<!-- research-graph -->
+```json
+{
+  "id": "exp.movie-stop-mode2",
+  "label": "One mode-2 STOP: first-record worker, 0x041B0060, upper 0x80 and teardown",
+  "anchor": "movie-mode2",
+  "runs": {
+    "C1.62": {"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"},
+    "C1.70": {"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"}
+  },
+  "scripts": ["scripts/check_movie_mode2.py","scripts/movie_mode2_upper.py","scripts/movie_mode2_work.py","scripts/check_movie_teardown.py","scripts/movie_mux_worker.py","scripts/movie_tail_inventory.py","scripts/check_avc_stop_pending.py","scripts/avc_stop_timer.py","scripts/trace_avc_service.py","scripts/analyze_frame_input.py","scripts/analyze_frame_producer.py","scripts/trace_card_avc.py","scripts/trace_card_wait.py","scripts/trace_iip_completion.py","scripts/trace_mipu_wait.py"],
+  "conditions": "One session-owner STOP after admission of A; late B, single ring entry. Schedule original upper, dispatcher, owner, list, movie and writer handlers. Compare the same session preset with no first-record subscription, and with an existing writer error.",
+  "limits": "Modeled recording checkpoints, scheduling, IRQs, memory and one 0x0F allocator node. No 0x2D/0x0C resources, active codec lane, pixels, physical media or successful close. Software list removal and free requests are not hardware last use.",
+  "nodes": [
+    {"id":"object.movie-mode2-stop","label":"Session-owner STOP entry","space":"runtime-code","addresses":{"C1.62":"0x103E7EF0","C1.70":"0x103E67A4"}},
+    {"id":"object.movie-work-callback","label":"Worker tail branch to the 0x041B0060 receiver","space":"runtime-code","addresses":{"C1.62":"0x103CE32A","C1.70":"0x103CF15A"}},
+    {"id":"object.movie-stage4-compare","label":"Unsigned current versus target test in substage 4","space":"runtime-code","addresses":{"C1.62":"0x103193EC","C1.70":"0x10319D60"}},
+    {"id":"object.movie-upper-post80","label":"Upper 0x80 poster, reached via mode 2 stage 7","space":"runtime-code","addresses":{"C1.62":"0x1045AAE2","C1.70":"0x1045B9B6"}},
+    {"id":"claim.movie-receipt-retired","label":"The list worker removes A's receipt, returns the slot to pool list +10, then invokes pool cleanup and requests frees before its result callback. No model heap accepts the frees.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.movie-result-needs-data","label":"Nonzero work+0x28 in 0x041B0060 requires processed payload bytes.","evidence":["static","emulated"],"hypothesis":"refuted"},
+    {"id":"claim.movie-continuous-stop","label":"With both lookups null, A selects upper 0x40 with movie 4 and 8 before 0x80. Empty bypasses 0x40. Both reach stage 7, upper 0x80, common teardown once and upper state 0; a prior writer error does not change A's route.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.movie-80-needs-close","label":"The upper 0x80 requires a successful writer close.","evidence":["emulated"],"hypothesis":"refuted"},
+    {"id":"condition.movie-mode2-backing","label":"The descriptor routine keeps its initial 1 after null 0x2D and 0x0C lookups. Four report lengths are zero. Writer close returns 1 and sets the error latch."}
+  ],
+  "edges": [
+    ["claim.movie-receipt-retired","depends_on","claim.movie-source-reference"],
+    ["claim.movie-receipt-retired","depends_on","object.movie-work-callback"],
+    ["claim.movie-result-needs-data","depends_on","claim.movie-receipt-retired"],
+    ["claim.movie-result-needs-data","limited_by","condition.movie-mode2-backing"],
+    ["claim.movie-continuous-stop","depends_on","object.movie-mode2-stop"],
+    ["claim.movie-continuous-stop","depends_on","object.movie-stage4-compare"],
+    ["claim.movie-continuous-stop","depends_on","object.movie-upper-post80"],
+    ["claim.movie-continuous-stop","depends_on","claim.movie-receipt-retired"],
+    ["claim.movie-continuous-stop","depends_on","claim.movie-phase-order"],
+    ["claim.movie-continuous-stop","limited_by","condition.movie-mode2-backing"],
+    ["claim.movie-continuous-stop","limited_by","condition.avc-stop-output-identity"],
+    ["claim.movie-80-needs-close","depends_on","claim.movie-continuous-stop"]
+  ]
+}
+```
+
+<!-- research-graph -->
+```json
+{
+  "id": "exp.movie-worker-pixels",
+  "label": "Single STOP with 0x2D and 0x0C: IIP address programming, output timeout and slot free request",
+  "anchor": "movie-worker-pixels",
+  "runs": {
+    "C1.62": {"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"},
+    "C1.70": {"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"}
+  },
+  "scripts": ["scripts/check_movie_worker_pixels.py","scripts/movie_worker_resources.py","scripts/check_movie_mode2.py","scripts/movie_mode2_upper.py","scripts/movie_mode2_work.py","scripts/check_movie_teardown.py","scripts/movie_mux_worker.py","scripts/movie_tail_inventory.py","scripts/check_avc_stop_pending.py","scripts/avc_stop_timer.py","scripts/trace_avc_service.py","scripts/analyze_frame_input.py","scripts/analyze_frame_producer.py","scripts/trace_card_avc.py","scripts/trace_card_wait.py","scripts/trace_iip_completion.py","scripts/trace_mipu_registration.py","scripts/trace_mipu_wait.py"],
+  "conditions": "One mode-2 STOP per fresh session. Original common and profile-3 resource iterations, A and inverted A, profile 2 without 0x2D, profile 3 without common 0x0C. Real mailbox and wait operations, no completion IRQ.",
+  "limits": "Profile byte and loop indices, metadata heap, 0x0F backing, scheduling, cache and MMIO storage are model boundaries. No emulated DMA, actual recording profile, physical free, AVC sample or MOV.",
+  "nodes": [
+    {"id":"object.movie-resource-selector","label":"Original selector for the profile-specific ROM table","space":"runtime-code","addresses":{"C1.62":"0x10302BFE","C1.70":"0x10303436"}},
+    {"id":"object.movie-iip-program","label":"MMIO store of source and 0x2D plane addresses","space":"runtime-code","addresses":{"C1.62":"0x103BF528","C1.70":"0x103C02C4"}},
+    {"id":"object.movie-view-length","label":"Store to view 1 length, including zero over zero","space":"runtime-code","addresses":{"C1.62":"0x102B41B0","C1.70":"0x102B4564"}},
+    {"id":"claim.movie-worker-resources","label":"Both typed allocations succeed with the common 0x0C and profile-3 0x2D records. Profile 2 has no 0x2D. Losing either resource preserves the default result 1.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.movie-worker-payload","label":"Issuing the two requests suffices for a CPU read of A pixels or a filled view before the slot free request in the no-completion run.","evidence":["emulated"],"hypothesis":"refuted"},
+    {"id":"claim.movie-worker-timeout","label":"The list wait expires while IIP remains active. A second receiver times out, returns status 2 and wakes the sender. View 1 length is written as zero; work result 0 bypasses upper 0x40 with A present.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"condition.movie-worker-devices","label":"Profile 3 is selected by the harness. Device registers store addresses but do not move pixels or issue completion IRQs. IIP still references the slot descriptor at the declined free."}
+  ],
+  "edges": [
+    ["claim.movie-worker-resources","depends_on","object.movie-resource-selector"],
+    ["claim.movie-worker-resources","limited_by","condition.movie-worker-devices"],
+    ["claim.movie-worker-timeout","depends_on","claim.movie-worker-resources"],
+    ["claim.movie-worker-timeout","depends_on","claim.movie-receipt-retired"],
+    ["claim.movie-worker-timeout","depends_on","object.movie-iip-program"],
+    ["claim.movie-worker-timeout","depends_on","object.movie-view-length"],
+    ["claim.movie-worker-timeout","limited_by","condition.movie-worker-devices"],
+    ["claim.movie-worker-payload","depends_on","claim.movie-worker-timeout"],
+    ["claim.movie-worker-payload","limited_by","condition.movie-worker-devices"]
+  ]
+}
+```
+
+<!-- research-graph -->
+```json
+{
+  "id": "exp.movie-iip-deadline",
+  "label": "Continuous mode-2 STOP: pinned one-shot IIP and JPEG view production versus the native deadlines",
+  "anchor": "movie-iip-deadline",
+  "runs": {
+    "C1.62": {"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"},
+    "C1.70": {"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"}
+  },
+  "scripts": ["scripts/check_movie_iip_deadline.py","scripts/movie_iip_model.py","scripts/check_frontend_model_writer.py","scripts/check_movie_worker_pixels.py","scripts/movie_worker_resources.py","scripts/check_movie_mode2.py","scripts/movie_mode2_upper.py","scripts/movie_mode2_work.py","scripts/check_movie_teardown.py","scripts/movie_mux_worker.py","scripts/movie_tail_inventory.py","scripts/check_avc_stop_pending.py","scripts/avc_stop_timer.py","scripts/trace_avc_service.py","scripts/analyze_frame_input.py","scripts/analyze_frame_producer.py","scripts/trace_card_avc.py","scripts/trace_card_wait.py","scripts/trace_card_format.py","scripts/trace_iip_completion.py","scripts/trace_mipu_registration.py","scripts/trace_mipu_wait.py"],
+  "conditions": "One STOP per fresh session. Profile 3, patterned slot A, original low backing or initial pool base 0x90000000. No peripheral, IIP early or late, JPEG only, both, and paired active-byte inversion. qemu-expeed 663416a2 one-shot slices.",
+  "limits": "Model RAM, metadata, scheduled IRQ delivery, independent virtual and kernel clocks. Half-height C and out-of-range vertical phase on pass 4. No physical last-use, AVC sample or successful MOV close.",
+  "nodes": [
+    {"id":"object.movie-iip-start","label":"Stock unit 0x32 start write to 0x20100960","space":"runtime-code","addresses":{"C1.62":"0x103BEA14","C1.70":"0x103BF7B0"}},
+    {"id":"object.movie-iip-isr","label":"IIP status acknowledge and channel event","space":"runtime-code","addresses":{"C1.62":"0x103BE7C8","C1.70":"0x103BF564"}},
+    {"id":"object.movie-jpeg-go","label":"JPEG GO write after view programming","space":"runtime-code","addresses":{"C1.62":"0x103C0206","C1.70":"0x103C0FA2"}},
+    {"id":"object.movie-jpeg-irq","label":"View encoder IRQ 0x69 handler","space":"runtime-code","addresses":{"C1.62":"0x103BF97A","C1.70":"0x103C0716"}},
+    {"id":"claim.movie-iip-data","label":"With fixture DRAM placement, IIP writes independently verified Y and half-height C from A before the channel IRQ. Four callbacks beat their list deadlines. A late first callback clears the bank but does not reverse expiry.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.movie-iip-irq-implies-data","label":"The unit status and callback alone guarantee that the model wrote a transformed image. Low A fails the window check but still yields the callback.","evidence":["emulated"],"hypothesis":"refuted"},
+    {"id":"claim.movie-jpeg-views","label":"On the unmodified model, stock retries select four complete JPEG views and work result 1. Inverting A changes views 0, 1 and 2, not the black view 3. IIP alone leaves status 2 and result 0.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.movie-upper40-needs-iip","label":"Upper 0x40 requires IIP completion or a contribution from A. JPEG alone encodes the untouched markers and also reaches 0x40 with IIP still active at free.","evidence":["emulated"],"hypothesis":"refuted"},
+    {"id":"condition.movie-iip-format","label":"Profile 3 is supplied. The unmodified resampler uses half-height C even on tag 1. Its signed-32 Y decode yields no input rows on pass 4. Timer order is scheduled, not measured."}
+  ],
+  "edges": [
+    ["claim.movie-iip-data","depends_on","claim.movie-worker-resources"],
+    ["claim.movie-iip-data","depends_on","claim.movie-worker-timeout"],
+    ["claim.movie-iip-data","depends_on","object.movie-iip-start"],
+    ["claim.movie-iip-data","depends_on","object.movie-iip-isr"],
+    ["claim.movie-iip-data","limited_by","condition.movie-iip-format"],
+    ["claim.movie-iip-irq-implies-data","depends_on","claim.movie-iip-data"],
+    ["claim.movie-jpeg-views","depends_on","claim.movie-iip-data"],
+    ["claim.movie-jpeg-views","depends_on","object.movie-jpeg-go"],
+    ["claim.movie-jpeg-views","depends_on","object.movie-jpeg-irq"],
+    ["claim.movie-jpeg-views","limited_by","condition.movie-iip-format"],
+    ["claim.movie-jpeg-views","limited_by","condition.avc-stop-output-identity"],
+    ["claim.movie-upper40-needs-iip","depends_on","claim.movie-jpeg-views"],
+    ["claim.movie-upper40-needs-iip","depends_on","claim.movie-receipt-retired"],
+    ["claim.movie-upper40-needs-iip","depends_on","claim.movie-continuous-stop"]
+  ]
+}
+```
+
+<!-- research-graph -->
+```json
+{
+  "id": "exp.movie-iip-phase",
+  "label": "Pass-4 Y phase: stock field, independent reader, row-labelled IIP and JPEG controls",
+  "anchor": "movie-iip-phase",
+  "runs": {
+    "C1.62": {"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"},
+    "C1.70": {"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"}
+  },
+  "scripts": ["scripts/check_movie_iip_phase.py","scripts/movie_iip_phase_stock.py","scripts/check_movie_iip_deadline.py","scripts/movie_iip_model.py","scripts/check_frontend_model_writer.py","scripts/check_movie_worker_pixels.py","scripts/movie_worker_resources.py","scripts/check_movie_mode2.py","scripts/movie_mode2_upper.py","scripts/movie_mode2_work.py","scripts/check_movie_teardown.py","scripts/movie_mux_worker.py","scripts/movie_tail_inventory.py","scripts/check_avc_stop_pending.py","scripts/avc_stop_timer.py","scripts/trace_avc_service.py","scripts/analyze_frame_input.py","scripts/analyze_frame_producer.py","scripts/trace_card_avc.py","scripts/trace_card_wait.py","scripts/trace_card_format.py","scripts/trace_iip_completion.py","scripts/trace_mipu_registration.py","scripts/trace_mipu_wait.py"],
+  "conditions": "Profile 3, initial DRAM pool 0x90000000, pinned qemu-expeed 663416a2 versus opt-in Y decode, fresh STOPs with patterned, inverted, labelled, C-poisoned and late controls. Separate stock caller and arithmetic/field probes.",
+  "limits": "The independent reader and surface helpers are not called in this STOP. No physical sampling claim. Half-height model C persists. Upper 0x80 does not prove a sample or MOV close.",
+  "nodes": [
+    {"id":"object.movie-phase-builder","label":"Stock scaler builder","space":"runtime-code","addresses":{"C1.62":"0x102B8350","C1.70":"0x102B8704"}},
+    {"id":"object.movie-phase-reader","label":"Separate Y height calculation with signed 31-bit extract","space":"runtime-code","addresses":{"C1.62":"0x102B944A","C1.70":"0x102B97FE"}},
+    {"id":"object.movie-chroma-origin","label":"Stock C origin by tag and pitch","space":"runtime-code","addresses":{"C1.62":"0x103A4960","C1.70":"0x103A568C"}},
+    {"id":"claim.movie-iip-phase","label":"The guest packs bits 30:0 of signed Q16 Y and preserves bit 31. A second guest caller binds the same builder to SBFX. The pass-4 value is -59.5, not +32708.5.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.movie-iip-phase-rows","label":"Decoding only that field restores all 360 source Y rows and active JPEG rows 15 through 104. Earlier views and IIP deadline decisions are unchanged.","evidence":["emulated"],"hypothesis":"supported"},
+    {"id":"claim.movie-iip-chroma-layout","label":"Stock tag 1 addresses full-height C, unlike tag 2. With only the Y fix, modeled IIP and JPEG use half the active C rows, distinct from storage alignment.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"condition.movie-chroma-conversion","label":"The Y-only model does not expand C writes or JPEG source reads. Hardware sampling remains unobserved."}
+  ],
+  "edges": [
+    ["claim.movie-iip-phase","depends_on","object.movie-phase-builder"],
+    ["claim.movie-iip-phase","depends_on","object.movie-phase-reader"],
+    ["claim.movie-iip-phase","depends_on","claim.movie-iip-data"],
+    ["claim.movie-iip-phase-rows","depends_on","claim.movie-iip-phase"],
+    ["claim.movie-iip-phase-rows","depends_on","claim.movie-jpeg-views"],
+    ["claim.movie-iip-phase-rows","limited_by","condition.movie-chroma-conversion"],
+    ["claim.movie-iip-phase-rows","limited_by","condition.avc-stop-output-identity"],
+    ["claim.movie-iip-chroma-layout","depends_on","object.movie-chroma-origin"],
+    ["claim.movie-iip-chroma-layout","depends_on","claim.movie-iip-data"],
+    ["claim.movie-iip-chroma-layout","limited_by","condition.movie-chroma-conversion"]
+  ]
+}
+```
+
+<!-- research-graph -->
+```json
+{
+  "id": "exp.movie-iip-chroma",
+  "label": "Vertical C controls on the stock movie IIP windows and JPEG view reader",
+  "anchor": "movie-iip-chroma",
+  "runs": {
+    "C1.62": {"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"},
+    "C1.70": {"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"}
+  },
+  "scripts": ["scripts/check_movie_chroma.py","scripts/movie_chroma_stock.py","scripts/check_movie_iip_phase.py","scripts/movie_iip_phase_stock.py","scripts/check_movie_iip_deadline.py","scripts/movie_iip_model.py","scripts/check_frontend_model_writer.py","scripts/check_movie_worker_pixels.py","scripts/movie_worker_resources.py","scripts/check_movie_mode2.py","scripts/movie_mode2_upper.py","scripts/movie_mode2_work.py","scripts/check_movie_teardown.py","scripts/movie_mux_worker.py","scripts/movie_tail_inventory.py","scripts/check_avc_stop_pending.py","scripts/avc_stop_timer.py","scripts/trace_avc_service.py","scripts/analyze_frame_input.py","scripts/analyze_frame_producer.py","scripts/trace_card_avc.py","scripts/trace_card_wait.py","scripts/trace_card_format.py","scripts/trace_iip_completion.py","scripts/trace_mipu_registration.py","scripts/trace_mipu_wait.py"],
+  "conditions": "One profile-3 STOP per session with DRAM pool 0x90000000. Same Y phase fix throughout. Paired native builders and RGB probe; pinned 663416a2 plus Y fix versus optional C patch. Constant Y, unique C rows, tag-2 first output, same-surface JPEG controls, original pattern and late callback.",
+  "limits": "8-bit two-plane window modes only. The alternate descriptor and RGB caller are fixtures. Repeating rows at the final window is a model choice. No proof of hardware filtering, physical component order, AVC samples or MOV close.",
+  "nodes": [
+    {"id":"object.movie-chroma-packer","label":"Pack IIP window fields including +21 into bits 11:8","space":"runtime-code","addresses":{"C1.62":"0x103BF3AE","C1.70":"0x103C014A"}},
+    {"id":"object.movie-chroma-jpeg","label":"JPEG source format store at 0x24072000","space":"runtime-code","addresses":{"C1.62":"0x103BFD10","C1.70":"0x103C0AAC"}},
+    {"id":"object.movie-chroma-rgb","label":"Separate CPU producer of tag-1 interleaved pairs","space":"runtime-code","addresses":{"C1.62":"0x102B49EA","C1.70":"0x102B4D9E"}},
+    {"id":"claim.movie-chroma-selectors","label":"With data format 0 and two planes, full versus half C height maps to IIP window [11:8] = 0 versus 2 and JPEG [2:0] = 1 versus 2. Pitches, dimensions and JPEG downscale are separate.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.movie-chroma-components","label":"The stock CPU producer writes Cb then Cr on each tag-1 row for adjacent RGB pairs and rejects tag 2 without touching the planes.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.movie-chroma-replay","label":"The field-driven model writes and reads 120 C rows in pass 4. In a separate first-output tag-2 control the producer and both consumers switch from 2160 to 1080 distinct rows.","evidence":["emulated"],"hypothesis":"supported"},
+    {"id":"claim.movie-chroma-producer-only","label":"Expanding only the IIP output is sufficient. The old JPEG reader ignores changes to the lower 60 rows of the same corrected surface.","evidence":["emulated"],"hypothesis":"refuted"},
+    {"id":"condition.movie-chroma-hardware","label":"The input A byte order is a fixture assumption. Hardware filtering, lane order, unit 4A processing and physical JPEG sampling remain open."}
+  ],
+  "edges": [
+    ["claim.movie-chroma-selectors","depends_on","object.movie-chroma-packer"],
+    ["claim.movie-chroma-selectors","depends_on","object.movie-chroma-jpeg"],
+    ["claim.movie-chroma-selectors","depends_on","claim.movie-iip-chroma-layout"],
+    ["claim.movie-chroma-components","depends_on","object.movie-chroma-rgb"],
+    ["claim.movie-chroma-components","limited_by","condition.movie-chroma-hardware"],
+    ["claim.movie-chroma-replay","depends_on","claim.movie-iip-phase-rows"],
+    ["claim.movie-chroma-replay","depends_on","claim.movie-chroma-selectors"],
+    ["claim.movie-chroma-replay","depends_on","claim.movie-chroma-components"],
+    ["claim.movie-chroma-replay","limited_by","condition.movie-chroma-hardware"],
+    ["claim.movie-chroma-replay","limited_by","condition.avc-stop-output-identity"],
+    ["claim.movie-chroma-producer-only","depends_on","claim.movie-chroma-replay"]
+  ]
+}
+```
+
+<!-- research-graph -->
+```json
+{
+  "id": "exp.movie-jpeg-consumer",
+  "label": "Four STOP JPEG views through movie metadata to FS finalization",
+  "anchor": "movie-jpeg-consumer",
+  "runs": {
+    "C1.62": {"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"},
+    "C1.70": {"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"}
+  },
+  "scripts": ["scripts/check_movie_jpeg_consumer.py","scripts/movie_jpeg_consumer.py","scripts/trace_resource50_fill.py","scripts/check_movie_iip_phase.py","scripts/movie_iip_phase_stock.py","scripts/check_movie_iip_deadline.py","scripts/movie_iip_model.py","scripts/check_frontend_model_writer.py","scripts/check_movie_worker_pixels.py","scripts/movie_worker_resources.py","scripts/check_movie_mode2.py","scripts/movie_mode2_upper.py","scripts/movie_mode2_work.py","scripts/check_movie_teardown.py","scripts/movie_mux_worker.py","scripts/movie_tail_inventory.py","scripts/check_avc_stop_pending.py","scripts/avc_stop_timer.py","scripts/trace_avc_service.py","scripts/analyze_frame_input.py","scripts/analyze_frame_producer.py","scripts/trace_card_avc.py","scripts/trace_card_wait.py","scripts/trace_card_format.py","scripts/trace_iip_completion.py","scripts/trace_mipu_registration.py","scripts/trace_mipu_wait.py"],
+  "conditions": "Continuous profile-3 STOP with corrected Y and C and pool 0x90000000. Original checkpoint, partial OPEN, marked valid JPEG2, metadata format switch and omitted FS sizing query. Separate stock reader in RAM.",
+  "limits": "Bus transfer and device status modeled. File backend absent before STOP. No proof of a physical write, AVC sample, successful MOV close, on-camera playback or tag-2 color order.",
+  "nodes": [
+    {"id":"object.movie-ncdt-composer","label":"Nikon NCDT composer and still-view packer","space":"runtime-code","addresses":{"C1.62":"0x104AEB72","C1.70":"0x104B236E"}},
+    {"id":"object.movie-view-selector","label":"Still-view read selector including NCVW fallback","space":"runtime-code","addresses":{"C1.62":"0x104AD61C","C1.70":"0x104B0E18"}},
+    {"id":"object.movie-fs-final","label":"FS request 0x20 handler for movie finalization","space":"runtime-code","addresses":{"C1.62":"0x104DDDA4","C1.70":"0x104E1694"}},
+    {"id":"object.movie-udta","label":"Container user-data header and payload attachment","space":"runtime-code","addresses":{"C1.62":"0x1051FD84","C1.70":"0x105236E0"}},
+    {"id":"object.movie-file-open-adapter","label":"File opener with null backend in this replay","space":"runtime-code","addresses":{"C1.62":"0x1053463E","C1.70":"0x105380FA"}},
+    {"id":"object.movie-avc-lane0","label":"AVC lane-0 queue consumer, distinct from upper STOP 0x40","space":"runtime-code","addresses":{"C1.62":"0x10486DE0","C1.70":"0x10487CB0"}},
+    {"id":"claim.movie-jpeg-roles","label":"Upper 0x40 packages JPEG3/0/1/2 as NCTH/NCVW/NCM1/NCM2 in NCDT. The stock reader selects these views; the JPEG2 DQT control changes only NCM2[7].","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.movie-jpeg-fs","label":"The movie and writer forward one metadata span to FS 0x20 for udta. A null backend at OPEN leaves a logical handle without a container. Both helpers return 3; FS replies (1,1) and the writer latches error before teardown.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.movie-jpeg-saved","label":"The four JPEGs are AVC samples and the final reply with upper 0x80 establishes a saved MOV. This path packages still views and reaches teardown with an error.","evidence":["static","emulated"],"hypothesis":"refuted"},
+    {"id":"claim.movie-avc-lane0","label":"The 0x420C0003 receiver has a separate lane-0 enqueue and task bit 0x40 leading to a bundle peek in states 1/2. Only lifecycle notices executed in the JPEG replay.","evidence":["static"],"hypothesis":"supported"},
+    {"id":"condition.movie-jpeg-io","label":"Profile 3, partial OPEN, scratch pool and bus copy are modeled. Readback is a separate RAM replay. No file write, file offset, confirmed flush, successful close or hardware observation."}
+  ],
+  "edges": [
+    ["claim.movie-jpeg-roles","depends_on","claim.movie-chroma-replay"],
+    ["claim.movie-jpeg-roles","depends_on","claim.movie-jpeg-views"],
+    ["claim.movie-jpeg-roles","depends_on","object.movie-ncdt-composer"],
+    ["claim.movie-jpeg-roles","depends_on","object.movie-view-selector"],
+    ["claim.movie-jpeg-roles","limited_by","condition.movie-jpeg-io"],
+    ["claim.movie-jpeg-fs","depends_on","claim.movie-jpeg-roles"],
+    ["claim.movie-jpeg-fs","depends_on","claim.movie-continuous-stop"],
+    ["claim.movie-jpeg-fs","depends_on","object.movie-file-open-adapter"],
+    ["claim.movie-jpeg-fs","depends_on","object.movie-fs-final"],
+    ["claim.movie-jpeg-fs","depends_on","object.movie-udta"],
+    ["claim.movie-jpeg-fs","limited_by","condition.movie-jpeg-io"],
+    ["claim.movie-jpeg-saved","depends_on","claim.movie-jpeg-fs"],
+    ["claim.movie-jpeg-saved","limited_by","condition.avc-stop-output-identity"],
+    ["claim.movie-avc-lane0","depends_on","claim.avc-stop-phase-reply"],
+    ["claim.movie-avc-lane0","depends_on","object.movie-avc-lane0"],
+    ["claim.movie-avc-lane0","limited_by","condition.avc-stop-output-identity"]
+  ]
+}
+```
+
+<!-- research-graph -->
+```json
+{
+  "id": "exp.avc-output-lane0",
+  "label": "Grouped AVC 0x420C0003 through output lane 0 to writer admission and FS refusal",
+  "anchor": "avc-output-lane0",
+  "runs": {
+    "C1.62": {"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"},
+    "C1.70": {"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"}
+  },
+  "scripts": ["scripts/check_avc_output.py","scripts/avc_output_source.py","scripts/check_movie_jpeg_consumer.py","scripts/check_movie_teardown.py","scripts/movie_mux_worker.py","scripts/check_avc_stop_pending.py","scripts/avc_stop_timer.py","scripts/trace_avc_service.py","scripts/analyze_frame_input.py","scripts/analyze_frame_producer.py","scripts/trace_card_avc.py","scripts/trace_card_wait.py","scripts/trace_card_format.py","scripts/trace_iip_completion.py","scripts/trace_mipu_image_wait.py","scripts/trace_mipu_registration.py","scripts/trace_mipu_wait.py","scripts/trace_frame_identity.py"],
+  "conditions": "Single movie STOP window, 4K session, partial OPEN and stock writer initialization. Modeled type-4 NAL records and synthetic decodable IDRs. Empty, 14/15, invalid reported VCL, budget boundary, zero budget and omitted initialization controls.",
+  "limits": "Not a device completion. No bank or timestamp identity, physical reuse, working storage backend, saved sample or closed MOV.",
+  "nodes": [
+    {"id":"object.avc-result-callback","label":"Registered codec callback: modeled type 4 and NAL descriptors enter here","space":"runtime-code","addresses":{"C1.62":"0x104A3D74","C1.70":"0x104A4C44"}},
+    {"id":"object.avc-result-formatter","label":"AVC result group formatter","space":"runtime-code","addresses":{"C1.62":"0x104A369A","C1.70":"0x104A456A"}},
+    {"id":"object.avc-output-sender","label":"Inner worker BLX publishing 0x420C0003","space":"runtime-code","addresses":{"C1.62":"0x104A3AB0","C1.70":"0x104A4980"}},
+    {"id":"object.avc-output-queue","label":"Two lanes of 0x3F0-byte output bundles","space":"runtime-ram","addresses":{"C1.62":"0xC1F563A8","C1.70":"0xC1F58E28"}},
+    {"id":"object.avc-output-budget","label":"Unsigned session limit vs reservation plus charge","space":"runtime-code","addresses":{"C1.62":"0x10486FB8","C1.70":"0x10487E88"}},
+    {"id":"object.avc-writer-queue","label":"Three movie writer lanes of 0x3F8-byte packets","space":"runtime-ram","addresses":{"C1.62":"0xC1F56E00","C1.70":"0xC1F59880"}},
+    {"id":"object.avc-writer-submit","label":"Writer submits parameter sets and sample descriptors to FS","space":"runtime-code","addresses":{"C1.62":"0x104A7060","C1.70":"0x104A7F30"}},
+    {"id":"object.avc-sample-context","label":"Null context branch for the first sample","space":"runtime-code","addresses":{"C1.62":"0x105201B8","C1.70":"0x10523B14"}},
+    {"id":"object.avc-output-release","label":"Writer callback retires output lane 1","space":"runtime-code","addresses":{"C1.62":"0x10487BE4","C1.70":"0x10488AB4"}},
+    {"id":"object.avc-output-credit","label":"Inner worker stores remaining stream debit","space":"runtime-code","addresses":{"C1.62":"0x104A3B0A","C1.70":"0x104A49DA"}},
+    {"id":"claim.avc-output-group","label":"The stock worker publishes one 0x420C0003 group with 15 members, not one wake per picture. An invalid reported first VCL type yields a zero bundle rejected before enqueue.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.avc-output-writer","label":"Movie writer accepts the group and repacks the 15 supplied IDRs in place. At a limit below 52915308 it still queues but discards without payload access.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.avc-output-storage","label":"Writer admission establishes a stored sample. In this replay FS receives 15 descriptors, but the first sample returns 3 on the null container and FS reports 2.","evidence":["static","emulated"],"hypothesis":"refuted"},
+    {"id":"claim.avc-output-credit","label":"After FS refusal the odd sequence selects the callback, clearing both queue entries and returning 486508 bytes of credit. Without pre-OPEN initialization sequence zero leaves output lane 1 occupied.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"question.avc-output-mov","label":"Can the stock movie writer save the same AVC fixture through a minimal file backend, with independently verified MOV samples and close?","evidence":["unverified"],"hypothesis":"open"},
+    {"id":"condition.avc-output-model","label":"Modeled stream, event, memory, session budget and IRQ schedule. No encoder or file backend. Releasing accounting credit does not prove storage reuse."}
+  ],
+  "edges": [
+    ["claim.avc-output-group","depends_on","claim.avc-stop-alarm"],
+    ["claim.avc-output-group","depends_on","claim.movie-avc-lane0"],
+    ["claim.avc-output-group","depends_on","object.avc-result-callback"],
+    ["claim.avc-output-group","depends_on","object.avc-result-formatter"],
+    ["claim.avc-output-group","depends_on","object.avc-output-sender"],
+    ["claim.avc-output-group","depends_on","object.avc-output-queue"],
+    ["claim.avc-output-group","limited_by","condition.avc-output-model"],
+    ["claim.avc-output-writer","depends_on","claim.avc-output-group"],
+    ["claim.avc-output-writer","depends_on","object.avc-output-budget"],
+    ["claim.avc-output-writer","depends_on","object.avc-writer-queue"],
+    ["claim.avc-output-writer","depends_on","object.avc-writer-submit"],
+    ["claim.avc-output-writer","limited_by","condition.avc-output-model"],
+    ["claim.avc-output-storage","depends_on","claim.avc-output-writer"],
+    ["claim.avc-output-storage","depends_on","claim.movie-jpeg-fs"],
+    ["claim.avc-output-storage","depends_on","object.avc-sample-context"],
+    ["claim.avc-output-storage","limited_by","condition.avc-output-model"],
+    ["claim.avc-output-credit","depends_on","claim.avc-output-writer"],
+    ["claim.avc-output-credit","depends_on","claim.avc-output-storage"],
+    ["claim.avc-output-credit","depends_on","object.avc-output-release"],
+    ["claim.avc-output-credit","depends_on","object.avc-output-credit"],
+    ["claim.avc-output-credit","limited_by","condition.avc-output-model"],
+    ["question.avc-output-mov","depends_on","claim.avc-output-writer"],
+    ["question.avc-output-mov","depends_on","claim.avc-output-storage"],
+    ["question.avc-output-mov","depends_on","claim.avc-output-credit"],
+    ["question.avc-output-mov","limited_by","condition.avc-output-model"],
+    ["claim.avc-output-group","limited_by","condition.avc-stop-output-identity"]
+  ]
+}
+```
+
+</details>

@@ -1,0 +1,10 @@
+--- a/qemu/iip_model.c
++++ b/qemu/iip_model.c
+@@ -111,5 +111,6 @@
+     mem.read(mem.opaque, desc, w, sizeof(w));
+     sc->phase[0] = (int32_t)w[0];
+-    sc->phase[1] = (int32_t)w[1];
++    /* Phase Y occupies bits 30:0; bit 31 is outside the signed field. */
++    sc->phase[1] = (int32_t)(w[1] & 0x3fffffffu) - (int32_t)(w[1] & 0x40000000u);
+     sc->step[0] = w[2];
+     sc->step[1] = w[5];

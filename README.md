@@ -1,18 +1,49 @@
 # Z6ModKit
 
 [![Repository checks](https://github.com/Findefor/Z6ModKit/actions/workflows/checks.yml/badge.svg)](https://github.com/Findefor/Z6ModKit/actions/workflows/checks.yml)
-[MIT license](LICENSE)
+[MIT license](LICENSE) · [Third-party notices](#license)
 
-Offline research into Nikon Z6 II C1.70 firmware, internal video parameters,
-the service protocol, and the limits of service-session recovery.
+Offline research into the **Nikon Z6 II, firmware C1.62 and C1.70**.
+This project runs selected parts of Nikon's original code on a computer
+and checks what they read, change and pass to the next task. You can
+inspect the traces and run the public tests without a camera.
 
-**Internal 10-bit N-Log recording has not been demonstrated. This repository
-does not contain an installable patch or a validated recovery procedure.**
-It publishes analysis scripts, reproducible experiments, and their results so
-other researchers can inspect the evidence and extend or correct it.
+**This is not installable firmware.** We have not demonstrated internal
+10-bit N-Log recording, a saved movie from this replay or a validated
+recovery procedure.
 
-По-русски: это открытое офлайн-исследование Nikon Z6 II. Возможность записи
-N-Log 10 бит на карту пока не доказана; готовой модификации здесь нет.
+По-русски: это офлайн-исследование Nikon Z6 II. Штатный обработчик
+принимает тестовый поток AVC, но стенд пока не сохраняет MOV. Запись
+10-битного N-Log на карту не подтверждена. Готовой прошивки здесь нет.
+
+## From AVC output to the movie writer
+
+On **both builds**, the original movie writer accepts a group of
+**15 synthetic AVC (H.264) results** during STOP. It separates the
+decoder settings, repacks the stream and passes 15 sample descriptors
+to the file service. We reversed the conversion and recovered the exact
+input bytes. With only 14 results the group had not been sent.
+
+- **What runs unchanged:** the original code builds the group message
+  (`0x420C0003`), moves the packet through the queues, checks it, handles
+  the file error and releases the queue entries.
+- **What the test supplies:** decodable AVC bytes, completion events,
+  memory and scheduling. We have **not** traced these bytes back to
+  the brightness and color planes (Y/C) of a particular frame.
+- **Why there is no MOV:** the file backend is missing. OPEN returns
+  −1. A logical handle is issued, but the first sample finds no
+  container. [The next milestone](docs/STATUS.md#next-milestone-a-verifiable-mov-from-the-existing-avc-fixture)
+  is to let the original writer save this same test stream and verify
+  the file independently.
+- **What the JPEGs are:** four preview and thumbnail images packed in
+  Nikon `NCDT` metadata for the movie's `udta` section. They are not video
+  samples. The scaling and chroma fixes are for the offline image model.
+
+[AVC trace and controls](docs/experiments/avc-stop-pending.md#avc-output-lane0) ·
+[JPEG metadata](docs/experiments/avc-stop-pending.md#movie-jpeg-consumer) ·
+[Machine-readable results](docs/experiments/avc-output-trace.json)
+
+## Project guide
 
 - [Detailed research report](docs/RESEARCH.md): methods, addresses, findings,
   limitations, and open questions.
@@ -24,7 +55,7 @@ N-Log 10 бит на карту пока не доказана; готовой �
 
 ## Quick start
 
-To read the findings, start with the [research report](docs/RESEARCH.md).
+Start with the [current findings and limits](docs/STATUS.md).
 You can inspect all published reports and join
 [Discussions](https://github.com/Findefor/Z6ModKit/discussions) without a camera
 or firmware files.
@@ -38,15 +69,24 @@ cd Z6ModKit
 python3 scripts/check_repository.py
 ```
 
-To install the pinned analysis libraries and check that they work:
+To run the same public commands as [GitHub Actions](.github/workflows/checks.yml):
 
 ```sh
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m pip check
 .venv/bin/python scripts/check_repository.py --with-dependencies
+.venv/bin/python scripts/research_graph.py validate
+.venv/bin/python -m unittest discover -s tests -v
+.venv/bin/python scripts/fw_inspect.py --help
+.venv/bin/python scripts/analyze_ptp.py --help
 ```
 
-These checks need no firmware and do not connect to a camera. To reproduce the
+These checks need no firmware and do not connect to a camera. Tests that
+need the optional [RST analyzer](docs/experiments/frontend-owner.md#read-an-external-rst-capture-on-the-host),
+[ZRV converters](docs/experiments/zrv-export-manifest.md) or
+[FFmpeg tools](docs/experiments/imu-sidecar.md) report skips if absent.
+A green CI run does **not** mean that Nikon firmware was run. To reproduce the
 firmware experiments, continue with [Reproduce the offline experiments](#reproduce-the-offline-experiments).
 For corrections, use [Issues](https://github.com/Findefor/Z6ModKit/issues/new/choose).
 
@@ -76,7 +116,7 @@ camera, its sensors, external chips, power domains, or USB transport. Stubbed
 callbacks and synthetic inputs are identified in the reports. No camera I/O is
 performed by the published scripts.
 
-The current recorded coverage is 264 bitrate checks, 16 service-exit checks,
+The original C1.70 checks cover 264 bitrate checks, 16 service-exit checks,
 18 configuration-access/serialization checks, 14 EX service checks, and
 20 EX peripheral checks (9 region1, 8 charger fault-predicate, 3 region6). These counts describe the
 included cases, not hardware validation or exhaustive coverage. Region3's
@@ -108,6 +148,46 @@ python3 -m venv .venv
 You must supply your own lawfully obtained firmware. Firmware packages,
 extracted modules, key tables, device dumps, live USB/PTP clients, and private
 research notes are not distributed in this repository.
+
+### Replay the movie path
+
+Use legally obtained, unmodified **EG master** modules from the Nikon
+Z6 II update packages. [Package and module SHA-256 values](work/analysis/version_comparison.json)
+and the [input notes](docs/experiments/mipu-avc-frame-identity.md#inputs-and-method)
+identify the exact builds. The runners reject other masters. Runtime code
+addresses use load base `0x10020000`. Set the paths to your local copies:
+
+```sh
+py=.venv/bin/python
+master162=/path/to/eg1850_mas_0162a.bin
+master170=/path/to/eg1850_mas_01700.bin
+"$py" scripts/check_avc_output.py C1.62 "$master162" --check-trace
+"$py" scripts/check_avc_output.py C1.70 "$master170" --check-trace
+"$py" scripts/replay_mipu_surface.py --source-162 "$master162" --master-170 "$master170"
+```
+
+The AVC replay uses `ffmpeg` on PATH to decode its generated test stream.
+It does not need a recording or a QEMU checkout. Use `--trace` instead of
+`--check-trace` to inspect one build. The [STOP card](docs/experiments/avc-stop-pending.md#avc-output-lane0)
+also covers the empty queue, invalid results, budget limits and buffer
+release. Examples there use `work/.venv` and sometimes a local C1.62
+package; the two extracted masters above avoid the optional package loader.
+
+For the **separate preview replay**, supply the pinned
+[qemu-expeed source files and JPEG dependencies](docs/experiments/avc-stop-pending.md#movie-iip-deadline).
+The runner checks the model source hashes and patches temporary copies only.
+Then run:
+
+```sh
+"$py" scripts/check_movie_jpeg_consumer.py C1.62 "$master162" --check-trace
+"$py" scripts/check_movie_jpeg_consumer.py C1.70 "$master170" --check-trace
+```
+
+Other local inputs and origins are recorded in the
+[source inventory](work/vendor/sources.json) and individual experiment
+cards. No firmware, camera files or private keys are required for CI.
+
+### Other C1.70 experiments
 
 For the main C1.70 experiments, place the original extracted modules at:
 
@@ -199,8 +279,9 @@ The goals extend beyond recording bit depth. Planned work includes:
 - **Internal video:** continue studying bitrate, recording bit depth, and
   internal N-Log as separate capabilities.
 
-These are research plans. Expanded color controls and custom 3D LUT loading
-have not been implemented or validated by this project.
+The [host color tests](docs/experiments/host-tone-fit.md) and
+[modeled tone-bank experiment](docs/experiments/mipu-tone-bank-pixels.md)
+do not provide in-camera LUT loading or expanded camera controls.
 
 Useful next work includes confirming the BQ25882 inference at I²C `0x6B`
 from Z6 II board markings, documenting reset and power-domain wiring from
@@ -231,7 +312,12 @@ remaining gaps. This is independent research and is not affiliated with Nikon.
 
 ## License
 
-Original code, documentation, and analysis reports in this repository are
+The two [IIP/JPEG model patches](docs/experiments/avc-stop-pending.md#movie-iip-deadline)
+are based on Arne Baeyens’ qemu-expeed and retain
+[GPL-2.0-or-later](patches/COPYING). The [ZRV PCM patch](patches/zrv-v043-pcm-timeline.patch)
+retains its upstream MIT notice. These are host changes, not firmware updates.
+
+Original Z6ModKit code, documentation, and analysis reports in this repository are
 available under the [MIT License](LICENSE). You may use, modify, and redistribute
 them, including commercially, while preserving the copyright and license notice.
 They are provided without warranty.

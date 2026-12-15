@@ -1,0 +1,410 @@
+{
+  "C1.62": {
+    "build": "C1.62",
+    "module": "eg1850_mas_0162a",
+    "master_sha256": "cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b",
+    "load_base": "0x10020000",
+    "status": "PASS",
+    "hypothesis": "frontend output programming and enable supported; device fill open",
+    "question": "Do stock output registers and the enable target the same backing later selected at frame+0x68?",
+    "control": "same pool and frame flags, stock decoder mask zero instead of 0x200",
+    "substitutions": ["mode-0 configuration, selecting first native descriptor as request geometry reference", "backing catalog/range, caller frame flags, heap, uncontended locks", "driver selector table and handles from stock scatter; frontend MMIO as RAM", "externally delivered admission message with issued frame; single-CPU collection", "geometry bootstrap words from stock scatter; properties at their BSS state", "separate software event decoder entry only, no synthetic completion", "no sensor data, frontend DMA, scheduler, or device IRQ in this window"],
+    "evidence_levels": {
+      "output_request_and_enable": "observed in guest",
+      "device_pixel_writes": "not observed",
+      "matching_device_completion": "not observed",
+      "input_frame_identity": "not established",
+      "exposure_identity": "not established"
+    },
+    "first_missing": "frontend device consumes the programmed slot and writes samples after enable",
+    "enabled": {
+      "command_mask": "0x200",
+      "decoder_pc": "0x1023a91e",
+      "gate_pc": "0x1023aa94",
+      "ready_descriptors_before_issue": ["0x300009d8", "0x30000a18", "0x30000a58", "0x30000a98"],
+      "object": {
+        "frame": "0x20004400",
+        "assignment_pc": "0x1023b9c0",
+        "descriptor": "0x300009d8",
+        "reserve_key_pc": "0x1023b9d2",
+        "pool": "0xc269ce24",
+        "list_counts_after_reservation": ["0x3", "0x1", "0x4", "0x0", "0x4", "0x4", "0x0", "0x0"]
+      },
+      "surface": {
+        "constructor_pc": "0x103062da",
+        "key_store_pc": "0x1030630a",
+        "backing_pair": "0x30000a10",
+        "ordinal": "0x0",
+        "raw_base_at_0c": "0x50000000",
+        "tag": "0x2",
+        "pitch_bytes": "0x8e0",
+        "active_size": ["0x5ea", "0x3ee"],
+        "backing_base": "0x50000000",
+        "slot_capacity": "0x188dc00",
+        "row_extent": ["0x50000000", "0x5022e040"],
+        "shape_offset": "0x24",
+        "base_offset": "0x34"
+      },
+      "request": {
+        "entry_pc": "0x1023c596",
+        "command_table": "0x20007080",
+        "parameters": "0x20007000",
+        "geometry_reference": "0x300009d8",
+        "shape_pointer_pc": "0x102396d0",
+        "collect_call_pc": "0x10239820",
+        "publish_call_pc": "0x10239828",
+        "configuration": "0xc269de04",
+        "output_descriptor_reads": [
+          ["0x1023823c", "0x300009e4", "0x50000000"],
+          ["0x10238242", "0x30000a24", "0x5188dc00"],
+          ["0x10238248", "0x30000a64", "0x5311b800"],
+          ["0x1023824e", "0x30000aa4", "0x549a9400"]
+        ],
+        "output_register_writes": [
+          ["0x102092c4", "0x20069a50", "0x50000000"],
+          ["0x102092c8", "0x20069a54", "0x5188dc00"],
+          ["0x102092cc", "0x20069a58", "0x5311b800"],
+          ["0x102092d0", "0x20069a5c", "0x549a9400"],
+          ["0x102092c4", "0x20069a60", "0x0"],
+          ["0x102092c8", "0x20069a64", "0x0"],
+          ["0x102092cc", "0x20069a68", "0x0"],
+          ["0x102092d0", "0x20069a6c", "0x0"]
+        ],
+        "geometry_register_writes": [
+          ["0x102090b8", "0x20069514", "0x6"],
+          ["0x102090c8", "0x20069518", "0x5ea0000"],
+          ["0x102090de", "0x2006951c", "0x3ee0000"],
+          ["0x10209266", "0x20069a08", "0x8e0"]
+        ]
+      },
+      "launch": {
+        "activation_stores": [
+          ["0x10209152", "0x2006952c", "0x2"],
+          ["0x1020ab26", "0x20068100", "0x80"],
+          ["0x1020ab1e", "0x20068104", "0x80"],
+          ["0x1020aafa", "0x20068008", "0x200"]
+        ]
+      },
+      "callback_registration": {
+        "caller_pc": "0x10239304",
+        "selector": "0x200",
+        "cell": "0xc18067e8",
+        "target": "0x10239068",
+        "status_mask_writes": [
+          ["0x1020abf8", "0x200682a0", "0x7"],
+          ["0x1020abf8", "0x200682a0", "0xc000007"]
+        ],
+        "status_register": "0x200682b0",
+        "status_after_configuration": "0x0",
+        "device_irq_source": "not modeled",
+        "guest_readback_entries": []
+      },
+      "configuration_and_assignment_cpu_backing_accesses": [],
+      "device_writes": null,
+      "corresponding_completion": null,
+      "batch": {
+        "admission_event": "0x41a0008",
+        "list": "0xc23d8828",
+        "member": "0x20004400",
+        "collector_pc": "0x103187a4",
+        "phase": "0x3",
+        "expected": "0x1",
+        "received": "0x0",
+        "expected_count_stores": [
+          ["0x103187d6", "0xc1868698", "0x1"]
+        ],
+        "record": "0x34000000",
+        "load_pc": "0x103188cc",
+        "descriptor_at_record_310": "0x300009d8",
+        "separate_sender_window": {
+          "args_pc": "0x103d0b3e",
+          "event": "0x41b0003",
+          "argument": "0x34000000",
+          "callback_cell": "0xc186486c",
+          "target": "0x0"
+        },
+        "separate_decoder_window": {
+          "case_pc": "0x1031e01a",
+          "receiver": "not executed"
+        }
+      }
+    },
+    "command_absent": {
+      "command_mask": "0x0",
+      "decoder_pc": "0x1023a91e",
+      "gate_pc": "0x1023aa94",
+      "ready_descriptors_before_issue": [],
+      "object": {
+        "frame": "0x20004400",
+        "assignment_pc": "0x1023b9c0",
+        "descriptor": "0x300009d8",
+        "reserve_key_pc": "0x1023b9d2",
+        "pool": "0xc269ce24",
+        "list_counts_after_reservation": ["0x3", "0x1", "0x0", "0x0", "0x0", "0x0", "0x0", "0x0"]
+      },
+      "surface": {
+        "constructor_pc": "0x103062da",
+        "key_store_pc": "0x1030630a",
+        "backing_pair": "0x30000a10",
+        "ordinal": "0x0",
+        "raw_base_at_0c": "0x50000000",
+        "tag": "0x2",
+        "pitch_bytes": "0x8e0",
+        "active_size": ["0x5ea", "0x3ee"],
+        "backing_base": "0x50000000",
+        "slot_capacity": "0x188dc00",
+        "row_extent": ["0x50000000", "0x5022e040"],
+        "shape_offset": "0x24",
+        "base_offset": "0x34"
+      },
+      "request": null,
+      "launch": null,
+      "callback_registration": {
+        "caller_pc": "0x10239304",
+        "selector": "0x200",
+        "cell": "0xc18067e8",
+        "target": "0x10239068",
+        "status_mask_writes": [
+          ["0x1020abf8", "0x200682a0", "0x7"]
+        ],
+        "status_register": "0x200682b0",
+        "status_after_configuration": "0x0",
+        "device_irq_source": "not modeled",
+        "guest_readback_entries": []
+      },
+      "configuration_and_assignment_cpu_backing_accesses": [],
+      "device_writes": null,
+      "corresponding_completion": null,
+      "batch": {
+        "admission_event": "0x41a0008",
+        "list": "0xc23d8828",
+        "member": "0x20004400",
+        "collector_pc": "0x103187a4",
+        "phase": "0x3",
+        "expected": "0x1",
+        "received": "0x0",
+        "expected_count_stores": [
+          ["0x103187d6", "0xc1868698", "0x1"]
+        ],
+        "record": "0x34000000",
+        "load_pc": "0x103188cc",
+        "descriptor_at_record_310": "0x300009d8",
+        "separate_sender_window": {
+          "args_pc": "0x103d0b3e",
+          "event": "0x41b0003",
+          "argument": "0x34000000",
+          "callback_cell": "0xc186486c",
+          "target": "0x0"
+        },
+        "separate_decoder_window": {
+          "case_pc": "0x1031e01a",
+          "receiver": "not executed"
+        }
+      }
+    }
+  },
+  "C1.70": {
+    "build": "C1.70",
+    "module": "eg1850_mas_01700",
+    "master_sha256": "bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4",
+    "load_base": "0x10020000",
+    "status": "PASS",
+    "hypothesis": "frontend output programming and enable supported; device fill open",
+    "question": "Do stock output registers and the enable target the same backing later selected at frame+0x68?",
+    "control": "same pool and frame flags, stock decoder mask zero instead of 0x200",
+    "substitutions": ["mode-0 configuration, selecting first native descriptor as request geometry reference", "backing catalog/range, caller frame flags, heap, uncontended locks", "driver selector table and handles from stock scatter; frontend MMIO as RAM", "externally delivered admission message with issued frame; single-CPU collection", "geometry bootstrap words from stock scatter; properties at their BSS state", "separate software event decoder entry only, no synthetic completion", "no sensor data, frontend DMA, scheduler, or device IRQ in this window"],
+    "evidence_levels": {
+      "output_request_and_enable": "observed in guest",
+      "device_pixel_writes": "not observed",
+      "matching_device_completion": "not observed",
+      "input_frame_identity": "not established",
+      "exposure_identity": "not established"
+    },
+    "first_missing": "frontend device consumes the programmed slot and writes samples after enable",
+    "enabled": {
+      "command_mask": "0x200",
+      "decoder_pc": "0x1023a9de",
+      "gate_pc": "0x1023ab54",
+      "ready_descriptors_before_issue": ["0x300009d8", "0x30000a18", "0x30000a58", "0x30000a98"],
+      "object": {
+        "frame": "0x20004400",
+        "assignment_pc": "0x1023ba80",
+        "descriptor": "0x300009d8",
+        "reserve_key_pc": "0x1023ba92",
+        "pool": "0xc269fae4",
+        "list_counts_after_reservation": ["0x3", "0x1", "0x4", "0x0", "0x4", "0x4", "0x0", "0x0"]
+      },
+      "surface": {
+        "constructor_pc": "0x10306b12",
+        "key_store_pc": "0x10306b42",
+        "backing_pair": "0x30000a10",
+        "ordinal": "0x0",
+        "raw_base_at_0c": "0x50000000",
+        "tag": "0x2",
+        "pitch_bytes": "0x8e0",
+        "active_size": ["0x5ea", "0x3ee"],
+        "backing_base": "0x50000000",
+        "slot_capacity": "0x188dc00",
+        "row_extent": ["0x50000000", "0x5022e040"],
+        "shape_offset": "0x24",
+        "base_offset": "0x34"
+      },
+      "request": {
+        "entry_pc": "0x1023c656",
+        "command_table": "0x20007080",
+        "parameters": "0x20007000",
+        "geometry_reference": "0x300009d8",
+        "shape_pointer_pc": "0x10239790",
+        "collect_call_pc": "0x102398e0",
+        "publish_call_pc": "0x102398e8",
+        "configuration": "0xc26a0ac4",
+        "output_descriptor_reads": [
+          ["0x102382fc", "0x300009e4", "0x50000000"],
+          ["0x10238302", "0x30000a24", "0x5188dc00"],
+          ["0x10238308", "0x30000a64", "0x5311b800"],
+          ["0x1023830e", "0x30000aa4", "0x549a9400"]
+        ],
+        "output_register_writes": [
+          ["0x102092c8", "0x20069a50", "0x50000000"],
+          ["0x102092cc", "0x20069a54", "0x5188dc00"],
+          ["0x102092d0", "0x20069a58", "0x5311b800"],
+          ["0x102092d4", "0x20069a5c", "0x549a9400"],
+          ["0x102092c8", "0x20069a60", "0x0"],
+          ["0x102092cc", "0x20069a64", "0x0"],
+          ["0x102092d0", "0x20069a68", "0x0"],
+          ["0x102092d4", "0x20069a6c", "0x0"]
+        ],
+        "geometry_register_writes": [
+          ["0x102090bc", "0x20069514", "0x6"],
+          ["0x102090cc", "0x20069518", "0x5ea0000"],
+          ["0x102090e2", "0x2006951c", "0x3ee0000"],
+          ["0x1020926a", "0x20069a08", "0x8e0"]
+        ]
+      },
+      "launch": {
+        "activation_stores": [
+          ["0x10209156", "0x2006952c", "0x2"],
+          ["0x1020ab2a", "0x20068100", "0x80"],
+          ["0x1020ab22", "0x20068104", "0x80"],
+          ["0x1020aafe", "0x20068008", "0x200"]
+        ]
+      },
+      "callback_registration": {
+        "caller_pc": "0x102393c4",
+        "selector": "0x200",
+        "cell": "0xc18067e8",
+        "target": "0x10239128",
+        "status_mask_writes": [
+          ["0x1020abfc", "0x200682a0", "0x7"],
+          ["0x1020abfc", "0x200682a0", "0xc000007"]
+        ],
+        "status_register": "0x200682b0",
+        "status_after_configuration": "0x0",
+        "device_irq_source": "not modeled",
+        "guest_readback_entries": []
+      },
+      "configuration_and_assignment_cpu_backing_accesses": [],
+      "device_writes": null,
+      "corresponding_completion": null,
+      "batch": {
+        "admission_event": "0x41a0008",
+        "list": "0xc23db4c8",
+        "member": "0x20004400",
+        "collector_pc": "0x10319118",
+        "phase": "0x3",
+        "expected": "0x1",
+        "received": "0x0",
+        "expected_count_stores": [
+          ["0x1031914a", "0xc1868b18", "0x1"]
+        ],
+        "record": "0x34000000",
+        "load_pc": "0x10319240",
+        "descriptor_at_record_310": "0x300009d8",
+        "separate_sender_window": {
+          "args_pc": "0x103d196e",
+          "event": "0x41b0003",
+          "argument": "0x34000000",
+          "callback_cell": "0xc1864ce4",
+          "target": "0x0"
+        },
+        "separate_decoder_window": {
+          "case_pc": "0x1031e98e",
+          "receiver": "not executed"
+        }
+      }
+    },
+    "command_absent": {
+      "command_mask": "0x0",
+      "decoder_pc": "0x1023a9de",
+      "gate_pc": "0x1023ab54",
+      "ready_descriptors_before_issue": [],
+      "object": {
+        "frame": "0x20004400",
+        "assignment_pc": "0x1023ba80",
+        "descriptor": "0x300009d8",
+        "reserve_key_pc": "0x1023ba92",
+        "pool": "0xc269fae4",
+        "list_counts_after_reservation": ["0x3", "0x1", "0x0", "0x0", "0x0", "0x0", "0x0", "0x0"]
+      },
+      "surface": {
+        "constructor_pc": "0x10306b12",
+        "key_store_pc": "0x10306b42",
+        "backing_pair": "0x30000a10",
+        "ordinal": "0x0",
+        "raw_base_at_0c": "0x50000000",
+        "tag": "0x2",
+        "pitch_bytes": "0x8e0",
+        "active_size": ["0x5ea", "0x3ee"],
+        "backing_base": "0x50000000",
+        "slot_capacity": "0x188dc00",
+        "row_extent": ["0x50000000", "0x5022e040"],
+        "shape_offset": "0x24",
+        "base_offset": "0x34"
+      },
+      "request": null,
+      "launch": null,
+      "callback_registration": {
+        "caller_pc": "0x102393c4",
+        "selector": "0x200",
+        "cell": "0xc18067e8",
+        "target": "0x10239128",
+        "status_mask_writes": [
+          ["0x1020abfc", "0x200682a0", "0x7"]
+        ],
+        "status_register": "0x200682b0",
+        "status_after_configuration": "0x0",
+        "device_irq_source": "not modeled",
+        "guest_readback_entries": []
+      },
+      "configuration_and_assignment_cpu_backing_accesses": [],
+      "device_writes": null,
+      "corresponding_completion": null,
+      "batch": {
+        "admission_event": "0x41a0008",
+        "list": "0xc23db4c8",
+        "member": "0x20004400",
+        "collector_pc": "0x10319118",
+        "phase": "0x3",
+        "expected": "0x1",
+        "received": "0x0",
+        "expected_count_stores": [
+          ["0x1031914a", "0xc1868b18", "0x1"]
+        ],
+        "record": "0x34000000",
+        "load_pc": "0x10319240",
+        "descriptor_at_record_310": "0x300009d8",
+        "separate_sender_window": {
+          "args_pc": "0x103d196e",
+          "event": "0x41b0003",
+          "argument": "0x34000000",
+          "callback_cell": "0xc1864ce4",
+          "target": "0x0"
+        },
+        "separate_decoder_window": {
+          "case_pc": "0x1031e98e",
+          "receiver": "not executed"
+        }
+      }
+    }
+  }
+}

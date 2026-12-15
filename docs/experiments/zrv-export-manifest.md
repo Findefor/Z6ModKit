@@ -1,0 +1,193 @@
+# ZRV v13: source payloads, export copies and PCM positions
+
+## Question
+
+Does a repeated exported frame show a repeated capture? Does preserving WAV
+duration preserve the positions of samples from successive audio groups?
+A source-record/ordinal check distinguishes separate equal payloads from
+artificial copies. Nonzero PCM markers distinguish correct placement from
+the same-length WAV with shifted audio.
+
+## Pin and method
+
+[xioi source `553e0c601c907302ef9938492df01014214d9257`](https://github.com/xioi/z6iifw_patch/tree/553e0c601c907302ef9938492df01014214d9257) retains distinct [source records and exported duplicates](https://github.com/xioi/z6iifw_patch/blob/553e0c601c907302ef9938492df01014214d9257/zrv_converter/README.en.md#dropped-frame-compensation): the converter defaults to copying the preceding valid frame into explicit missing positions; leading gaps have no donor, and `skip` emits no copies. Its [`output_frames` / `convert_file`](https://github.com/xioi/z6iifw_patch/blob/553e0c601c907302ef9938492df01014214d9257/zrv_converter/src/lib.rs#L720-L815) plan and count the two categories separately. Equal duration, source payload count and output DNG count are different observations.
+
+The separate [RAW writer `rv_drain_ready` and `rv_stop`](https://github.com/xioi/z6iifw_patch/blob/553e0c601c907302ef9938492df01014214d9257/z62_extensions/sdk/raw12_video.h#L1358-L1415) choose the lowest non-free ordinal and drain only if it is READY; stop closes only after capture is inactive and all slots are FREE. This is a source-specific RAW lifecycle, not evidence that the stock AVC STOP handler follows the same contract. Compare the [actual AVC tail at STOP client return](avc-stop-pending.md#stop-tail).
+
+This is a new source pin, not a new independent recording. The [318/323 count was already recorded here](mipu-tone-bank-pixels.md); xioi [also distinguishes the two kinds of uniqueness](https://github.com/xioi/z6iifw_patch/blob/553e0c601c907302ef9938492df01014214d9257/docs/research-notes.md#L1027-L1071): one earlier C1.70 clip had 204 decodable frames but 98 distinct encoded streams; a later selection recorded 318 valid frames among 323 timeline positions, 318 distinct decoded full-pixel hashes and five gaps. These are `hardware-reported` source results, not independent review of the original files here. They measure notification-relative ordinal positions, not independently established sensor exposure numbers; three samples per frame cannot rule out every local tear. See the [frontend generation question](frontend-owner.md#prepared-owner).
+
+xioi [v0.4.3 release](https://github.com/xioi/z6iifw_patch/releases/tag/v0.4.3),
+[commit a8d40f9](https://github.com/xioi/z6iifw_patch/commit/a8d40f959316cc35890f0fd9fac944670357ec5b),
+MIT (copyright JKWTCN). Checked function bodies: converter
+[`parse_stream`](https://github.com/xioi/z6iifw_patch/blob/a8d40f959316cc35890f0fd9fac944670357ec5b/zrv_converter/src/lib.rs#L311-L463),
+[`output_frames` and `convert_file`](https://github.com/xioi/z6iifw_patch/blob/a8d40f959316cc35890f0fd9fac944670357ec5b/zrv_converter/src/lib.rs#L720-L898),
+[`export_wav_bytes`](https://github.com/xioi/z6iifw_patch/blob/a8d40f959316cc35890f0fd9fac944670357ec5b/zrv_converter/src/lib.rs#L900-L964)
+and the [CLI options](https://github.com/xioi/z6iifw_patch/blob/a8d40f959316cc35890f0fd9fac944670357ec5b/zrv_converter/src/bin/zrv-converter.rs).
+Writer references: [record/PCM group](https://github.com/xioi/z6iifw_patch/blob/a8d40f959316cc35890f0fd9fac944670357ec5b/z62_extensions/sdk/raw12_video.h#L553-L638),
+[footer](https://github.com/xioi/z6iifw_patch/blob/a8d40f959316cc35890f0fd9fac944670357ec5b/z62_extensions/sdk/raw12_video.h#L735-L753),
+[RST counters](https://github.com/xioi/z6iifw_patch/blob/a8d40f959316cc35890f0fd9fac944670357ec5b/z62_extensions/sdk/raw12_video.h#L1030-L1062),
+[first-write anchor and stop](https://github.com/xioi/z6iifw_patch/blob/a8d40f959316cc35890f0fd9fac944670357ec5b/z62_extensions/sdk/raw12_video.h#L1358-L1415),
+[notification-relative capture ordinal](https://github.com/xioi/z6iifw_patch/blob/a8d40f959316cc35890f0fd9fac944670357ec5b/z62_extensions/sdk/raw12_video.h#L1451-L1498)
+and [block-relative PCM trim](https://github.com/xioi/z6iifw_patch/blob/a8d40f959316cc35890f0fd9fac944670357ec5b/z62_extensions/sdk/raw12_video_pcm.h#L127-L156).
+
+The [manifest](../../scripts/zrv_export_manifest.py) reads local finalized
+C1.70-target v13 input, hashes payloads, and projects the DNG plan. It does
+not decode F0 or write/validate DNG pixels. An optional full converter JSON
+report matches the source SHA, mode, output counts, ordinals and stream
+summary, then supplies reported paths and hashes. The manifest does not
+read those paths; a matched report is not disk or cryptographic readback of
+the DNGs. Use the same mode and limit with both tools. Default
+`duplicate-previous` starts with the first donor and can fill explicit
+trailing records up to the validated footer. `skip` emits only real payloads.
+`--limit` counts DNGs including copies; zero means unlimited in the CLI.
+RAW files, generated fixtures and converter reports stay local.
+
+ZRV record ordinals start at one; a record's time index is ordinal minus one,
+scaled by `frame_step / fps_numerator`. The pinned camera writer normally
+rebases the first usable write to record 1. Its explicit loss records are
+written while draining a subsequent ready slot; its footer counts written
+records, not all prior or subsequent notifications. The synthetic converter
+fixture's explicit leading/trailing records exercise parser/export behavior,
+not a claim that the pinned writer typically generates those boundaries.
+
+With a paired original `Z62Vnnn.RST`, the optional header check matches
+name/index, written-record count, supported header/row/trailer size, and
+writer bounds. RST stores a hook-counter origin, first written capture
+ordinal, and final hook-counter snapshot. That maps a ZRV time index (i)
+to capture ordinal `first_written_capture_ordinal + i`; adding the hook
+origin wraps modulo 2³². A v9 fixture crosses that wrap: 11 notifications
+relative to origin, the ZRV covers relative positions 4–8, and three
+notifications are outside each boundary even with no leading/trailing
+missing record. The shutdown snapshot can include notifications after
+capture stopped; these counts do not measure sensor exposures or losses.
+Diagnostic row count/overflow and successful encoder submissions are
+separate. Blocked notifications can appear in the rows; neither the
+header's row count nor submission count is a complete capture-attempt
+count. That count stays unknown. Pairing is explicit and not cryptographic;
+different clips with the same original name and counters can collide. For
+capture stages use the [separate pinned RST reader](frontend-owner.md#read-an-external-rst-capture-on-the-host)
+within its supported versions.
+
+## Expected and observed
+
+**Host PASS**: Python 3.9.6 on Darwin arm64, released native converter v0.4.3
+SHA-256 `9215026d3df67386abd732abe96657fd891dcf9b312e6facdde49a80dcfca4c9`.
+The GitHub API digest and separate release checksum agree with the executable.
+There was no stock firmware run on either C1.62 or C1.70 in this card
+(host scope, not a per-build PASS or FAIL).
+
+| Control | Observed |
+| --- | --- |
+| Missing 1/3/5; real 2/4, identical F0 payload and decoded pixels | Default DNG plan 2←2, 3←2, 4←4, 5←4. Two real payloads, two synthetic copies. Leading record 1 stays missing. |
+| Donor-dependent WB, including an intervening WB update on missing record 3 | Actual DNG `AsShotNeutral` at 2/3 comes from 2; 4/5 comes from 4. Pixel bytes of all four DNGs match, and each DNG's on-disk hash matches its converter report. |
+| Skip, limit | Actual converter emits 2/4 in skip and 2/3 with a two-output fill limit. |
+| Invalid, interrupted, mismatched inputs | Reject unsupported header, nonconsecutive ordinal, invalid timing/footer, malformed or partial tail, and disagreeing report or RST. Nothing is emitted to stdout for an interrupted ZRV. |
+| Three nonzero PCM groups with relative leads 4/7/0 at 24 fps | At 48 kHz, nominal ZRV positions 4/2007/4000; actual WAV markers 4/2004/2007 for default, skip and limit. All three WAV headers declare 10,000 stereo sample frames. |
+
+The audio writer measures the lead from within a PCM group. The converter
+compares that lead to its running absolute output cursor and then pads to
+`lead + group_duration` without adding the group's time origin. The
+manifest therefore lists both nominal block-relative placement on the ZRV
+timeline and the converter's projected WAV placement. The converter's
+README's duration observation holds for this fixture; preservation of
+sample positions is **refuted** in this multi-block case.
+
+## Reproduce
+
+From the repository root, use the [checked public fixture](../../tests/test_zrv_export_manifest.py)
+and optionally the named official release binary, already downloaded and
+verified against its release checksum. The optional test checks the binary
+SHA before invoking it on synthetic input; CI does not need it.
+
+```sh
+py=work/.venv/bin/python
+"$py" -B -m unittest discover -s tests -p test_zrv_export_manifest.py
+XIOI_ZRV_CONVERTER=work/vendor/dec6/xioi_cli/zrv-converter-macos-arm64 \
+  "$py" -B -m unittest discover -s tests -p test_zrv_export_manifest.py
+"$py" scripts/zrv_export_manifest.py "$ZRV" --dropped-frames skip --limit 20
+"$py" scripts/zrv_export_manifest.py "$ZRV" --report "$DNG_REPORT" --rst "$RST"
+```
+
+## Evidence, limits and next step
+
+`static`: source fields, writer rebase, missing-record/footer semantics and
+host switching rules. Native host fixture and released CLI replay support
+the donor classification independently of identical pixels and refute
+PCM sample-position preservation for the selected groups. `unverified`:
+physical capture, notification-to-image identity and camera A/V sync. No
+hardware clip was used, no firmware was run and no camera access is needed.
+The [prepared-frame owner trace](frontend-owner.md#prepared-owner) is a
+separate scope. Next distinguish hardware and exporter losses only on an
+already-collected, paired ZRV/RST with recognizable independent audio timing.
+Do not infer native C1.62 applicability from a C1.70-target file type.
+
+## Local PCM timeline fix
+
+**Host PASS — fixed on the tested files.** The
+[MIT patch](../../patches/zrv-v043-pcm-timeline.patch) applies to the pinned
+xioi source above; the original converter and its reproducing test are
+unchanged. In each `ZAV1`, word 3 is the zero-based time index of the first
+video record and word 5 is the group's relative lead. The Rust parser now
+stores the absolute PCM start as
+`floor(first_time_index × 48000 × frame_step / fps_numerator) + lead`.
+Both terms are in stereo sample frames, not individual channel samples or
+bytes. One stereo frame is two signed 16-bit samples (four bytes). The
+exporter advances its byte cursor to each absolute start, inserts zeros
+between payloads, and pads through the validated stream end. Invalid group
+bounds are rejected before export.
+
+| Native CLI control | Result |
+| --- | --- |
+| Official release, original fixture | Still reproduces 4/2004/2007 at 10,000 stereo frames. |
+| Patched release build, original fixture | L/R markers at 4/2007/4000 at 10,000 stereo frames. WAV is identical across `duplicate-previous`, `skip`, and limits in both modes. |
+| Patched WAV-only, six groups at 30000/1001 fps | All 11,211 stereo frames matched: first and last samples of each segment, distinct L/R, nonzero lead after a block boundary, a two-record group, an empty group, silence within PCM and trailing silence. The byte size matches the WAV header. |
+| DNG and source provenance | Source payloads at 2/4, holes at 1/3/5. Actual DNGs: 2←2, 3←2, 4←4, 5←4 with duplication; 2←2, 4←4 when skipping; 2←2, 3←2 with fill limit 2; 2←2 with skip limit 1. Pixel bytes and output hashes matched their expected values; `AsShotNeutral` followed each donor. |
+| Invalid and interrupted inputs | Invalid frame rate or group timing, a cutoff within PCM, and an incomplete footer were rejected without output in either CLI path. |
+
+Skip and limit do not trim the WAV; its origin stays at ZRV time index zero.
+Playing skipped DNGs as a new continuous sequence no longer follows that
+timeline. The manifest's `v043_wav_*` fields still describe the **official**
+converter's behavior. For a patched WAV, compare payload placement with
+`nominal_pcm_start_sample_frame`; no manifest setting or schema change is
+needed. The patch changes neither source payload classification nor DNG
+donors.
+
+The source is xioi release v0.4.3, copyright JKWTCN (MIT); the complete
+upstream notice is included in the patch. The patched library's SHA-256 was
+`f232e26378db07f22834e76291b97d5895fbc4937b93d05208e5fcb90cb59211`.
+Built and tested with Rust/Cargo 1.90.0, `aarch64-apple-darwin`: all four
+upstream Rust library tests passed. The local release CLI SHA-256 was
+`b42681c35af28f2050b2dd40bb6312154f2751f50de27503bb146c495fe7204b`.
+No C1.62 or C1.70 firmware was executed for this host-only change; hardware
+capture and camera A/V sync remain `unverified`.
+
+The stage's isolated Apple Silicon toolchain and locked crate cache remain
+under `work/analysis/pcm-rust-env` for offline rebuilding. To select them
+in a new shell, run the three exports below. A standard Rust installation
+with the same cached dependencies also works. Copy the pinned source and
+license into a disposable directory outside the repository:
+
+```sh
+repo="$PWD"
+export CARGO_HOME="$repo/work/analysis/pcm-rust-env/cargo"
+export RUSTUP_HOME="$repo/work/analysis/pcm-rust-env/rustup"
+export PATH="$CARGO_HOME/bin:$PATH"
+vendor="$repo/work/vendor/dec6/xioi"
+build=$(mktemp -d)
+out="$repo/work/analysis/pcm-timeline-fix"
+cp -R "$vendor/zrv_converter" "$vendor/LICENSE" "$build/"
+git -C "$build" apply --check "$repo/patches/zrv-v043-pcm-timeline.patch"
+git -C "$build" apply "$repo/patches/zrv-v043-pcm-timeline.patch"
+cargo test --manifest-path "$build/zrv_converter/Cargo.toml" --locked --offline --lib
+cargo build --manifest-path "$build/zrv_converter/Cargo.toml" --locked --offline --release --bin zrv-converter
+mkdir -p "$out"
+install -m 755 "$build/zrv_converter/target/release/zrv-converter" "$out/zrv-converter"
+XIOI_ZRV_PCM_FIXED_CONVERTER="$out/zrv-converter" \
+XIOI_ZRV_CONVERTER="$repo/work/vendor/dec6/xioi_cli/zrv-converter-macos-arm64" \
+  work/.venv/bin/python -B -m unittest discover -s tests -p 'test_zrv*.py'
+```
+
+The [regression test](../../tests/test_zrv_pcm_fix.py) invokes that Rust
+binary on generated files and reads the WAV and DNG bytes back. Both binaries
+are optional local inputs to the Python test suite; the project does not
+redistribute either executable.
