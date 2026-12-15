@@ -1,0 +1,2452 @@
+{
+  "C1.62": {
+    "build": "C1.62",
+    "sha256": "cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b",
+    "load_base": "0x10020000",
+    "run": "PASS",
+    "productive_graph": "BLOCKED",
+    "second_clip": "BLOCKED",
+    "bit10": "OPEN",
+    "hypothesis": {
+      "factory_refills": "supported",
+      "supplier_required": "refuted",
+      "retry_fallthrough": "supported",
+      "four_sufficient": "refuted",
+      "supplier_origin": "open"
+    },
+    "first_gap": "arg+74 bypasses companion allocation: pending +90 empty, builder returns 0",
+    "boundary": "before metadata copy from request[+8]+0x24; no pixel transfer or submit",
+    "model": {
+      "pin": "663416a2eebf9ea67c6e4fd3bfe5e05606525975",
+      "h264": "2bc03759342dda93cb8a76b722826ebbc44c2b14f91f6176d3c760420db0d4d1",
+      "patches": {
+        "iip-663416a2-phase-y.patch": "db43e3e58fc9fa0a121a0533adaef6295ca73268119a0fb7642d66df6b46812f",
+        "iip-663416a2-chroma.patch": "b85bd304834fb6881ea3f333ce86682d2afb956e211b501bf1d1da6f8d2469e2",
+        "iip-663416a2-live-row.patch": "d059439276b21b6b8626762cce4b709efd8ce733a321ce5b52d8576a635bbefc",
+        "iip-663416a2-w8-row.patch": "39a9229045963ae644ed1eb79f0dd4625e836d796e756e5ef152a8a774e0f7b4"
+      }
+    },
+    "bench": {
+      "profile": 2,
+      "mode": 6,
+      "event_capacity": 52,
+      "mutex_capacity": 32,
+      "mailboxes": 11,
+      "image_generation": null,
+      "provider": "factory(CFG,0) per turn",
+      "source": "one capture tick; zero backing, command prefix, scheduled receivers",
+      "holder": "separate display guest, supplied surfaces, locks and device omitted"
+    },
+    "display": {
+      "status": "PASS",
+      "build": "C1.62",
+      "sha256": "cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b",
+      "load_base": "0x10020000",
+      "root": "0xc1d66d5c",
+      "empty": [0, 0, 0],
+      "slots": ["0xc1d66e54", "0xc1d66edc", "0xc1d66f64", "0xc1d66fec"],
+      "holds": [
+        ["0xc1d66e54", 0, 0],
+        ["0xc1d66edc", "0xc1d66e54", 0],
+        ["0xc1d66f64", "0xc1d66edc", "0xc1d66e54"],
+        ["0xc1d66fec", "0xc1d66f64", "0xc1d66edc"]
+      ],
+      "display": [
+        [0, ["0x50000000", "0x50080000"]],
+        [0, ["0x50100000", "0x50180000"]],
+        [0, ["0x50200000", "0x50280000"]],
+        [0, ["0x50300000", "0x50380000"]]
+      ],
+      "events": [
+        ["0x430f0005", ["0x50000000", 0], [0, 0, 0], 0],
+        ["0x430f0005", ["0x50100000", 0], [0, "0xc1d66e54", 0], 1],
+        ["0x430f0005", ["0x50200000", 0], [0, "0xc1d66edc", "0xc1d66e54"], 2],
+        ["0x430f0009", ["0x50000000", 0], [0, "0xc1d66f64", "0xc1d66edc"], 3],
+        ["0x430f0005", ["0x50300000", 0], [0, "0xc1d66f64", "0xc1d66edc"], 3],
+        ["0x430f0009", ["0x50100000", 0], ["0xc1d66fec", "0xc1d66f64", 0], 4]
+      ],
+      "after_retire": ["0xc1d66fec", "0xc1d66f64", 0],
+      "without_new_packet": [0, "0xc1d66fec", "0xc1d66f64"]
+    },
+    "main": {
+      "command": {
+        "caller": "0x1031f008",
+        "request": ["0x31600000", 1, 1],
+        "copy": "0x10232c98",
+        "changes": [["0x10232c98", "0xc1887832", 1, 0, 1]],
+        "waits": [[[0, 16, 1], 1000], [[0, 32, 1], 1000]],
+        "wait_error": 1,
+        "selector": "0x102f0b82",
+        "scatter": "0xc1869348"
+      },
+      "source": {
+        "detour": {
+          "state": 3,
+          "ring": "0xc23d7274",
+          "packet": "0xc23d728c",
+          "callback": "0x10321ec5",
+          "depth": 1,
+          "stride": 92,
+          "capacity": 60
+        },
+        "groups": [16777243, 16777244, 16777262, 16777263, 16777245],
+        "tasks": ["0xc25d7ff8", "0xc269bde0"],
+        "before": {
+          "lists": [["0x30005000"], ["0x30000000"], [], []],
+          "work": [],
+          "participants": 0,
+          "uses": 262145,
+          "slot": 0,
+          "decision": 0,
+          "events": [0, 0, 0],
+          "records": [0, 0],
+          "skip": 0
+        },
+        "held": [
+          {
+            "bits": 0,
+            "state": 2,
+            "result": "0xffce0000",
+            "head": "0x31100000"
+          },
+          {
+            "bits": 0,
+            "state": 2,
+            "result": "0xffce0000",
+            "head": "0x31100100"
+          }
+        ],
+        "paused": {
+          "lists": [["0x30005000"], [], ["0x30000000"], []],
+          "work": [],
+          "participants": 0,
+          "uses": 262145,
+          "slot": 0,
+          "decision": 0,
+          "events": [0, 0, 0],
+          "records": [0, 0],
+          "skip": 0
+        },
+        "awake": [
+          {
+            "bits": 2,
+            "state": 1,
+            "result": 0,
+            "head": "0x20002340"
+          },
+          {
+            "bits": 2,
+            "state": 1,
+            "result": 0,
+            "head": "0x20002360"
+          }
+        ],
+        "selected": {
+          "lists": [["0x30005000"], [], ["0x30000000"], []],
+          "work": [],
+          "participants": 0,
+          "uses": 262145,
+          "slot": 0,
+          "decision": 0,
+          "events": [1, 0, 0],
+          "records": [0, 0],
+          "skip": 0
+        },
+        "pending": {
+          "lists": [["0x30005000"], [], [], ["0x30000000"]],
+          "work": [],
+          "participants": 0,
+          "uses": 393216,
+          "slot": "0x30000000",
+          "decision": 1,
+          "events": [0, 1, 0],
+          "records": [0, 0],
+          "skip": 0
+        },
+        "records": ["0xc26aa844", "0xc26aa85c"],
+        "threshold": 1,
+        "cfg2794": 0,
+        "timing": [[0, 0], [0, 0], [192, 1275], [192, 1275]],
+        "inside": {
+          "lists": [["0x30005000"], [], [], ["0x30000000"]],
+          "work": [],
+          "participants": 0,
+          "uses": 393216,
+          "slot": "0x30000000",
+          "decision": 1,
+          "events": [0, 0, 0],
+          "records": [0, 0],
+          "skip": 0
+        },
+        "after_blx": {
+          "lists": [["0x30005000"], [], [], ["0x30000000"]],
+          "work": [],
+          "participants": 0,
+          "uses": 393216,
+          "slot": "0x30000000",
+          "decision": 1,
+          "events": [0, 0, 2],
+          "records": [0, 0],
+          "skip": 0
+        },
+        "done": {
+          "lists": [["0x30005000"], [], [], ["0x30000000"]],
+          "work": [],
+          "participants": 0,
+          "uses": 262272,
+          "slot": 0,
+          "decision": 1,
+          "events": [0, 0, 2],
+          "records": [1, 1],
+          "skip": 0
+        },
+        "posts": [[16777243, 2], [16777244, 2], [16777262, 1], [16777263, 1], [16777245, 2]],
+        "lanes": [1, 3, 3, 3, 0, 0, 3, 3, 3, 3, 3],
+        "skip": 0
+      },
+      "events": [
+        ["drain", "0x10233406", 0, 17],
+        ["dispatch", "0x10323452", 68812818, "0x30000000"],
+        ["append", "0x102ce070", "0xc269ceb4", "0x3141dc50"],
+        ["append", "0x102ce070", "0xc269ced4", "0x3141dc50"],
+        ["threshold", "0x103d2976", 0, "0x30006000"],
+        ["capture", "0x1022f0ba", 69206017, "0x31100fd0"],
+        ["dispatch", "0x10323452", 68812809, "0x30000000"],
+        ["dispatch", "0x10323452", 68812801, "0x31100f80"],
+        ["state3", "0x103235e2", 3, 1],
+        ["forward", "0x103158d8", "0x10321ec5", "0x31100f80"],
+        ["command", "0x10231280", 1, "0xc23b9454"],
+        ["decision", "0x1023134c", 0, "0x31600000"],
+        ["dispatch", "0x10323452", 68812802, 0],
+        ["forward", "0x103158d8", "0x10322153", 0],
+        ["publish_slot", "0x10237ab0", "0xc1887b14", "0x30000000"],
+        ["capture", "0x1022f0ba", 68812810, "0x30000000"],
+        ["member", "0x1022f2e4", "0x314316c0", "0x30000000"],
+        ["send6", "0x1022efda", 68812806, "0x31100f80"],
+        ["dispatch", "0x10323452", 68812806, "0x31100f80"],
+        ["dispatch", "0x10323452", 68812828, "0x31100f84"],
+        ["forward", "0x103158d8", "0x103232b7", "0x31100f84"],
+        ["dispatch", "0x10323452", 68812803, 0],
+        ["forward", "0x103158d8", "0x103221d7", 0],
+        ["os_send", "0x101048a8", 16777221, "0x300008ec"],
+        ["drain", "0x10233406", 0, 17],
+        ["append", "0x102ce070", "0xc269ceb4", "0x3141dc90"],
+        ["append", "0x102ce070", "0xc269ced4", "0x3141dc90"],
+        ["threshold", "0x103d2976", 0, "0x3000b000"],
+        ["dispatch", "0x10323452", 68878402, "0x30000000"],
+        ["compare", "0x10268d1e", 3, "0xc269ce24"],
+        ["poll", "0x10268d30", 0, 0],
+        ["compare", "0x10268d1e", 3, "0xc269ce24"],
+        ["poll", "0x10268d30", 0, 0],
+        ["drain", "0x10233406", 0, 17],
+        ["append", "0x102ce070", "0xc269ceb4", "0x3141dcd0"],
+        ["append", "0x102ce070", "0xc269ced4", "0x3141dcd0"],
+        ["threshold", "0x103d2976", 0, "0x30010000"],
+        ["compare", "0x10268d1e", 4, "0xc269ce24"],
+        ["send80", "0x10268d4a", 68878464, "0x30001000"],
+        ["drain", "0x10233406", 0, 17],
+        ["append", "0x102ce070", "0xc269ceb4", "0x3141dc10"],
+        ["append", "0x102ce070", "0xc269ced4", "0x3141dc10"],
+        ["threshold", "0x103d2976", 0, "0x30015000"],
+        ["drain", "0x10233406", 0, 17],
+        ["dispatch", "0x10323452", 68812818, "0x30014000"],
+        ["append", "0x102ce070", "0xc269ceb4", "0x3141dc50"],
+        ["append", "0x102ce070", "0xc269ced4", "0x3141dc50"],
+        ["threshold", "0x103d2976", 0, "0x3001a000"],
+        ["drain", "0x10233406", 0, 17],
+        ["append", "0x102ce070", "0xc269ceb4", "0x3141dc90"],
+        ["append", "0x102ce070", "0xc269ced4", "0x3141dc90"],
+        ["threshold", "0x103d2976", 0, "0x3001f000"],
+        ["controller", "0x103ce250", 266240, "0x103ce251"],
+        ["align", "0x102ce1c0", 0, "0xc269ce24", "0x3141dc10", 11, 4],
+        ["look", "0x102ce1fc", "0x3141dc90", 7],
+        ["look", "0x102ce1fc", "0x3141dc50", 7],
+        ["look", "0x102ce1fc", "0x3141dc10", 7],
+        ["look", "0x102ce21c", "0x3141dcd0", 7],
+        ["look", "0x102ce21c", "0x3141dc90", 7],
+        ["look", "0x102ce21c", "0x3141dc50", 7],
+        ["look", "0x102ce21c", "0x3141dc10", 7],
+        ["repeat", "0x102ce232", 4, 7],
+        ["target", "0x102ce25e", "0x3141dc90", 7],
+        ["target", "0x102ce25e", "0x3141dc50", 7],
+        ["target", "0x102ce25e", "0x3141dc10", 7],
+        ["target", "0x102ce25e", "0x3141dcd0", 7],
+        ["match", "0x102ce28a", "0x3141dcd0", "0x3141dcd0"],
+        ["shift", "0x102ce2fa", 3, 7],
+        ["aux_request", "0x10265b7c", 8, "0xc235cef8"],
+        ["os_send", "0x101048a8", 16777227, "0xc2375280"],
+        ["receive", "0x102e438a", "0xc2375280", "0x102e438b"],
+        ["activate", "0x103b6942", "0xc1d4fb80", 4],
+        ["job", "0x103b64c6", "0xc1d4fb80", 4],
+        ["callback", "0x102650e4", "0x42193081", "0xc235cef8"]
+      ],
+      "writes": [
+        ["0x1034b078", "0xc269cebc", 4, 1, 2],
+        ["0x1034b078", "0xc269cedc", 4, 1, 2],
+        ["0x1023134c", "0xc1887888", 4, 0, 1],
+        ["0x1022d7c8", "0x3000014c", 4, 262145, 393217],
+        ["0x10237ab0", "0xc1887b24", 4, 0, "0x30000000"],
+        ["0x1022df00", "0x3000014c", 4, 393217, 393216],
+        ["0x1022d7c8", "0x3000014c", 4, 393216, 393344],
+        ["0x102e0fea", "0xc26aa844", 4, 0, 1],
+        ["0x102e0fea", "0xc26aa85c", 4, 0, 1],
+        ["0x102379a4", "0xc1887b24", 4, "0x30000000", 0],
+        ["0x1022d63c", "0x3000014c", 4, 393344, 262272],
+        ["0x1034b078", "0xc269cebc", 4, 2, 3],
+        ["0x1034b078", "0xc269cedc", 4, 2, 3],
+        ["0x1032627a", "0x3000000c", 1, 7, 3],
+        ["0x1034b078", "0xc269cebc", 4, 3, 4],
+        ["0x1034b078", "0xc269cedc", 4, 3, 4],
+        ["0x1034b078", "0xc269cebc", 4, 4, 5],
+        ["0x1034b078", "0xc269cedc", 4, 4, 5],
+        ["0x1034b078", "0xc269cebc", 4, 5, 6],
+        ["0x1034b078", "0xc269cedc", 4, 5, 6],
+        ["0x1034b078", "0xc269cebc", 4, 6, 7],
+        ["0x1034b078", "0xc269cedc", 4, 6, 7],
+        ["0x1034b138", "0xc269cedc", 4, 7, 6],
+        ["0x1034b138", "0xc269cebc", 4, 7, 6],
+        ["0x1034b138", "0xc269cedc", 4, 6, 5],
+        ["0x1034b138", "0xc269cebc", 4, 6, 5],
+        ["0x1034b138", "0xc269cedc", 4, 5, 4],
+        ["0x1034b138", "0xc269cebc", 4, 5, 4]
+      ],
+      "lane": {
+        "count": 3,
+        "group": 16777217,
+        "queue": 16777221,
+        "meta_wait": ["0x101049f0", "0x80300500", [16777245, 2, 0, "0x31103f94"], 1000],
+        "compare": "0x10268d1e",
+        "polls": [
+          {
+            "pc": "0x101049f0",
+            "args": [16777217, "0x80000000", 1],
+            "timeout": 0,
+            "delay": ["0x10268d34", 1],
+            "clock": [100, 102],
+            "resumed": 3
+          },
+          {
+            "pc": "0x101049f0",
+            "args": [16777217, "0x80000000", 1],
+            "timeout": 0,
+            "delay": ["0x10268d34", 1],
+            "clock": [102, 104],
+            "resumed": 4
+          }
+        ],
+        "notify": ["0x10268d4a", 68878464, "0x30001000", "0x103ce9e9"],
+        "waiting": {
+          "task": "0x31100600",
+          "handle": 16777217,
+          "group": "0x20002000",
+          "mask": 268435456,
+          "mode": 1,
+          "timeout": 1000,
+          "result_word": "0x31103f60",
+          "pattern_output": "0x31103f94"
+        },
+        "argument": "0x30001000",
+        "controller_bits": 266240
+      },
+      "controller": {
+        "shift": 3,
+        "returned": "0x10265996",
+        "argument": "0x30001000",
+        "threshold": 12,
+        "state": {
+          "bits": 0,
+          "state": 2,
+          "result": "0xffce0000",
+          "head": "0x31100600"
+        },
+        "mail": ["0x101048a8", 16777227, "0xc2375280", "0x102e450c", 0],
+        "remaining": ["0x3141dcd0", "0x3141dc10", "0x3141dc50", "0x3141dc90"],
+        "mirror": ["0x3141dcd0", "0x3141dc10", "0x3141dc50", "0x3141dc90"],
+        "aux": {
+          "queue": 16777227,
+          "receiver": "0x102e438a",
+          "header": ["0xc2375280", "0x102650e5", "0x42193081", "0xc23752b8", "0xc235cef8"],
+          "cell": "0xc1d4f770",
+          "job": "0xc1d4fb80",
+          "worker": "0x103b64c6",
+          "command": 4,
+          "handle": 16777265,
+          "held": {
+            "bits": 0,
+            "state": 2,
+            "result": "0xffce0000",
+            "head": "0x31100600"
+          },
+          "resumed": {
+            "bits": 4,
+            "state": 1,
+            "result": 0,
+            "head": "0x31100600"
+          },
+          "lane": {
+            "bits": 4,
+            "state": 2,
+            "result": "0xffce0000",
+            "head": "0x31100600"
+          },
+          "sram": ["0x24000000", 65536]
+        },
+        "builder": {
+          "call": "0x10265bb0",
+          "guard": {
+            "check": "0x10264f0e",
+            "header": "0xc235bc30",
+            "available": ["0x31430790", "0x314307c8", "0x31430800", "0x31430838"],
+            "pending": [],
+            "raw": ["0x3141dcd0", "0x3141dc10", "0x3141dc50", "0x3141dc90"]
+          },
+          "result": 0,
+          "request": "0xc235c354",
+          "raw0": 0,
+          "refs70": ["0x3141dc10", "0x3141dc50", "0x3141dc90", "0x3141dcd0", "0x3141dc10", "0x3141dc50", "0x3141dc90"],
+          "list_ac": 0,
+          "copy": ["0x102bfe90", 36, 20]
+        },
+        "lane_after": {
+          "bits": 0,
+          "state": 2,
+          "result": "0xffce0000",
+          "head": "0x31100600"
+        }
+      },
+      "issues": [
+        {
+          "n": 1,
+          "identity": ["0x30000000", "0x30000800", "0x30001000"],
+          "descriptor": "0x3141dc10",
+          "record": "0x3141dc48",
+          "index": 0,
+          "base": "0x82c00000",
+          "length": 25746432,
+          "raw": ["0x3141dc10"],
+          "rotation": ["0x3141dc50", "0x3141dc90", "0x3141dcd0", "0x3141dc10"],
+          "refs70": ["0x3141dc10"],
+          "companion": ["0xc269d42c", "0x3142d9e8"],
+          "held": "0x30000000",
+          "owner1": 7,
+          "ready": [],
+          "arg74": 1
+        },
+        {
+          "n": 2,
+          "identity": ["0x30005000", "0x30005800", "0x30006000"],
+          "descriptor": "0x3141dc50",
+          "record": "0x3141dc88",
+          "index": 1,
+          "base": "0x8448dc00",
+          "length": 25746432,
+          "raw": ["0x3141dc10", "0x3141dc50"],
+          "rotation": ["0x3141dc90", "0x3141dcd0", "0x3141dc10", "0x3141dc50"],
+          "refs70": ["0x3141dc10", "0x3141dc50"],
+          "companion": ["0xc269d42c", "0x3142da90"],
+          "held": "0x30000000",
+          "owner1": 7,
+          "ready": ["0x30000000"],
+          "arg74": 1
+        },
+        {
+          "n": 3,
+          "identity": ["0x3000a000", "0x3000a800", "0x3000b000"],
+          "descriptor": "0x3141dc90",
+          "record": "0x3141dcc8",
+          "index": 2,
+          "base": "0x85d1b800",
+          "length": 25746432,
+          "raw": ["0x3141dc10", "0x3141dc50", "0x3141dc90"],
+          "rotation": ["0x3141dcd0", "0x3141dc10", "0x3141dc50", "0x3141dc90"],
+          "refs70": ["0x3141dc10", "0x3141dc50", "0x3141dc90"],
+          "companion": ["0xc269d42c", "0x3142db38"],
+          "held": "0x30000000",
+          "owner1": 7,
+          "ready": ["0x30005000"],
+          "arg74": 1
+        },
+        {
+          "n": 4,
+          "identity": ["0x3000f000", "0x3000f800", "0x30010000"],
+          "descriptor": "0x3141dcd0",
+          "record": "0x3141dd08",
+          "index": 3,
+          "base": "0x875a9400",
+          "length": 25746432,
+          "raw": ["0x3141dc10", "0x3141dc50", "0x3141dc90", "0x3141dcd0"],
+          "rotation": ["0x3141dc10", "0x3141dc50", "0x3141dc90", "0x3141dcd0"],
+          "refs70": ["0x3141dc10", "0x3141dc50", "0x3141dc90", "0x3141dcd0"],
+          "companion": ["0xc269d42c", "0x3142dbe0"],
+          "held": 0,
+          "owner1": 3,
+          "ready": ["0x30005000", "0x3000a000"],
+          "arg74": 1
+        },
+        {
+          "n": 5,
+          "identity": ["0x30014000", "0x30014800", "0x30015000"],
+          "descriptor": "0x3141dc10",
+          "record": "0x3141dc48",
+          "index": 0,
+          "base": "0x82c00000",
+          "length": 25746432,
+          "raw": ["0x3141dc10", "0x3141dc50", "0x3141dc90", "0x3141dcd0", "0x3141dc10"],
+          "rotation": ["0x3141dc50", "0x3141dc90", "0x3141dcd0", "0x3141dc10"],
+          "refs70": ["0x3141dc10", "0x3141dc50", "0x3141dc90", "0x3141dcd0", "0x3141dc10"],
+          "companion": ["0xc269d42c", "0x3142dc88"],
+          "held": "0x30014000",
+          "owner1": 3,
+          "ready": ["0x30005000", "0x3000a000", "0x3000f000"],
+          "arg74": 1
+        },
+        {
+          "n": 6,
+          "identity": ["0x30019000", "0x30019800", "0x3001a000"],
+          "descriptor": "0x3141dc50",
+          "record": "0x3141dc88",
+          "index": 1,
+          "base": "0x8448dc00",
+          "length": 25746432,
+          "raw": ["0x3141dc10", "0x3141dc50", "0x3141dc90", "0x3141dcd0", "0x3141dc10", "0x3141dc50"],
+          "rotation": ["0x3141dc90", "0x3141dcd0", "0x3141dc10", "0x3141dc50"],
+          "refs70": ["0x3141dc10", "0x3141dc50", "0x3141dc90", "0x3141dcd0", "0x3141dc10", "0x3141dc50"],
+          "companion": ["0xc269d42c", "0x3142dd30"],
+          "held": "0x30014000",
+          "owner1": 3,
+          "ready": ["0x30005000", "0x3000a000", "0x3000f000", "0x30014000"],
+          "arg74": 1
+        },
+        {
+          "n": 7,
+          "identity": ["0x3001e000", "0x3001e800", "0x3001f000"],
+          "descriptor": "0x3141dc90",
+          "record": "0x3141dcc8",
+          "index": 2,
+          "base": "0x85d1b800",
+          "length": 25746432,
+          "raw": ["0x3141dc10", "0x3141dc50", "0x3141dc90", "0x3141dcd0", "0x3141dc10", "0x3141dc50", "0x3141dc90"],
+          "rotation": ["0x3141dcd0", "0x3141dc10", "0x3141dc50", "0x3141dc90"],
+          "refs70": ["0x3141dc10", "0x3141dc50", "0x3141dc90", "0x3141dcd0", "0x3141dc10", "0x3141dc50", "0x3141dc90"],
+          "companion": ["0xc269d42c", "0x3142ddd8"],
+          "held": "0x30014000",
+          "owner1": 3,
+          "ready": ["0x30005000", "0x3000a000", "0x3000f000", "0x30014000", "0x30019000"],
+          "arg74": 1
+        }
+      ],
+      "gate": [
+        ["0x103cda4e", "0x30001000", "0x30000000", 1],
+        ["0x103cda4e", "0x30006000", "0x30005000", 1],
+        ["0x103cda4e", "0x3000b000", "0x3000a000", 1],
+        ["0x103cda4e", "0x30010000", "0x3000f000", 1],
+        ["0x103cda4e", "0x30015000", "0x30014000", 1],
+        ["0x103cda4e", "0x3001a000", "0x30019000", 1],
+        ["0x103cda4e", "0x3001f000", "0x3001e000", 1]
+      ],
+      "stores": [
+        ["0x1023b9c0", "0x30000000", "0x3141dc10"],
+        ["0x1023b9c0", "0x30005000", "0x3141dc50"],
+        ["0x1023b9c0", "0x3000a000", "0x3141dc90"],
+        ["0x1023b9c0", "0x3000f000", "0x3141dcd0"],
+        ["0x1023b9c0", "0x30014000", "0x3141dc10"],
+        ["0x1023b9c0", "0x30019000", "0x3141dc50"],
+        ["0x1023b9c0", "0x3001e000", "0x3141dc90"]
+      ],
+      "extra": [],
+      "end": {
+        "active": ["0x30000800", "0x30005800"],
+        "pending": ["0x3000a800", "0x3000f800", "0x30014800", "0x30019800", "0x3001e800"],
+        "owner": 3,
+        "member": 4,
+        "route": 1,
+        "uses": 262272,
+        "states": [1, 3, 3, 3, 0, 0, 3, 3, 3, 3, 3],
+        "fields": [0, 0],
+        "pool": [["0x31430870", "0x314308e0"], [], []],
+        "work": [],
+        "participants": 0,
+        "iip_writes": 84,
+        "model_io": 0
+      },
+      "setup": {
+        "excluded": {
+          "dynamic": "0x10264412",
+          "static": "0x102643fa",
+          "publish": "0x10234a64",
+          "supplier": "0x10234d1a",
+          "mask": "0x10318698",
+          "feeder": "0x10319916",
+          "submit": "0x10486644",
+          "post_submit": "0x1026b106",
+          "terminal": "0x103d24be"
+        },
+        "identity": ["0x30000000", "0x30000800", "0x30001000"],
+        "factory": "0x10320c48",
+        "owner_requests": [["0x10320d82", 1], ["0x10320e5a", 2], ["0x103211de", 4]],
+        "writes": [
+          ["0x1031ed0e", "0xc18685f1", 1, 0, 1],
+          ["0x1031ed0e", "0xc18685f1", 1, 1, 8],
+          ["0x10326c00", "0x3000000c", 1, 0, 1],
+          ["0x10326c00", "0x3000000c", 1, 1, 3],
+          ["0x10326c00", "0x3000000c", 1, 3, 7],
+          ["0x103211e2", "0xc186867c", 4, 0, "0x30000000"],
+          ["0x103d2840", "0x3000106c", 4, 0, 1],
+          ["0x103d2876", "0xc1864898", 4, 0, 1],
+          ["0x103ce1d8", "0x3000106c", 4, 1, 0],
+          ["0x103ce1ec", "0x3000106c", 4, 0, 4]
+        ],
+        "source_writes": [
+          ["0x10320db8", "0x30000270", 4, 0, 1],
+          ["0x1034b078", "0xc269cebc", 4, 0, 1],
+          ["0x1023ba52", "0x3000012c", 4, 0, "0xc269ce24"]
+        ],
+        "launch": {
+          "worker": "0x1035b9ec",
+          "callback": "0x103ce250",
+          "boundary": "0x103ce25c",
+          "received": 135168,
+          "scheduler_pending": 1,
+          "calls": [
+            ["0x101049f0", "0x80300500", [16777246, "0xffffffff", 33, "0x31100ff8"], "0xffffffff"],
+            ["0x101046d4", "0x80290200", [16777229, "0xffffffff", "0xffffffff", 0], null],
+            ["0x101046d4", "0x80290200", [16777234, "0xffffffff", 600, 0], null],
+            ["0x101049cc", "0x802a0100", [16777234, "0x30000808", "0x2001902c", 0], null],
+            ["0x10104824", "0x802e0200", [16777242, 1, "0x60000113", 0], null],
+            ["0x101049cc", "0x802a0100", [16777229, 0, "0xffffffff", 0], null]
+          ]
+        },
+        "raw": "0xc269ce24",
+        "list_headers": ["0xc25d8024", "0xc25d8044", "0xc25d8064", "0xc25d8084"],
+        "work": "0xc25d8594",
+        "boot": {
+          "zero_arena": ["0xc7f00000", 3801088],
+          "rows": {
+            "0x27": ["0xc8159500", 11520],
+            "0x29": ["0xc815c500", 47864],
+            "0x50": ["0xc7f00000", 1474560]
+          },
+          "builder": "0x102480e0",
+          "binds": ["0x103a6c54", "0x10224972"],
+          "profile": 2,
+          "entries": [16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 27, 28, 29, 32, 38, 39, 74],
+          "card_backing": "0xce000000"
+        },
+        "omitted": [["0x1034aebc", "0x10266be4"]],
+        "input": [
+          [108, "0x3141dd28", "0x3141dd68", "0x88e37000", 40960],
+          [112, "0x3141e370", "0x3141f108", "0x88e73000", 73728],
+          [116, "0x3142d9e8", "0x3142da68", "0x88edf000", 221184]
+        ],
+        "controller": "0xc1864858"
+      }
+    },
+    "controls": {
+      "empty": {
+        "command": {
+          "caller": "0x1031f008",
+          "request": ["0x31600000", 1, 1],
+          "copy": "0x10232c98",
+          "changes": [["0x10232c98", "0xc1887832", 1, 0, 1]],
+          "waits": [[[0, 16, 1], 1000], [[0, 32, 1], 1000]],
+          "wait_error": 1,
+          "selector": "0x102f0b82",
+          "scatter": "0xc1869348"
+        },
+        "source": {
+          "held": [
+            {
+              "bits": 0,
+              "state": 2,
+              "result": "0xffce0000",
+              "head": "0x31100000"
+            },
+            {
+              "bits": 0,
+              "state": 2,
+              "result": "0xffce0000",
+              "head": "0x31100100"
+            }
+          ],
+          "before": {
+            "lists": [["0x30000000"], [], [], []],
+            "work": [],
+            "participants": 0,
+            "uses": 262145,
+            "slot": 0,
+            "decision": 0,
+            "events": [0, 0, 0],
+            "records": [0, 0],
+            "skip": 0
+          },
+          "after": {
+            "lists": [["0x30000000"], [], [], []],
+            "work": [],
+            "participants": 0,
+            "uses": 262145,
+            "slot": 0,
+            "decision": 0,
+            "events": [1, 0, 0],
+            "records": [0, 0],
+            "skip": 0
+          },
+          "awake": [
+            {
+              "bits": 0,
+              "state": 2,
+              "result": "0xffce0000",
+              "head": "0x31100000"
+            },
+            {
+              "bits": 0,
+              "state": 2,
+              "result": "0xffce0000",
+              "head": "0x31100100"
+            }
+          ]
+        },
+        "events": [
+          ["capture", "0x1022f0ba", 69206017, "0x31100fd0"],
+          ["dispatch", "0x10323452", 68812801, "0x31100f80"],
+          ["state3", "0x103235e2", 3, 1],
+          ["forward", "0x103158d8", "0x10321ec5", "0x31100f80"]
+        ],
+        "writes": [],
+        "issues": [
+          {
+            "n": 1,
+            "identity": ["0x30000000", "0x30000800", "0x30001000"],
+            "descriptor": "0x3141dc10",
+            "record": "0x3141dc48",
+            "index": 0,
+            "base": "0x82c00000",
+            "length": 25746432,
+            "raw": ["0x3141dc10"],
+            "rotation": ["0x3141dc50", "0x3141dc90", "0x3141dcd0", "0x3141dc10"],
+            "refs70": ["0x3141dc10"],
+            "companion": ["0xc269d42c", "0x3142d9e8"],
+            "held": "0x30000000",
+            "owner1": 7,
+            "ready": [],
+            "arg74": 1
+          }
+        ],
+        "gate": [["0x103cda4e", "0x30001000", "0x30000000", 1]],
+        "stores": [["0x1023b9c0", "0x30000000", "0x3141dc10"]],
+        "extra": [],
+        "end": {
+          "active": ["0x30000800"],
+          "pending": [],
+          "owner": 7,
+          "member": 4,
+          "route": 1,
+          "uses": 262145,
+          "states": [1, 1, 1, 1, 0, 0, 3, 3, 3, 3, 3],
+          "fields": [0, 0],
+          "pool": [["0x31430870", "0x314308e0"], [], []],
+          "work": [],
+          "participants": 0,
+          "iip_writes": 0,
+          "model_io": 0
+        }
+      },
+      "off": {
+        "command": {
+          "caller": "0x1031ed94",
+          "request": ["0x31600000", 1, 0],
+          "copy": "0x10232c98",
+          "changes": [],
+          "waits": [[[0, 16, 1], 1000], [[0, 32, 1], 1000]],
+          "wait_error": 1,
+          "selector": "0x102f0b82",
+          "scatter": "0xc1869348"
+        },
+        "source": {
+          "detour": {
+            "state": 3,
+            "ring": "0xc23d7274",
+            "packet": "0xc23d728c",
+            "callback": "0x10321ec5",
+            "depth": 1,
+            "stride": 92,
+            "capacity": 60
+          },
+          "groups": [16777243, 16777244, 16777262, 16777263, 16777245],
+          "tasks": ["0xc25d7ff8", "0xc269bde0"],
+          "before": {
+            "lists": [["0x30005000"], ["0x30000000"], [], []],
+            "work": [],
+            "participants": 0,
+            "uses": 262145,
+            "slot": 0,
+            "decision": 0,
+            "events": [0, 0, 0],
+            "records": [0, 0],
+            "skip": 0
+          },
+          "held": [
+            {
+              "bits": 0,
+              "state": 2,
+              "result": "0xffce0000",
+              "head": "0x31100000"
+            },
+            {
+              "bits": 0,
+              "state": 2,
+              "result": "0xffce0000",
+              "head": "0x31100100"
+            }
+          ],
+          "paused": {
+            "lists": [["0x30005000"], [], ["0x30000000"], []],
+            "work": [],
+            "participants": 0,
+            "uses": 262145,
+            "slot": 0,
+            "decision": 0,
+            "events": [0, 0, 0],
+            "records": [0, 0],
+            "skip": 0
+          },
+          "awake": [
+            {
+              "bits": 2,
+              "state": 1,
+              "result": 0,
+              "head": "0x20002340"
+            },
+            {
+              "bits": 2,
+              "state": 1,
+              "result": 0,
+              "head": "0x20002360"
+            }
+          ],
+          "selected": {
+            "lists": [["0x30005000"], [], ["0x30000000"], []],
+            "work": [],
+            "participants": 0,
+            "uses": 262145,
+            "slot": 0,
+            "decision": 0,
+            "events": [1, 0, 0],
+            "records": [0, 0],
+            "skip": 0
+          },
+          "pending": {
+            "lists": [["0x30005000"], [], [], ["0x30000000"]],
+            "work": [],
+            "participants": 0,
+            "uses": 262144,
+            "slot": 0,
+            "decision": 0,
+            "events": [0, 0, 0],
+            "records": [0, 0],
+            "skip": 0
+          },
+          "records": ["0xc26aa844", "0xc26aa85c"],
+          "threshold": 1,
+          "cfg2794": 0,
+          "timing": [[0, 0], [0, 0], [192, 1275], [192, 1275]],
+          "done": {
+            "lists": [["0x30005000"], [], [], ["0x30000000"]],
+            "work": [],
+            "participants": 0,
+            "uses": 262144,
+            "slot": 0,
+            "decision": 0,
+            "events": [0, 0, 0],
+            "records": [0, 0],
+            "skip": 0
+          },
+          "posts": [[16777243, 2], [16777244, 2], [16777262, 1]],
+          "lanes": [1, 3, 3, 3, 0, 0, 3, 3, 3, 3, 3],
+          "skip": 1
+        },
+        "events": [
+          ["drain", "0x10233406", 0, 17],
+          ["dispatch", "0x10323452", 68812818, "0x30000000"],
+          ["append", "0x102ce070", "0xc269ceb4", "0x3141dc50"],
+          ["append", "0x102ce070", "0xc269ced4", "0x3141dc50"],
+          ["threshold", "0x103d2976", 0, "0x30006000"],
+          ["capture", "0x1022f0ba", 69206017, "0x31100fd0"],
+          ["dispatch", "0x10323452", 68812809, "0x30000000"],
+          ["dispatch", "0x10323452", 68812801, "0x31100f80"],
+          ["state3", "0x103235e2", 3, 1],
+          ["forward", "0x103158d8", "0x10321ec5", "0x31100f80"],
+          ["command", "0x10231280", 0, "0xc23b9454"],
+          ["dispatch", "0x10323452", 68812802, 0],
+          ["forward", "0x103158d8", "0x10322153", 0],
+          ["os_send", "0x101048a8", 16777221, "0x300008ec"]
+        ],
+        "writes": [
+          ["0x1034b078", "0xc269cebc", 4, 1, 2],
+          ["0x1034b078", "0xc269cedc", 4, 1, 2],
+          ["0x1022df00", "0x3000014c", 4, 262145, 262144],
+          ["0x10267a74", "0x30001004", 4, 0, 1]
+        ],
+        "issues": [
+          {
+            "n": 1,
+            "identity": ["0x30000000", "0x30000800", "0x30001000"],
+            "descriptor": "0x3141dc10",
+            "record": "0x3141dc48",
+            "index": 0,
+            "base": "0x82c00000",
+            "length": 25746432,
+            "raw": ["0x3141dc10"],
+            "rotation": ["0x3141dc50", "0x3141dc90", "0x3141dcd0", "0x3141dc10"],
+            "refs70": ["0x3141dc10"],
+            "companion": ["0xc269d42c", "0x3142d9e8"],
+            "held": "0x30000000",
+            "owner1": 7,
+            "ready": [],
+            "arg74": 1
+          },
+          {
+            "n": 2,
+            "identity": ["0x30005000", "0x30005800", "0x30006000"],
+            "descriptor": "0x3141dc50",
+            "record": "0x3141dc88",
+            "index": 1,
+            "base": "0x8448dc00",
+            "length": 25746432,
+            "raw": ["0x3141dc10", "0x3141dc50"],
+            "rotation": ["0x3141dc90", "0x3141dcd0", "0x3141dc10", "0x3141dc50"],
+            "refs70": ["0x3141dc10", "0x3141dc50"],
+            "companion": ["0xc269d42c", "0x3142da90"],
+            "held": "0x30000000",
+            "owner1": 7,
+            "ready": ["0x30000000"],
+            "arg74": 1
+          }
+        ],
+        "gate": [["0x103cda4e", "0x30001000", "0x30000000", 1], ["0x103cda4e", "0x30006000", "0x30005000", 1]],
+        "stores": [["0x1023b9c0", "0x30000000", "0x3141dc10"], ["0x1023b9c0", "0x30005000", "0x3141dc50"]],
+        "extra": [],
+        "end": {
+          "active": ["0x30000800"],
+          "pending": ["0x30005800"],
+          "owner": 7,
+          "member": 4,
+          "route": 1,
+          "uses": 262144,
+          "states": [1, 3, 3, 3, 0, 0, 3, 3, 3, 3, 3],
+          "fields": [0, 0],
+          "pool": [["0x31430870", "0x314308e0"], [], []],
+          "work": [],
+          "participants": 0,
+          "iip_writes": 0,
+          "model_io": 0
+        }
+      },
+      "detour": {
+        "command": {
+          "caller": "0x1031f008",
+          "request": ["0x31600000", 1, 1],
+          "copy": "0x10232c98",
+          "changes": [["0x10232c98", "0xc1887832", 1, 0, 1]],
+          "waits": [[[0, 16, 1], 1000], [[0, 32, 1], 1000]],
+          "wait_error": 1,
+          "selector": "0x102f0b82",
+          "scatter": "0xc1869348"
+        },
+        "source": {
+          "state": 3,
+          "ring": "0xc23d7274",
+          "packet": "0xc23d728c",
+          "callback": "0x10321ec5",
+          "depth": 1,
+          "stride": 92,
+          "capacity": 60,
+          "replaced": ["0x31431958"],
+          "first": "0x3141dc10",
+          "new_descriptor": "0x31431958",
+          "other": "0x3000a000",
+          "config": "0x31700000",
+          "snapshot": {
+            "lists": [["0x30005000"], ["0x3000a000"], ["0x30000000"], []],
+            "work": [],
+            "participants": 0,
+            "uses": 262145,
+            "slot": 0,
+            "decision": 0,
+            "events": [1, 0, 0],
+            "records": [0, 0],
+            "skip": 0
+          },
+          "next_state": 4,
+          "raw": "0xc269ce24",
+          "number": 3,
+          "mode": 43
+        },
+        "events": [
+          ["drain", "0x10233406", 0, 17],
+          ["dispatch", "0x10323452", 68812818, "0x30000000"],
+          ["append", "0x102ce070", "0xc269ceb4", "0x3141dc50"],
+          ["append", "0x102ce070", "0xc269ced4", "0x3141dc50"],
+          ["threshold", "0x103d2976", 0, "0x30006000"],
+          ["capture", "0x1022f0ba", 69206017, "0x31100fd0"],
+          ["dispatch", "0x10323452", 68812809, "0x30000000"],
+          ["dispatch", "0x10323452", 68812801, "0x31100f80"],
+          ["state3", "0x103235e2", 3, 1],
+          ["forward", "0x103158d8", "0x10321ec5", "0x31100f80"],
+          ["append", "0x102ce070", "0xc269ceb4", "0x31431958"],
+          ["append", "0x102ce070", "0xc269ced4", "0x31431958"]
+        ],
+        "writes": [
+          ["0x1034b078", "0xc269cebc", 4, 1, 2],
+          ["0x1034b078", "0xc269cedc", 4, 1, 2],
+          ["0x1034b138", "0xc269cebc", 4, 2, 1],
+          ["0x1034b138", "0xc269cebc", 4, 1, 0],
+          ["0x1034b138", "0xc269cedc", 4, 2, 1],
+          ["0x1034b138", "0xc269cedc", 4, 1, 0],
+          ["0x1034b078", "0xc269cebc", 4, 0, 1],
+          ["0x1034b078", "0xc269cedc", 4, 0, 1]
+        ],
+        "issues": [
+          {
+            "n": 1,
+            "identity": ["0x30000000", "0x30000800", "0x30001000"],
+            "descriptor": "0x3141dc10",
+            "record": "0x3141dc48",
+            "index": 0,
+            "base": "0x82c00000",
+            "length": 25746432,
+            "raw": ["0x3141dc10"],
+            "rotation": ["0x3141dc50", "0x3141dc90", "0x3141dcd0", "0x3141dc10"],
+            "refs70": ["0x3141dc10"],
+            "companion": ["0xc269d42c", "0x3142d9e8"],
+            "held": "0x30000000",
+            "owner1": 7,
+            "ready": [],
+            "arg74": 1
+          },
+          {
+            "n": 2,
+            "identity": ["0x30005000", "0x30005800", "0x30006000"],
+            "descriptor": "0x3141dc50",
+            "record": "0x3141dc88",
+            "index": 1,
+            "base": "0x8448dc00",
+            "length": 25746432,
+            "raw": ["0x3141dc10", "0x3141dc50"],
+            "rotation": ["0x3141dc90", "0x3141dcd0", "0x3141dc10", "0x3141dc50"],
+            "refs70": ["0x3141dc10", "0x3141dc50"],
+            "companion": ["0xc269d42c", "0x3142da90"],
+            "held": "0x30000000",
+            "owner1": 7,
+            "ready": ["0x30000000"],
+            "arg74": 1
+          }
+        ],
+        "gate": [["0x103cda4e", "0x30001000", "0x30000000", 1], ["0x103cda4e", "0x30006000", "0x30005000", 1]],
+        "stores": [
+          ["0x1023b9c0", "0x30000000", "0x3141dc10"],
+          ["0x1023b9c0", "0x30005000", "0x3141dc50"],
+          ["0x1023b9c0", "0x3000a000", "0x31431958"]
+        ],
+        "extra": [],
+        "end": {
+          "active": ["0x30000800"],
+          "pending": ["0x30005800"],
+          "owner": 7,
+          "member": 4,
+          "route": 1,
+          "uses": 262145,
+          "states": [1, 1, 1, 1, 0, 0, 3, 3, 3, 3, 3],
+          "fields": [0, 0],
+          "pool": [["0x31430870", "0x314308e0"], [], []],
+          "work": [],
+          "participants": 0,
+          "iip_writes": 0,
+          "model_io": 0
+        }
+      },
+      "3": {
+        "through": 3,
+        "shared_events": 29,
+        "repeated": [["compare", "0x10268d1e", 3, "0xc269ce24"], ["poll", "0x10268d30", 0, 0]],
+        "iterations": 1000,
+        "first": {
+          "pc": "0x101049f0",
+          "args": [16777217, "0x80000000", 1],
+          "timeout": 0,
+          "delay": ["0x10268d34", 1],
+          "clock": [100, 102],
+          "resumed": 3
+        },
+        "last": {
+          "pc": "0x101049f0",
+          "args": [16777217, "0x80000000", 1],
+          "timeout": 0,
+          "delay": ["0x10268d34", 1],
+          "clock": [2098, 2100],
+          "resumed": null
+        },
+        "events": [
+          ["send80", "0x10268d4a", 68878464, "0x30001000"],
+          ["controller", "0x103ce250", 266240, "0x103ce251"],
+          ["align", "0x102ce1c0", 0, "0xc269ce24", "0x3141dc10", 11, 4],
+          ["look", "0x102ce1fc", "0x3141dc90", 3],
+          ["look", "0x102ce1fc", "0x3141dc50", 3],
+          ["look", "0x102ce1fc", "0x3141dc10", 3],
+          ["repeat", "0x102ce232", 0, 3],
+          ["shift", "0x102ce2fa", "0xffffffff", 3]
+        ],
+        "controller": {
+          "shift": "0xffffffff",
+          "returned": "0x10265996",
+          "argument": "0x30001000",
+          "threshold": 12,
+          "state": {
+            "bits": 0,
+            "state": 2,
+            "result": "0xffce0000",
+            "head": "0x31100600"
+          },
+          "retry": ["0x103cdef2", 1],
+          "remaining": ["0x3141dc10", "0x3141dc50", "0x3141dc90"]
+        },
+        "end": {
+          "active": ["0x30000800", "0x30005800"],
+          "pending": ["0x3000a800"],
+          "owner": 7,
+          "member": 4,
+          "route": 1,
+          "uses": 262272,
+          "states": [1, 3, 3, 3, 0, 0, 3, 3, 3, 3, 3],
+          "fields": [0, 0],
+          "pool": [["0x31430870", "0x314308e0"], [], []],
+          "work": [],
+          "participants": 0,
+          "iip_writes": 0,
+          "model_io": 0
+        }
+      },
+      "4": {
+        "through": 4,
+        "shared_events": 39,
+        "events": [
+          ["controller", "0x103ce250", 266240, "0x103ce251"],
+          ["align", "0x102ce1c0", 0, "0xc269ce24", "0x3141dc10", 11, 4],
+          ["look", "0x102ce1fc", "0x3141dcd0", 4],
+          ["look", "0x102ce1fc", "0x3141dc90", 4],
+          ["look", "0x102ce1fc", "0x3141dc50", 4],
+          ["look", "0x102ce1fc", "0x3141dc10", 4],
+          ["repeat", "0x102ce232", 0, 4],
+          ["shift", "0x102ce2fa", "0xffffffff", 4]
+        ],
+        "controller": {
+          "shift": "0xffffffff",
+          "returned": "0x10265996",
+          "argument": "0x30001000",
+          "threshold": 12,
+          "state": {
+            "bits": 0,
+            "state": 2,
+            "result": "0xffce0000",
+            "head": "0x31100600"
+          },
+          "retry": ["0x103cdef2", 1],
+          "remaining": ["0x3141dc10", "0x3141dc50", "0x3141dc90", "0x3141dcd0"]
+        },
+        "end": {
+          "active": ["0x30000800", "0x30005800"],
+          "pending": ["0x3000a800", "0x3000f800"],
+          "owner": 3,
+          "member": 4,
+          "route": 1,
+          "uses": 262272,
+          "states": [1, 3, 3, 3, 0, 0, 3, 3, 3, 3, 3],
+          "fields": [0, 0],
+          "pool": [["0x31430870", "0x314308e0"], [], []],
+          "work": [],
+          "participants": 0,
+          "iip_writes": 0,
+          "model_io": 0
+        }
+      },
+      "6": {
+        "through": 6,
+        "shared_events": 48,
+        "events": [
+          ["controller", "0x103ce250", 266240, "0x103ce251"],
+          ["align", "0x102ce1c0", 0, "0xc269ce24", "0x3141dc10", 11, 4],
+          ["look", "0x102ce1fc", "0x3141dc50", 6],
+          ["look", "0x102ce1fc", "0x3141dc10", 6],
+          ["look", "0x102ce21c", "0x3141dcd0", 6],
+          ["look", "0x102ce21c", "0x3141dc90", 6],
+          ["look", "0x102ce21c", "0x3141dc50", 6],
+          ["look", "0x102ce21c", "0x3141dc10", 6],
+          ["repeat", "0x102ce232", 4, 6],
+          ["target", "0x102ce25e", "0x3141dc50", 6],
+          ["target", "0x102ce25e", "0x3141dc10", 6],
+          ["target", "0x102ce25e", "0x3141dcd0", 6],
+          ["match", "0x102ce28a", "0x3141dc90", "0x3141dcd0"],
+          ["scan", "0x102ce29a", "0x3141dc50", 1],
+          ["match", "0x102ce28a", "0x3141dc50", "0x3141dcd0"],
+          ["scan", "0x102ce29a", "0x3141dc10", 0],
+          ["match", "0x102ce28a", "0x3141dc10", "0x3141dcd0"],
+          ["scan", "0x102ce29a", 0, "0xffffffff"],
+          ["shift", "0x102ce2fa", "0xffffffff", 6]
+        ],
+        "controller": {
+          "shift": "0xffffffff",
+          "returned": "0x10265996",
+          "argument": "0x30001000",
+          "threshold": 12,
+          "state": {
+            "bits": 0,
+            "state": 2,
+            "result": "0xffce0000",
+            "head": "0x31100600"
+          },
+          "retry": ["0x103cdef2", 1],
+          "remaining": ["0x3141dc10", "0x3141dc50", "0x3141dc90", "0x3141dcd0", "0x3141dc10", "0x3141dc50"]
+        },
+        "end": {
+          "active": ["0x30000800", "0x30005800"],
+          "pending": ["0x3000a800", "0x3000f800", "0x30014800", "0x30019800"],
+          "owner": 3,
+          "member": 4,
+          "route": 1,
+          "uses": 262272,
+          "states": [1, 3, 3, 3, 0, 0, 3, 3, 3, 3, 3],
+          "fields": [0, 0],
+          "pool": [["0x31430870", "0x314308e0"], [], []],
+          "work": [],
+          "participants": 0,
+          "iip_writes": 0,
+          "model_io": 0
+        }
+      }
+    }
+  },
+  "C1.70": {
+    "build": "C1.70",
+    "sha256": "bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4",
+    "load_base": "0x10020000",
+    "run": "PASS",
+    "productive_graph": "BLOCKED",
+    "second_clip": "BLOCKED",
+    "bit10": "OPEN",
+    "hypothesis": {
+      "factory_refills": "supported",
+      "supplier_required": "refuted",
+      "retry_fallthrough": "supported",
+      "four_sufficient": "refuted",
+      "supplier_origin": "open"
+    },
+    "first_gap": "arg+74 bypasses companion allocation: pending +90 empty, builder returns 0",
+    "boundary": "before metadata copy from request[+8]+0x24; no pixel transfer or submit",
+    "model": {
+      "pin": "663416a2eebf9ea67c6e4fd3bfe5e05606525975",
+      "h264": "2bc03759342dda93cb8a76b722826ebbc44c2b14f91f6176d3c760420db0d4d1",
+      "patches": {
+        "iip-663416a2-phase-y.patch": "db43e3e58fc9fa0a121a0533adaef6295ca73268119a0fb7642d66df6b46812f",
+        "iip-663416a2-chroma.patch": "b85bd304834fb6881ea3f333ce86682d2afb956e211b501bf1d1da6f8d2469e2",
+        "iip-663416a2-live-row.patch": "d059439276b21b6b8626762cce4b709efd8ce733a321ce5b52d8576a635bbefc",
+        "iip-663416a2-w8-row.patch": "39a9229045963ae644ed1eb79f0dd4625e836d796e756e5ef152a8a774e0f7b4"
+      }
+    },
+    "bench": {
+      "profile": 2,
+      "mode": 6,
+      "event_capacity": 52,
+      "mutex_capacity": 32,
+      "mailboxes": 11,
+      "image_generation": null,
+      "provider": "factory(CFG,0) per turn",
+      "source": "one capture tick; zero backing, command prefix, scheduled receivers",
+      "holder": "separate display guest, supplied surfaces, locks and device omitted"
+    },
+    "display": {
+      "status": "PASS",
+      "build": "C1.70",
+      "sha256": "bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4",
+      "load_base": "0x10020000",
+      "root": "0xc1d697dc",
+      "empty": [0, 0, 0],
+      "slots": ["0xc1d698d4", "0xc1d6995c", "0xc1d699e4", "0xc1d69a6c"],
+      "holds": [
+        ["0xc1d698d4", 0, 0],
+        ["0xc1d6995c", "0xc1d698d4", 0],
+        ["0xc1d699e4", "0xc1d6995c", "0xc1d698d4"],
+        ["0xc1d69a6c", "0xc1d699e4", "0xc1d6995c"]
+      ],
+      "display": [
+        [0, ["0x50000000", "0x50080000"]],
+        [0, ["0x50100000", "0x50180000"]],
+        [0, ["0x50200000", "0x50280000"]],
+        [0, ["0x50300000", "0x50380000"]]
+      ],
+      "events": [
+        ["0x430f0005", ["0x50000000", 0], [0, 0, 0], 0],
+        ["0x430f0005", ["0x50100000", 0], [0, "0xc1d698d4", 0], 1],
+        ["0x430f0005", ["0x50200000", 0], [0, "0xc1d6995c", "0xc1d698d4"], 2],
+        ["0x430f0009", ["0x50000000", 0], [0, "0xc1d699e4", "0xc1d6995c"], 3],
+        ["0x430f0005", ["0x50300000", 0], [0, "0xc1d699e4", "0xc1d6995c"], 3],
+        ["0x430f0009", ["0x50100000", 0], ["0xc1d69a6c", "0xc1d699e4", 0], 4]
+      ],
+      "after_retire": ["0xc1d69a6c", "0xc1d699e4", 0],
+      "without_new_packet": [0, "0xc1d69a6c", "0xc1d699e4"]
+    },
+    "main": {
+      "command": {
+        "caller": "0x1031f97c",
+        "request": ["0x31600000", 1, 1],
+        "copy": "0x10232d58",
+        "changes": [["0x10232d58", "0xc1887cb2", 1, 0, 1]],
+        "waits": [[[0, 16, 1], 1000], [[0, 32, 1], 1000]],
+        "wait_error": 1,
+        "selector": "0x102f0e8e",
+        "scatter": "0xc18697c8"
+      },
+      "source": {
+        "detour": {
+          "state": 3,
+          "ring": "0xc23d9f14",
+          "packet": "0xc23d9f2c",
+          "callback": "0x10322839",
+          "depth": 1,
+          "stride": 92,
+          "capacity": 60
+        },
+        "groups": [16777243, 16777244, 16777262, 16777263, 16777245],
+        "tasks": ["0xc25dacb8", "0xc269eaa0"],
+        "before": {
+          "lists": [["0x30005000"], ["0x30000000"], [], []],
+          "work": [],
+          "participants": 0,
+          "uses": 262145,
+          "slot": 0,
+          "decision": 0,
+          "events": [0, 0, 0],
+          "records": [0, 0],
+          "skip": 0
+        },
+        "held": [
+          {
+            "bits": 0,
+            "state": 2,
+            "result": "0xffce0000",
+            "head": "0x31100000"
+          },
+          {
+            "bits": 0,
+            "state": 2,
+            "result": "0xffce0000",
+            "head": "0x31100100"
+          }
+        ],
+        "paused": {
+          "lists": [["0x30005000"], [], ["0x30000000"], []],
+          "work": [],
+          "participants": 0,
+          "uses": 262145,
+          "slot": 0,
+          "decision": 0,
+          "events": [0, 0, 0],
+          "records": [0, 0],
+          "skip": 0
+        },
+        "awake": [
+          {
+            "bits": 2,
+            "state": 1,
+            "result": 0,
+            "head": "0x20002340"
+          },
+          {
+            "bits": 2,
+            "state": 1,
+            "result": 0,
+            "head": "0x20002360"
+          }
+        ],
+        "selected": {
+          "lists": [["0x30005000"], [], ["0x30000000"], []],
+          "work": [],
+          "participants": 0,
+          "uses": 262145,
+          "slot": 0,
+          "decision": 0,
+          "events": [1, 0, 0],
+          "records": [0, 0],
+          "skip": 0
+        },
+        "pending": {
+          "lists": [["0x30005000"], [], [], ["0x30000000"]],
+          "work": [],
+          "participants": 0,
+          "uses": 393216,
+          "slot": "0x30000000",
+          "decision": 1,
+          "events": [0, 1, 0],
+          "records": [0, 0],
+          "skip": 0
+        },
+        "records": ["0xc26ad504", "0xc26ad51c"],
+        "threshold": 1,
+        "cfg2794": 0,
+        "timing": [[0, 0], [0, 0], [192, 1275], [192, 1275]],
+        "inside": {
+          "lists": [["0x30005000"], [], [], ["0x30000000"]],
+          "work": [],
+          "participants": 0,
+          "uses": 393216,
+          "slot": "0x30000000",
+          "decision": 1,
+          "events": [0, 0, 0],
+          "records": [0, 0],
+          "skip": 0
+        },
+        "after_blx": {
+          "lists": [["0x30005000"], [], [], ["0x30000000"]],
+          "work": [],
+          "participants": 0,
+          "uses": 393216,
+          "slot": "0x30000000",
+          "decision": 1,
+          "events": [0, 0, 2],
+          "records": [0, 0],
+          "skip": 0
+        },
+        "done": {
+          "lists": [["0x30005000"], [], [], ["0x30000000"]],
+          "work": [],
+          "participants": 0,
+          "uses": 262272,
+          "slot": 0,
+          "decision": 1,
+          "events": [0, 0, 2],
+          "records": [1, 1],
+          "skip": 0
+        },
+        "posts": [[16777243, 2], [16777244, 2], [16777262, 1], [16777263, 1], [16777245, 2]],
+        "lanes": [1, 3, 3, 3, 0, 0, 3, 3, 3, 3, 3],
+        "skip": 0
+      },
+      "events": [
+        ["drain", "0x102334c6", 0, 17],
+        ["dispatch", "0x10323dc6", 68812818, "0x30000000"],
+        ["append", "0x102ce424", "0xc269fb74", "0x3141dc50"],
+        ["append", "0x102ce424", "0xc269fb94", "0x3141dc50"],
+        ["threshold", "0x103d37a6", 0, "0x30006000"],
+        ["capture", "0x1022f17a", 69206017, "0x31100fd0"],
+        ["dispatch", "0x10323dc6", 68812809, "0x30000000"],
+        ["dispatch", "0x10323dc6", 68812801, "0x31100f80"],
+        ["state3", "0x10323f56", 3, 1],
+        ["forward", "0x1031624c", "0x10322839", "0x31100f80"],
+        ["command", "0x10231340", 1, "0xc23bc0f4"],
+        ["decision", "0x1023140c", 0, "0x31600000"],
+        ["dispatch", "0x10323dc6", 68812802, 0],
+        ["forward", "0x1031624c", "0x10322ac7", 0],
+        ["publish_slot", "0x10237b70", "0xc1887f94", "0x30000000"],
+        ["capture", "0x1022f17a", 68812810, "0x30000000"],
+        ["member", "0x1022f3a4", "0x314316c0", "0x30000000"],
+        ["send6", "0x1022f09a", 68812806, "0x31100f80"],
+        ["dispatch", "0x10323dc6", 68812806, "0x31100f80"],
+        ["dispatch", "0x10323dc6", 68812828, "0x31100f84"],
+        ["forward", "0x1031624c", "0x10323c2b", "0x31100f84"],
+        ["dispatch", "0x10323dc6", 68812803, 0],
+        ["forward", "0x1031624c", "0x10322b4b", 0],
+        ["os_send", "0x101048dc", 16777221, "0x300008ec"],
+        ["drain", "0x102334c6", 0, 17],
+        ["append", "0x102ce424", "0xc269fb74", "0x3141dc90"],
+        ["append", "0x102ce424", "0xc269fb94", "0x3141dc90"],
+        ["threshold", "0x103d37a6", 0, "0x3000b000"],
+        ["dispatch", "0x10323dc6", 68878402, "0x30000000"],
+        ["compare", "0x10268e5a", 3, "0xc269fae4"],
+        ["poll", "0x10268e6c", 0, 0],
+        ["compare", "0x10268e5a", 3, "0xc269fae4"],
+        ["poll", "0x10268e6c", 0, 0],
+        ["drain", "0x102334c6", 0, 17],
+        ["append", "0x102ce424", "0xc269fb74", "0x3141dcd0"],
+        ["append", "0x102ce424", "0xc269fb94", "0x3141dcd0"],
+        ["threshold", "0x103d37a6", 0, "0x30010000"],
+        ["compare", "0x10268e5a", 4, "0xc269fae4"],
+        ["send80", "0x10268e86", 68878464, "0x30001000"],
+        ["drain", "0x102334c6", 0, 17],
+        ["append", "0x102ce424", "0xc269fb74", "0x3141dc10"],
+        ["append", "0x102ce424", "0xc269fb94", "0x3141dc10"],
+        ["threshold", "0x103d37a6", 0, "0x30015000"],
+        ["drain", "0x102334c6", 0, 17],
+        ["dispatch", "0x10323dc6", 68812818, "0x30014000"],
+        ["append", "0x102ce424", "0xc269fb74", "0x3141dc50"],
+        ["append", "0x102ce424", "0xc269fb94", "0x3141dc50"],
+        ["threshold", "0x103d37a6", 0, "0x3001a000"],
+        ["drain", "0x102334c6", 0, 17],
+        ["append", "0x102ce424", "0xc269fb74", "0x3141dc90"],
+        ["append", "0x102ce424", "0xc269fb94", "0x3141dc90"],
+        ["threshold", "0x103d37a6", 0, "0x3001f000"],
+        ["controller", "0x103cf080", 266240, "0x103cf081"],
+        ["align", "0x102ce574", 0, "0xc269fae4", "0x3141dc10", 11, 4],
+        ["look", "0x102ce5b0", "0x3141dc90", 7],
+        ["look", "0x102ce5b0", "0x3141dc50", 7],
+        ["look", "0x102ce5b0", "0x3141dc10", 7],
+        ["look", "0x102ce5d0", "0x3141dcd0", 7],
+        ["look", "0x102ce5d0", "0x3141dc90", 7],
+        ["look", "0x102ce5d0", "0x3141dc50", 7],
+        ["look", "0x102ce5d0", "0x3141dc10", 7],
+        ["repeat", "0x102ce5e6", 4, 7],
+        ["target", "0x102ce612", "0x3141dc90", 7],
+        ["target", "0x102ce612", "0x3141dc50", 7],
+        ["target", "0x102ce612", "0x3141dc10", 7],
+        ["target", "0x102ce612", "0x3141dcd0", 7],
+        ["match", "0x102ce63e", "0x3141dcd0", "0x3141dcd0"],
+        ["shift", "0x102ce6ae", 3, 7],
+        ["aux_request", "0x10265cb8", 8, "0xc235fb38"],
+        ["os_send", "0x101048dc", 16777227, "0xc2377f00"],
+        ["receive", "0x102e4696", "0xc2377f00", "0x102e4697"],
+        ["activate", "0x103b769e", "0xc1d52600", 4],
+        ["job", "0x103b7222", "0xc1d52600", 4],
+        ["callback", "0x10265220", "0x42193081", "0xc235fb38"]
+      ],
+      "writes": [
+        ["0x1034bf9c", "0xc269fb7c", 4, 1, 2],
+        ["0x1034bf9c", "0xc269fb9c", 4, 1, 2],
+        ["0x1023140c", "0xc1887d08", 4, 0, 1],
+        ["0x1022d898", "0x3000014c", 4, 262145, 393217],
+        ["0x10237b70", "0xc1887fa4", 4, 0, "0x30000000"],
+        ["0x1022dfcc", "0x3000014c", 4, 393217, 393216],
+        ["0x1022d898", "0x3000014c", 4, 393216, 393344],
+        ["0x102e12f6", "0xc26ad504", 4, 0, 1],
+        ["0x102e12f6", "0xc26ad51c", 4, 0, 1],
+        ["0x10237a64", "0xc1887fa4", 4, "0x30000000", 0],
+        ["0x1022d70c", "0x3000014c", 4, 393344, 262272],
+        ["0x1034bf9c", "0xc269fb7c", 4, 2, 3],
+        ["0x1034bf9c", "0xc269fb9c", 4, 2, 3],
+        ["0x10326bee", "0x3000000c", 1, 7, 3],
+        ["0x1034bf9c", "0xc269fb7c", 4, 3, 4],
+        ["0x1034bf9c", "0xc269fb9c", 4, 3, 4],
+        ["0x1034bf9c", "0xc269fb7c", 4, 4, 5],
+        ["0x1034bf9c", "0xc269fb9c", 4, 4, 5],
+        ["0x1034bf9c", "0xc269fb7c", 4, 5, 6],
+        ["0x1034bf9c", "0xc269fb9c", 4, 5, 6],
+        ["0x1034bf9c", "0xc269fb7c", 4, 6, 7],
+        ["0x1034bf9c", "0xc269fb9c", 4, 6, 7],
+        ["0x1034c05c", "0xc269fb9c", 4, 7, 6],
+        ["0x1034c05c", "0xc269fb7c", 4, 7, 6],
+        ["0x1034c05c", "0xc269fb9c", 4, 6, 5],
+        ["0x1034c05c", "0xc269fb7c", 4, 6, 5],
+        ["0x1034c05c", "0xc269fb9c", 4, 5, 4],
+        ["0x1034c05c", "0xc269fb7c", 4, 5, 4]
+      ],
+      "lane": {
+        "count": 3,
+        "group": 16777217,
+        "queue": 16777221,
+        "meta_wait": ["0x10104a24", "0x80300500", [16777245, 2, 0, "0x31103f94"], 1000],
+        "compare": "0x10268e5a",
+        "polls": [
+          {
+            "pc": "0x10104a24",
+            "args": [16777217, "0x80000000", 1],
+            "timeout": 0,
+            "delay": ["0x10268e70", 1],
+            "clock": [100, 102],
+            "resumed": 3
+          },
+          {
+            "pc": "0x10104a24",
+            "args": [16777217, "0x80000000", 1],
+            "timeout": 0,
+            "delay": ["0x10268e70", 1],
+            "clock": [102, 104],
+            "resumed": 4
+          }
+        ],
+        "notify": ["0x10268e86", 68878464, "0x30001000", "0x103cf819"],
+        "waiting": {
+          "task": "0x31100600",
+          "handle": 16777217,
+          "group": "0x20002000",
+          "mask": 268435456,
+          "mode": 1,
+          "timeout": 1000,
+          "result_word": "0x31103f60",
+          "pattern_output": "0x31103f94"
+        },
+        "argument": "0x30001000",
+        "controller_bits": 266240
+      },
+      "controller": {
+        "shift": 3,
+        "returned": "0x10265ad2",
+        "argument": "0x30001000",
+        "threshold": 12,
+        "state": {
+          "bits": 0,
+          "state": 2,
+          "result": "0xffce0000",
+          "head": "0x31100600"
+        },
+        "mail": ["0x101048dc", 16777227, "0xc2377f00", "0x102e4818", 0],
+        "remaining": ["0x3141dcd0", "0x3141dc10", "0x3141dc50", "0x3141dc90"],
+        "mirror": ["0x3141dcd0", "0x3141dc10", "0x3141dc50", "0x3141dc90"],
+        "aux": {
+          "queue": 16777227,
+          "receiver": "0x102e4696",
+          "header": ["0xc2377f00", "0x10265221", "0x42193081", "0xc2377f38", "0xc235fb38"],
+          "cell": "0xc1d521f0",
+          "job": "0xc1d52600",
+          "worker": "0x103b7222",
+          "command": 4,
+          "handle": 16777265,
+          "held": {
+            "bits": 0,
+            "state": 2,
+            "result": "0xffce0000",
+            "head": "0x31100600"
+          },
+          "resumed": {
+            "bits": 4,
+            "state": 1,
+            "result": 0,
+            "head": "0x31100600"
+          },
+          "lane": {
+            "bits": 4,
+            "state": 2,
+            "result": "0xffce0000",
+            "head": "0x31100600"
+          },
+          "sram": ["0x24000000", 65536]
+        },
+        "builder": {
+          "call": "0x10265cec",
+          "guard": {
+            "check": "0x1026504a",
+            "header": "0xc235e870",
+            "available": ["0x31430790", "0x314307c8", "0x31430800", "0x31430838"],
+            "pending": [],
+            "raw": ["0x3141dcd0", "0x3141dc10", "0x3141dc50", "0x3141dc90"]
+          },
+          "result": 0,
+          "request": "0xc235ef94",
+          "raw0": 0,
+          "refs70": ["0x3141dc10", "0x3141dc50", "0x3141dc90", "0x3141dcd0", "0x3141dc10", "0x3141dc50", "0x3141dc90"],
+          "list_ac": 0,
+          "copy": ["0x102c0244", 36, 20]
+        },
+        "lane_after": {
+          "bits": 0,
+          "state": 2,
+          "result": "0xffce0000",
+          "head": "0x31100600"
+        }
+      },
+      "issues": [
+        {
+          "n": 1,
+          "identity": ["0x30000000", "0x30000800", "0x30001000"],
+          "descriptor": "0x3141dc10",
+          "record": "0x3141dc48",
+          "index": 0,
+          "base": "0x82c00000",
+          "length": 25746432,
+          "raw": ["0x3141dc10"],
+          "rotation": ["0x3141dc50", "0x3141dc90", "0x3141dcd0", "0x3141dc10"],
+          "refs70": ["0x3141dc10"],
+          "companion": ["0xc26a00ec", "0x3142d9e8"],
+          "held": "0x30000000",
+          "owner1": 7,
+          "ready": [],
+          "arg74": 1
+        },
+        {
+          "n": 2,
+          "identity": ["0x30005000", "0x30005800", "0x30006000"],
+          "descriptor": "0x3141dc50",
+          "record": "0x3141dc88",
+          "index": 1,
+          "base": "0x8448dc00",
+          "length": 25746432,
+          "raw": ["0x3141dc10", "0x3141dc50"],
+          "rotation": ["0x3141dc90", "0x3141dcd0", "0x3141dc10", "0x3141dc50"],
+          "refs70": ["0x3141dc10", "0x3141dc50"],
+          "companion": ["0xc26a00ec", "0x3142da90"],
+          "held": "0x30000000",
+          "owner1": 7,
+          "ready": ["0x30000000"],
+          "arg74": 1
+        },
+        {
+          "n": 3,
+          "identity": ["0x3000a000", "0x3000a800", "0x3000b000"],
+          "descriptor": "0x3141dc90",
+          "record": "0x3141dcc8",
+          "index": 2,
+          "base": "0x85d1b800",
+          "length": 25746432,
+          "raw": ["0x3141dc10", "0x3141dc50", "0x3141dc90"],
+          "rotation": ["0x3141dcd0", "0x3141dc10", "0x3141dc50", "0x3141dc90"],
+          "refs70": ["0x3141dc10", "0x3141dc50", "0x3141dc90"],
+          "companion": ["0xc26a00ec", "0x3142db38"],
+          "held": "0x30000000",
+          "owner1": 7,
+          "ready": ["0x30005000"],
+          "arg74": 1
+        },
+        {
+          "n": 4,
+          "identity": ["0x3000f000", "0x3000f800", "0x30010000"],
+          "descriptor": "0x3141dcd0",
+          "record": "0x3141dd08",
+          "index": 3,
+          "base": "0x875a9400",
+          "length": 25746432,
+          "raw": ["0x3141dc10", "0x3141dc50", "0x3141dc90", "0x3141dcd0"],
+          "rotation": ["0x3141dc10", "0x3141dc50", "0x3141dc90", "0x3141dcd0"],
+          "refs70": ["0x3141dc10", "0x3141dc50", "0x3141dc90", "0x3141dcd0"],
+          "companion": ["0xc26a00ec", "0x3142dbe0"],
+          "held": 0,
+          "owner1": 3,
+          "ready": ["0x30005000", "0x3000a000"],
+          "arg74": 1
+        },
+        {
+          "n": 5,
+          "identity": ["0x30014000", "0x30014800", "0x30015000"],
+          "descriptor": "0x3141dc10",
+          "record": "0x3141dc48",
+          "index": 0,
+          "base": "0x82c00000",
+          "length": 25746432,
+          "raw": ["0x3141dc10", "0x3141dc50", "0x3141dc90", "0x3141dcd0", "0x3141dc10"],
+          "rotation": ["0x3141dc50", "0x3141dc90", "0x3141dcd0", "0x3141dc10"],
+          "refs70": ["0x3141dc10", "0x3141dc50", "0x3141dc90", "0x3141dcd0", "0x3141dc10"],
+          "companion": ["0xc26a00ec", "0x3142dc88"],
+          "held": "0x30014000",
+          "owner1": 3,
+          "ready": ["0x30005000", "0x3000a000", "0x3000f000"],
+          "arg74": 1
+        },
+        {
+          "n": 6,
+          "identity": ["0x30019000", "0x30019800", "0x3001a000"],
+          "descriptor": "0x3141dc50",
+          "record": "0x3141dc88",
+          "index": 1,
+          "base": "0x8448dc00",
+          "length": 25746432,
+          "raw": ["0x3141dc10", "0x3141dc50", "0x3141dc90", "0x3141dcd0", "0x3141dc10", "0x3141dc50"],
+          "rotation": ["0x3141dc90", "0x3141dcd0", "0x3141dc10", "0x3141dc50"],
+          "refs70": ["0x3141dc10", "0x3141dc50", "0x3141dc90", "0x3141dcd0", "0x3141dc10", "0x3141dc50"],
+          "companion": ["0xc26a00ec", "0x3142dd30"],
+          "held": "0x30014000",
+          "owner1": 3,
+          "ready": ["0x30005000", "0x3000a000", "0x3000f000", "0x30014000"],
+          "arg74": 1
+        },
+        {
+          "n": 7,
+          "identity": ["0x3001e000", "0x3001e800", "0x3001f000"],
+          "descriptor": "0x3141dc90",
+          "record": "0x3141dcc8",
+          "index": 2,
+          "base": "0x85d1b800",
+          "length": 25746432,
+          "raw": ["0x3141dc10", "0x3141dc50", "0x3141dc90", "0x3141dcd0", "0x3141dc10", "0x3141dc50", "0x3141dc90"],
+          "rotation": ["0x3141dcd0", "0x3141dc10", "0x3141dc50", "0x3141dc90"],
+          "refs70": ["0x3141dc10", "0x3141dc50", "0x3141dc90", "0x3141dcd0", "0x3141dc10", "0x3141dc50", "0x3141dc90"],
+          "companion": ["0xc26a00ec", "0x3142ddd8"],
+          "held": "0x30014000",
+          "owner1": 3,
+          "ready": ["0x30005000", "0x3000a000", "0x3000f000", "0x30014000", "0x30019000"],
+          "arg74": 1
+        }
+      ],
+      "gate": [
+        ["0x103ce87e", "0x30001000", "0x30000000", 1],
+        ["0x103ce87e", "0x30006000", "0x30005000", 1],
+        ["0x103ce87e", "0x3000b000", "0x3000a000", 1],
+        ["0x103ce87e", "0x30010000", "0x3000f000", 1],
+        ["0x103ce87e", "0x30015000", "0x30014000", 1],
+        ["0x103ce87e", "0x3001a000", "0x30019000", 1],
+        ["0x103ce87e", "0x3001f000", "0x3001e000", 1]
+      ],
+      "stores": [
+        ["0x1023ba80", "0x30000000", "0x3141dc10"],
+        ["0x1023ba80", "0x30005000", "0x3141dc50"],
+        ["0x1023ba80", "0x3000a000", "0x3141dc90"],
+        ["0x1023ba80", "0x3000f000", "0x3141dcd0"],
+        ["0x1023ba80", "0x30014000", "0x3141dc10"],
+        ["0x1023ba80", "0x30019000", "0x3141dc50"],
+        ["0x1023ba80", "0x3001e000", "0x3141dc90"]
+      ],
+      "extra": [],
+      "end": {
+        "active": ["0x30000800", "0x30005800"],
+        "pending": ["0x3000a800", "0x3000f800", "0x30014800", "0x30019800", "0x3001e800"],
+        "owner": 3,
+        "member": 4,
+        "route": 1,
+        "uses": 262272,
+        "states": [1, 3, 3, 3, 0, 0, 3, 3, 3, 3, 3],
+        "fields": [0, 0],
+        "pool": [["0x31430870", "0x314308e0"], [], []],
+        "work": [],
+        "participants": 0,
+        "iip_writes": 84,
+        "model_io": 0
+      },
+      "setup": {
+        "excluded": {
+          "dynamic": "0x1026454e",
+          "static": "0x10264536",
+          "publish": "0x10234b24",
+          "supplier": "0x10234dda",
+          "mask": "0x1031900c",
+          "feeder": "0x1031a28a",
+          "submit": "0x10487514",
+          "post_submit": "0x1026b242",
+          "terminal": "0x103d32ee"
+        },
+        "identity": ["0x30000000", "0x30000800", "0x30001000"],
+        "factory": "0x103215bc",
+        "owner_requests": [["0x103216f6", 1], ["0x103217ce", 2], ["0x10321b52", 4]],
+        "writes": [
+          ["0x1031f682", "0xc1868a71", 1, 0, 1],
+          ["0x1031f682", "0xc1868a71", 1, 1, 8],
+          ["0x10327574", "0x3000000c", 1, 0, 1],
+          ["0x10327574", "0x3000000c", 1, 1, 3],
+          ["0x10327574", "0x3000000c", 1, 3, 7],
+          ["0x10321b56", "0xc1868afc", 4, 0, "0x30000000"],
+          ["0x103d3670", "0x3000106c", 4, 0, 1],
+          ["0x103d36a6", "0xc1864d10", 4, 0, 1],
+          ["0x103cf008", "0x3000106c", 4, 1, 0],
+          ["0x103cf01c", "0x3000106c", 4, 0, 4]
+        ],
+        "source_writes": [
+          ["0x1032172c", "0x30000270", 4, 0, 1],
+          ["0x1034bf9c", "0xc269fb7c", 4, 0, 1],
+          ["0x1023bb12", "0x3000012c", 4, 0, "0xc269fae4"]
+        ],
+        "launch": {
+          "worker": "0x1035c940",
+          "callback": "0x103cf080",
+          "boundary": "0x103cf08c",
+          "received": 135168,
+          "scheduler_pending": 1,
+          "calls": [
+            ["0x10104a24", "0x80300500", [16777246, "0xffffffff", 33, "0x31100ff8"], "0xffffffff"],
+            ["0x10104708", "0x80290200", [16777229, "0xffffffff", "0xffffffff", 0], null],
+            ["0x10104708", "0x80290200", [16777234, "0xffffffff", 600, 0], null],
+            ["0x10104a00", "0x802a0100", [16777234, "0x30000808", "0x2001902c", 0], null],
+            ["0x10104858", "0x802e0200", [16777242, 1, "0x60000113", 0], null],
+            ["0x10104a00", "0x802a0100", [16777229, 0, "0xffffffff", 0], null]
+          ]
+        },
+        "raw": "0xc269fae4",
+        "list_headers": ["0xc25dace4", "0xc25dad04", "0xc25dad24", "0xc25dad44"],
+        "work": "0xc25db254",
+        "boot": {
+          "zero_arena": ["0xc7f00000", 3801088],
+          "rows": {
+            "0x27": ["0xc8159500", 11520],
+            "0x29": ["0xc815c500", 47864],
+            "0x50": ["0xc7f00000", 1474560]
+          },
+          "builder": "0x1024821c",
+          "binds": ["0x103a7980", "0x102249ba"],
+          "profile": 2,
+          "entries": [16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 27, 28, 29, 32, 38, 39, 74],
+          "card_backing": "0xce000000"
+        },
+        "omitted": [["0x1034bde0", "0x10266d20"]],
+        "input": [
+          [108, "0x3141dd28", "0x3141dd68", "0x88e37000", 40960],
+          [112, "0x3141e370", "0x3141f108", "0x88e73000", 73728],
+          [116, "0x3142d9e8", "0x3142da68", "0x88edf000", 221184]
+        ],
+        "controller": "0xc1864cd0"
+      }
+    },
+    "controls": {
+      "empty": {
+        "command": {
+          "caller": "0x1031f97c",
+          "request": ["0x31600000", 1, 1],
+          "copy": "0x10232d58",
+          "changes": [["0x10232d58", "0xc1887cb2", 1, 0, 1]],
+          "waits": [[[0, 16, 1], 1000], [[0, 32, 1], 1000]],
+          "wait_error": 1,
+          "selector": "0x102f0e8e",
+          "scatter": "0xc18697c8"
+        },
+        "source": {
+          "held": [
+            {
+              "bits": 0,
+              "state": 2,
+              "result": "0xffce0000",
+              "head": "0x31100000"
+            },
+            {
+              "bits": 0,
+              "state": 2,
+              "result": "0xffce0000",
+              "head": "0x31100100"
+            }
+          ],
+          "before": {
+            "lists": [["0x30000000"], [], [], []],
+            "work": [],
+            "participants": 0,
+            "uses": 262145,
+            "slot": 0,
+            "decision": 0,
+            "events": [0, 0, 0],
+            "records": [0, 0],
+            "skip": 0
+          },
+          "after": {
+            "lists": [["0x30000000"], [], [], []],
+            "work": [],
+            "participants": 0,
+            "uses": 262145,
+            "slot": 0,
+            "decision": 0,
+            "events": [1, 0, 0],
+            "records": [0, 0],
+            "skip": 0
+          },
+          "awake": [
+            {
+              "bits": 0,
+              "state": 2,
+              "result": "0xffce0000",
+              "head": "0x31100000"
+            },
+            {
+              "bits": 0,
+              "state": 2,
+              "result": "0xffce0000",
+              "head": "0x31100100"
+            }
+          ]
+        },
+        "events": [
+          ["capture", "0x1022f17a", 69206017, "0x31100fd0"],
+          ["dispatch", "0x10323dc6", 68812801, "0x31100f80"],
+          ["state3", "0x10323f56", 3, 1],
+          ["forward", "0x1031624c", "0x10322839", "0x31100f80"]
+        ],
+        "writes": [],
+        "issues": [
+          {
+            "n": 1,
+            "identity": ["0x30000000", "0x30000800", "0x30001000"],
+            "descriptor": "0x3141dc10",
+            "record": "0x3141dc48",
+            "index": 0,
+            "base": "0x82c00000",
+            "length": 25746432,
+            "raw": ["0x3141dc10"],
+            "rotation": ["0x3141dc50", "0x3141dc90", "0x3141dcd0", "0x3141dc10"],
+            "refs70": ["0x3141dc10"],
+            "companion": ["0xc26a00ec", "0x3142d9e8"],
+            "held": "0x30000000",
+            "owner1": 7,
+            "ready": [],
+            "arg74": 1
+          }
+        ],
+        "gate": [["0x103ce87e", "0x30001000", "0x30000000", 1]],
+        "stores": [["0x1023ba80", "0x30000000", "0x3141dc10"]],
+        "extra": [],
+        "end": {
+          "active": ["0x30000800"],
+          "pending": [],
+          "owner": 7,
+          "member": 4,
+          "route": 1,
+          "uses": 262145,
+          "states": [1, 1, 1, 1, 0, 0, 3, 3, 3, 3, 3],
+          "fields": [0, 0],
+          "pool": [["0x31430870", "0x314308e0"], [], []],
+          "work": [],
+          "participants": 0,
+          "iip_writes": 0,
+          "model_io": 0
+        }
+      },
+      "off": {
+        "command": {
+          "caller": "0x1031f708",
+          "request": ["0x31600000", 1, 0],
+          "copy": "0x10232d58",
+          "changes": [],
+          "waits": [[[0, 16, 1], 1000], [[0, 32, 1], 1000]],
+          "wait_error": 1,
+          "selector": "0x102f0e8e",
+          "scatter": "0xc18697c8"
+        },
+        "source": {
+          "detour": {
+            "state": 3,
+            "ring": "0xc23d9f14",
+            "packet": "0xc23d9f2c",
+            "callback": "0x10322839",
+            "depth": 1,
+            "stride": 92,
+            "capacity": 60
+          },
+          "groups": [16777243, 16777244, 16777262, 16777263, 16777245],
+          "tasks": ["0xc25dacb8", "0xc269eaa0"],
+          "before": {
+            "lists": [["0x30005000"], ["0x30000000"], [], []],
+            "work": [],
+            "participants": 0,
+            "uses": 262145,
+            "slot": 0,
+            "decision": 0,
+            "events": [0, 0, 0],
+            "records": [0, 0],
+            "skip": 0
+          },
+          "held": [
+            {
+              "bits": 0,
+              "state": 2,
+              "result": "0xffce0000",
+              "head": "0x31100000"
+            },
+            {
+              "bits": 0,
+              "state": 2,
+              "result": "0xffce0000",
+              "head": "0x31100100"
+            }
+          ],
+          "paused": {
+            "lists": [["0x30005000"], [], ["0x30000000"], []],
+            "work": [],
+            "participants": 0,
+            "uses": 262145,
+            "slot": 0,
+            "decision": 0,
+            "events": [0, 0, 0],
+            "records": [0, 0],
+            "skip": 0
+          },
+          "awake": [
+            {
+              "bits": 2,
+              "state": 1,
+              "result": 0,
+              "head": "0x20002340"
+            },
+            {
+              "bits": 2,
+              "state": 1,
+              "result": 0,
+              "head": "0x20002360"
+            }
+          ],
+          "selected": {
+            "lists": [["0x30005000"], [], ["0x30000000"], []],
+            "work": [],
+            "participants": 0,
+            "uses": 262145,
+            "slot": 0,
+            "decision": 0,
+            "events": [1, 0, 0],
+            "records": [0, 0],
+            "skip": 0
+          },
+          "pending": {
+            "lists": [["0x30005000"], [], [], ["0x30000000"]],
+            "work": [],
+            "participants": 0,
+            "uses": 262144,
+            "slot": 0,
+            "decision": 0,
+            "events": [0, 0, 0],
+            "records": [0, 0],
+            "skip": 0
+          },
+          "records": ["0xc26ad504", "0xc26ad51c"],
+          "threshold": 1,
+          "cfg2794": 0,
+          "timing": [[0, 0], [0, 0], [192, 1275], [192, 1275]],
+          "done": {
+            "lists": [["0x30005000"], [], [], ["0x30000000"]],
+            "work": [],
+            "participants": 0,
+            "uses": 262144,
+            "slot": 0,
+            "decision": 0,
+            "events": [0, 0, 0],
+            "records": [0, 0],
+            "skip": 0
+          },
+          "posts": [[16777243, 2], [16777244, 2], [16777262, 1]],
+          "lanes": [1, 3, 3, 3, 0, 0, 3, 3, 3, 3, 3],
+          "skip": 1
+        },
+        "events": [
+          ["drain", "0x102334c6", 0, 17],
+          ["dispatch", "0x10323dc6", 68812818, "0x30000000"],
+          ["append", "0x102ce424", "0xc269fb74", "0x3141dc50"],
+          ["append", "0x102ce424", "0xc269fb94", "0x3141dc50"],
+          ["threshold", "0x103d37a6", 0, "0x30006000"],
+          ["capture", "0x1022f17a", 69206017, "0x31100fd0"],
+          ["dispatch", "0x10323dc6", 68812809, "0x30000000"],
+          ["dispatch", "0x10323dc6", 68812801, "0x31100f80"],
+          ["state3", "0x10323f56", 3, 1],
+          ["forward", "0x1031624c", "0x10322839", "0x31100f80"],
+          ["command", "0x10231340", 0, "0xc23bc0f4"],
+          ["dispatch", "0x10323dc6", 68812802, 0],
+          ["forward", "0x1031624c", "0x10322ac7", 0],
+          ["os_send", "0x101048dc", 16777221, "0x300008ec"]
+        ],
+        "writes": [
+          ["0x1034bf9c", "0xc269fb7c", 4, 1, 2],
+          ["0x1034bf9c", "0xc269fb9c", 4, 1, 2],
+          ["0x1022dfcc", "0x3000014c", 4, 262145, 262144],
+          ["0x10267bb0", "0x30001004", 4, 0, 1]
+        ],
+        "issues": [
+          {
+            "n": 1,
+            "identity": ["0x30000000", "0x30000800", "0x30001000"],
+            "descriptor": "0x3141dc10",
+            "record": "0x3141dc48",
+            "index": 0,
+            "base": "0x82c00000",
+            "length": 25746432,
+            "raw": ["0x3141dc10"],
+            "rotation": ["0x3141dc50", "0x3141dc90", "0x3141dcd0", "0x3141dc10"],
+            "refs70": ["0x3141dc10"],
+            "companion": ["0xc26a00ec", "0x3142d9e8"],
+            "held": "0x30000000",
+            "owner1": 7,
+            "ready": [],
+            "arg74": 1
+          },
+          {
+            "n": 2,
+            "identity": ["0x30005000", "0x30005800", "0x30006000"],
+            "descriptor": "0x3141dc50",
+            "record": "0x3141dc88",
+            "index": 1,
+            "base": "0x8448dc00",
+            "length": 25746432,
+            "raw": ["0x3141dc10", "0x3141dc50"],
+            "rotation": ["0x3141dc90", "0x3141dcd0", "0x3141dc10", "0x3141dc50"],
+            "refs70": ["0x3141dc10", "0x3141dc50"],
+            "companion": ["0xc26a00ec", "0x3142da90"],
+            "held": "0x30000000",
+            "owner1": 7,
+            "ready": ["0x30000000"],
+            "arg74": 1
+          }
+        ],
+        "gate": [["0x103ce87e", "0x30001000", "0x30000000", 1], ["0x103ce87e", "0x30006000", "0x30005000", 1]],
+        "stores": [["0x1023ba80", "0x30000000", "0x3141dc10"], ["0x1023ba80", "0x30005000", "0x3141dc50"]],
+        "extra": [],
+        "end": {
+          "active": ["0x30000800"],
+          "pending": ["0x30005800"],
+          "owner": 7,
+          "member": 4,
+          "route": 1,
+          "uses": 262144,
+          "states": [1, 3, 3, 3, 0, 0, 3, 3, 3, 3, 3],
+          "fields": [0, 0],
+          "pool": [["0x31430870", "0x314308e0"], [], []],
+          "work": [],
+          "participants": 0,
+          "iip_writes": 0,
+          "model_io": 0
+        }
+      },
+      "detour": {
+        "command": {
+          "caller": "0x1031f97c",
+          "request": ["0x31600000", 1, 1],
+          "copy": "0x10232d58",
+          "changes": [["0x10232d58", "0xc1887cb2", 1, 0, 1]],
+          "waits": [[[0, 16, 1], 1000], [[0, 32, 1], 1000]],
+          "wait_error": 1,
+          "selector": "0x102f0e8e",
+          "scatter": "0xc18697c8"
+        },
+        "source": {
+          "state": 3,
+          "ring": "0xc23d9f14",
+          "packet": "0xc23d9f2c",
+          "callback": "0x10322839",
+          "depth": 1,
+          "stride": 92,
+          "capacity": 60,
+          "replaced": ["0x31431958"],
+          "first": "0x3141dc10",
+          "new_descriptor": "0x31431958",
+          "other": "0x3000a000",
+          "config": "0x31700000",
+          "snapshot": {
+            "lists": [["0x30005000"], ["0x3000a000"], ["0x30000000"], []],
+            "work": [],
+            "participants": 0,
+            "uses": 262145,
+            "slot": 0,
+            "decision": 0,
+            "events": [1, 0, 0],
+            "records": [0, 0],
+            "skip": 0
+          },
+          "next_state": 4,
+          "raw": "0xc269fae4",
+          "number": 3,
+          "mode": 43
+        },
+        "events": [
+          ["drain", "0x102334c6", 0, 17],
+          ["dispatch", "0x10323dc6", 68812818, "0x30000000"],
+          ["append", "0x102ce424", "0xc269fb74", "0x3141dc50"],
+          ["append", "0x102ce424", "0xc269fb94", "0x3141dc50"],
+          ["threshold", "0x103d37a6", 0, "0x30006000"],
+          ["capture", "0x1022f17a", 69206017, "0x31100fd0"],
+          ["dispatch", "0x10323dc6", 68812809, "0x30000000"],
+          ["dispatch", "0x10323dc6", 68812801, "0x31100f80"],
+          ["state3", "0x10323f56", 3, 1],
+          ["forward", "0x1031624c", "0x10322839", "0x31100f80"],
+          ["append", "0x102ce424", "0xc269fb74", "0x31431958"],
+          ["append", "0x102ce424", "0xc269fb94", "0x31431958"]
+        ],
+        "writes": [
+          ["0x1034bf9c", "0xc269fb7c", 4, 1, 2],
+          ["0x1034bf9c", "0xc269fb9c", 4, 1, 2],
+          ["0x1034c05c", "0xc269fb7c", 4, 2, 1],
+          ["0x1034c05c", "0xc269fb7c", 4, 1, 0],
+          ["0x1034c05c", "0xc269fb9c", 4, 2, 1],
+          ["0x1034c05c", "0xc269fb9c", 4, 1, 0],
+          ["0x1034bf9c", "0xc269fb7c", 4, 0, 1],
+          ["0x1034bf9c", "0xc269fb9c", 4, 0, 1]
+        ],
+        "issues": [
+          {
+            "n": 1,
+            "identity": ["0x30000000", "0x30000800", "0x30001000"],
+            "descriptor": "0x3141dc10",
+            "record": "0x3141dc48",
+            "index": 0,
+            "base": "0x82c00000",
+            "length": 25746432,
+            "raw": ["0x3141dc10"],
+            "rotation": ["0x3141dc50", "0x3141dc90", "0x3141dcd0", "0x3141dc10"],
+            "refs70": ["0x3141dc10"],
+            "companion": ["0xc26a00ec", "0x3142d9e8"],
+            "held": "0x30000000",
+            "owner1": 7,
+            "ready": [],
+            "arg74": 1
+          },
+          {
+            "n": 2,
+            "identity": ["0x30005000", "0x30005800", "0x30006000"],
+            "descriptor": "0x3141dc50",
+            "record": "0x3141dc88",
+            "index": 1,
+            "base": "0x8448dc00",
+            "length": 25746432,
+            "raw": ["0x3141dc10", "0x3141dc50"],
+            "rotation": ["0x3141dc90", "0x3141dcd0", "0x3141dc10", "0x3141dc50"],
+            "refs70": ["0x3141dc10", "0x3141dc50"],
+            "companion": ["0xc26a00ec", "0x3142da90"],
+            "held": "0x30000000",
+            "owner1": 7,
+            "ready": ["0x30000000"],
+            "arg74": 1
+          }
+        ],
+        "gate": [["0x103ce87e", "0x30001000", "0x30000000", 1], ["0x103ce87e", "0x30006000", "0x30005000", 1]],
+        "stores": [
+          ["0x1023ba80", "0x30000000", "0x3141dc10"],
+          ["0x1023ba80", "0x30005000", "0x3141dc50"],
+          ["0x1023ba80", "0x3000a000", "0x31431958"]
+        ],
+        "extra": [],
+        "end": {
+          "active": ["0x30000800"],
+          "pending": ["0x30005800"],
+          "owner": 7,
+          "member": 4,
+          "route": 1,
+          "uses": 262145,
+          "states": [1, 1, 1, 1, 0, 0, 3, 3, 3, 3, 3],
+          "fields": [0, 0],
+          "pool": [["0x31430870", "0x314308e0"], [], []],
+          "work": [],
+          "participants": 0,
+          "iip_writes": 0,
+          "model_io": 0
+        }
+      },
+      "3": {
+        "through": 3,
+        "shared_events": 29,
+        "repeated": [["compare", "0x10268e5a", 3, "0xc269fae4"], ["poll", "0x10268e6c", 0, 0]],
+        "iterations": 1000,
+        "first": {
+          "pc": "0x10104a24",
+          "args": [16777217, "0x80000000", 1],
+          "timeout": 0,
+          "delay": ["0x10268e70", 1],
+          "clock": [100, 102],
+          "resumed": 3
+        },
+        "last": {
+          "pc": "0x10104a24",
+          "args": [16777217, "0x80000000", 1],
+          "timeout": 0,
+          "delay": ["0x10268e70", 1],
+          "clock": [2098, 2100],
+          "resumed": null
+        },
+        "events": [
+          ["send80", "0x10268e86", 68878464, "0x30001000"],
+          ["controller", "0x103cf080", 266240, "0x103cf081"],
+          ["align", "0x102ce574", 0, "0xc269fae4", "0x3141dc10", 11, 4],
+          ["look", "0x102ce5b0", "0x3141dc90", 3],
+          ["look", "0x102ce5b0", "0x3141dc50", 3],
+          ["look", "0x102ce5b0", "0x3141dc10", 3],
+          ["repeat", "0x102ce5e6", 0, 3],
+          ["shift", "0x102ce6ae", "0xffffffff", 3]
+        ],
+        "controller": {
+          "shift": "0xffffffff",
+          "returned": "0x10265ad2",
+          "argument": "0x30001000",
+          "threshold": 12,
+          "state": {
+            "bits": 0,
+            "state": 2,
+            "result": "0xffce0000",
+            "head": "0x31100600"
+          },
+          "retry": ["0x103ced22", 1],
+          "remaining": ["0x3141dc10", "0x3141dc50", "0x3141dc90"]
+        },
+        "end": {
+          "active": ["0x30000800", "0x30005800"],
+          "pending": ["0x3000a800"],
+          "owner": 7,
+          "member": 4,
+          "route": 1,
+          "uses": 262272,
+          "states": [1, 3, 3, 3, 0, 0, 3, 3, 3, 3, 3],
+          "fields": [0, 0],
+          "pool": [["0x31430870", "0x314308e0"], [], []],
+          "work": [],
+          "participants": 0,
+          "iip_writes": 0,
+          "model_io": 0
+        }
+      },
+      "4": {
+        "through": 4,
+        "shared_events": 39,
+        "events": [
+          ["controller", "0x103cf080", 266240, "0x103cf081"],
+          ["align", "0x102ce574", 0, "0xc269fae4", "0x3141dc10", 11, 4],
+          ["look", "0x102ce5b0", "0x3141dcd0", 4],
+          ["look", "0x102ce5b0", "0x3141dc90", 4],
+          ["look", "0x102ce5b0", "0x3141dc50", 4],
+          ["look", "0x102ce5b0", "0x3141dc10", 4],
+          ["repeat", "0x102ce5e6", 0, 4],
+          ["shift", "0x102ce6ae", "0xffffffff", 4]
+        ],
+        "controller": {
+          "shift": "0xffffffff",
+          "returned": "0x10265ad2",
+          "argument": "0x30001000",
+          "threshold": 12,
+          "state": {
+            "bits": 0,
+            "state": 2,
+            "result": "0xffce0000",
+            "head": "0x31100600"
+          },
+          "retry": ["0x103ced22", 1],
+          "remaining": ["0x3141dc10", "0x3141dc50", "0x3141dc90", "0x3141dcd0"]
+        },
+        "end": {
+          "active": ["0x30000800", "0x30005800"],
+          "pending": ["0x3000a800", "0x3000f800"],
+          "owner": 3,
+          "member": 4,
+          "route": 1,
+          "uses": 262272,
+          "states": [1, 3, 3, 3, 0, 0, 3, 3, 3, 3, 3],
+          "fields": [0, 0],
+          "pool": [["0x31430870", "0x314308e0"], [], []],
+          "work": [],
+          "participants": 0,
+          "iip_writes": 0,
+          "model_io": 0
+        }
+      },
+      "6": {
+        "through": 6,
+        "shared_events": 48,
+        "events": [
+          ["controller", "0x103cf080", 266240, "0x103cf081"],
+          ["align", "0x102ce574", 0, "0xc269fae4", "0x3141dc10", 11, 4],
+          ["look", "0x102ce5b0", "0x3141dc50", 6],
+          ["look", "0x102ce5b0", "0x3141dc10", 6],
+          ["look", "0x102ce5d0", "0x3141dcd0", 6],
+          ["look", "0x102ce5d0", "0x3141dc90", 6],
+          ["look", "0x102ce5d0", "0x3141dc50", 6],
+          ["look", "0x102ce5d0", "0x3141dc10", 6],
+          ["repeat", "0x102ce5e6", 4, 6],
+          ["target", "0x102ce612", "0x3141dc50", 6],
+          ["target", "0x102ce612", "0x3141dc10", 6],
+          ["target", "0x102ce612", "0x3141dcd0", 6],
+          ["match", "0x102ce63e", "0x3141dc90", "0x3141dcd0"],
+          ["scan", "0x102ce64e", "0x3141dc50", 1],
+          ["match", "0x102ce63e", "0x3141dc50", "0x3141dcd0"],
+          ["scan", "0x102ce64e", "0x3141dc10", 0],
+          ["match", "0x102ce63e", "0x3141dc10", "0x3141dcd0"],
+          ["scan", "0x102ce64e", 0, "0xffffffff"],
+          ["shift", "0x102ce6ae", "0xffffffff", 6]
+        ],
+        "controller": {
+          "shift": "0xffffffff",
+          "returned": "0x10265ad2",
+          "argument": "0x30001000",
+          "threshold": 12,
+          "state": {
+            "bits": 0,
+            "state": 2,
+            "result": "0xffce0000",
+            "head": "0x31100600"
+          },
+          "retry": ["0x103ced22", 1],
+          "remaining": ["0x3141dc10", "0x3141dc50", "0x3141dc90", "0x3141dcd0", "0x3141dc10", "0x3141dc50"]
+        },
+        "end": {
+          "active": ["0x30000800", "0x30005800"],
+          "pending": ["0x3000a800", "0x3000f800", "0x30014800", "0x30019800"],
+          "owner": 3,
+          "member": 4,
+          "route": 1,
+          "uses": 262272,
+          "states": [1, 3, 3, 3, 0, 0, 3, 3, 3, 3, 3],
+          "fields": [0, 0],
+          "pool": [["0x31430870", "0x314308e0"], [], []],
+          "work": [],
+          "participants": 0,
+          "iip_writes": 0,
+          "model_io": 0
+        }
+      }
+    }
+  }
+}

@@ -2657,11 +2657,290 @@ and 7 skipped with public inputs.
 No new comparison of conditional bit-10 thresholds. Hardware bit 10,
 physical exposure and internal N-Log remain **OPEN**.
 
-**Next:** trace real work publication, the move out of pending and
-the metadata callback list check on the same frame. Follow the
-`frame+12C` list through the count-4 gate or an observed alternative.
-Require real W8 assignment and submit before joining this path to a
-movie or counting two START/STOP cycles.
+**Follow-up:** [Source selection and RAW admission](#avc-w8-raw)
+replaces the two work windows and the callback tail. It also follows
+the state-3 branch beyond the earlier stopping point.
+
+<a id="avc-w8-raw"></a>
+### From capture source to RAW admission without supplied work
+
+15 December 2026 · [Per-build traces](avc-w8-raw.json) · `static`, `emulated`.
+Continuation of [first-graph admission](#avc-w8-admission) at `a041059`.
+**Correction:** state 3 rejects one direct branch, not the capture tick.
+With a ready frame the tick has **already** sent `041A0009` by then.
+The old `source` result with only a pending frame still stands.
+
+| EG master | Run | Same first frame through metadata and RAW | First request not built | Productive graph / second clip |
+| --- | --- | --- | --- | --- |
+| C1.62 | PASS | Published, count 3→3→4; shift 3 at depth 7 | `10264F0E`, pool `C235BC30` | BLOCKED / BLOCKED |
+| C1.70 | PASS | Published, count 3→3→4; shift 3 at depth 7 | `1026504A`, pool `C235E870` | BLOCKED / BLOCKED |
+
+**Predictions and controls.** If the supplied work object was essential,
+the same parked pair could not wake while its queue was empty. Compare
+one factory call to two, then pause the actual source before its send.
+If wake alone publishes metadata, changing only the command literal
+will not remove the metadata callback. Pause again inside that callback
+to separate the event from the two stores. If each frame has a private
+RAW list, another factory call cannot change the waiting frame's count.
+Delay F4 for one retry, then admit it; separately withhold it through
+the stock loop bound. Finally vary only when the controller first runs:
+does four suffice, does a repeated pointer suffice, or is order decisive?
+The holder experiment below tests a distinct source candidate.
+
+#### What ran and what the bench supplied
+
+Runtime hex throughout, **C1.62 / C1.70**. For EG code offsets subtract
+`10020000`. Private original EG masters and SHA-256 are checked against
+`BUILDS` and recorded separately in the JSON and graph. Use the same
+[model files and private inputs](../../README.md#replay-the-movie-path)
+as the preceding replay:
+
+```sh
+"$py" scripts/check_w8_admission.py C1.62 "$master162" --check-trace
+"$py" scripts/check_w8_admission.py C1.70 "$master170" --check-trace
+"$py" scripts/check_w8_raw.py C1.62 "$master162" --check-trace
+"$py" scripts/check_w8_raw.py C1.70 "$master170" --check-trace
+```
+
+`--trace` prints one fresh build instead. `check_w8_raw.py` extends the
+same Full HD profile-2, mode-6 guest. One session per schedule, no
+splicing. `main` runs through seven factory calls. `controls` are fresh
+guests: `empty` (no F2), `off` (command 0), `detour` (run the other
+recipient), and controller turns after 3, 4 and 6. `through` shares that
+many verified identical issues, gates and stores; `shared_events` is the
+number of identical initial events from main. For 3, insert `repeated`
+× `iterations` before its event suffix; all delay records match `first`
+with clock endpoints advancing by two per iteration except the final
+fallthrough (`last`). The runner checks each record **before** folding it.
+
+- The bench supplies heap addresses, zero-backed resources (including
+  29 and 50), profile, command prefix, a single capture tick, factory
+  entries `(CFG,0)` and task order. It retains the admission replay's
+  startup windows, service/lock omissions and zero inputs for F1+6C/70/74.
+  `source_probe` maps only missing pages inside the master's declared
+  zero-initialized span, not the null page or RAW spans.
+  `metadata_input(..., 'delay')` maps storage only. No metadata tail,
+  supplier object, RAW count, owner, lane state, event or successful
+  guest return is supplied to cross the checks.
+- `avc_w8_raw.py` runs the registration, list and task constructors,
+  restores a 16-byte initialized row at `C1869348 / C18697C8` and
+  executes the selector prefix `102F0B82 / 102F0E8E` and +130 mirror
+  setup. Eleven mailboxes, 52 event slots and 32 mutexes accommodate
+  additional tasks. The shared movie runner exposes its alarm to this
+  producer; previous capacity defaults are unchanged.
+- The bench chooses stock caller literals 0 (`1031ED94 / 1031F708`)
+  or 1 (`1031F008 / 1031F97C`), retains the preset pointer
+  `R7=31600000` and runs the command construction and copy, not all of
+  START. Two initial waits (10/20 hex, handle 0) fail; R8=1. The
+  unconditional copy of request+5 to context+2 at `10232C98 / 10232D58`
+  runs anyway. The later task waits use real bound handles. This is
+  **not** evidence that camera startup selects command 1 or this cadence.
+
+#### Which publisher actually wakes F1?
+
+1. Factory `10320C48 / 103215BC` creates F1 `30000000` (ID 1).
+   Graph `30000800` → argument `30001000` → F1 at argument+0C.
+   F1+0C (byte) reaches 7. Argument+6C (membership word) reaches 4.
+   While lanes 0 and 1 are parked on +40/+44, F2's factory call runs
+   `10233406 / 102334C6`: F1 moves pending → ready and F2 becomes
+   pending. Without F2 the same source tick schedules a task (bit 1)
+   but leaves F1 pending, no `041A0009` and both waiters in state 2.
+2. `10398DA4 / 10399AB8` samples zero-backed resource 50 and invokes
+   `04200001` at `1022F0BA / 1022F17A`. The helper at
+   `1022DF76 / 1022E03E` moves F1 to selected. Stop at
+   `1022E092 / 1022E156`: `R0=041A0009, R1=F1`, both tasks still
+   waiting. Resume that BLX: two mask-2 posts in order, both states
+   2→1. Only then does `041A0001` take the state-3 BNE. The four
+   lists in `source` are pending, ready, selected and ready+40.
+3. **Supplied work required: refuted here.** No visits to publisher
+   `10234A64 / 10234B24` or supplier `10234D1A / 10234DDA`. Work
+   `C25D8594 / C25DB254` and participant mask stay empty/zero.
+   Two static BL sites (`10316568 / 10316EDC` and `103199D8 / 1031A34C`)
+   remain leads for the separate supplier route; this is not proof of
+   its upstream input. Here the actual work is the selected F1 handed
+   between two original tasks, not the old synthetic `31106000`.
+4. **Do not discard the state-3 side effect.** The BNE at
+   `103234FE / 10323E72` leads to `103158D8 / 1031624C`, one 5C-byte
+   entry in a 60-entry ring at `C23D7274 / C23D9F14`. Main defers this
+   distinct task. In `detour`, register the additional resource 15 hex
+   and dispatch row, then run its real receiver. Callback
+   `10321EC5 / 10322839` changes state 3→4 and creates a **different**
+   frame `3000A000` (mode 2B, config `31700000`). F1 remains selected,
+   but the shared RAW list now holds only `31431958`, not F1's
+   descriptor. This competing order cannot be joined to main.
+
+#### Membership, notification and metadata are three different observations
+
+The first task inserts F1 at ready+40. Command read
+`1023127E / 1023133E`: with command 0 and CFG+2794=0 the same two
+tasks wake, but no metadata slot, no `041A000A`, argument+4 becomes 1.
+With 1, ID 1 meets threshold 1. The two timing comparisons pass
+(see `source.timing` for the raw pairs at CFG+2D3C/44 and +2E50/58).
+Context+58 becomes 1 at `1023134C / 1023140C`. The store at
+`10237AB0 / 10237B70` publishes F1 at callbacks+1F4 and the second
+task receives bit 1. F1+14C goes `40001→60001→60000`.
+
+The second task calls `041A000A(F1)` from the beginning. The search
+of `C25D8084 / C25DAD44` returns node `314316C0`; node+8 and R1 match
+F1 at `1022F2E4 / 1022F3A4`. The null exit is not taken. Pausing one
+actual instruction, not changing the size of a callback window, gives:
+
+| Point in the same execution | Group +24 | Records 1, 2 (+14) | Slot |
+| --- | --- | --- | --- |
+| Before `1022EFDA / 1022F09A`, `041A0006(&F1)` | 0 | 0, 0 | F1 |
+| Immediately after BLX | 2 | 0, 0 | F1 |
+| Task returned | 2 | 1, 1 | empty |
+
+Nikon stores both flags at `102E0FEA / 102E12F6`. F1+14C ends at
+`40080`, not a last-use release. Argument+4 stays zero. Lane 0 takes
+its column-1 packet and consumes +24 mask 2. The event precedes the
+stores; the scheduler here resumes the readers **after** both stores.
+
+#### What the RAW count measures
+
+Each factory call runs the rotating descriptor allocation. The store to
+frame+68 is at `1023B9C0 / 1023BA80`, that to +12C at
+`1023BA52 / 1023BB12`. **All seven** point at list owner
+`C269CE24 / C269FAE4`, not seven private lists. The +10 rotation
+retains four descriptors. The +50 staging list is empty after issue;
++70 keeps references. Appends at `102CE070 / 102CE424` populate
++90 and +B0, counts +98/+B8. Recorded per issue: frame, graph,
+argument, descriptor, allocation record, span, lists, and held frame.
+
+- Descriptors A–D: `3141DC10 + 40*i`, each with a separate record
+  via +4. Bases `82C00000, 8448DC00, 85D1B800, 875A9400`, length
+  `188DC00` each. Seven appends **A B C D A B C**, four allocations.
+  No RAW content was generated. Repeated addresses do not show seven
+  exposures, legal pixel overwrites, or even a new generation.
+- F4's factory turn clears the saved F1 reference and mask 4 at
+  `1032627A / 10326BEE`: owner 7→3. F5 takes the saved slot.
+  The active graph still has membership 4. In the control without F4
+  the saved frame is F1 and owner remains 7.
+- With argument+4 zero, route byte +74=1 and a non-null frame+64,
+  the lane reaches `10268D1E / 10268E5A` with R5=F1. At count 3
+  the +1C mask-`80000000` zero-time poll misses. The kernel parks
+  the task on delay(1); dispatch at its own deadline. Without F4 it
+  reads 3 again. Admit F4 during the next sleep and resume the **same**
+  task: count 4, BGE. Clock 100→102→104, modeled ticks, not seconds.
+- **An alternative is reachable.** Keep F4 back: 1,000 reads of 3,
+  1,000 failed high-bit polls, 1,000 actual delays, clock 100→2100.
+  At `10268D3C / 10268E78` R7=R9=1000, BLT falls through. No high
+  bit supplied or observed. Both paths reach `10268D4A / 10268E86`
+  and send `041B0080(argument)` through +54 to `103CE9E8 / 103CF818`.
+  This is **not** the post-AVC `041B0080(frame)` through +58. Controller+54
+  holds `30001000`; bit `40000` joins `1000`. The lane now waits
+  separately on mask `10000000`.
+
+#### Why four does not suffice
+
+The first controller turn at each depth calls `102CE1C0 / 102CE574`
+with (0, shared list, F1 descriptor A, 11, 4). The iterator starts at
+the **tail**, not the head. It checks A recurrence, then alignment.
+These are independent first turns, not a forced retry of a failed call.
+
+| Depth | Tail first | Result at `10265996 / 10265AD2` |
+| --- | --- | --- |
+| 3 / 4 | C B A / D C B A | No second A; 4+11 exceeds depth. −1, lists retained. |
+| 6 | B A D C B A | Repeat distance 4. Target D at reverse position 3; search from position 4 sees C B A then null. −1. |
+| 7 | C B A D C B A | Target D at reverse position 4 matches. Shift 3. Both lists now D A B C; **+70 still has seven**. |
+
+Here target position is depth − (11 mod 4), one-based. The first
+three negative cases reach retry delay `103CDEF2 / 103CED22`, not
+the job. At seven, Nikon sends type 8 at `10265B7C / 10265CB8`,
+real mailbox `0100000B`, send result 0. Receiver
+`102E438A / 102E4696` takes the same packet. Command 4 runs
+`103B64C6 / 103B7222` with mapped table SRAM `24000000:10000`.
+Holding the worker leaves both waiters parked. Its original callback
+`102650E4 / 10265220` for `42193081` wakes the controller (mask 4)
+only. **84 IIP register writes, zero modeled image transfers**.
+
+#### First missing input: a second pool, not another RAW pointer
+
+The resumed controller calls the builder at `10265BB0 / 10265CEC`
+with F1 and 4. The +AC pool `C235BC30 / C235E870` has four available
+objects at +10 and **zero pending** at +90. It is neither the RAW
+owner, nor frame+130 (`C269D42C / C26A00EC`), nor W8. Empty test
+returns 1; CBNZ `10264F0E / 1026504A` → `10264F58 / 10265094`,
+return 0 before RAW copy. **The caller does not branch on this result.**
+Request `C235C354 / C235EF94` still has zero at +8. Stop *before*
+`102BFE90 / 102C0244`, a 20-byte metadata copy with source
+`0+0x24`. No null backing or success shim. This is an incomplete
+request, not proof of a permanent hang.
+
+All seven checks at `103CDA4E / 103CE87E` read argument+74 **byte**
+1. They bypass the BL at `103CDA5A / 103CE88A`. Statically its callee
+`1026431A / 10264456` contains the +AC store `102643E8 / 10264524`
+and the +94 W8 stores. Neither W8 path executes. The two W8 objects
+are available, F1+94/+A8/+AC are zero, no submit or terminal, owner
+3. The next mode-specific checks are controller+1 and a positive
+controller+4C ≤ frame ID (`103D2976 / 103D37A6`, clear +74 at
+`103D29AA / 103D37DA`). Threshold is zero at the six subsequent
+admissions and 12 on the later controller turn. **Next:** which
+original scheduling/state transition admits +74=0 frames and enough
++AC entries before this builder? Do not assume F1 itself must supply
+them or that reaching ID 12 alone suffices.
+
+#### External checks, not imported implementations
+
+- xioi Z6 II [waveform predecessor](https://github.com/xioi/z6iifw_patch/commit/e252d7348a163bb15f6d1ed86f859b48223884b2)
+  and v0.5.0 [notes](https://github.com/xioi/z6iifw_patch/blob/dedd1e33172e4f0da0005fc309df92c217247b7b/docs/research-notes.md#L1476-L1516)
+  and [wave_sample / wave_stable](https://github.com/xioi/z6iifw_patch/blob/dedd1e33172e4f0da0005fc309df92c217247b7b/z62_extensions/plugins/waveform_monitor.c)
+  (`static`; working video waveform `hardware-reported` by their C1.70
+  user only). Sample +714 then +718, recheck eight words, holder
+  pointer and callback. +71C is the older hold in the notes.
+  `wave_generation` identifies UI sessions and `wave_lock` protects
+  the waveform map. Neither protects or dates native pixels.
+- **Independent Z6 II test** (`emulated`, separate `avc_w8_holder.py`
+  guest). Route 0 root `C1D66D5C / C1D697DC`. Stock pack
+  `1026A446 / 1026A582` → slot `root+F8+88*i`, +18 Y/C pair, +84
+  callback written at `103E46DC / 103E550C`, queued at
+  `103E46F8 / 103E5528`. Enabled display, eight positions, four marked
+  720×404 surface descriptors, no pixels, clear/copy shims, locks and
+  lower display omitted. After pop, BLX `103E3736 / 103E4566` calls
+  `10264591 / 102646CD` with `430F0005`, history +64 advances **before**
+  +714 publication `103E375C / 103E458C`. Fourth turn retires oldest
+  with `430F0009`. Separate `103E3C28 / 103E4A58` clears +71C once.
+  Empty before input: no action. Empty after retire: old +714 moves
+  to +718 **without** a new callback. This is a display packet, not
+  the capture frame. Statically `1026A6FE / 1026A83A` can pass a
+  frame+9C surface toward pack; nearby `1026B012 / 1026B14E` reads
+  +12C for later recycling, not the initial append. No demonstrated
+  holder → ready, metadata, RAW refill or AVC identity.
+- JKWTCN Z7 II [submit_frames / codec_released / release_repeats](https://github.com/JKWTCN/z7ii-extensions/blob/dac7884addd0dd583ef516d9a498b33d21980f5e/extensions/plugins/movie_slow_shutter/movie_slow_shutter_frames.h)
+  and [z72_raw_copy_status_once](https://github.com/JKWTCN/z7ii-extensions/blob/dac7884addd0dd583ef516d9a498b33d21980f5e/extensions/sdk/movie/movie_raw_source.h)
+  (`static`): distinguish wake, uses, repeated pointers, slot and
+  retirement. Z6 II records these separately; fresh bytes, matching
+  plane generations and last use remain unverified here.
+- [Mitsugoshi Z7 II handoff](https://github.com/Mitsugoshi/z7ii-qemu/blob/4128705d02c0a875604f001c2edd9259d68080c5/HANDOFF.md)
+  (`static`): three supplied AppC readiness bytes, no resumed capture
+  workers or second EXPEED. Disclose boot inputs; do not borrow flags
+  or infer full Z6 II START. [Z8 release_e](https://github.com/XinmiaoZhao/NikonFirmwarePatch/blob/b01d1a6ab7c4db0db5419e74cc57f4c0366f84cf/patches/z8precapture/firmware.c)
+  (`static`): retain record identity through secondary writes. No Z8
+  constants used; Z6 II +70 references outlive the observed shift.
+- [Pinned qemu-expeed](https://github.com/abaeyens/qemu-expeed/tree/663416a2eebf9ea67c6e4fd3bfe5e05606525975):
+  source checks and local phase, chroma and row patches unchanged
+  (digests in `model`). [Later chroma lookup change](https://github.com/abaeyens/qemu-expeed/commit/2a29e303ead1888c52a3b2e3fcb9c70c4cb2e209)
+  (`static`, `qemu/mipu_model.c`) concerns pre-tone luma, not list
+  readiness. Not applied; physical order and MIPU `0x400` remain OPEN.
+
+**Acceptance.** Sol (`gpt-6.2-sol`, high) supplied the holder replay
+and investigated supplier candidates; the lead implemented and reviewed
+the capture run. Independent `gpt-6.3-astra` (xhigh) used clean indexed
+snapshots, both hash-checked masters, additional instruction and memory
+observations and the negative schedules. Same `--trace` JSON byte for
+byte; the folded retry control was independently expanded and checked.
+Local results: both admission references and both new RAW replays
+PASS. Public suite: 79 passed, 7 optional skips; 86 passed with the
+local analysis tools. Dependency, tracked-file, graph and CLI checks
+passed. Public tests do not execute either master.
+
+On each build the separate regressions passed: 16 MIPU surface cases,
+output-lane controls, 15-sample writer, single- and two-GOP pixels,
+IIP producer, W8, refill controls (short, inactive, zero98) and lifetime
+(uninitialized, column0, delay, redelivery, drain). The latter still
+detects stale picture 61 and validates the 120-picture MOV. No new
+comparison of the two bit-10 models. Those movies and the `1B0C` guest
+are **not** continuations of F1. No second clip, exposure or N-Log claim.
 
 <details>
 <summary>Evidence graph metadata</summary>
@@ -3402,7 +3681,7 @@ movie or counting two START/STOP cycles.
   "limits": "Incoming work, metadata queue and RAW list growth not joined to the movie. No W8 reuse, second clip, device bit-10 or camera claim.",
   "nodes": [
     {"id":"object.avc-w8-factory","label":"Mode 6 factory graph call","space":"runtime-code","addresses":{"C1.62":"0x10321372","C1.70":"0x10321CE6"}},
-    {"id":"object.avc-w8-pending","label":"041A0001 rejection BNE, not the supplier","space":"runtime-code","addresses":{"C1.62":"0x103234FE","C1.70":"0x10323E72"}},
+    {"id":"object.avc-w8-pending","label":"041A0001 state-3 detour BNE, not the supplier","space":"runtime-code","addresses":{"C1.62":"0x103234FE","C1.70":"0x10323E72"}},
     {"id":"object.avc-w8-post","label":"041A0009 sender before the first event BL","space":"runtime-code","addresses":{"C1.62":"0x103D2ADE","C1.70":"0x103D390E"}},
     {"id":"object.avc-w8-bypass","label":"Store 1 to argument+4 after the index test","space":"runtime-code","addresses":{"C1.62":"0x10267A74","C1.70":"0x10267BB0"}},
     {"id":"object.avc-w8-pair","label":"Metadata pair publication","space":"runtime-code","addresses":{"C1.62":"0x10273EAE","C1.70":"0x10273FEA"}},
@@ -3410,7 +3689,7 @@ movie or counting two START/STOP cycles.
     {"id":"object.avc-w8-raw-count","label":"Compare count from frame+12C with 4","space":"runtime-code","addresses":{"C1.62":"0x10268D1E","C1.70":"0x10268E5A"}},
     {"id":"object.avc-w8-publisher","label":"Positive 1B0C call","space":"runtime-code","addresses":{"C1.62":"0x1026CFC2","C1.70":"0x1026D0FE"}},
     {"id":"claim.avc-w8-admit","label":"Original factory requests masks 1,2,4. The controller admits its graph. Withhold the transition to state 8: pending frame with masks 1,4 only; no graph.","evidence":["static","emulated"],"hypothesis":"supported"},
-    {"id":"claim.avc-w8-supply","label":"On the zero-backed resource 50, 04200001 produces 041A0001. Context byte +7=3 rejects it before any ready frame or work.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.avc-w8-supply","label":"With only a pending frame, 04200001 produces 041A0001. State +7=3 rejects the direct branch. The later RAW experiment continues the detour and tests a ready frame.","evidence":["static","emulated"],"hypothesis":"supported"},
     {"id":"claim.avc-w8-wake","label":"Given a ready frame and supplied work, the supplier selects that frame and sends 041A0009. Hold the first BL: both waits remain. Resume: +40 then +44 wake with mask 2, the scheduler queues column 1.","evidence":["static","emulated"],"hypothesis":"supported"},
     {"id":"claim.avc-w8-return","label":"Without published metadata eight packets bypass processing. The terminal runs without manual entry, clears membership and sends 041B0040. Owner 7 becomes 5; no release or submit.","evidence":["static","emulated"],"hypothesis":"supported"},
     {"id":"claim.avc-w8-pair","label":"In the callback-tail control both records become ready. Only the longer window posts +24 via 041A0006. The guest then reads count 1, below 4; the high-bit poll also misses.","evidence":["static","emulated"],"hypothesis":"supported"},
@@ -3446,6 +3725,86 @@ movie or counting two START/STOP cycles.
     ["question.avc-w8-record","depends_on","claim.avc-w8-pair"],
     ["question.avc-w8-record","depends_on","claim.avc-w8-return"],
     ["question.avc-w8-record","limited_by","condition.avc-w8-window"]
+  ]
+}
+```
+
+<!-- research-graph -->
+```json
+{
+  "id": "exp.avc-w8-raw",
+  "label": "Capture tick, native metadata publication, shared RAW list and empty companion guard",
+  "anchor": "avc-w8-raw",
+  "runs": {
+    "C1.62": {"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"},
+    "C1.70": {"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"}
+  },
+  "scripts": ["scripts/check_w8_raw.py","scripts/avc_w8_raw.py","scripts/avc_w8_holder.py","scripts/check_surface_producer.py","scripts/compare_hdmi_card.py","scripts/check_w8_admission.py","scripts/avc_w8_admit.py","scripts/avc_w8_wake.py","scripts/avc_w8_metadata.py","scripts/avc_w8_property.py","scripts/trace_card_controller.py","scripts/trace_resource50.py","scripts/avc_w8_graph.py","scripts/avc_w8_lifetime.py","scripts/avc_w8_restart.py","scripts/avc_w8_refill.py","scripts/avc_w8_status.py","scripts/avc_w8_retire.py","scripts/avc_w8_mipu.py","scripts/avc_w8_owner.py","scripts/avc_w8_crop.py","scripts/check_pool_origin.py","scripts/movie_worker_resources.py","scripts/check_frontend_model_writer.py","scripts/movie_chroma_stock.py","scripts/avc_producer_stream.py","scripts/avc_producer_config.py","scripts/movie_iip_model.py","scripts/trace_mipu_image_wait.py","scripts/trace_frame_identity.py","scripts/check_avc_pixels.py","scripts/avc_pixel_model.py","scripts/avc_pixel_planes.py","scripts/avc_pixel_request.py","scripts/check_movie_file.py","scripts/movie_file_backend.py","scripts/verify_movie_file.py","scripts/movie_mode2_upper.py","scripts/movie_mode2_work.py","scripts/movie_tail_inventory.py","scripts/check_avc_output.py","scripts/avc_output_source.py","scripts/check_movie_jpeg_consumer.py","scripts/movie_jpeg_consumer.py","scripts/check_movie_teardown.py","scripts/movie_mux_worker.py","scripts/check_avc_stop_pending.py","scripts/avc_stop_timer.py","scripts/trace_avc_service.py","scripts/analyze_frame_input.py","scripts/analyze_frame_producer.py","scripts/trace_card_avc.py","scripts/trace_card_wait.py","scripts/trace_card_format.py","scripts/trace_iip_completion.py","scripts/trace_mipu_registration.py","scripts/trace_mipu_wait.py"],
+  "conditions": "One mode-6 guest per schedule. Original factory, 04200001 and task receivers. Delay publication, omit F2, change command, drain the alternate task, delay F4 or exhaust the retry loop. Compare first controller turns at 3/4/6/7.",
+  "limits": "Selected boot and command prefixes, scheduler order and storage supplied. No supplier-route origin, pixel transfers, W8, joined movie, second clip or physical 0x400 evidence.",
+  "nodes": [
+    {"id":"object.avc-w8-ready-turn","label":"Factory drains pending before admitting the next frame","space":"runtime-code","addresses":{"C1.62":"0x10233406","C1.70":"0x102334C6"}},
+    {"id":"object.avc-w8-tick-send","label":"Source BLX 041A0009 with selected F1","space":"runtime-code","addresses":{"C1.62":"0x1022E092","C1.70":"0x1022E156"}},
+    {"id":"object.avc-w8-side-turn","label":"Enqueue separate state-3 callback","space":"runtime-code","addresses":{"C1.62":"0x103158D8","C1.70":"0x1031624C"}},
+    {"id":"object.avc-w8-record-slot","label":"Publish F1 at callbacks+1F4","space":"runtime-code","addresses":{"C1.62":"0x10237AB0","C1.70":"0x10237B70"}},
+    {"id":"object.avc-w8-membership","label":"041A000A search result for node+8=F1","space":"runtime-code","addresses":{"C1.62":"0x1022F2E4","C1.70":"0x1022F3A4"}},
+    {"id":"object.avc-w8-raw-store","label":"Factory stores rotated RAW descriptor to frame+68","space":"runtime-code","addresses":{"C1.62":"0x1023B9C0","C1.70":"0x1023BA80"}},
+    {"id":"object.avc-w8-raw-retry","label":"BLT after count below four and high-bit poll miss","space":"runtime-code","addresses":{"C1.62":"0x10268D3C","C1.70":"0x10268E78"}},
+    {"id":"object.avc-w8-raw-notify","label":"041B0080(argument) on handler+54, before any submit","space":"runtime-code","addresses":{"C1.62":"0x10268D4A","C1.70":"0x10268E86"}},
+    {"id":"object.avc-w8-align","label":"Reverse scan and alignment of shared RAW references","space":"runtime-code","addresses":{"C1.62":"0x102CE1C0","C1.70":"0x102CE574"}},
+    {"id":"object.avc-w8-table","label":"42193081 callback wakes the mask-4 waiter only","space":"runtime-code","addresses":{"C1.62":"0x102650E4","C1.70":"0x10265220"}},
+    {"id":"object.avc-w8-raw-guard","label":"CBNZ on empty companion pool pending list","space":"runtime-code","addresses":{"C1.62":"0x10264F0E","C1.70":"0x1026504A"}},
+    {"id":"object.avc-w8-alloc-gate","label":"Read argument+74 before +AC and W8 assignment","space":"runtime-code","addresses":{"C1.62":"0x103CDA4E","C1.70":"0x103CE87E"}},
+    {"id":"object.avc-w8-display-hold","label":"Publish route-0 display descriptor to +714","space":"runtime-code","addresses":{"C1.62":"0x103E375C","C1.70":"0x103E458C"}},
+    {"id":"claim.avc-w8-source-turn","label":"F2 makes F1 ready. A single capture tick selects F1 and sends 041A0009 before the state-3 detour. Without F2 both tasks remain parked.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.avc-w8-supplier-required","label":"A supplied work object is necessary for the first wake. Counterexample: source selects F1 with an empty supplier queue and no participants.","evidence":["static","emulated"],"hypothesis":"refuted"},
+    {"id":"claim.avc-w8-metadata-turn","label":"Command 1 publishes F1; 0 wakes both tasks but omits the metadata slot. The original 041A000A verifies membership and posts +24 before writing the two flags.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.avc-w8-raw-turn","label":"Factory turns append four rotating descriptors. Withhold F4: 3 twice. Admit F4: 4. Withhold for 1000 delays: same 041B0080(argument), not AVC submit.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.avc-w8-alignment","label":"First controller turn at 3, 4 or 6 returns shift -1. At 7, shift 3 retains D A B C; +70 still holds seven references. A table callback wakes only the controller.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.avc-w8-companion","label":"All seven argument+74 checks skip allocation. With four aligned RAW entries the +AC pending list is empty; builder returns 0. No W8 or AVC submit.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.avc-w8-display-hold","label":"Separate display guest: rotating +714 to +718 on an empty turn does not imply a new callback. Display packet identity is not capture-frame identity.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"condition.avc-w8-raw","label":"Factory cadence, command prefixes, zero backing, scheduled task turns. Deferred state-3 worker in main. Display guest and MOV separate. No RAW bytes, camera timing, exposure or hardware 0x400."},
+    {"id":"question.avc-w8-companion","label":"Which stock transition admits argument+74=0 frames and fills the +AC pending list before the builder? Track frame ownership through W8 assignment and real submit.","evidence":["unverified"],"hypothesis":"open"}
+  ],
+  "edges": [
+    ["claim.avc-w8-source-turn","depends_on","object.avc-w8-ready-turn"],
+    ["claim.avc-w8-source-turn","depends_on","object.avc-w8-tick-send"],
+    ["claim.avc-w8-source-turn","depends_on","object.avc-w8-side-turn"],
+    ["claim.avc-w8-source-turn","depends_on","claim.avc-w8-admit"],
+    ["claim.avc-w8-source-turn","depends_on","claim.avc-w8-supply"],
+    ["claim.avc-w8-source-turn","limited_by","condition.avc-w8-raw"],
+    ["claim.avc-w8-supplier-required","depends_on","claim.avc-w8-source-turn"],
+    ["claim.avc-w8-supplier-required","limited_by","condition.avc-w8-raw"],
+    ["claim.avc-w8-metadata-turn","depends_on","object.avc-w8-record-slot"],
+    ["claim.avc-w8-metadata-turn","depends_on","object.avc-w8-membership"],
+    ["claim.avc-w8-metadata-turn","depends_on","claim.avc-w8-source-turn"],
+    ["claim.avc-w8-metadata-turn","depends_on","claim.avc-w8-pair"],
+    ["claim.avc-w8-metadata-turn","limited_by","condition.avc-w8-raw"],
+    ["claim.avc-w8-raw-turn","depends_on","object.avc-w8-raw-store"],
+    ["claim.avc-w8-raw-turn","depends_on","object.avc-w8-raw-retry"],
+    ["claim.avc-w8-raw-turn","depends_on","object.avc-w8-raw-notify"],
+    ["claim.avc-w8-raw-turn","depends_on","claim.avc-w8-metadata-turn"],
+    ["claim.avc-w8-raw-turn","limited_by","condition.avc-w8-raw"],
+    ["claim.avc-w8-alignment","depends_on","object.avc-w8-align"],
+    ["claim.avc-w8-alignment","depends_on","object.avc-w8-table"],
+    ["claim.avc-w8-alignment","depends_on","claim.avc-w8-raw-turn"],
+    ["claim.avc-w8-alignment","limited_by","condition.avc-w8-raw"],
+    ["claim.avc-w8-companion","depends_on","object.avc-w8-raw-guard"],
+    ["claim.avc-w8-companion","depends_on","object.avc-w8-alloc-gate"],
+    ["claim.avc-w8-companion","depends_on","claim.avc-w8-alignment"],
+    ["claim.avc-w8-companion","limited_by","condition.avc-w8-raw"],
+    ["claim.avc-w8-display-hold","depends_on","object.avc-w8-display-hold"],
+    ["claim.avc-w8-display-hold","limited_by","condition.avc-w8-raw"],
+    ["claim.avc-w8-source-turn","supports","question.avc-w8-record"],
+    ["claim.avc-w8-metadata-turn","supports","question.avc-w8-record"],
+    ["claim.avc-w8-raw-turn","supports","question.avc-w8-record"],
+    ["claim.avc-w8-alignment","supports","question.avc-w8-record"],
+    ["question.avc-w8-companion","depends_on","claim.avc-w8-source-turn"],
+    ["question.avc-w8-companion","depends_on","claim.avc-w8-metadata-turn"],
+    ["question.avc-w8-companion","depends_on","claim.avc-w8-raw-turn"],
+    ["question.avc-w8-companion","depends_on","claim.avc-w8-alignment"],
+    ["question.avc-w8-companion","depends_on","claim.avc-w8-companion"],
+    ["question.avc-w8-companion","limited_by","condition.avc-w8-raw"]
   ]
 }
 ```
