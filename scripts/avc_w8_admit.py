@@ -108,24 +108,31 @@ def bootstrap(r):
     for pc in s.constants:
         t.run(pc)
 
-    # Same profile 2 as the W8 replay. Only visit the common and selected
-    # table entries for the participating pools. Card backing is the old
+    # Keep the W8 replay's profile 2 unless this guest runs the selector.
+    # Only visit entries for participating pools. Card backing is the old
     # Full HD arena, not a pre-constructed card or a second registration.
     param = WORK_BASE + 0x4400
-    t.put(param, 'I', owner.profile)
+    if getattr(r, 'select_profile', None):
+        r.select_profile(param)
+    else:
+        t.put(param, 'I', owner.profile)
     a, b = owner.resource.common_loop
     start, stop = owner.resource.mode_loop
     entries = (0x10, 0x11, 0x12, 0x13, 0x14, 0x16, 0x17, 0x18,
                0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x20, 0x26, 0x27, 0x4a)
+    entries = tuple(sorted((*entries, *getattr(r, 'additional_resources', ()))))
     for i in entries:
         t.cpu.reg_write(R4, i)
         enter(t, a, b, STACK, ())
         t.run(start-0x26, stop=start, regs=((R5, param),))
         t.run(start, stop=stop, regs=((R4, i),))
     t.run(stop+6, stop=stop+0x12, regs=((R5, param),))
-    assert t.unpack(owner.profile_addr, 'B') == (2,)
-    for pc in (SERIES[build].pool_init, owner.s.pool_init):
-        enter(t, pc, pc+10, STACK, ())
+    assert t.unpack(owner.profile_addr, 'B') == (owner.profile,)
+    card, w8 = SERIES[build].pool_init, owner.s.pool_init
+    enter(t, card, card+10, STACK, ())
+    # The preceding ten bytes construct the +AC pool, not another W8 slot.
+    start = w8-10 if getattr(r, 'companion_init', False) else w8
+    enter(t, start, w8+10, STACK, ())
     enter(t, owner.origin.global_init, owner.origin.global_init_end, STACK, ())
     assert not word(t, owner.handle_addr) and not owner.members(0x10)
     return dict(zero_arena=(arena, 0x3a0000), rows=rows, builder=boot.builder, binds=s.constants,

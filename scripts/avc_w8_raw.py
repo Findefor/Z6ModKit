@@ -61,6 +61,7 @@ SITES_RAW = {
 
 class Capture(FirstGraph):
     initial_mailboxes = FirstGraph.initial_mailboxes + 1  # 42193081 receiver
+    last_factory = 7
 
     def call(self, start, stop=STOP, *args, stack=STACK):
         cpu = self.t.cpu
@@ -78,7 +79,7 @@ class Capture(FirstGraph):
         base = ENCODER[self.build].heap_alloc
         owner = self.src['owner']
         sizes = (0x2c0, 0x2cc, 0x3e44)
-        blocks = iter(pair for n in range(2, 8) for pair in zip(sizes, frame_addresses(n)))
+        blocks = iter(pair for n in range(2, self.last_factory+1) for pair in zip(sizes, frame_addresses(n)))
         self.aligned = []
 
         def alloc(cpu, pc, width, unused):
@@ -512,6 +513,7 @@ class Capture(FirstGraph):
         assert registers(cpu, R0, R1) == (0x041b0080, arg) and word(t, arg+12) == frame
         data['notify'] = (c+0x2c, *registers(cpu, R0, R1, R2))
         self.until(c+0x2c, k.parked)
+        self.lane_context = cpu.context_save()
         self.waiting = parked_wait(t, self.flags, self.group, 0x10000000, 1, timeout=1000, task=tc)
         t.on_irq_stack(k.unlock, k.lock, thumb=False)
         cpu.context_restore(idle)

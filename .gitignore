@@ -35,6 +35,7 @@
 !/docs/experiments/avc-w8-lifetime.json
 !/docs/experiments/avc-w8-admission.json
 !/docs/experiments/avc-w8-raw.json
+!/docs/experiments/avc-w8-companion.json
 !/docs/experiments/movie-mode2-trace.json
 !/docs/experiments/movie-worker-pixels.json
 !/docs/experiments/movie-iip-deadline.json
@@ -131,6 +132,8 @@
 !/scripts/avc_w8_graph.py
 !/scripts/check_w8_lifetime.py
 !/scripts/avc_w8_admit.py
+!/scripts/avc_w8_companion.py
+!/scripts/avc_w8_prepared.py
 !/scripts/avc_w8_metadata.py
 !/scripts/avc_w8_wake.py
 !/scripts/avc_w8_property.py
