@@ -4,10 +4,12 @@ import json
 from pathlib import Path
 import sys
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 try:
+    import movie_iip_model
     from avc_pixel_planes import CHROMA, C_SIZE, POISON, Y_SIZE, digest, luma
     from avc_producer_stream import CARD, C_OFFSET, GAP, SIZE, SOURCE, fresh_output, source_bytes, transfers
     from check_avc_pixels import NEXT_TRACE
@@ -17,6 +19,14 @@ finally:
 
 
 class LiveRowTests(unittest.TestCase):
+    def test_device_preserves_live_row_opt_in(self):
+        trace = object()
+        with patch.object(movie_iip_model, 'Device') as constructor:
+            movie_iip_model.device(trace)
+            constructor.assert_called_once_with(trace, phase_y=False, chroma=False, live_row=False)
+            movie_iip_model.device(trace, phase_y=True, chroma=True, live_row=True)
+            constructor.assert_called_with(trace, phase_y=True, chroma=True, live_row=True)
+
     def test_require_the_whole_transaction_as_well_as_fresh_bytes(self):
         pair = CARD, CARD + C_OFFSET
         io = list(transfers(pair))

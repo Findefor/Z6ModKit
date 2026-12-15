@@ -73,8 +73,13 @@ HASHES = {
 BUS = ct.CFUNCTYPE(None, ct.c_void_p, ct.c_uint64, ct.c_void_p, ct.c_size_t)
 
 
-@lru_cache(maxsize=3)
-def _load(phase_y=False, chroma=False, live_row=False):
+W8_PATCH = LIVE_PATCH.with_name('iip-663416a2-w8-row.patch')
+
+
+@lru_cache(maxsize=4)
+def _load(phase_y=False, chroma=False, live_row=False, w8_row=False):
+    if w8_row and not live_row:
+        raise ValueError('W8 row patch requires the live row base')
     if chroma and not phase_y:
         raise ValueError('Compare chroma layouts with the same corrected Y phase')
     sources = {}
@@ -89,6 +94,8 @@ def _load(phase_y=False, chroma=False, live_row=False):
         if live_row:
             (path / 'expeed6_iip.c').write_bytes(dev)
             subprocess.run(['git', 'apply', '--no-index', '-p2', str(LIVE_PATCH)], cwd=tmp, check=True)
+            if w8_row:
+                subprocess.run(['git', 'apply', '--no-index', '-p2', str(W8_PATCH)], cwd=tmp, check=True)
             dev = (path / 'expeed6_iip.c').read_bytes()
         pieces = (
             core[core.index(b'#define RTOS_MEM_LO'):core.index(b'bool expeed6_fw_peek')],
@@ -151,12 +158,12 @@ def _load(phase_y=False, chroma=False, live_row=False):
 
 class Device:
     """One explicitly scheduled model instance per replay."""
-    def __init__(self, trace, *, phase_y=False, chroma=False, live_row=False):
+    def __init__(self, trace, *, phase_y=False, chroma=False, live_row=False, w8_row=False):
         self.trace = trace
         self.phase_y = phase_y
         self.chroma = chroma
-        self.lib = _load(phase_y, chroma, live_row)
-        self.io, self.error = [], None
+        self.lib = _load(phase_y, chroma, live_row, w8_row)
+        self.io, self.error, self.denied = [], None, []
         self.callbacks = (BUS(self._read), BUS(self._write))
         self.lib.probe_init(*self.callbacks)
         self.lib.jpeg_init()
@@ -184,6 +191,7 @@ class Device:
     def _write(self, _, address, data, length):
         try:
             if not any(base <= address and address + length <= base + size for base, size in self.targets):
+                self.denied.append((address, length))
                 raise ValueError(f'write outside submitted chunk: {address:#x} + {length}')
             assert not self.lib.probe_level() and not self.lib.jpeg_irq_level()
             self.io.append(('write', address, length))
@@ -286,7 +294,7 @@ def baseline_dimensions(data):
 
 
 def device(trace, *, phase_y=False, chroma=False, live_row=False):
-    return Device(trace, phase_y=phase_y, chroma=chroma)
+    return Device(trace, phase_y=phase_y, chroma=chroma, live_row=live_row)
 
 
 def describe(trace, addr, port):

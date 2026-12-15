@@ -55,9 +55,10 @@ def prepare_caller(trace, caller, state, frame=CTX, argument=CALL_ARGUMENT):
         ensure_page(trace, address)
     trace.put(argument + 0xc, 'I', frame)
     trace.put(CARD_TASK + 0x2b, 'B', 1)
-    # The stock snapshot reads a configured input surface through state[0].
-    # The slot, pool and source surfaces came from the preceding fixture.
-    trace.put(state, 'I', word(trace, frame + 0x94))
+    # Earlier static-input cases read state[0]. A live source pool has its
+    # own subscriber, and must leave the static fallback untouched.
+    if state is not None:
+        trace.put(state, 'I', word(trace, frame + 0x94))
     # The caller derives this tile-control pointer from its task argument.
     tile = argument + 0x3ce0
     ensure_page(trace, tile)

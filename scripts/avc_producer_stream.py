@@ -48,7 +48,8 @@ class Producer:
         self.gs, self.aux = GRAPH_SITES[build], AUX[build]
         self.frames, self.mmio, self.events = [], [], []
         self.pool = self.src['pool']
-        self.dev = Device(self.t, phase_y=True, chroma=True, live_row=case != 'pin')
+        self.dev = Device(self.t, phase_y=True, chroma=True, live_row=case != 'pin',
+                          w8_row='owner' in self.src and case != 'cache')
         lib = self.dev.lib
         for key in ('path', 'why', 'result'):
             func = getattr(lib, 'probe_output_' + key)
@@ -62,7 +63,8 @@ class Producer:
         t, cpu = self.t, self.t.cpu
         assert self.src['backing'] + self.src['capacity'] * SIZE <= 1 << 32
         cpu.mem_map(self.src['backing'], SIZE * 120)
-        cpu.mem_map(SOURCE, 0x800000)
+        if self.src['source'] is not None:
+            cpu.mem_map(SOURCE, 0x800000)
         cpu.mem_map(FRAME, STRIDE * 120 + 0x3000)
         for addr in (PARAMETER, SCHEDULER):
             ensure_page(t, addr)
@@ -103,10 +105,14 @@ class Producer:
         t, src = self.t, self.src
         frame, graph, arg = frame_addresses(n)
         assert len(self.frames) + 1 == n
-        for offset, value in ((0, n), (0x94, src['source']), (0xa0, src['hdmi']),
+        for offset, value in ((0, n), (0xa0, src['hdmi']),
                               (0x144, CFG), (0x30, 1), (0x34, n), (0x270, 1)):
             t.put(frame + offset, 'I', value)
         t.put(frame + 0xd, 'B', src['mode'])
+        if src['source'] is None:
+            src['owner'].acquire(frame)
+        else:
+            t.put(frame + 0x94, 'I', src['source'])
         run_slice(t, self.gs.select_graph, regs=((R4, frame), (R5, arg), (R7, graph),
                                                 (R8, PARAMETER), (SB, 0)))
         table = word(t, graph + 4)
@@ -163,7 +169,10 @@ class Producer:
     def start(self):
         t, cpu, w = self.t, self.t.cpu, self.wait
         frame, _, arg, slot, _ = self.frames[0]
-        prepare_caller(t, CALLER[self.build], self.reg.handler_context + 0x80, frame, arg)
+        static = self.reg.handler_context + 0x80 if self.src['source'] is not None else None
+        prepare_caller(t, CALLER[self.build], static, frame, arg)
+        if static is None:
+            self.upstream.configure(frame, arg)
         select_task(t, w, CARD_TASK)
         req = prepare_fhd_streaming(t, self.build, frame, arg)
         self.request = req
@@ -322,17 +331,17 @@ def source_bytes(y, divisor=1):
     return raw.tobytes()
 
 
-def transfers(pair):
-    for base, dest, rows in zip((SOURCE, SOURCE + GAP), pair, (1080, 540)):
+def transfers(pair, source=SOURCE):
+    for base, dest, rows in zip((source, source + GAP), pair, (1080, 540)):
         for row in range(rows):
             yield ('read', base + 2016 * row, 1920)
             yield ('write', dest + 1920 * row, 1920)
 
 
-def fresh_output(transactions, pair, expected_y, y, c):
+def fresh_output(transactions, pair, expected_y, y, c, source=SOURCE):
     # Old bytes that happen to match, or writes from the wrong row, are
     # not a new generation. Compare the ordered bus log as well as payloads.
-    return transactions == list(transfers(pair)) and y == expected_y and c == CHROMA
+    return transactions == list(transfers(pair, source)) and y == expected_y and c == CHROMA
 
 
 class Produced(Planes):
@@ -348,12 +357,13 @@ class Produced(Planes):
     def attach(self, stack, rows):
         r = stack.enter_context(self.r.attached())
         work = PoolWork(self.service, r.build, rows)
+        self.bind_source(stack)
         with self.locks():
             for n in range(1, 5):
                 r.acquire(n)
             r.batch()
             r.start()
-        self.t.cpu.mem_write(SOURCE + GAP, source_bytes(CHROMA, 2))
+            self.start_source()
         work.slot = r.frames[0][3]
         work.region = word(self.t, work.slot + 4)
         work.source_planes = self.pair(1)
@@ -361,6 +371,22 @@ class Produced(Planes):
         # Keep the card task's own interrupt mask, not the AVC IRQ caller's.
         self.idle = self.t.cpu.context_save()
         return work
+
+    def bind_source(self, stack):
+        pass
+
+    def start_source(self):
+        self.t.cpu.mem_write(SOURCE + GAP, source_bytes(CHROMA, 2))
+
+    def cached(self, n, io, y, active, chroma):
+        return False
+
+    def source(self, n, base):
+        assert base == SOURCE
+        y = self.idr_y.get(n) or bytes([16 + (3 * n) % 220]) * Y_SIZE
+        data = source_bytes(y)
+        self.t.cpu.mem_write(SOURCE, data)
+        return y, digest(data)
 
     def locks(self):
         return code_hooks(self.t, dict.fromkeys(self.service.encoder.ring_locks, return_from_service))
@@ -384,12 +410,12 @@ class Produced(Planes):
             slot, pair = r.frames[n - 1][3:]
             ya, ca = pair
             row = 0x2200 + (n - 1) % 8 * 0x40
-            assert (r.dev.read(IIP + row + 4), r.dev.read(IIP + row + 32)) == (ya, SOURCE)
+            assert r.dev.read(IIP + row + 4) == ya
+            source = r.dev.read(IIP + row + 32)
             assert ca == ya + C_OFFSET
             if n > 1:
                 assert r.members(0x30) == [self.work.slot]
                 assert slot != self.work.slot and slot in r.members(0x10)
-            y = self.idr_y.get(n) or bytes([16 + (3 * n) % 220]) * Y_SIZE
             prev = self.last.get(ya)
             # Observation only: do not wait here for reuse to become safe.
             assert not prev or self.m.frames >= prev
@@ -397,8 +423,7 @@ class Produced(Planes):
                 assert digest(cpu.mem_read(ya, Y_SIZE)) == self.inputs[prev - 1]['y_sha256']
             else:
                 assert cpu.mem_read(ya, SIZE) == POISON * SIZE
-            data = source_bytes(y)
-            cpu.mem_write(SOURCE, data)
+            y, source_hash = self.source(n, source)
             r.dev.targets = list(zip(pair, (Y_SIZE, C_SIZE)))
 
             def trigger():
@@ -420,16 +445,16 @@ class Produced(Planes):
             chroma = bytes(cpu.mem_read(ca, C_SIZE))
             for start, end in ((ya + Y_SIZE, ca), (ca + C_SIZE, ya + SIZE)):
                 assert cpu.mem_read(start, end - start) == POISON * (end - start)
-            fresh = fresh_output(io, pair, y, active, chroma)
+            fresh = fresh_output(io, pair, y, active, chroma, source)
             self.inputs.append(dict(
                 generation=n, y=ya, c=ca, y_sha256=digest(active), fresh=fresh,
-                previous=prev, slot=slot, source_sha256=digest(data), c_sha256=digest(chroma),
+                previous=prev, slot=slot, source_sha256=source_hash, c_sha256=digest(chroma),
                 expected_y=digest(y), transactions=len(io), row=row, status=lv['status'],
                 writes=sum(op[0] == 'write' for op in io), frames=self.m.frames,
                 submit=submit, lv=lv, pool=r.counts()))
-            if not fresh:
+            if not fresh and not self.cached(n, io, y, active, chroma):
                 raise Stale(n, self.inputs[-1], len(io), io[:2])
-            assert lv['result'] == 0 and lv['path'] == 'w1<35<48<2d<(10000000)w8'
+            assert lv['result'] == int(not fresh) and lv['path'] == 'w1<35<48<2d<(10000000)w8'
             self.last[ya] = n
         cpu.context_restore(old)
         select_task(self.t, r.wait, current)

@@ -286,7 +286,7 @@ def stop(p, m, movie, alarm):
     return outcome
 
 
-def execute(data, build, lib, variant, path, *, zero_limit=False, producer=None):
+def execute(data, build, lib, variant, path, *, zero_limit=False, producer=None, target=luma):
     rows = []
     control = variant in ('pin', 'early')
     total = COUNT if control else COUNT * len(variant)
@@ -374,7 +374,7 @@ def execute(data, build, lib, variant, path, *, zero_limit=False, producer=None)
         assert mux.fd is mux.media_fd is mux.prefix is None
         assert model.frames == total and not model.armed
         assert not any(e.get('origin') == 'host' for e in model.events)
-    info = verify(path, planes.units, pixels=tuple(luma(v) + CHROMA for v in variant))
+    info = verify(path, planes.units, pixels=tuple(target(v) + CHROMA for v in variant))
     validate(rows, info, path)
     writes = [(e['offset'], e['value']) for e in model.events
               if e['kind'] == 'mmio' and e['direction'] == 'write']

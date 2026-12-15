@@ -1882,10 +1882,174 @@ public tests check sanitized traces and the byte/transfer oracle, not
 Nikon firmware. The #22–24 MOV controls, mode-2 worker, IIP deadline,
 phase, chroma and JPEG consumer traces also replayed on both masters.
 
-**Next:** what writes the `frame+94` W8 input in mode 6, with the same
-generation and crop? The MIPU link, physical exposure, real-time capture
-and internal 10-bit N-Log are not established.
+**Follow-up:** [Mode-6 W8 source and crop](#avc-w8-source).
 
+<a id="avc-w8-source"></a>
+
+### Mode 6: MIPU writes the W8 input to the live IIP
+
+14 December 2026 · **C1.62 PASS · C1.70 PASS** · static + emulated.
+[Per-build evidence](avc-w8-source.json) ·
+[Owner](../../scripts/avc_w8_owner.py) ·
+[MIPU](../../scripts/avc_w8_mipu.py) ·
+[Bus adapter](../../scripts/avc_w8_probe.c) ·
+[Crop isolation](../../scripts/avc_w8_crop.py) ·
+[Replay](../../scripts/check_avc_w8.py)
+
+**Supported in this replay.** Instead of supplying the W8 object and
+pixels as in [the previous control](#avc-producer), start with empty
+lists, an unset handle and a null `frame+0x94`. Predict that MIPU will
+write the actual W8 ranges and that changing just one origin field in
+its request will move the corresponding image axis without changing IIP
+offsets. Both predictions held. **Refuted:** a new FRAME_DONE and an
+accepted submission imply new pixels.
+
+#### Nikon: allocate, publish, configure
+
+Both EG masters are checked against the hashes below; addresses are
+runtime hex (subtract `10020000` for module file offsets, not for RAM or
+MMIO). These are executed task windows, not a boot or a menu replay.
+
+| Site | C1.62 | C1.70 |
+| --- | --- | --- |
+| Profile 2 resource 1A record / pool | 1197AC84 / C235BE00 | 119935CC / C235EA40 |
+| Mode-6 reserve / build pool | 102669A8 / 10266BC4 | 10266AE4 / 10266D00 |
+| Descriptor callback / indexed backing lookup | 10308344 / 10299F4E | 10308B7C / 1029A17A |
+| Surface constructor / origin table | 10307E58 / 11979F60 | 10308690 / 119928A8 |
+| Stores to object +26/+28 | 103080C0 / 103080C4 | 103088F8 / 103088FC |
+| STR.W r0,[r4,#0x94] / static alternative | 10264412 / 102643FA | 1026454E / 10264536 |
+| MIPU / IIP copy paths | 10265066 / 10264BC0 | 102651A2 / 10264CFC |
+| MIPU X / Y register stores | 1036C49C / 1036C48C | 1036CC98 / 1036CC88 |
+| Channel 0 START / refill predicate | 1036B90C / 10269E98 | 1036C108 / 10269FD4 |
+
+- With movie fields (0,1,0), mode 6, job 9 and **profile 2 supplied**,
+  the original selector, registration and reservation produce handle
+  `001A0000` and two `01339800`-byte spans. Profile 3 changes the backing.
+  Omitting registration leaves reserve=0, no handle or object, and the
+  static path yields null. No replacement pointer is installed.
+- The guest takes the head of pool+10 and replenishes it. The 120 stores
+  publish 120 distinct 0x68-byte objects (+4 allocation record, +8 index,
+  +18 descriptor, +2C/+30 plane bases), **not** 120 allocations of pixels.
+  Indices 0/1 alternate. Y/C pairs `FD861800/FDA8DAC0` and
+  `FEB9B000/FEDC72C0` recur even in the initial four, before DMA.
+  Tag 2, format 0 here: 2012×1130, byte pitches 2016, C at Y+22C2C0,
+  565 interleaved rows of 2012 active bytes. Neutral C cannot identify
+  component order.
+- Independent queues: pool+70 → MIPU request+1AC+i×68; pool+90 → IIP
+  input+18+i×68 (hex offsets). Compare every copied object. Consuming
+  one list does not consume the other or establish release of the pixels.
+  `42190802` runs the native config worker with peer `42190810` and its
+  SET/WAIT reply. After AUX, `42190803` leads to one START:
+  `20380010←1`, `20380008←1`. The host does not issue START.
+
+#### Crop and actual data transfers
+
+Guest stores relative to `20380000`: +A0=3, +300=2, +48 packs
+2020×1138, +30C=3040, +310..31C point at four packed RAW12 inputs
+(`94000000`, step 4 MiB). +488/+498 hold the Y/C vectors, +4C8=2016.
+Request +1D2/+1D4 become +40C=(width<<16)|x=`07DC0004` and
++400=(y<<16)|height=`0004046A`. These are **RAW columns and rows**,
+not byte offsets to add to W8. The model fetches whole rows 4..1133
+from RAW_ADDR0 (`94000000`, the first of four slots), then selects columns
+4..2015. The coordinate target has independent row/column marks,
+constant within each 2×2 Bayer cell. Compare packed RAW, both active
+planes and row padding against an independent calculation.
+
+`zero_x` and `zero_y` change only one halfword of the first **MIPU
+request copy** before serialization. Each moves the expected axis,
+already visible at submission 1. In a separate supplied-W8 diagnostic
+(not the MOV path), changing just the descriptor origin leaves the
+182 IIP stores, 282 command reads and both plane origins unchanged;
+moving the image marks is detectable. Standalone guest address helpers
+would add `1F84` to Y and `0FC4` to C; these are not the measured reads.
+No second crop or IIP coordinate patch. The fixture has a 1×1 grid;
+the model does not read the tile. Physical interpolation is not tested.
+
+| Model callback | Observed transactions before the next IIP read |
+| --- | --- |
+| Job | FE fills four RAW slots. MIPU develops pair 0 (1130 Y + 565 C rows); pair 1 remains poison. A separate RAW read develops the retained live view. |
+| Stream 1 | Writes both pairs from retained A, 3390 rows. |
+| 2–60 | No new upstream transfers. IIP reads A. |
+| 61 | New scene B **and** simulated gain 1→0.5 change the FE key. Four RAW writes, 1130 RAW row reads, both pairs written from generation 2 after read 60 and before read 61. |
+| 62–120 | No new upstream transfers. IIP reads B. |
+
+The pinned `mipu_stream_tick` posts `1000` and asserts its line **before**
+redevelop/output. The bench delivers the guest IRQ when the callback
+returns. First writes see status 0, 1000, 1000 for job, tick 1 and tick
+61. This ordering is not a hardware fence. The IIP peer borrows the
+actual `expeed6_mipu_lv_develop` view (1080 successful queries), but the
+selected input is DRAM: each tick reads 1080 Y + 540 C rows, 1920
+bytes at base + 2016×row, and writes W1 at pitch 1920. No intervening
+host copy, supply of active W8 bytes or fabricated AVC.
+
+**Freshness control.** With scene B but gain held at 1, scene bytes
+alone do not invalidate the FE key. Tick 61 increments the native
+counter to 61 with zero new upstream I/O. Generation stays 1. IIP
+writes 1620 rows of A; submit returns 1. The content check rejects it
+there, not as a claimed second encoded image.
+
+**Cache counterexample.** The previous patch covered no available MIPU
+develop. With a real peer, the first unchanged hit at 31 skips the
+transfer; allow 15 such hits only in this diagnostic. On generation 2
+at 61, the encoder scan attempts 6480 extra writes to W1 inputs 57–60
+while only 55 jobs have finished. The guard blocks the first at
+`D6435800` (scheduled `D711B800`) and all others; no corruption claimed.
+[The incremental patch](../../patches/iip-663416a2-w8-row.patch)
+restricts the developed, non-stream W8→W1 case to the scheduled ring
+row, leaving other developed paths alone. The Python device factory
+also forwards `live_row`; a separate test checks both settings.
+
+#### File, ownership and limits
+
+Both IDRs use W8 pair 0, objects `201F0360` and `201F2380`, different
+develop generations. The encoder reads W1 slots 0 and 45 (`CE000000`
+and `D711B800`). Scheduled W1 reuse follows completion of the previous
+job. One OPEN (2000 ms input, **not** file duration), two groups of 60,
+one STOP and close. Check the original writer's offsets, sizes, AVC
+bytes, order, PTS/DTS (1001/120000 s step; sync samples 1 and 61 at
+0 and 60060), and all 120 decoded pictures against A×60 then B×60.
+The 118 P-skip pictures are repeats. Each MOV lasts 1.001 s and is
+6,432,754 bytes, SHA-256
+`3811fa1dfd28569be88e4630ba0a9fb47d6fcdc3a049f82d6c9dad50b2e24753`.
+Independent Astra replay on each build checked the guest stores,
+START, crop and negative cases, NALs, timestamps and decoded frame
+hashes against the grid and observed surfaces.
+
+**First remaining ownership gap.** Only four MIPU descriptors were
+taken. The IRQ sees `0x1000`, not bit 10 (`0x400`). The guest tests
+`r6 << 21` at `102647EE/1026492A` and skips the store of 1 at
+`102647F4/10264930`; handler context+8C stays zero. Sampling the
+guest refill predicate at each fourth tick
+returns zero 30/30 times. At STOP, +70 has 116 pending, +90 none.
+The two W8 spans were reused without crossing a pending IIP read in
+this schedule; this is **not** retirement of the pending descriptors.
+What drives bit 10 and the subsequent MIPU refill and release?
+
+**Reproduction.** Use the [previous setup](#avc-producer), plus the
+FE, sensor and MIPU files in `MODEL_HASHES` in
+[the frontend check](../../scripts/check_frontend_model_writer.py)
+(except `expeed6_sif.c`), in the same local model directory.
+[Arne Baeyens, qemu-expeed, pin 663416a2](https://github.com/abaeyens/qemu-expeed/tree/663416a2eebf9ea67c6e4fd3bfe5e05606525975/qemu)
+(GPL-2.0-or-later): the adapter compiles the original FE, MIPU job,
+stream and memory operations locally. The IIP changes apply to temporary
+sources only. No firmware or external source bundle in this repository.
+
+```sh
+"$py" scripts/check_avc_w8.py C1.62 "$master162" --check-trace --output work/avc-w8-source
+"$py" scripts/check_avc_w8.py C1.70 "$master170" --check-trace --output work/avc-w8-source
+```
+
+`--trace` prints one build. The outputs are `C1.62-w8.MOV` and
+`C1.70-w8.MOV`. The earlier file, one- and two-GOP, supplied-W8 and
+preview replays passed separately on both masters, as did the 16-case
+MIPU surface replay per build. Public checks cover the saved trace,
+coordinate and address controls and factory forwarding; they do not
+execute Nikon code. The bench supplies heap and
+uncontended locks, powered state, scene, FE settings and RAW descriptors,
+frame+64, auxiliary 1F backing, zero calibration page, unit site gains,
+identity primaries, Y=R, neutral C, linear tone state and task/device
+scheduling. Only the relevant channel timers are stepped. This is not
+native sensor setup, physical exposure, realtime capture or N-Log.
 
 <details>
 <summary>Evidence graph metadata</summary>
@@ -2437,7 +2601,7 @@ and internal 10-bit N-Log are not established.
     {"id":"claim.avc-producer","label":"The live IIP model fills W1 from W8. Native card slots 0 and 45 supply the exact two IDRs in one A-to-B MOV. Neither backing is overwritten before its AVC read.","evidence":["static","emulated"],"hypothesis":"supported"},
     {"id":"claim.avc-producer-fresh","label":"A wake and accepted card descriptor prove fresh pixels. The stock queue also accepts poison and generation 2 at submission 31 without new DMA.","evidence":["emulated"],"hypothesis":"refuted"},
     {"id":"condition.avc-producer","label":"Supplied W8 DRAM bytes and task windows. Explicit LV ticks, temporary no-stream cache change, existing H.264 timing adapter and local file backend. No menu-to-OPEN or physical DMA claim."},
-    {"id":"question.avc-w8-source","label":"Which upstream operation actually writes the mode-6 frame+94 W8 pair, with what generation, pitch and crop?","evidence":["unverified"],"hypothesis":"open"}
+    {"id":"question.avc-w8-source","label":"Which upstream operation actually writes the mode-6 frame+94 W8 pair, with what generation, pitch and crop? See claim.avc-w8-source.","anchor":"avc-w8-source","evidence":["unverified"],"hypothesis":"open"}
   ],
   "edges": [
     ["claim.avc-producer-mode","depends_on","object.avc-producer-filter"],
@@ -2452,6 +2616,53 @@ and internal 10-bit N-Log are not established.
     ["claim.avc-producer-fresh","limited_by","condition.avc-producer"],
     ["question.avc-w8-source","depends_on","claim.avc-producer"],
     ["question.avc-w8-source","limited_by","condition.avc-producer"]
+  ]
+}
+```
+
+<!-- research-graph -->
+```json
+{
+  "id": "exp.avc-w8-source",
+  "label": "Mode-6 MIPU writes W8 before IIP, AVC and two IDRs in one MOV",
+  "anchor": "avc-w8-source",
+  "runs": {
+    "C1.62": {"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"},
+    "C1.70": {"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"}
+  },
+  "scripts": ["scripts/check_avc_w8.py","scripts/avc_w8_mipu.py","scripts/avc_w8_owner.py","scripts/avc_w8_crop.py","scripts/check_pool_origin.py","scripts/movie_worker_resources.py","scripts/check_frontend_model_writer.py","scripts/movie_chroma_stock.py","scripts/check_avc_producer.py","scripts/avc_producer_stream.py","scripts/avc_producer_config.py","scripts/movie_iip_model.py","scripts/trace_mipu_image_wait.py","scripts/trace_frame_identity.py","scripts/check_avc_pixels.py","scripts/avc_pixel_model.py","scripts/avc_pixel_planes.py","scripts/avc_pixel_request.py","scripts/check_movie_file.py","scripts/movie_file_backend.py","scripts/verify_movie_file.py","scripts/movie_mode2_upper.py","scripts/movie_mode2_work.py","scripts/movie_tail_inventory.py","scripts/check_avc_output.py","scripts/avc_output_source.py","scripts/check_movie_jpeg_consumer.py","scripts/movie_jpeg_consumer.py","scripts/check_movie_teardown.py","scripts/movie_mux_worker.py","scripts/check_avc_stop_pending.py","scripts/avc_stop_timer.py","scripts/trace_avc_service.py","scripts/analyze_frame_input.py","scripts/analyze_frame_producer.py","scripts/trace_card_avc.py","scripts/trace_card_wait.py","scripts/trace_card_format.py","scripts/trace_iip_completion.py","scripts/trace_mipu_registration.py","scripts/trace_mipu_wait.py"],
+  "conditions": "Profile 2, supplied FE setup and marked scenes. Native mode-6 resource and packet windows, modeled FE and MIPU, guarded W8 to W1 rows, 2000 ms OPEN input and two 60-result groups.",
+  "limits": "Modeled gain, calibration, tasks and timing. IRQ delivered after callback. No MIPU bank refill, sustained release, native sensor setup, physical exposure or N-Log claim.",
+  "nodes": [
+    {"id":"object.avc-w8-reserve","label":"Mode 6 reserve of resource 0x1A","space":"runtime-code","addresses":{"C1.62":"0x102669A8","C1.70":"0x10266AE4"}},
+    {"id":"object.avc-w8-assign","label":"Publish replenished surface pointer at frame+0x94","space":"runtime-code","addresses":{"C1.62":"0x10264412","C1.70":"0x1026454E"}},
+    {"id":"object.avc-w8-x","label":"MIPU ch0 width and horizontal origin store","space":"runtime-code","addresses":{"C1.62":"0x1036C49C","C1.70":"0x1036CC98"}},
+    {"id":"object.avc-w8-y","label":"MIPU ch0 height and vertical origin store","space":"runtime-code","addresses":{"C1.62":"0x1036C48C","C1.70":"0x1036CC88"}},
+    {"id":"object.avc-w8-start","label":"MIPU START from 0x42190803","space":"runtime-code","addresses":{"C1.62":"0x1036B90C","C1.70":"0x1036C108"}},
+    {"id":"object.avc-w8-refill","label":"MIPU bank refill predicate on +8C","space":"runtime-code","addresses":{"C1.62":"0x10269E98","C1.70":"0x10269FD4"}},
+    {"id":"claim.avc-w8-owner","label":"Profile 2 resource 0x1A supplies two recurring spans for 120 distinct W8 objects published to separate MIPU and IIP lists.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.avc-w8-crop","label":"The two origin words crop RAW columns and rows at MIPU; IIP reads from W8 offset zero at stride 2016.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.avc-w8-source","label":"Nikon programs MIPU; the model fills W8 from RAW. With scheduled DRAM rows, both generations reach IDRs 1 and 61 and 120 decoded pictures in one MOV.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.avc-w8-fresh","label":"A new MIPU event and successful submit imply fresh W8 pixels. The same-key control instead submits A at 61 without new upstream writes.","evidence":["emulated"],"hypothesis":"refuted"},
+    {"id":"condition.avc-w8","label":"Synthetic FE inputs, power and calibration, modeled scheduling and W8 row fix. Status 0x1000 leaves gate zero and 116 MIPU references pending."},
+    {"id":"question.avc-w8-refill","label":"What raises MIPU status 0x400, enables +8C and retires or refills the pending W8 descriptors?","evidence":["unverified"],"hypothesis":"open"}
+  ],
+  "edges": [
+    ["claim.avc-w8-owner","depends_on","object.avc-w8-reserve"],
+    ["claim.avc-w8-owner","depends_on","object.avc-w8-assign"],
+    ["claim.avc-w8-crop","depends_on","object.avc-w8-x"],
+    ["claim.avc-w8-crop","depends_on","object.avc-w8-y"],
+    ["claim.avc-w8-source","depends_on","object.avc-w8-start"],
+    ["claim.avc-w8-source","depends_on","claim.avc-w8-owner"],
+    ["claim.avc-w8-source","depends_on","claim.avc-w8-crop"],
+    ["claim.avc-w8-source","depends_on","claim.avc-producer"],
+    ["claim.avc-w8-source","supports","question.avc-w8-source"],
+    ["claim.avc-w8-source","limited_by","condition.avc-w8"],
+    ["claim.avc-w8-fresh","depends_on","object.avc-w8-start"],
+    ["claim.avc-w8-fresh","limited_by","condition.avc-w8"],
+    ["question.avc-w8-refill","depends_on","claim.avc-w8-source"],
+    ["question.avc-w8-refill","depends_on","object.avc-w8-refill"],
+    ["question.avc-w8-refill","limited_by","condition.avc-w8"]
   ]
 }
 ```
