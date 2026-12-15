@@ -162,6 +162,10 @@ sensor exposure, component order, hardware encoding and internal
 
 ## Related video work
 
+- [Hardware safety and recovery](safety/STATUS.md) (separate offline track):
+  a one-sample short write can decode cleanly with 14 of 15 declared
+  pictures. [Per-build controls](experiments/hardware-safety-recovery.md)
+  do not establish device recovery or authorize a hardware experiment.
 - [Frontend slot writes](experiments/frontend-surface-request.md#preview-writer):
   the model writes 1,146,840 new bytes per slot on each build; without
   launch it writes none. This does not raise group-5 bits 26/27.

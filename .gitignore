@@ -17,6 +17,14 @@
 !/docs/
 /docs/*
 !/docs/RESEARCH.md
+!/docs/safety/
+/docs/safety/*
+!/docs/safety/STATUS.md
+!/docs/safety/RECOVERY.md
+!/docs/safety/RISK_MATRIX.md
+!/docs/safety/FAILURE_SCENARIOS.md
+!/docs/safety/HARDWARE_VALIDATION.md
+!/docs/safety/EXTERNAL_EVIDENCE.md
 !/docs/BOARD_MAP.md
 !/docs/board-map.html
 !/docs/experiments/
@@ -27,6 +35,8 @@
 !/docs/experiments/avc-stop-pending.md
 !/docs/experiments/avc-output-trace.json
 !/docs/experiments/movie-file-trace.json
+!/docs/experiments/hardware-safety-recovery.md
+!/docs/experiments/movie-short-write.json
 !/docs/experiments/avc-pixel-trace.json
 !/docs/experiments/avc-next-idr-trace.json
 !/docs/experiments/avc-producer-trace.json
@@ -112,6 +122,8 @@
 !/scripts/avc_output_source.py
 !/scripts/check_avc_output.py
 !/scripts/check_movie_file.py
+!/scripts/check_movie_short_write.py
+!/scripts/check_safety_model.py
 !/scripts/avc_pixel_model.py
 !/scripts/avc_pixel_probe.c
 !/scripts/avc_pixel_request.py
@@ -199,6 +211,8 @@
 /tests/*
 !/tests/test_research_checks.py
 !/tests/test_movie_file.py
+!/tests/test_movie_short_write.py
+!/tests/test_safety_model.py
 !/tests/test_avc_pixels.py
 !/tests/test_avc_producer.py
 !/tests/test_avc_w8.py

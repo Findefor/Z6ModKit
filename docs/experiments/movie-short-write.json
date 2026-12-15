@@ -1,0 +1,506 @@
+{
+  "C1.70": {
+    "build": "C1.70",
+    "master_sha256": "bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4",
+    "load_base": "0x10020000",
+    "annex_b_sha256": "32a2ac93e60a750a35c2766d5476c7c82b0bdf9396f6048c4df426bcdb2554a7",
+    "cases": {
+      "control": {
+        "admitted": 15,
+        "initial_error": 0,
+        "writes": [
+          [
+            "media",
+            486218,
+            486218,
+            0
+          ],
+          [
+            "media",
+            8,
+            8,
+            0
+          ],
+          [
+            "prefix",
+            131072,
+            131072,
+            0
+          ]
+        ],
+        "drain": 0,
+        "finalizer": 0,
+        "final_fs": 0,
+        "close": 0,
+        "error_store_pc": [],
+        "movie_posts": [
+          2,
+          4,
+          8,
+          4,
+          16
+        ],
+        "upper_state": 0,
+        "phase10": 0,
+        "writer_error": 0,
+        "bytes": 617290,
+        "sha256": "799f4fe5e8b7a02389fecec51e896fa52770e2ab4cb40fdd34fd3d2d4ebfc37d",
+        "exact_prefix": 15,
+        "unmatched_bytes": 0,
+        "declared_mdat": 486218,
+        "readback": {
+          "demux": "ok",
+          "declared": 15,
+          "duration_ticks": 15015,
+          "packets": 15,
+          "last_size": 32414,
+          "decode": "ok",
+          "decoded": 15
+        }
+      },
+      "last_byte": {
+        "admitted": 15,
+        "initial_error": 0,
+        "writes": [
+          [
+            "media",
+            486218,
+            486217,
+            -1
+          ],
+          [
+            "prefix",
+            131072,
+            131072,
+            0
+          ]
+        ],
+        "drain": 4,
+        "finalizer": 0,
+        "final_fs": 1,
+        "close": 0,
+        "error_store_pc": [
+          "0x104a7834"
+        ],
+        "movie_posts": [
+          2,
+          4,
+          8,
+          4,
+          16
+        ],
+        "upper_state": 0,
+        "phase10": 1,
+        "writer_error": 1,
+        "bytes": 617289,
+        "sha256": "2bc7ae5707393ec5008b5c6b013ea463fed96d799893acf6bca5c7aa7dd41ac7",
+        "exact_prefix": 14,
+        "unmatched_bytes": 32413,
+        "declared_mdat": 0,
+        "readback": {
+          "demux": "ok",
+          "declared": 15,
+          "duration_ticks": 15015,
+          "packets": 15,
+          "last_size": 32413,
+          "decode": "rejected"
+        }
+      },
+      "last_sample": {
+        "admitted": 15,
+        "initial_error": 0,
+        "writes": [
+          [
+            "media",
+            486218,
+            453804,
+            -1
+          ],
+          [
+            "prefix",
+            131072,
+            131072,
+            0
+          ]
+        ],
+        "drain": 4,
+        "finalizer": 0,
+        "final_fs": 1,
+        "close": 0,
+        "error_store_pc": [
+          "0x104a7834"
+        ],
+        "movie_posts": [
+          2,
+          4,
+          8,
+          4,
+          16
+        ],
+        "upper_state": 0,
+        "phase10": 1,
+        "writer_error": 1,
+        "bytes": 584876,
+        "sha256": "e35fc123099fbf16e5319be68d7facdffc3d65d07d74e7348517379d7cb9ac33",
+        "exact_prefix": 14,
+        "unmatched_bytes": 0,
+        "declared_mdat": 0,
+        "readback": {
+          "demux": "ok",
+          "declared": 15,
+          "duration_ticks": 15015,
+          "packets": 14,
+          "last_size": 32414,
+          "decode": "ok",
+          "decoded": 14
+        }
+      },
+      "size_only": {
+        "admitted": 15,
+        "initial_error": 0,
+        "writes": [
+          [
+            "media",
+            486218,
+            486218,
+            0
+          ],
+          [
+            "media",
+            8,
+            4,
+            -1
+          ]
+        ],
+        "drain": 0,
+        "finalizer": 5,
+        "final_fs": 4,
+        "close": 0,
+        "error_store_pc": [
+          "0x104a8bf2"
+        ],
+        "movie_posts": [
+          2,
+          4,
+          8,
+          4,
+          16
+        ],
+        "upper_state": 0,
+        "phase10": 1,
+        "writer_error": 1,
+        "bytes": 486218,
+        "sha256": "0d232f6f72e8a053424212ea23495aaa0db66d19c7a4e8504e749e165e552b52",
+        "exact_prefix": 15,
+        "unmatched_bytes": 0,
+        "declared_mdat": 486218,
+        "readback": {
+          "demux": "no moov",
+          "decode": "rejected"
+        }
+      },
+      "no_prefix": {
+        "admitted": 15,
+        "initial_error": 0,
+        "writes": [
+          [
+            "media",
+            486218,
+            486218,
+            0
+          ],
+          [
+            "media",
+            8,
+            8,
+            0
+          ],
+          [
+            "prefix",
+            131072,
+            0,
+            -1
+          ]
+        ],
+        "drain": 0,
+        "finalizer": 5,
+        "final_fs": 4,
+        "close": 0,
+        "error_store_pc": [
+          "0x104a8bf2"
+        ],
+        "movie_posts": [
+          2,
+          4,
+          8,
+          4,
+          16
+        ],
+        "upper_state": 0,
+        "phase10": 1,
+        "writer_error": 1,
+        "bytes": 486218,
+        "sha256": "0d232f6f72e8a053424212ea23495aaa0db66d19c7a4e8504e749e165e552b52",
+        "exact_prefix": 15,
+        "unmatched_bytes": 0,
+        "declared_mdat": 486218,
+        "readback": {
+          "demux": "no moov",
+          "decode": "rejected"
+        }
+      }
+    }
+  },
+  "C1.62": {
+    "build": "C1.62",
+    "master_sha256": "cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b",
+    "load_base": "0x10020000",
+    "annex_b_sha256": "32a2ac93e60a750a35c2766d5476c7c82b0bdf9396f6048c4df426bcdb2554a7",
+    "cases": {
+      "control": {
+        "admitted": 15,
+        "initial_error": 0,
+        "writes": [
+          [
+            "media",
+            486218,
+            486218,
+            0
+          ],
+          [
+            "media",
+            8,
+            8,
+            0
+          ],
+          [
+            "prefix",
+            131072,
+            131072,
+            0
+          ]
+        ],
+        "drain": 0,
+        "finalizer": 0,
+        "final_fs": 0,
+        "close": 0,
+        "error_store_pc": [],
+        "movie_posts": [
+          2,
+          4,
+          8,
+          4,
+          16
+        ],
+        "upper_state": 0,
+        "phase10": 0,
+        "writer_error": 0,
+        "bytes": 617290,
+        "sha256": "799f4fe5e8b7a02389fecec51e896fa52770e2ab4cb40fdd34fd3d2d4ebfc37d",
+        "exact_prefix": 15,
+        "unmatched_bytes": 0,
+        "declared_mdat": 486218,
+        "readback": {
+          "demux": "ok",
+          "declared": 15,
+          "duration_ticks": 15015,
+          "packets": 15,
+          "last_size": 32414,
+          "decode": "ok",
+          "decoded": 15
+        }
+      },
+      "last_byte": {
+        "admitted": 15,
+        "initial_error": 0,
+        "writes": [
+          [
+            "media",
+            486218,
+            486217,
+            -1
+          ],
+          [
+            "prefix",
+            131072,
+            131072,
+            0
+          ]
+        ],
+        "drain": 4,
+        "finalizer": 0,
+        "final_fs": 1,
+        "close": 0,
+        "error_store_pc": [
+          "0x104a6964"
+        ],
+        "movie_posts": [
+          2,
+          4,
+          8,
+          4,
+          16
+        ],
+        "upper_state": 0,
+        "phase10": 1,
+        "writer_error": 1,
+        "bytes": 617289,
+        "sha256": "2bc7ae5707393ec5008b5c6b013ea463fed96d799893acf6bca5c7aa7dd41ac7",
+        "exact_prefix": 14,
+        "unmatched_bytes": 32413,
+        "declared_mdat": 0,
+        "readback": {
+          "demux": "ok",
+          "declared": 15,
+          "duration_ticks": 15015,
+          "packets": 15,
+          "last_size": 32413,
+          "decode": "rejected"
+        }
+      },
+      "last_sample": {
+        "admitted": 15,
+        "initial_error": 0,
+        "writes": [
+          [
+            "media",
+            486218,
+            453804,
+            -1
+          ],
+          [
+            "prefix",
+            131072,
+            131072,
+            0
+          ]
+        ],
+        "drain": 4,
+        "finalizer": 0,
+        "final_fs": 1,
+        "close": 0,
+        "error_store_pc": [
+          "0x104a6964"
+        ],
+        "movie_posts": [
+          2,
+          4,
+          8,
+          4,
+          16
+        ],
+        "upper_state": 0,
+        "phase10": 1,
+        "writer_error": 1,
+        "bytes": 584876,
+        "sha256": "e35fc123099fbf16e5319be68d7facdffc3d65d07d74e7348517379d7cb9ac33",
+        "exact_prefix": 14,
+        "unmatched_bytes": 0,
+        "declared_mdat": 0,
+        "readback": {
+          "demux": "ok",
+          "declared": 15,
+          "duration_ticks": 15015,
+          "packets": 14,
+          "last_size": 32414,
+          "decode": "ok",
+          "decoded": 14
+        }
+      },
+      "size_only": {
+        "admitted": 15,
+        "initial_error": 0,
+        "writes": [
+          [
+            "media",
+            486218,
+            486218,
+            0
+          ],
+          [
+            "media",
+            8,
+            4,
+            -1
+          ]
+        ],
+        "drain": 0,
+        "finalizer": 5,
+        "final_fs": 4,
+        "close": 0,
+        "error_store_pc": [
+          "0x104a7d22"
+        ],
+        "movie_posts": [
+          2,
+          4,
+          8,
+          4,
+          16
+        ],
+        "upper_state": 0,
+        "phase10": 1,
+        "writer_error": 1,
+        "bytes": 486218,
+        "sha256": "0d232f6f72e8a053424212ea23495aaa0db66d19c7a4e8504e749e165e552b52",
+        "exact_prefix": 15,
+        "unmatched_bytes": 0,
+        "declared_mdat": 486218,
+        "readback": {
+          "demux": "no moov",
+          "decode": "rejected"
+        }
+      },
+      "no_prefix": {
+        "admitted": 15,
+        "initial_error": 0,
+        "writes": [
+          [
+            "media",
+            486218,
+            486218,
+            0
+          ],
+          [
+            "media",
+            8,
+            8,
+            0
+          ],
+          [
+            "prefix",
+            131072,
+            0,
+            -1
+          ]
+        ],
+        "drain": 0,
+        "finalizer": 5,
+        "final_fs": 4,
+        "close": 0,
+        "error_store_pc": [
+          "0x104a7d22"
+        ],
+        "movie_posts": [
+          2,
+          4,
+          8,
+          4,
+          16
+        ],
+        "upper_state": 0,
+        "phase10": 1,
+        "writer_error": 1,
+        "bytes": 486218,
+        "sha256": "0d232f6f72e8a053424212ea23495aaa0db66d19c7a4e8504e749e165e552b52",
+        "exact_prefix": 15,
+        "unmatched_bytes": 0,
+        "declared_mdat": 486218,
+        "readback": {
+          "demux": "no moov",
+          "decode": "rejected"
+        }
+      }
+    }
+  }
+}
