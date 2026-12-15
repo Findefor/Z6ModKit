@@ -37,11 +37,79 @@ an admission decision, not a technical assertion that recovery is impossible.
 | Check recovery in the model | PASS for same-session reinit; **FAIL** after loss of local epoch | With a surviving late peer reply a recreated local session accepts stale data. Reinit does not repair persistent write faults or restore a failed clip. |
 | Prepare stock validation | PASS for method; target execution UNVERIFIED | [Method and negative controls](HARDWARE_VALIDATION.md). No qualifying stock C1.70 input here. |
 | Bound frame-to-frame state | PASS in schedule; **FAIL** for guaranteed freshness | [F13–F22](../experiments/safety-frame-chain.md). Signal, counter, owner and actual traffic disagree. No physical reset observation. |
+| Distinguish ring stalls, reuse and content | PASS for attribution; **FAIL** for guaranteed current content | [W3/W6](../experiments/safety-ring.md). A slot can be rewritten correctly and then overwritten by another output in the supplied address space. |
+| Diagnose counter recovery | PASS for the bounded arithmetic; **FAIL** for zero as a recovery criterion | [Two balances](../experiments/safety-counter-balance.md); [matched zero-pair controls](../experiments/safety-ring.md#ring-zero) distinguish no write, a wrong destination and the current card. |
+| Verify copy scope and independent recovery | PASS on host counterexamples; target **BLOCKED** | [Inventory, observer domains and recovery dependencies](RECOVERY_SCOPE.md). No authoritative body map, complete reset scope or independent target writer/observer. |
 | Bound partial and full reset | PASS only for named host replacements; guest **BLOCKED** | [Lifetime and failure matrix](STATE_PERSISTENCE.md). No guest-wide restart or proof of independent rail/reset coverage. |
 | Distinguish structural and content faults | PASS on host fixtures | [Seven decodable negatives and three isolated header changes](../experiments/safety-frame-chain.md#safety-av-sequence). No actual camera A/V measurement. |
 | Confirm Z6 II reversibility | UNVERIFIED | No controlled restoration of a specified temporary or persistent change across the affected domains. |
 | Confirm Z6 II emergency recovery | UNVERIFIED | No independent C1.70 failure-to-recovery comparison. Other bodies and normal OFF/ON do not count. |
 | Allow hardware modifications | **NO-GO** | No L3–L5 admission. A new task alone cannot supply missing technical evidence. |
+
+<a id="safety-stage4"></a>
+## Stage 4 — buffer lifecycle, reset and recovery
+
+Base `c09e8c3` preserved. **NO-GO unchanged.** Better discrimination
+of false success is progress in the bench, not a reduction in demonstrated
+device risk. Camera access and physical validation remain outside this task.
+
+### Handoff to N-Log (C1.70 first)
+
+* [Draft #33](https://github.com/Findefor/Z6ModKit/pull/33) reviewed at
+  [29073ed](https://github.com/Findefor/Z6ModKit/blob/29073ed9686172f39b6043f34c016c7bb852663e/docs/experiments/avc-stop-pending.md#avc-w8-frame30),
+  base `d06810a`. Its F12 IDR reads the earlier **W3**, not later W8;
+  five P-skips are not five independent pixel reads. No saved MOV is
+  implied. Here node 5.2 remains closed. These are **different guests**.
+* [Check the actual bank and generation](../experiments/safety-ring.md#ring-refill).
+  T5–8 are blank for the measured windows; T9–12 select old rows and
+  hit the renderer cache in `late`. Writes resume at T13 with A. Empty
+  rows persist even with fresh FE inputs. Do not equate IRQ, changed
+  scene, actual transfers and changed bytes.
+* [Compare both active planes through last use](../experiments/safety-ring.md#ring-overlay).
+  With the inherited `CE000000` backing, W6 reaches W3 at `CFD05800`
+  and `D003F000`. In `early` four of 62 gate samples disagree with
+  the correct isolated W3 payload. The slate alone can still pass.
+  Check disjoint lifetimes or disjoint backing before attributing any
+  later content to a frame. Owner mask 2 clearing is not final release.
+* [At a zero pair](../experiments/safety-ring.md#ring-zero), F20/T9
+  can write the same fresh tag 9 to F12's address **or** the current
+  F20 address. Match the actual selected destination to `frame+A8`,
+  then verify the payload at a reader. No upper START or settings-origin
+  changes; no new claim about #33's reader, color or recording.
+
+### Counter and recovery findings
+
+[+8C and +90](../experiments/safety-counter-balance.md#counter-arithmetic)
+have stock zero initialization. Post-threshold expiry can subtract from
+zero before skip, producing signed −1. One qualifying report per consume
+preserves the deficit; an extra one compensates one word, not both.
+A zero pair occurs with skip and also without fresh transfers. No reset
+after an induced guest fault is inferred.
+
+[Independent of video](RECOVERY_SCOPE.md), menu reset, orderly OFF,
+local software re-entry and loss of all volatile domains are not
+interchangeable evidence. Seven synthetic backups, seven route cases
+and 128 reader comparisons distinguish integrity, binding, observer
+independence and writer/verification availability. If both retained
+views hide the medium, 31 of 32 distinct media can falsely appear exact.
+This is constructed coverage, not odds. A board-matched domain map,
+per-body inventory and an independently observed recovery path under
+the named failure remain necessary. See the [offline discriminators](RECOVERY_SCOPE.md#what-could-resolve-the-remaining-unknowns).
+
+**Replay:** ring C1.70 10 schedules / 264 turns, C1.62 four controls /
+132 turns; counters 7 / 6 schedules respectively. [Inputs and commands](../experiments/safety-ring.md)
+and [counter evidence](../experiments/safety-counter-balance.md). No
+private masters, scene bytes or camera records are included.
+
+**Independent Astra review — PASS, L0–L1 only.** Both ring references
+and both counter references were reproduced, including the three
+additional C1.70 zero-pair schedules. Review distinguished cumulative
+damage from individual writes and a host gate sample from a consumer.
+The public checker now also rejects a missing T12 overlay in `freeze`.
+All 128 synthetic reader comparisons were independently reconstructed.
+The 16 existing MIPU controls per build passed. Public suite: 157 run,
+150 passed, 7 optional skips; all 50 safety tests passed. Repository,
+dependencies, graph and CLI checks passed. None is a hardware verdict.
 
 ## Stage 3 — state persistence and recovery boundaries
 
