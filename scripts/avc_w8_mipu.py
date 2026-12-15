@@ -123,13 +123,15 @@ def pack12(raw):
 class Mipu:
     banked = False
 
-    def __init__(self, r):
+    def __init__(self, r, *, raw_addresses=RAW, slots=None):
         self.r, self.t, self.owner = r, r.t, r.src['owner']
         self.reg, self.m = r.reg, MIPU[r.build]
         self.peer_stop, self.pool_init, self.go = PC_MAP[r.build]
         self.writes, self.io, self.error = [], [], None
         self.status_at_write, self.refill_checks = [], 0
-        self.pairs = [s['planes'] for s in self.owner.slots]
+        self.raw_addresses = raw_addresses
+        slots = self.owner.slots if slots is None else slots
+        self.pairs = [s['planes'] for s in slots]
         self.raw = scene('A')
         self.generations = []
         self.crop = {'zero_x': (0, 4), 'zero_y': (4, 0)}.get(r.case, (4, 4))
@@ -141,16 +143,17 @@ class Mipu:
         gain = np.full(257, 4096, '<u2')
         assert len(tone) == 205 and knots[-1] == 32768
         self.lib.w8_init(*self.callbacks, self.raw.ctypes.data, RW, RH, PITCH,
-                         (ct.c_uint32 * 4)(*RAW), tone.ctypes.data, gain.ctypes.data)
+                         (ct.c_uint32 * 4)(*raw_addresses), tone.ctypes.data, gain.ctypes.data)
         r.dev.lib.probe_peer.argtypes = [ct.c_void_p]
         r.dev.lib.probe_peer.restype = None
         r.dev.lib.probe_peer(self.lib.w8_peer)
         cpu = self.t.cpu
-        for base in RAW:
-            cpu.mem_map(base, 0x400000)
-        for y, c in self.pairs:
+        for base in raw_addresses:
+            assert (base & 4095) + RH * PITCH <= 0x400000
+            cpu.mem_map(base & ~4095, 0x400000)
+        for (y, c), slot in zip(self.pairs, slots):
             lo, hi = y & ~4095, (c + STRIDE * (H // 2) + 4095) & ~4095
-            assert c == y + STRIDE * H and hi <= y + self.owner.slots[0]['span'][1]
+            assert c == y + STRIDE * H and hi <= y + slot['span'][1]
             cpu.mem_map(lo, hi - lo)
             cpu.mem_write(lo, FILL * (hi - lo))
         for bank in (BASE, BASE + 0x40000):
@@ -165,7 +168,7 @@ class Mipu:
 
     def read(self, _, address, out, length):
         try:
-            assert RAW[0] <= address < RAW[0] + RH * PITCH and length == PITCH
+            assert self.raw_addresses[0] <= address < self.raw_addresses[0] + RH * PITCH and length == PITCH
             self.io.append(('R', address, length))
             ct.memmove(out, bytes(self.t.cpu.mem_read(address, length)), length)
         except Exception as error:
@@ -176,7 +179,7 @@ class Mipu:
         try:
             if not self.io:
                 self.status_at_write.append(self.lib.w8_read(0x24))
-            if address in RAW:
+            if address in self.raw_addresses:
                 assert length == RH * PITCH
             else:
                 assert length == W and any(base <= address < base + rows * STRIDE and
@@ -221,7 +224,7 @@ class Mipu:
         t.put(frame + 0x12c, 'I', META)
         with self.owner.services():
             t.run(self.pool_init, META, 2, 8)
-            for i, base in enumerate(RAW):
+            for i, base in enumerate(self.raw_addresses):
                 obj = META + 0x1000 + i * 0x100
                 t.put(obj + 0x24, 'BB7HI', 2, 0, PITCH, RW, RH, RW, RH, 0, 0, base)
                 for lane in (0x90, 0xb0):
@@ -286,7 +289,7 @@ class Mipu:
             0x01000100, 0x01000100, 1024, 512, 256]
         for i, row in enumerate(self.copies):
             assert (read(0x488+4*i), read(0x498+4*i)) == row['planes']
-            assert read(0x310+4*i) == RAW[i]
+            assert read(0x310+4*i) == self.raw_addresses[i]
         assert read(0xa0) == 3 and read(0x300) == 2 and read(0x30c) == PITCH
         x, y = self.crop
         assert read(0x400) == (y << 16 | H) and read(0x40c) == (W << 16 | x)
@@ -315,10 +318,10 @@ class Mipu:
     def check_bus(self, stage):
         """Check every transaction, not just first addresses or surface hashes."""
         y, c = self.pairs[0]
-        rows = [('R', RAW[0] + (i + self.crop[1]) * PITCH, PITCH) for i in range(H)]
+        rows = [('R', self.raw_addresses[0] + (i + self.crop[1]) * PITCH, PITCH) for i in range(H)]
         expected = []
         if stage in ('job', 'change'):
-            expected.extend(('W', addr, RH * PITCH) for addr in RAW)
+            expected.extend(('W', addr, RH * PITCH) for addr in self.raw_addresses)
         if stage == 'job':
             for i in range(H // 2):
                 expected.extend(rows[2*i:2*i+2])
@@ -327,7 +330,7 @@ class Mipu:
         if stage in ('job', 'change'):
             expected.extend(rows)  # model's separate retained LV develop
             raw = packed('B' if stage == 'change' else 'A')
-            assert all(self.t.cpu.mem_read(addr, len(raw)) == raw for addr in RAW)
+            assert all(self.t.cpu.mem_read(addr, len(raw)) == raw for addr in self.raw_addresses)
         if stage in ('first', 'change'):
             for y, c in self.pairs:
                 for i in range(H):

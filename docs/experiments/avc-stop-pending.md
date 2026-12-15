@@ -3456,6 +3456,276 @@ optional tools: 97/97 tests passed. Without them: 90 passed, 7 skipped
 (three pinned xioi analyzer tests, one arm64 converter and three patched
 converter tests). Public CI does not replay the private masters.
 
+<a id="avc-w8-lane3"></a>
+### F12: what wakes lane 3, and which pixels actually move?
+
+15 December 2026 · `static`, `emulated` · Baseline `7305e79`, integrated on `b1d9265` (workflow change only).
+[Trace for both masters](avc-w8-lane3.json) · [prior transport controls](#avc-w8-port).
+
+**It is the live IIP interrupt path, not another mailbox reply.** In
+this schedule the first qualifying report for bank 8 consumes a shared
+count of one. The second signals the group on which F12 is sleeping.
+The original graph takes the non-skip path. This extends, not replaces,
+the `bind` result above: registration and resuming the three START
+workers alone do not produce that signal.
+
+| EG master | Live reports → F12 wait | W8 reads → W3 pixels | F12 AVC gate (zero branch) | Companion pixels / Core B program | Last use |
+| --- | --- | --- | --- | --- | --- |
+| C1.62 | PASS | PASS (model) | `1026B0B6 → 1026B0D0`, BLOCKED | BLOCKED | OPEN |
+| C1.70 | PASS | PASS (model) | `1026B1F2 → 1026B20C`, BLOCKED | BLOCKED | OPEN |
+
+PCs and addresses below are hex, **C1.62 / C1.70**. EG load base
+`10020000`; subtract it for file offsets only. F numbers, job numbers,
+dimensions, counts and times are decimal. The [runner](../../scripts/check_w8_lane.py)
+verifies both master SHA-256 values against the established records
+and compares the prefix against the [port trace](avc-w8-port.json).
+Use the same [local inputs and model checkout](../../README.md#replay-the-movie-path)
+and [IPCU source](#avc-w8-port). No camera, firmware distribution or download step.
+
+```sh
+"$py" scripts/check_w8_lane.py C1.70 "$master170" --check-trace
+"$py" scripts/check_w8_lane.py C1.62 "$master162" --check-trace
+"$py" -m unittest discover -s tests -p test_w8_lane.py
+```
+
+`--trace` prints one build. Each schedule has its own guest and
+temporary disk. **Within** a schedule the [observer](../../scripts/avc_w8_lane.py)
+continues the same guest, including its FIFO packets, workers, register
+state and saved wait. It does not enter the listener, seed the counter,
+set a lane bit, supply a wait result, fill in a frame flag or move an
+owner. The trace shares equal prefixes and unchanged controls only
+after comparing them in the runner. `packets` gives words +08 through
++18; `replies` and `irqs.path` give PC, R0–R3 and return PC. `decisions`
+gives PC, R0–R3, saved flags R5 and the count. `timeline` is the F12
+kernel wait, not device timestamps.
+
+#### Command replies and live reports are different paths
+
+1. **Setup.** The original installer (`102B8256 / 102B860A`) stores
+   `10263BCD / 10263D09` at `C1864844 / C1864CBC`. The type-8 builder
+   loads it at `102BB36C / 102BB720` and sets both descriptor +4 and +8.
+   The first word is 1000. On C1.62 a monolithic Unicorn run skipped
+   stores following the Thumb clear and produced an empty header. We
+   rejected that run. On **both** builds the observer now stops on the
+   actual BL (`102BB35A / 102BB70E`), checks its return to PC+4 and
+   the 64 cleared bytes, then observes the original loads and stores.
+   No pointer or return register is repaired by the host.
+2. **Commands.** Receive `102E438A / 102E4696` and activation
+   `103B6942 / 103B769E` run command 4 for jobs 8 then 9. Their
+   `42193081` replies go through message+0C to `102650E4 / 10265220`
+   and `10264590 / 102646CC`, **not** to the image listeners. START
+   (command 1, jobs 9 then 8) reuses the packets with ID `42193083`.
+   The retained message+14 points at the descriptor; the worker's
+   list at job+3C starts at descriptor+40.
+3. **Run the suspended workers.** The harness supplies distinct empty
+   TCB storage at START, as for the controller. After their real
+   START replies these are runnable (state 1), stopped by the observer,
+   not waiting. With F12 parked, restore each saved context once.
+   All three enter real indefinite waits (state 2, empty bits, TCB at
+   the waiter head). They remain there even when F12 advances. No
+   waiting thread was made runnable by the bench.
+
+| Worker (object) | TCB, saved SP | PC after reply | Command queue | Next event handle / mask |
+| --- | --- | --- | --- | --- |
+| IIP 9 `C1D4FBC8 / C1D52648` | `31200900`, `31203FD0` | `103B65C8 / 103B7324` | `0100000B` | `01000032 / A` |
+| IIP 8 `C1D4FB80 / C1D52600` | `31200800`, `31202FD0` | `103B65C8 / 103B7324` | `0100000B` | `01000019 / A` |
+| MIPU `C1D4FEB8 / C1D52938` | `31200A00`, `31204FD0` | `102E6F92 / 102E729E` | `0100000C` | `01000034 / 150` |
+
+The report is a **synchronous call with register arguments** from the
+ISR, not a new task message. The initial pending status `(1,0,0)`
+signals `01000004` mask 2, with no report. With the native IIP starts
+`131/121` and both IN_MODE fields 3, two calls to the pinned
+[expeed6_iip_lv_frame](https://github.com/abaeyens/qemu-expeed/blob/663416a2eebf9ea67c6e4fd3bfe5e05606525975/qemu/expeed6_iip.c)
+select ring rows 0 then 1 on both channels. Each ends with status
+`(0,0,073C)`: `400 | 114 | 228`. The pinned model asserts level on
+**any** nonzero status, even with +10/+14 zero. This is the live
+callback, **not** the one-shot `expeed6_iip_job_done`. Neither status
+nor its `400` bit is MIPU's refill condition.
+
+**What the bench schedules.** [probe_live](../../scripts/movie_iip_probe.c)
+calls the LV callback with temporary timer storage. No autonomous
+`lv_ns` cadence or next due time is simulated. The bench chooses when
+to service the model level, presenting the three status words at the
+existing [Producer.irq](../../scripts/avc_producer_stream.py) boundary
+and entering the original ISR on the IRQ stack. This is not a test of
+GIC delivery for IIP. The two IPCU IRQs still take their separate
+[transport path](#avc-w8-port). The pinned IPCU timer's 50,000 ns,
+host LV turns and Nikon kernel ticks are distinct clocks.
+
+| Original operation | C1.62 | C1.70 | Observed value |
+| --- | --- | --- | --- |
+| Read `20100018/1C/20` and acknowledge by writing back | `103BE7C8` | `103BF564` | W1C both times, level drops |
+| Translate through 15 mask pairs at `C1801E38` | `103BE80A` | `103BF5A6` | `41051003, 05AB` |
+| Split by job configuration | `103B67F0` | `103B754C` | `(0B,0,0)` then `(2B,1,0)` |
+| Mask and lookup | `10389F74` | `1038AC88` | `flags & 4045 != 0`; forwards full flags |
+| Bank 8 +28 → message → descriptor | `C1D4F770 → C2375280 → C23752B8` | `C1D521F0 → C2377F00 → C2377F38` | job config bytes `00 03 03` |
+| Bank 9 +28 → message → descriptor | `C1D4F7A0 → C2375458 → C2375490` | `C1D52220 → C23780D8 → C2378110` | job config bytes `01 03 02` |
+| Selector zero → adapter → BX descriptor+4 | `102E449E → 102E6708 → 102E6720` | `102E47AA → 102E6A14 → 102E6A2C` | constructs `42193081`, not the current START ID |
+| Bank 8 listener | `10263BCC` | `10263D08` | `(42193081,0B)`, bit 0 set |
+| Bank 9 listener | `10263C10` | `10263D4C` | `(42193081,2B)`, different SET including `02000000` |
+
+Raw LV bit `4` maps to flag `1`. Bank 8 takes the low flags
+(`05AB & 401F = 0B`; config byte 3 selects the `3000` extension,
+zero here). The subscription is an intersection test, not a mask
+on the forwarded argument. In the **conditional** `filter` control,
+only raw bit `40` is presented at ISR entry, mapping to flag `4`.
+It passes the subscription and enters the same listener, sets +78
+to 1, but leaves count 1 and never signals the lane. This diagnostic
+is not a model frame and is never used to continue F12.
+
+#### Which report wakes the task?
+
+The frame-1 setup (`10265898 / 102659D4`, returning to
+`103CDDF2 / 103CEC22`) writes 1 at `10265916 / 10265A52` to
+**group cell** `C1864360 / C18647D8` plus AC. This is not frame+AC.
+In the observed stream it is a shared count of initial qualifying
+notifications to skip, not a number of jobs remaining. The only other
+observed store is the decrement at `10263BE8 / 10263D24`. Neither a new
+ring row nor F13 resets it. A new setup could reinitialize it; this
+window does not enumerate every possible writer or session.
+
+F12 = frame `30037000`, graph `30037800`, argument `30038000`.
+Packet `30037970` waits on TCB `31100500`, handle `01000001`,
+object `20002000`, mask `81000000`, timeout 1000. The output initially
+contains the mask. `FFCE0000` while parked is not a completed return.
+
+| Kernel tick | Operation | Count / +90 | Group bits | F12 |
+| --- | --- | --- | --- | --- |
+| 104 | Park, resume workers, clear initial status | 1 / 0 | `20000000` | state 2 |
+| 104 | First LV row and ISR | 0 / 0 | `62800000` | state 2 |
+| 104 → 1104 | Next row, hold the new level high | 0 / 0 | `62800000` | state 2 |
+| 1104 | Deliver that IRQ in `live` | 0 / 1 | `63800000` | state 1, wait output `63800000` |
+| 1105 | **Instead** keep it pending in `held` | 0 / 0 | `62800000` | timeout, output still `81000000` |
+
+For the first report the signed count is positive. For the second,
+it is zero: Nikon increments +90 at `10263BF4 / 10263D30` and calls
+SET at `10263BF8 / 10263D34` with the group cell and `01000000`.
+The other flags do not intersect the wait mask. Both qualifying
+reports also signal the separate +2C group with 4. The **same**
+F12 waiter resumes at `10269376 / 102694B2` with return 1, clears
+`01000000`, resets +90 at `10269390 / 102694CC` and tests a nonnegative
+output. In the timeout arm it returns 0, tests the unchanged negative
+pattern and sets argument+4 to 1. This is delivery versus non-delivery
+of the very same pending level, not different pixels or a longer timeout.
+
+#### Actual data before the wake
+
+**Native setup, modeled bytes.** The RAW and W8 descriptors are those
+of the same prepared builder, not the older movie guest's test addresses.
+The bench supplies scene A, FE settings (unity gain), initial tables,
+RAM and scheduled device turns. [Mipu](../../scripts/avc_w8_mipu.py)
+binds the FE shim to the four addresses from those RAW records. The
+original writes program MIPU including +310…31C and +488…4A4, pitch
+and START +8 at `1036B90C / 1036C108`. There is no host copy into W8
+or W3. The four [existing image patches](#avc-w8-port) and pinned
+device/shim inputs are unchanged.
+
+- The modeled FE writes four 2020×1138 RAW12 surfaces, pitch 3040.
+  MIPU reads rows of the first (`875A9400`, crop 4,4), writes the
+  first W8 pair, and retains the develop. The next armed
+  [mipu_stream_tick](https://github.com/abaeyens/qemu-expeed/blob/663416a2eebf9ea67c6e4fd3bfe5e05606525975/qemu/expeed6_mipu.c)
+  writes both pairs **without another RAW read**. Generation is 1
+  throughout. Status is already `1000` at the first streaming write;
+  the MIPU interrupt is held here. No new claim about guest interrupt
+  timing beyond the [separate callback experiment](mipu-callback-order.md).
+- W8 Y/C are `EDB82C00/EDDAEEC0` then `EF5A6A00/EF7D2CC0`.
+  Active 2012×1130 Y, 565 interleaved C rows, pitch 2016, C offset
+  `22C2C0`. Each write is 2012 bytes. The first IIP data read of
+  each pair is at that Y base (2012 bytes, bus index 206).
+  The observer checks **every** W8 read and output write against
+  the programmed rows: two full and two 1920×1080 windows, 6,630
+  W8 reads and 5,280 writes across W3/4/5/6 per turn. Cached
+  develop queries do not replace the measured DRAM reads.
+- W3 corresponds to the +A8 card descriptors on F12 and F13.
+  Y/C are `CE000000/CE1FFE00` and `CE339800/CE539600`. Width
+  and pitch 1920, 1080 Y and 540 C rows. Active hashes of each
+  plane match the upper-left W8 window with padding excluded.
+  Both rows run **before** the second IRQ wakes F12. The association
+  is by the programmed ring and pointers, not by a frame token.
+- **Counterexamples.** In `no_stream`, omit just the streaming
+  callback. Row 1 reads the original `F1` fill and produces the
+  independently hashed fill on both card planes. In `no_develop`
+  service neither MIPU callback: both rows do that, generation and
+  successful peer lookups are zero. Same IRQ reports, wait output
+  and non-skip terminal. Thus even a timely SET does not certify
+  the data, a new exposure or that the triggering row belonged to F12.
+- **Different backing.** The four companion spans start at `8AF14400`
+  with stride `D800`. W2 points there; no observed CPU or modeled pixel
+  access to them. For `w2<35<28<28?` the probe records −2 when
+  `iip_out_trace` fails (an observer label, not a device error code):
+  [iip_unit_class / render_unit](https://github.com/abaeyens/qemu-expeed/blob/663416a2eebf9ea67c6e4fd3bfe5e05606525975/qemu/iip_model.c)
+  maps unit `28` to class 7, not implemented in the renderer.
+  A completed W3 copy is not a completed W2 operation. CPU hooks
+  found no pixel access in either W8 span. Reading a descriptor
+  during disposal is not reading its pixels.
+
+#### Same graph, different lifetime and two independent stale signals
+
+With skip clear, mode 6 finds frame+270 zero (`102693C8 / 10269504`).
+At node 5.2 (`1026B0A4 / 1026B1E0`) the argument+4 test passes.
+`LDR` at `1026B0B4 / 1026B1F0` reads **frame+30 = 0**. The next
+`CBZ` returns before the +74 test or submit. The only observed
+writes to +30/+34 are the initial clears at `1035C398 / 1035D2F0`.
+No single-row entry (`10269A18 / 10269B54`), AVC submit
+(`10486644 / 10487514`) or post-submit `041B0080(frame)`. A wait
+attempt with handle zero elsewhere on this path is not a successful
+device operation.
+
+Both paths reach `43080001` at `103D24BE / 103D32EE`, membership
+4→0, owner 3→1. **Only timeout** clears +94/+A8/+AC, requests the two
+unmatched frees described above and leaves +68 and RAW mirror +130.
+Success retains all five fields. F12's W8 descriptor `31430D00`
+and record `31430D68` are distinct from the first span. F16 still
+holds companion A (`31430C60`, allocation `31430C80`) and a different
+W8 descriptor on the same pair. This is not last use or safe release.
+
+- **Lane 3:** continue F13 (`3003C000/3003C800/3003D000`) with
+  its own SEND, ACK and reply, and no third LV turn. After `live`
+  the bit has been cleared. After `held` the pending level is not
+  serviced. Either way `31100500` sleeps again. In `late` service
+  the second image IRQ only **after** F12's timeout terminal, before
+  F13 SEND. F13 immediately obtains `63800000`, clears the bit and
+  completes lane 3 without skip. No second decrement.
+- **IPCU, separate guests:** the original [ten schedules](#avc-w8-port)
+  are unchanged. In the extra `ack_only` cuts only the second peer
+  timer stops after ACK, before generating a new reply. Withhold F12
+  E4 (`held`): F13 blocks. Dispatch it before (`prior`) or just after
+  (`late`) F13 SEND: F13 accepts the old reply after its own E3 with
+  both lines now low. In the original full-peer cases the second
+  reply was generated but its E4 was not serviced. At both SENDs
+  the 1500-byte request address repeats, RAW descriptors differ
+  (`3141E1A0 → 3141E0E0`), inline hashes differ and referenced row
+  hashes match. These comparisons do not supply a correlation token.
+
+**Limits and next test.** Who writes +30 and the associated +34 for
+a recording frame before node 5.2? Compare recording and idle admission
+upstream of the observed clear. The [older isolated movie fixture](../../scripts/avc_producer_stream.py)
+seeds these fields in `Producer.acquire`. Do not copy that setup into
+this path. There is no joined F12 movie, Core B program execution,
+validated resource-50 calibration, hardware timing, physical bit 10,
+second clip or internal N-Log result. The [retained-input method](#avc-w8-port)
+does not transfer any other camera's addresses or tokens.
+
+#### Verification
+
+Nine new schedules per master: `live`, `held`, `late`, `no_stream`,
+`no_develop`, `filter` and three second-ACK cuts. Independent
+`gpt-6.3-astra` (xhigh) replayed all nine and all ten port schedules
+on **each** master, checked the code paths and the seven new public
+tests. In an extra review-only check, allowing the observer to log
+writes under an already high IRQ, two LV turns before one ISR gave
+just **one** bank-8 report and a timeout on both builds. That check
+is not a standard schedule in the JSON.
+
+The earlier RAW and companion controls (including 1000 retries),
+first admission, 16 MIPU surface checks per build, lifetime, W8 and
+refill replays passed. The separate movie controls still check all
+120 decoded pictures and reject stale reuse. Repository, dependency,
+graph and CLI checks passed. Locally 104/104 unit tests passed with
+optional tools; without them 97 passed, 7 skipped (three pinned
+xioi analyzer, one arm64 CLI, three patched converter). Public CI
+does not run the private firmware replays.
+
 <details>
 <summary>Evidence graph metadata</summary>
 
@@ -4484,6 +4754,86 @@ converter tests). Public CI does not replay the private masters.
     ["question.avc-w8-lane3","depends_on","object.avc-w8-port-wait"],
     ["question.avc-w8-lane3","depends_on","object.avc-w8-port-candidate"],
     ["question.avc-w8-lane3","limited_by","condition.avc-w8-port"]
+  ]
+}
+```
+
+<!-- research-graph -->
+```json
+{
+  "id": "exp.avc-w8-lane3",
+  "label": "Live IIP reports, F12 lane 3, W8 reads and the node 5.2 AVC gate",
+  "anchor": "avc-w8-lane3",
+  "runs": {
+    "C1.62": {
+      "module": "eg1850_mas_0162a",
+      "sha256": "cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b",
+      "status": "PASS"
+    },
+    "C1.70": {
+      "module": "eg1850_mas_01700",
+      "sha256": "bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4",
+      "status": "PASS"
+    }
+  },
+  "scripts": ["scripts/check_w8_lane.py","scripts/avc_w8_lane.py","scripts/check_w8_port.py","scripts/avc_w8_port.py","scripts/avc_w8_payload.py","scripts/avc_w8_irq.py","scripts/w8_ipcu_model.py","scripts/trace_resource50.py","scripts/check_w8_raw.py","scripts/avc_w8_prepared.py","scripts/avc_w8_companion.py","scripts/avc_w8_raw.py","scripts/avc_w8_holder.py","scripts/check_surface_producer.py","scripts/compare_hdmi_card.py","scripts/check_w8_admission.py","scripts/avc_w8_admit.py","scripts/avc_w8_wake.py","scripts/avc_w8_metadata.py","scripts/avc_w8_property.py","scripts/trace_card_controller.py","scripts/avc_w8_graph.py","scripts/avc_w8_lifetime.py","scripts/avc_w8_restart.py","scripts/avc_w8_refill.py","scripts/avc_w8_status.py","scripts/avc_w8_retire.py","scripts/avc_w8_mipu.py","scripts/avc_w8_owner.py","scripts/avc_w8_crop.py","scripts/check_pool_origin.py","scripts/movie_worker_resources.py","scripts/check_frontend_model_writer.py","scripts/movie_chroma_stock.py","scripts/avc_producer_stream.py","scripts/avc_producer_config.py","scripts/movie_iip_model.py","scripts/trace_mipu_image_wait.py","scripts/trace_frame_identity.py","scripts/check_avc_pixels.py","scripts/avc_pixel_model.py","scripts/avc_pixel_planes.py","scripts/avc_pixel_request.py","scripts/check_movie_file.py","scripts/movie_file_backend.py","scripts/verify_movie_file.py","scripts/movie_mode2_upper.py","scripts/movie_mode2_work.py","scripts/movie_tail_inventory.py","scripts/check_avc_output.py","scripts/avc_output_source.py","scripts/check_movie_jpeg_consumer.py","scripts/movie_jpeg_consumer.py","scripts/check_movie_teardown.py","scripts/movie_mux_worker.py","scripts/check_avc_stop_pending.py","scripts/avc_stop_timer.py","scripts/trace_avc_service.py","scripts/analyze_frame_input.py","scripts/analyze_frame_producer.py","scripts/trace_card_avc.py","scripts/trace_card_wait.py","scripts/trace_card_format.py","scripts/trace_iip_completion.py","scripts/trace_mipu_registration.py","scripts/trace_mipu_wait.py"],
+  "conditions": "Nine fresh guests per EG master, same mode 6 profile 4 and IPCU prefix. Scheduled live IIP callbacks, delayed ISR, two MIPU cuts, isolated status control and three old-reply ACK cuts.",
+  "limits": "Pinned model and bench timing, not Core B execution or an exposure. W2 unsupported. No connected AVC or evidence of final use.",
+  "nodes": [
+    {"id":"condition.avc-w8-lane3","label":"Scheduled LV callbacks and ISR entry; synthetic FE scene, MIPU IRQ held, pinned IPCU signal only. No autonomous hardware timing, Core B program or joined movie."},
+    {"id":"object.avc-w8-lane3-bind","label":"IIP type-8 descriptor reads the installed callback","space":"runtime-code","addresses":{"C1.62":"0x102BB36C","C1.70":"0x102BB720"}},
+    {"id":"object.avc-w8-lane3-count","label":"First frame sets shared image skip count to one","space":"runtime-code","addresses":{"C1.62":"0x10265916","C1.70":"0x10265A52"}},
+    {"id":"object.avc-w8-lane3-isr","label":"IIP status and write-one-to-clear ISR","space":"runtime-code","addresses":{"C1.62":"0x103BE7C8","C1.70":"0x103BF564"}},
+    {"id":"object.avc-w8-lane3-split","label":"Split translated LV flags between jobs 8 and 9","space":"runtime-code","addresses":{"C1.62":"0x103B67F0","C1.70":"0x103B754C"}},
+    {"id":"object.avc-w8-lane3-dispatch","label":"Subscription test and lookup of retained IIP request","space":"runtime-code","addresses":{"C1.62":"0x10389F74","C1.70":"0x1038AC88"}},
+    {"id":"object.avc-w8-lane3-report","label":"Branch to the listener selected by the request descriptor","space":"runtime-code","addresses":{"C1.62":"0x102E6720","C1.70":"0x102E6A2C"}},
+    {"id":"object.avc-w8-lane3-listener","label":"Bank 8 listener tests report ID, flag bit zero and the shared skip count","space":"runtime-code","addresses":{"C1.62":"0x10263BCC","C1.70":"0x10263D08"}},
+    {"id":"object.avc-w8-lane3-return","label":"Lane 3 wait returns to the caller on the same task","space":"runtime-code","addresses":{"C1.62":"0x10269376","C1.70":"0x102694B2"}},
+    {"id":"object.avc-w8-lane3-set","label":"Bank 8 listener signals the lane 3 group","space":"runtime-code","addresses":{"C1.62":"0x10263BF8","C1.70":"0x10263D34"}},
+    {"id":"object.avc-w8-lane3-gate","label":"Node 5.2 takes the zero arm on frame+30 before AVC submit","space":"runtime-code","addresses":{"C1.62":"0x1026B0B6","C1.70":"0x1026B1F2"}},
+    {"id":"claim.avc-w8-lane3-report","label":"START workers park. The live ISR, not the command reply, dispatches flags 0B through the job 8 descriptor to the registered 42193081 listener. Job 9 uses another listener.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.avc-w8-lane3-wake","label":"Two separately serviced LV rows: the first report consumes the shared initial count, the next signals 01000000. F12 receives 63800000 before expiry. Hold the same IRQ and skip wins.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.avc-w8-lane3-pixels","label":"The MIPU model writes the two W8 pairs. IIP reads both and the active W3 card planes match the 1920 by 1080 windows. No observed +AC backing access; W2 hits unsupported unit 28.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.avc-w8-lane3-fresh","label":"A timely lane 3 signal proves fresh W8 pixels for this frame.","evidence":["static","emulated"],"hypothesis":"refuted"},
+    {"id":"claim.avc-w8-lane3-late","label":"A delayed second IIP IRQ after the F12 terminal can satisfy F13 without another LV callback. Separately, even an ACK-only second IPCU timer preserves acceptance of the old E4 reply.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.avc-w8-lane3-gate","label":"With skip clear the terminal retains F12 references under owner 1. Node 5.2 reads zero from frame+30 and bypasses AVC submit. F16 still aliases companion A.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"question.avc-w8-frame30","label":"Who supplies frame+30 and the associated +34 value for a recording frame before node 5.2? Can that same graph reach AVC without seeding those fields?","evidence":["unverified"],"hypothesis":"open"}
+  ],
+  "edges": [
+    ["claim.avc-w8-lane3-report","depends_on","claim.avc-w8-port-bind"],
+    ["claim.avc-w8-lane3-report","depends_on","object.avc-w8-lane3-bind"],
+    ["claim.avc-w8-lane3-report","depends_on","object.avc-w8-lane3-isr"],
+    ["claim.avc-w8-lane3-report","depends_on","object.avc-w8-lane3-split"],
+    ["claim.avc-w8-lane3-report","depends_on","object.avc-w8-lane3-dispatch"],
+    ["claim.avc-w8-lane3-report","depends_on","object.avc-w8-lane3-report"],
+    ["claim.avc-w8-lane3-report","depends_on","object.avc-w8-lane3-listener"],
+    ["claim.avc-w8-lane3-report","limited_by","condition.avc-w8-lane3"],
+    ["claim.avc-w8-lane3-wake","depends_on","claim.avc-w8-lane3-report"],
+    ["claim.avc-w8-lane3-wake","depends_on","object.avc-w8-lane3-count"],
+    ["claim.avc-w8-lane3-wake","depends_on","object.avc-w8-lane3-set"],
+    ["claim.avc-w8-lane3-wake","depends_on","object.avc-w8-lane3-return"],
+    ["claim.avc-w8-lane3-wake","limited_by","condition.avc-w8-lane3"],
+    ["claim.avc-w8-lane3-pixels","depends_on","claim.avc-w8-lane3-report"],
+    ["claim.avc-w8-lane3-pixels","depends_on","claim.avc-w8-ac-repeat"],
+    ["claim.avc-w8-lane3-pixels","limited_by","condition.avc-w8-lane3"],
+    ["claim.avc-w8-lane3-fresh","depends_on","claim.avc-w8-lane3-wake"],
+    ["claim.avc-w8-lane3-fresh","depends_on","claim.avc-w8-lane3-pixels"],
+    ["claim.avc-w8-lane3-fresh","limited_by","condition.avc-w8-lane3"],
+    ["claim.avc-w8-lane3-late","depends_on","claim.avc-w8-lane3-wake"],
+    ["claim.avc-w8-lane3-late","depends_on","claim.avc-w8-port-late"],
+    ["claim.avc-w8-lane3-late","limited_by","condition.avc-w8-lane3"],
+    ["claim.avc-w8-lane3-gate","depends_on","claim.avc-w8-lane3-wake"],
+    ["claim.avc-w8-lane3-gate","depends_on","claim.avc-w8-lane3-pixels"],
+    ["claim.avc-w8-lane3-gate","depends_on","object.avc-w8-lane3-gate"],
+    ["claim.avc-w8-lane3-gate","depends_on","claim.avc-w8-port-skip"],
+    ["claim.avc-w8-lane3-gate","limited_by","condition.avc-w8-lane3"],
+    ["claim.avc-w8-lane3-wake","supports","question.avc-w8-lane3"],
+    ["claim.avc-w8-lane3-pixels","supports","question.avc-w8-lane3"],
+    ["question.avc-w8-frame30","depends_on","claim.avc-w8-lane3-gate"],
+    ["question.avc-w8-frame30","depends_on","claim.avc-w8-lane3-fresh"],
+    ["question.avc-w8-frame30","depends_on","claim.avc-w8-lane3-late"],
+    ["question.avc-w8-frame30","depends_on","object.avc-w8-lane3-gate"],
+    ["question.avc-w8-frame30","limited_by","condition.avc-w8-lane3"]
   ]
 }
 ```

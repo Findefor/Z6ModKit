@@ -37,6 +37,7 @@
 !/docs/experiments/avc-w8-raw.json
 !/docs/experiments/avc-w8-companion.json
 !/docs/experiments/avc-w8-port.json
+!/docs/experiments/avc-w8-lane3.json
 !/docs/experiments/movie-mode2-trace.json
 !/docs/experiments/movie-worker-pixels.json
 !/docs/experiments/movie-iip-deadline.json
@@ -136,6 +137,7 @@
 !/scripts/avc_w8_companion.py
 !/scripts/avc_w8_prepared.py
 !/scripts/avc_w8_port.py
+!/scripts/avc_w8_lane.py
 !/scripts/avc_w8_irq.py
 !/scripts/avc_w8_payload.py
 !/scripts/w8_ipcu_model.py
@@ -148,6 +150,7 @@
 !/scripts/avc_w8_raw.py
 !/scripts/check_w8_raw.py
 !/scripts/check_w8_port.py
+!/scripts/check_w8_lane.py
 !/scripts/check_w8_refill.py
 !/scripts/movie_file_backend.py
 !/scripts/movie_extent_probe.py
@@ -204,6 +207,7 @@
 !/tests/test_w8_admission.py
 !/tests/test_w8_raw.py
 !/tests/test_w8_port.py
+!/tests/test_w8_lane.py
 !/tests/test_capture_rst.py
 !/tests/test_zrv_export_manifest.py
 !/tests/test_zrv_pcm_fix.py
