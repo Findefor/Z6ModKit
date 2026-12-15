@@ -3726,6 +3726,259 @@ optional tools; without them 97 passed, 7 skipped (three pinned
 xioi analyzer, one arm64 CLI, three patched converter). Public CI
 does not run the private firmware replays.
 
+<a id="avc-w8-frame30"></a>
+### Recording admission: F12 through node 5.2, AVC and the short END group
+
+[Both traces](avc-w8-frame30.json) · [runner](../../scripts/check_w8_frame.py) ·
+[guest](../../scripts/avc_w8_frame.py) · [previous zero branch](#avc-w8-lane3).
+
+**C1.70 primary, C1.62 confirmation.** Both PASS for native field
+production, AVC input acceptance, a pixel-exact modeled IDR and six
+container calls. Both BLOCKED for a finalized movie. Last use OPEN.
+This is one scheduled guest per case, not a spliced movie. The upper
+START **fails** even in the positive admission case. The lower session
+was opened separately in that guest.
+
+#### What changed at the factory
+
+`static`, `emulated`. Addresses in this section are runtime hex,
+**C1.70 / C1.62**, EG base `10020000`. For a file offset subtract
+that base, not the RAM address of a frame. Frame numbers, counts,
+dimensions and pitches are decimal.
+
+The earlier [isolated producer](../../scripts/avc_producer_stream.py)
+in `Producer.acquire` writes `(+30,+34,+270)=(1,n,1)`. The #32
+lane-3 guest does **not** make those stores, but shares a STOP fixture:
+`Mode2Movie` starts the dispatcher at phase 3, session mode 2. That
+is not capture mode 6 or profile 4. In nonzero session mode the field
+helper exits without storing anything. The earlier zero branch is
+still reproducible. Here the same dispatcher is constructed only once
+and the three already-recording checkpoints are disabled.
+
+| Instruction or object | C1.70 | C1.62 |
+| --- | --- | --- |
+| Caller, mode-zero request API | `103EC07C → 10325C16` | `103ED7A0 → 103252A2` |
+| Dispatcher D, phase processor | `C1868A70, 10319978` | `C18685F0, 10319004` |
+| Factory and initial clear PC | `103215BC, 1035D2F0` | `10320C48, 1035C398` |
+| Remainder helper → store `F+270` | `103F92F6 → 1032172C` | `103F8396 → 10320DB8` |
+| Factory BL → field helper | `103217DE → 1032139C` | `10320E6A → 10320A28` |
+| Store 1 to `+30` / copy counter to `+34` | `103213B8 / 103213CA` | `10320A44 / 10320A56` |
+| Node 5.2 → submit BL → AVC entry | `1026B1E0 → 1026B232 → 10487514` | `1026B0A4 → 1026B0F6 → 10486644` |
+| Input queue, post-enqueue PC | `C1F58E04, 10488D0A` | `C1F56384, 10487E3A` |
+
+The helper also has a static call on the frame at `[r5+10]`
+(`10322980 / 1032200C`). It is **not** the caller observed for F12.
+The traces check both clears, each subsequent store, the call site,
+the inputs to the remainder calculation and the count stores for F1–19.
+The observed rule is:
+
+```text
+if byte[D+13] != 0: return             # leave both fields alone
+if word[D+114] == 0:
+    F.flag = 0; D.count = 0
+elif D.count != 0 or word[F+270] != 0:
+    F.flag = 1; D.count += 1
+else:
+    F.flag = 0
+F.ordinal = D.count                     # +34; count is D+124
+```
+
+`F.flag` is a word at `+30`, **eligibility**, not image readiness.
+The factory calls the signed-remainder helper with `(n−1, divisor 4,
+remainder 0)`. Thus F1/5/9/13/17 carry `+270=1`. F1–2 reset the counter,
+F3–4 are armed but still before a mark, and F5 starts counting. F12/13/16
+carry `(1,8)/(1,9)/(1,12)`, not `(1,n)`. Once counting, F12 does not
+need its own mark. The F12 hook sees no read of `+34` in this mode.
+Only the alternate mode `12` hex at node 5.2 passes it to
+`10487518 / 10486648` with `cfg+4D6`. Do not treat it as a timestamp,
+output index, exposure ID or successful-submit count.
+
+**Prediction and control.** If the missing state is an admission
+condition, withholding the upper worker should suppress the submit
+even with a valid image. The original caller posts the mode-zero
+request. Phase 1 arms the F1 path; F2 makes F1 ready,
+`041A0012(F1)` contributes 1 to `D+120` and phase 2 queues upper
+`10`. In `hold_start` that task remains runnable, `D+114=0`,
+F12 has valid A pixels but reads `+30=0` and does not submit.
+
+In `stream`, the missing `snapshot+18C` at `10459E5E / 10458F8A`
+causes the result `(0,80000000)`. Nevertheless Nikon emits
+`04180000(0)`, queues and processes its own `4000` STOP, and the
+dispatcher processes the queued selector (`1031A07C / 10319708`).
+The readiness mask goes `1 → 3 → 0`. Phase 3 sets `D+114=1` at
+`103199D2 / 1031905E`. The guest runs movie 2 and the outer STOP
+request before F12. No manual gate stores, delayed self-STOP,
+substitute upper success or `1B0C` marker.
+
+#### Which bytes reached the encoder?
+
+The bench selects the existing mode-6 config, supplies test scenes,
+RAM, selected boot slices, task order, model timers and IRQ entry.
+It retains the lower [Full HD OPEN and file adapter](#avc-pixel-movie)
+(`120000/1001`, GOP 60, 2,000 ms input, 64 MiB limit), not a second
+manual submit. The model is the [same pinned implementation](#avc-w8-source)
+and [IPCU signal model](#avc-w8-port) with existing adapter changes.
+The DSP does not execute Core B. No physical timing, W2 companion
+pixels, MIPU bit `400` source or sensor frame identity follows.
+
+1. The modeled job populates four RAW slots, reads the crop from
+   `875A9400` and the live path writes both W8 pairs. For F12,
+   `30037000+94 → 31430D00`, Y/C `EDB82C00/EDDAEEC0`. The row width
+   is 2012, pitch 2016, heights 1130/565. Compare both 1920×1080
+   active windows (540 C rows) immediately before each IIP turn.
+   The guest checks the complete bus address/length lists, including
+   other enabled outputs and their cache hits. W3 always writes 1,620
+   rows of 1,920 bytes. Unused card data starts as `ED`, W8 as `F1`.
+2. LV0 copies A to the actual F12 card via IIP. The bench switches
+   the FE scene to B and gain from 1 to 0.5 before LV1. The model
+   develops generation 2 and overwrites both W8 pairs. The **second**
+   IIP report releases F12. At submit W8 holds B, but F12's W3 slot
+   still holds A. The check compares the slot with the **saved
+   pre-LV0 bytes**, not the then-current W8 address.
+3. Node 5.2 observes clear `arg+4`, set `F+30`, clear `arg+74`,
+   `cfg+2795 != 1` and clear `F+10`. `F+A8 → 31430DE0` yields
+   `(31430DF8,1,0)`. The exact 32-byte packet is type 2, pitch 1920,
+   allocation height 1088, active 1920×1080, Y/C
+   `CE000000/CE1FFE00`. Enqueue on input lane 0 returns 1;
+   `041B0080(F12)` follows. The cyclic observer runs after this
+   node, not via a second submit. Ring slots 29,0,1 then 2,3,4
+   drain in triples. F14's original refill programs the second
+   IIP bank. Seven LV turns supply six submissions; row 6 is ahead
+   of F17, not a seventh accepted frame. From F13 the MIPU ISR
+   acknowledges actual `1000` and signals `400000`; a coalesced
+   level does not count frames.
+4. After F17 the driver programs indexed pairs 0/1, 4/5, 8/9,
+   32/33, 36/37, 40/41. The H.264 model reads **only 0/1**:
+   2,073,600 Y and 1,036,800 C bytes from F12. Its first bank write
+   is 3,149,799 bytes (AUD/SPS/PPS/IDR). Check every NAL ring entry,
+   DMA size and hash, untouched tails, native callback and release.
+   FFmpeg decodes this bank AU to NV12 and both active planes compare
+   byte for byte. The next five P-skip units read no new pixels; an
+   accepted F13 or F16 is not an encoded B picture.
+
+| Separate guest | Discriminator and observation on both masters |
+| --- | --- |
+| `first_b` | Change scene and gain before LV0. IDR SHA-256 changes from `16fe93d034fe…` to `6b4388dbc487…` and decodes to B, matching the second card of `stream`. Scene and gain are not isolated here. |
+| `cached` | Same new FE scene at LV1, gain stays 1. No new MIPU bus traffic; status still `1000`. F13 and F16 submit A. The byte check rejects the intended B, even though all six container calls succeed. |
+| `no_develop` | Neither MIPU write runs. IIP copies `F1` fill, F12 still enqueues successfully. Stop at input acceptance, not an IDR claim. |
+| `late` | Delay the second IIP IRQ past the F12 timeout. F12 skips submit and clears its three pointers. After its terminal, release that IRQ. F13 accepts row 1 without a third LV turn, not the F12 card. |
+| `stream` reuse | F12 and F16 share RAW `3141E1A0`, companion `31430C60` and W8 plane addresses, but not W8 descriptors, W3 destinations or content. F16 reads already developed B, not another FE generation. |
+
+In `stream` the terminal owner masks are 1 for F12–16 and 5 for F17
+(from 3 and 7 respectively), with membership zero. The terminal and
+later snapshots retain all three pointers. `041B0040`, AVC result-object
+release, input retirement and output byte-credit return are distinct.
+Neither last use nor a safe recycling rule is established.
+
+#### From six callbacks to the first missing movie transition
+
+The ordinary stage comparisons at `104A4954 / 104A3A84` see 1…6
+against 60 and take the short branch. **This is not a discard.**
+After the six submission turns and five further picture turns, 189
+empty cyclic turns bring the already requested STOP to its boundary.
+The model supplies the sync and END interrupts (`80`, `8080`);
+END cancels the alarm. The stock END caller `104A5158 / 104A4288`
+formats the tail. `104A5178 / 104A42A8` sends `420C0003` with status
+1, six exact bank spans and a debit of 3,150,165 bytes. The regular
+full-group publish PC is a comparison site, not this sender.
+
+Nikon accepts the output and writer queues, separates SPS/PPS and
+converts the six spans in place. The observer compares the converted
+bytes against the saved AUs **before** FS submission. At
+`104E1E18 / 104DE528` all six container calls return zero; the
+`43060002` callback reports six, both queues drain and the debit
+returns to zero. This proves transfer into the container implementation,
+**not** that any sample reached disk.
+
+After movie ACK 2 the upper `4000` route emits `04180101(3)`, **not**
+the `20 → 04180001` route used by the earlier [mode-2 STOP](#movie-mode2).
+The original ROM subscription for channel 1 reaches
+`10323DC6 / 10323452`. A missing subscriber in the first attempt was
+a **bench omission**. In the main guest, before the recording request,
+execute the boot literal load and BL at `103F31E0 / 103F4904`. The
+stock setter checks for an empty slot and stores a Thumb callback at
+`D+48` (`10324D34 / 103243C0`). No supplied function pointer.
+
+The relay at `103248BA / 10323F46` sees `r0=15` hex, payload byte
+3 and a nonzero `r2=[D+48]`. The call at `103246D8 / 10323D64`
+delivers **`04160015(3)`**. The `0416001B` request from the separate
+[mode-2 run](#movie-mode2) is not one of the two owner FIFO entries:
+
+| Order | Callback PC, C1.70 / C1.62 | Observation |
+| --- | --- | --- |
+| 1 | `103E9DEA / 103EB520` | Phase 3: `0416001A`, return PC `103199F6 / 10319082`. Already pending when the STOP relay starts. The review probe observed selector `1A` and eight zero payload bytes. |
+| 2 | `103EDC40 / 103EF364` | `103EE5CC / 103EFCF0` posts one byte (3) at `103EECD4 / 103F03F8`. Depth grows 1→2. |
+
+**First blocked continuation.** Schedule the owner task on its actual
+`8000` wake. Its `BLX` at `10228B52 / 10228AAA` selects the **first**
+entry. On that path `1043E244 / 1043D384` loads zero from `C1811A80`.
+Stop before the load at `1038815A / 10387446` would dereference
+`[0+8]`. FIFO depth is now one: the second callback, still carrying
+3. The separate dispatcher has 20 other pending commands. Stage is
+3, movie posts are `[2]`. There is no evidence of global quiescence.
+
+**`unbound` control.** Omit only the boot registration through the
+ACK snapshot. The same six records reach the container. The relay
+takes the zero branch; only the earlier callback is queued. After
+this comparison, run the 20 dispatcher commands first using the
+[RAW detour profile setup](#avc-w8-raw) and 17 distinct config
+allocations. The dispatcher parks still at phase 3. The earlier owner
+work hits the same null base, now with no second callback behind it.
+The different scheduling after ACK is not evidence that the bound
+dispatcher would drain the same way.
+
+No substitute service, phase 4, injected work result, guest close
+or file reconstruction. The temporary backend saw OPEN (handle 49,
+logical handle 1), no write and a zero-byte file. Host cleanup of
+that file is not a successful guest close.
+
+**Next:** run the four [setting reports](#avc-w8-admission) in this
+guest before upper START and test whether the original snapshot avoids
+self-STOP. Establish the owner service initialization independently.
+Do not use the already-open lower fixture to infer an upper OPEN.
+
+#### Replay and review
+
+Use the [local masters and model sources](../../README.md#replay-the-movie-path)
+and the [IPCU input](#avc-w8-port) as for #32 (`d06810a`). The runner
+checks both EG hashes and the pinned model sources. The JSON contains
+the complete `stream` columns; each control replaces only its changed
+columns, independently per master. `fields` rows are
+`[n,F,BL,phase,session,armed,prior_count,mark,flag,ordinal]`.
+`cadence` gives the call PC, frame, zero-based operand, divisor,
+remainder, store PC and result. `log` orders the original calls,
+scheduled model activity and submissions; `codec.transfer` orders
+the END group, writer and FS actions. No proprietary inputs or media.
+
+```sh
+"$py" scripts/check_w8_frame.py C1.70 "$master170" --check-trace
+"$py" scripts/check_w8_frame.py C1.62 "$master162" --check-trace
+"$py" -m unittest discover -s tests -p test_w8_frame.py
+```
+
+
+Independent `gpt-6.3-astra` (xhigh) acceptance on a clean index export:
+both seven-case replays and eight falsification tests passed. A separate
+review observer rejected any fixture-level submit and checked the bytes
+at the container calls, not just at the earlier writer request. Joining
+the parameter sets and reversing NAL framing recovered the six original
+AUs on each build. FFmpeg decoded **six copies of F12** in `stream`.
+The container payload lengths were 3,149,775 and five times 18 bytes;
+concatenated SHA-256
+`105909183d437e1484e21f1c5219d63ea016eb399c02fa6aba4177e475d33d6a`.
+A second review-only guard found no host writes to the tracked frame
+or dispatcher fields in `stream` and `hold_start` on either build.
+
+Regressions on both masters: surface 16/16, admission, RAW, companion,
+IPCU, lane 3, lifetime, refill, W8, producer, AVC output, file adapter
+and one/two GOP MOV controls passed against the original traces. The
+blocked outcomes of those controls are unchanged. Local checks passed:
+`pip check`, repository/dependency smoke checks, graph validation, both
+CLI help commands and 112/112 tests with optional tools. Without those
+tools 105 passed, seven skipped (three pinned analyzer, one arm64 CLI,
+three patched converter). This is not a CI run; private firmware
+replays are local only.
+
 <details>
 <summary>Evidence graph metadata</summary>
 
@@ -4796,8 +5049,8 @@ does not run the private firmware replays.
     {"id":"claim.avc-w8-lane3-pixels","label":"The MIPU model writes the two W8 pairs. IIP reads both and the active W3 card planes match the 1920 by 1080 windows. No observed +AC backing access; W2 hits unsupported unit 28.","evidence":["static","emulated"],"hypothesis":"supported"},
     {"id":"claim.avc-w8-lane3-fresh","label":"A timely lane 3 signal proves fresh W8 pixels for this frame.","evidence":["static","emulated"],"hypothesis":"refuted"},
     {"id":"claim.avc-w8-lane3-late","label":"A delayed second IIP IRQ after the F12 terminal can satisfy F13 without another LV callback. Separately, even an ACK-only second IPCU timer preserves acceptance of the old E4 reply.","evidence":["static","emulated"],"hypothesis":"supported"},
-    {"id":"claim.avc-w8-lane3-gate","label":"With skip clear the terminal retains F12 references under owner 1. Node 5.2 reads zero from frame+30 and bypasses AVC submit. F16 still aliases companion A.","evidence":["static","emulated"],"hypothesis":"supported"},
-    {"id":"question.avc-w8-frame30","label":"Who supplies frame+30 and the associated +34 value for a recording frame before node 5.2? Can that same graph reach AVC without seeding those fields?","evidence":["unverified"],"hypothesis":"open"}
+    {"id":"claim.avc-w8-lane3-gate","label":"In the session-mode-2 checkpoint with skip clear the terminal retains F12 references under owner 1. Node 5.2 reads zero from frame+30 and bypasses AVC submit. F16 still aliases companion A.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"question.avc-w8-frame30","label":"Who supplies frame+30 and +34 before node 5.2? See the connected phase-3 replay for the mode-zero answer and the remaining upper START boundary.","evidence":["unverified"],"hypothesis":"open"}
   ],
   "edges": [
     ["claim.avc-w8-lane3-report","depends_on","claim.avc-w8-port-bind"],
@@ -4834,6 +5087,104 @@ does not run the private firmware replays.
     ["question.avc-w8-frame30","depends_on","claim.avc-w8-lane3-late"],
     ["question.avc-w8-frame30","depends_on","object.avc-w8-lane3-gate"],
     ["question.avc-w8-frame30","limited_by","condition.avc-w8-lane3"]
+  ]
+}
+```
+
+<!-- research-graph -->
+```json
+{
+  "id": "exp.avc-w8-frame30",
+  "label": "Native recording fields and F12 through W3, AVC and END to the movie writer",
+  "anchor": "avc-w8-frame30",
+  "runs": {
+    "C1.62": {
+      "module": "eg1850_mas_0162a",
+      "sha256": "cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b",
+      "status": "PASS"
+    },
+    "C1.70": {
+      "module": "eg1850_mas_01700",
+      "sha256": "bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4",
+      "status": "PASS"
+    }
+  },
+  "scripts": ["scripts/check_w8_frame.py","scripts/avc_w8_frame.py","scripts/check_w8_lane.py","scripts/avc_w8_lane.py","scripts/check_w8_port.py","scripts/avc_w8_port.py","scripts/avc_w8_payload.py","scripts/avc_w8_irq.py","scripts/w8_ipcu_model.py","scripts/trace_resource50.py","scripts/check_w8_raw.py","scripts/avc_w8_prepared.py","scripts/avc_w8_companion.py","scripts/avc_w8_raw.py","scripts/avc_w8_holder.py","scripts/check_surface_producer.py","scripts/compare_hdmi_card.py","scripts/check_w8_admission.py","scripts/avc_w8_admit.py","scripts/avc_w8_wake.py","scripts/avc_w8_metadata.py","scripts/avc_w8_property.py","scripts/trace_card_controller.py","scripts/avc_w8_graph.py","scripts/avc_w8_lifetime.py","scripts/avc_w8_restart.py","scripts/avc_w8_refill.py","scripts/avc_w8_status.py","scripts/avc_w8_retire.py","scripts/avc_w8_mipu.py","scripts/avc_w8_owner.py","scripts/avc_w8_crop.py","scripts/check_pool_origin.py","scripts/movie_worker_resources.py","scripts/check_frontend_model_writer.py","scripts/movie_chroma_stock.py","scripts/avc_producer_stream.py","scripts/avc_producer_config.py","scripts/movie_iip_model.py","scripts/trace_mipu_image_wait.py","scripts/trace_frame_identity.py","scripts/check_avc_pixels.py","scripts/avc_pixel_model.py","scripts/avc_pixel_planes.py","scripts/avc_pixel_request.py","scripts/check_movie_file.py","scripts/movie_file_backend.py","scripts/verify_movie_file.py","scripts/movie_mode2_upper.py","scripts/movie_mode2_work.py","scripts/movie_tail_inventory.py","scripts/check_avc_output.py","scripts/avc_output_source.py","scripts/check_movie_jpeg_consumer.py","scripts/movie_jpeg_consumer.py","scripts/check_movie_teardown.py","scripts/movie_mux_worker.py","scripts/check_avc_stop_pending.py","scripts/avc_stop_timer.py","scripts/trace_avc_service.py","scripts/analyze_frame_input.py","scripts/analyze_frame_producer.py","scripts/trace_card_avc.py","scripts/trace_card_wait.py","scripts/trace_card_format.py","scripts/trace_iip_completion.py","scripts/trace_mipu_registration.py","scripts/trace_mipu_wait.py"],
+  "conditions": "Seven independent guests per master. Mode 6, profile 4, mode-zero recording caller, upper START and its self-STOP. Synthetic FE, scheduled devices, separately opened lower movie session.",
+  "limits": "No successful upper OPEN, disk write, finalization, physical exposure, Core B program, W2, hardware timing or last use.",
+  "nodes": [
+    {"id":"condition.avc-w8-frame30","label":"Test scenes and gain, scheduled IRQs, existing IPCU/IIP/AVC adapters and independent lower OPEN. The upper snapshot byte is missing."},
+    {"id":"object.avc-w8-rec-request","label":"Stock mode-zero recording request API","space":"runtime-code","addresses":{"C1.62":"0x103252A2","C1.70":"0x10325C16"}},
+    {"id":"object.avc-w8-rec-state","label":"Dispatcher D: +12 phase, +13 session mode, +114 arm, +124 counter","space":"runtime-ram","addresses":{"C1.62":"0xC18685F0","C1.70":"0xC1868A70"}},
+    {"id":"object.avc-w8-rec-arm","label":"Phase 3 arms recording eligibility","space":"runtime-code","addresses":{"C1.62":"0x1031905E","C1.70":"0x103199D2"}},
+    {"id":"object.avc-w8-rec-mark","label":"Store frame+270 after testing (n-1) mod 4","space":"runtime-code","addresses":{"C1.62":"0x10320DB8","C1.70":"0x1032172C"}},
+    {"id":"object.avc-w8-rec-fields","label":"Session-gated helper writes frame+30 and +34","space":"runtime-code","addresses":{"C1.62":"0x10320A28","C1.70":"0x1032139C"}},
+    {"id":"object.avc-w8-rec-submit","label":"Node 5.2 BL using card descriptor +18","space":"runtime-code","addresses":{"C1.62":"0x1026B0F6","C1.70":"0x1026B232"}},
+    {"id":"object.avc-w8-rec-accept","label":"AVC input enqueue returns one","space":"runtime-code","addresses":{"C1.62":"0x10487E3A","C1.70":"0x10488D0A"}},
+    {"id":"object.avc-w8-rec-callback","label":"Native AVC result callback","space":"runtime-code","addresses":{"C1.62":"0x104A3D74","C1.70":"0x104A4C44"}},
+    {"id":"object.avc-w8-rec-tail","label":"END sends 420C0003 after six results","space":"runtime-code","addresses":{"C1.62":"0x104A42A8","C1.70":"0x104A5178"}},
+    {"id":"object.avc-w8-rec-sample","label":"Container call on each of the six converted records","space":"runtime-code","addresses":{"C1.62":"0x104DE528","C1.70":"0x104E1E18"}},
+    {"id":"object.avc-w8-rec-reject","label":"Upper snapshot+18C comparison","space":"runtime-code","addresses":{"C1.62":"0x10458F8A","C1.70":"0x10459E5E"}},
+    {"id":"object.avc-w8-rec-stop","label":"04180101(3) tests D+48. Stock binder delivers 04160015(3); the unbound control skips it","space":"runtime-code","addresses":{"C1.62":"0x10323F46","C1.70":"0x103248BA"}},
+    {"id":"object.avc-w8-rec-bind","label":"Original boot callback store to D+48","space":"runtime-code","addresses":{"C1.62":"0x103243C0","C1.70":"0x10324D34"}},
+    {"id":"object.avc-w8-rec-queued","label":"Channel 1 recipient posts the one-byte callback behind the earlier request","space":"runtime-code","addresses":{"C1.62":"0x103F03F8","C1.70":"0x103EECD4"}},
+    {"id":"object.avc-w8-rec-owner","label":"Pending owner path reaches a null base before LDR +8","space":"runtime-code","addresses":{"C1.62":"0x10387446","C1.70":"0x1038815A"}},
+    {"id":"claim.avc-w8-rec-fields","label":"Mode-zero phase 3 and the first marked frame start a rolling eligibility count at F5. F12/13/16 get (1,8)/(1,9)/(1,12). Holding START leaves both words clear.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.avc-w8-rec-submit","label":"Node 5.2 submits W3, not W8. The input queue accepts the exact F12 slot. The delayed IRQ instead permits F13 without another LV turn.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.avc-w8-rec-idr","label":"Only the F12 card is read for the IDR. Both decoded planes match its earlier W8 window despite W8 replacement. Moving the change earlier yields B instead of A.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.avc-w8-rec-fresh","label":"An accepted packet proves new MIPU bytes. The cached B request submits A again on F13/F16; untouched fill also passes F12.","evidence":["static","emulated"],"hypothesis":"refuted"},
+    {"id":"claim.avc-w8-rec-refs","label":"F12 and F16 share RAW, companion and W8 backing, not W8 descriptors or cards. Terminal owner 1 retains the references. No proof of last use.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.avc-w8-rec-tail","label":"END publishes a short six-unit group. One decoded IDR and five skips reach the writer and six successful container calls, not a disk write.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.avc-w8-rec-stop","label":"Upper START refuses and posts 4000. After ACK 2 the bound relay queues 04160015(3) behind phase-3 work. The older item reaches a null service and the new callback remains pending. No guest close.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"question.avc-w8-upper-start","label":"Can the four 1B0C reports reach this upper START before snapshot+18C and avoid self-STOP? Trace the ordinary route separately from the D+48 relay and uninitialized owner service.","evidence":["unverified"],"hypothesis":"open"}
+  ],
+  "edges": [
+    ["claim.avc-w8-rec-fields","depends_on","object.avc-w8-rec-request"],
+    ["claim.avc-w8-rec-fields","depends_on","object.avc-w8-rec-state"],
+    ["claim.avc-w8-rec-fields","depends_on","object.avc-w8-rec-arm"],
+    ["claim.avc-w8-rec-fields","depends_on","object.avc-w8-rec-mark"],
+    ["claim.avc-w8-rec-fields","depends_on","object.avc-w8-rec-fields"],
+    ["claim.avc-w8-rec-fields","depends_on","claim.avc-w8-lane3-gate"],
+    ["claim.avc-w8-rec-fields","limited_by","condition.avc-w8-frame30"],
+    ["claim.avc-w8-rec-submit","depends_on","object.avc-w8-rec-submit"],
+    ["claim.avc-w8-rec-submit","depends_on","object.avc-w8-rec-accept"],
+    ["claim.avc-w8-rec-submit","depends_on","claim.avc-w8-rec-fields"],
+    ["claim.avc-w8-rec-submit","depends_on","claim.avc-w8-lane3-wake"],
+    ["claim.avc-w8-rec-submit","depends_on","claim.avc-w8-lane3-late"],
+    ["claim.avc-w8-rec-submit","limited_by","condition.avc-w8-frame30"],
+    ["claim.avc-w8-rec-idr","depends_on","object.avc-w8-rec-callback"],
+    ["claim.avc-w8-rec-idr","depends_on","claim.avc-w8-rec-submit"],
+    ["claim.avc-w8-rec-idr","depends_on","claim.avc-w8-lane3-pixels"],
+    ["claim.avc-w8-rec-idr","depends_on","claim.avc-pixel-idr"],
+    ["claim.avc-w8-rec-idr","limited_by","condition.avc-w8-frame30"],
+    ["claim.avc-w8-rec-fresh","depends_on","claim.avc-w8-rec-submit"],
+    ["claim.avc-w8-rec-fresh","depends_on","claim.avc-w8-lane3-fresh"],
+    ["claim.avc-w8-rec-fresh","limited_by","condition.avc-w8-frame30"],
+    ["claim.avc-w8-rec-refs","depends_on","claim.avc-w8-rec-submit"],
+    ["claim.avc-w8-rec-refs","depends_on","claim.avc-w8-ac-repeat"],
+    ["claim.avc-w8-rec-refs","limited_by","condition.avc-w8-frame30"],
+    ["claim.avc-w8-rec-tail","depends_on","object.avc-w8-rec-tail"],
+    ["claim.avc-w8-rec-tail","depends_on","object.avc-w8-rec-sample"],
+    ["claim.avc-w8-rec-tail","depends_on","claim.avc-w8-rec-idr"],
+    ["claim.avc-w8-rec-tail","depends_on","claim.avc-output-group"],
+    ["claim.avc-w8-rec-tail","limited_by","condition.avc-w8-frame30"],
+    ["claim.avc-w8-rec-stop","depends_on","object.avc-w8-rec-reject"],
+    ["claim.avc-w8-rec-stop","depends_on","object.avc-w8-rec-stop"],
+    ["claim.avc-w8-rec-stop","depends_on","object.avc-w8-rec-bind"],
+    ["claim.avc-w8-rec-stop","depends_on","object.avc-w8-rec-queued"],
+    ["claim.avc-w8-rec-stop","depends_on","object.avc-w8-rec-owner"],
+    ["claim.avc-w8-rec-stop","depends_on","claim.avc-w8-rec-tail"],
+    ["claim.avc-w8-rec-stop","limited_by","condition.avc-w8-frame30"],
+    ["question.avc-w8-upper-start","depends_on","object.avc-w8-rec-reject"],
+    ["question.avc-w8-upper-start","depends_on","object.avc-w8-rec-stop"],
+    ["question.avc-w8-upper-start","depends_on","object.avc-w8-rec-owner"],
+    ["question.avc-w8-upper-start","depends_on","claim.avc-w8-setting"],
+    ["question.avc-w8-upper-start","depends_on","claim.avc-w8-rec-fields"],
+    ["question.avc-w8-upper-start","depends_on","claim.avc-w8-rec-stop"],
+    ["question.avc-w8-upper-start","depends_on","claim.avc-w8-rec-refs"],
+    ["question.avc-w8-upper-start","limited_by","condition.avc-w8-frame30"],
+    ["claim.avc-w8-rec-fields","supports","question.avc-w8-frame30"],
+    ["claim.avc-w8-rec-submit","supports","question.avc-w8-frame30"]
   ]
 }
 ```

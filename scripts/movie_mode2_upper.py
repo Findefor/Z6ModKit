@@ -132,7 +132,7 @@ class FlagTask:
 
 
 class Mode2Movie(MovieTask):
-    def __init__(self, service, build, timeline, *, mutex_capacity=16):
+    def __init__(self, service, build, timeline, *, mutex_capacity=16, recording_checkpoint=True):
         super().__init__(service, build)
         self.u = u = SITES[build]
         self.timeline = timeline
@@ -176,11 +176,13 @@ class Mode2Movie(MovieTask):
             u.dispatch_task + 0x44, 92, 60, 0, 0)
         trace.native_mutex_fields.add(u.dispatch_task + 0x40)
         # Original ROM table literal load and stack copy, followed by its
-        # stock binder call. The other subscription channels are not needed.
+        # stock binder calls. The failed START additionally uses channel 1.
+        if not recording_checkpoint:
+            ensure_page(trace, u.binder_table + 0x190 + 0x30)
         first = u.bind - 0x38
         enter(trace, first, first + 0x1a, ORIGIN_STACK - 0x80, ())
-        enter(trace, u.bind - 6, u.bind + 4, ORIGIN_STACK - 0x80, ())
-        assert trace.unpack(u.binder_table, '3I') == (1, 0, 0)
+        enter(trace, u.bind - 6, u.bind + (4 if recording_checkpoint else 0xe), ORIGIN_STACK - 0x80, ())
+        assert trace.unpack(u.binder_table, '3I') == (1, int(not recording_checkpoint), 0)
         assert trace.unpack(u.binder_table + 0x10, '2I') == (0xf, 0)
         assert word(trace, u.binder_table + 0x30) == u.receive | 1
         self.higher = FlagTask(service, PRODUCER_TCB, PRODUCER_STACK, u.task, UPPER_MASK)
@@ -189,9 +191,10 @@ class Mode2Movie(MovieTask):
         # Model only the already-recording owner and dispatcher checkpoints.
         # Subsequent phase, callback and result are produced by firmware.
         assert trace.unpack(u.state + 1, 'B') == (0,)
-        trace.put(u.state + 1, '2B', 1, 2)
-        trace.put(u.dispatch_state + 0x12, '2B', 3, 2)
-        trace.put(u.owner + 5, '3B', 2, 0, 3)
+        if recording_checkpoint:
+            trace.put(u.state + 1, '2B', 1, 2)
+            trace.put(u.dispatch_state + 0x12, '2B', 3, 2)
+            trace.put(u.owner + 5, '3B', 2, 0, 3)
         trace.put(ORIGIN_TCB + 0x2b, 'B', 1)
         cpu.context_restore(old)
         select_task(trace, service.wait, current)
