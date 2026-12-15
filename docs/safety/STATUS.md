@@ -42,24 +42,63 @@ an admission decision, not a technical assertion that recovery is impossible.
 | Verify copy scope and independent recovery | PASS on host counterexamples; target **BLOCKED** | [Inventory, observer domains and recovery dependencies](RECOVERY_SCOPE.md). No authoritative body map, complete reset scope or independent target writer/observer. |
 | Bound partial and full reset | PASS only for named host replacements; guest **BLOCKED** | [Lifetime and failure matrix](STATE_PERSISTENCE.md). No guest-wide restart or proof of independent rail/reset coverage. |
 | Distinguish structural and content faults | PASS on host fixtures | [Seven decodable negatives and three isolated header changes](../experiments/safety-frame-chain.md#safety-av-sequence). No actual camera A/V measurement. |
+| Check EX initialization and copy coverage | PASS within scope; **FAIL** for summed lengths or a retained view as proof | [C1.70 EX scatter and host inventory](../experiments/safety-restore-inventory.md). 60 blind offsets in a named projection; no body-wide coverage claim. |
+| Attribute later W3 changes | PASS in model; last consumption **BLOCKED** | [Paired sink control](../experiments/safety-surface-lifetime.md). Holding the commanded transactions fixed separates initial copy correctness from later interference. |
 | Confirm Z6 II reversibility | UNVERIFIED | No controlled restoration of a specified temporary or persistent change across the affected domains. |
 | Confirm Z6 II emergency recovery | UNVERIFIED | No independent C1.70 failure-to-recovery comparison. Other bodies and normal OFF/ON do not count. |
 | Allow hardware modifications | **NO-GO** | No L3–L5 admission. A new task alone cannot supply missing technical evidence. |
 
-<a id="safety-stage4"></a>
-## Stage 4 — buffer lifecycle, reset and recovery
+<a id="safety-stage5"></a>
+## Stage 5 — restoration evidence and surface lifetime
 
-Base `c09e8c3` preserved. **NO-GO unchanged.** Better discrimination
-of false success is progress in the bench, not a reduction in demonstrated
-device risk. Camera access and physical validation remain outside this task.
+**NO-GO unchanged.** [The EX experiment](../experiments/safety-restore-inventory.md)
+separates unbound descriptors from working data. The seven C1.70 scatter
+entries produce all nine descriptors, not their later pointer bindings.
+The two working pages keep three different supplied prefills, even with
+writes prohibited in a paired guest. Adjacent initialization is real.
+This is a bounded startup interval, not survival across actual reset or
+loss of power.
 
-### Handoff to N-Log (C1.70 first)
+* [Scope](../experiments/safety-restore-inventory.md#inventory-coverage):
+  186 of 512 subsets meet the naive length threshold but are incomplete.
+  Six child views miss 60 of 8,192 individual one-byte changes. No
+  attribution of those bytes to calibration or private settings.
+* [Recovery](../experiments/safety-restore-inventory.md#inventory-acceptance):
+  of 17 constructed controls only the closed, independently matched fixture
+  satisfies every premise. A shadow can both hide and invent a difference.
+  No target recovery path, complete per-body map or actual writer demonstrated.
+* [Video](../experiments/safety-surface-lifetime.md): C1.70 and C1.62
+  confirmation PASS with the same model transactions per build. The
+  outcome depends on effective backing, not just output programming.
+  Existing MIPU controls: 16/16 per build.
+* Local checks: 170 tests run, 163 passed, 7 optional skips. All 63
+  safety tests passed. Dependency, public file, graph and CLI checks PASS.
+  See [the draft](https://github.com/Findefor/Z6ModKit/pull/36) for
+  independent acceptance and CI, not hardware results.
+
+<a id="safety-nlog"></a>
+## Handoff to N-Log (C1.70 first)
+
+**Minimum evidence for frame identity:** distinguish completion from
+freshness, match the actual W3 destination to this frame's card, then
+compare **both** active planes through a demonstrated last consumer.
+An unchanged pointer, a slate or a release bit cannot replace this check.
 
 * [Draft #33](https://github.com/Findefor/Z6ModKit/pull/33) reviewed at
   [29073ed](https://github.com/Findefor/Z6ModKit/blob/29073ed9686172f39b6043f34c016c7bb852663e/docs/experiments/avc-stop-pending.md#avc-w8-frame30),
   base `d06810a`. Its F12 IDR reads the earlier **W3**, not later W8;
   five P-skips are not five independent pixel reads. No saved MOV is
   implied. Here node 5.2 remains closed. These are **different guests**.
+* [Draft #34](https://github.com/Findefor/Z6ModKit/pull/34) at
+  [4530a5a](https://github.com/Findefor/Z6ModKit/blob/4530a5a57cc0ab8059e2b837a470af0de57ae04e/docs/experiments/avc-stop-pending.md#avc-w8-upper-start)
+  sees six notices but no cold enqueue without separate lower OPEN;
+  draining the STOP callback is not last release.
+  [Draft #35](https://github.com/Findefor/Z6ModKit/pull/35) at
+  [a317d9c](https://github.com/Findefor/Z6ModKit/blob/a317d9c6b5b9c00ec06d021bf4bef89be7909f33/docs/experiments/avc-stop-pending.md#avc-w8-media-admission)
+  distinguishes a driver reply from its consumption. Six separate
+  submits yield no cold acceptance, new sample, file or close in that
+  model. Neither establishes a cold sensor-to-file chain, mounted medium or
+  recovery. All three are read-only context; no upper START work here.
 * [Check the actual bank and generation](../experiments/safety-ring.md#ring-refill).
   T5–8 are blank for the measured windows; T9–12 select old rows and
   hit the renderer cache in `late`. Writes resume at T13 with A. Empty
@@ -76,6 +115,24 @@ device risk. Camera access and physical validation remain outside this task.
   F20 address. Match the actual selected destination to `frame+A8`,
   then verify the payload at a reader. No upper START or settings-origin
   changes; no new claim about #33's reader, color or recording.
+* [Interpret +8C and +90 separately](../experiments/safety-counter-balance.md#counter-arithmetic).
+  These are report/consume balances for distinct paths. An expired
+  wait can subtract from zero, yielding `FFFFFFFF` before skip. A
+  compensating report is not evidence that a particular frame completed.
+* [Paired W6 backing](../experiments/safety-surface-lifetime.md#surface-write-order):
+  the ordered 5,280 modeled writes per turn match across arms, T3–12.
+  W3 finishes exact at #2640. On shared backing F21 Y diverges at T10
+  #4261, C at T11 #4261; the gate still reads slate 10. F22 Y first
+  diverges at T11 #5108. Only separating W6 storage keeps both planes
+  exact at all three observed gates **in this pair**. No actual reader,
+  physical overlap, safe reuse or last-use time is thereby established.
+
+<a id="safety-stage4"></a>
+## Stage 4 — buffer lifecycle, reset and recovery
+
+Base `c09e8c3` preserved. **NO-GO unchanged.** Better discrimination
+of false success is progress in the bench, not a reduction in demonstrated
+device risk. Camera access and physical validation remain outside this task.
 
 ### Counter and recovery findings
 
@@ -195,13 +252,19 @@ allowlist entries and one link from the main status page.
 
 ## Reproduce and continue
 
-Start at the [stage 3 card](../experiments/safety-frame-chain.md), [stage 2 card](../experiments/safety-recovery-validation.md) and [original controls](../experiments/hardware-safety-recovery.md) for
+[Stage 5 recovery](../experiments/safety-restore-inventory.md) ·
+[Stage 5 surfaces](../experiments/safety-surface-lifetime.md) ·
+[Stage 4 ring](../experiments/safety-ring.md) ·
+[Stage 4 counters](../experiments/safety-counter-balance.md).
+See the [stage 3 card](../experiments/safety-frame-chain.md), [stage 2 card](../experiments/safety-recovery-validation.md) and [original controls](../experiments/hardware-safety-recovery.md) for
 methods, hashes, addresses, expected vs actual bytes and commands.
 The [host-only policy](FAILURE_SCENARIOS.md) has no EG build. It is
 linked from the card, not registered as a fictitious firmware run.
 
 ```sh
 python3 scripts/research_graph.py index safety
+python3 scripts/research_graph.py context question.safety-inventory-closure --build C1.70
+python3 scripts/research_graph.py context exp.safety-surface-lifetime --build C1.70
 python3 scripts/research_graph.py context exp.safety-frame-chain --build C1.70
 python3 scripts/research_graph.py context exp.safety-short-write --build C1.70
 python3 scripts/research_graph.py context question.safety-recovery --build C1.70
@@ -210,10 +273,17 @@ python3 scripts/research_graph.py context exp.safety-movie-integrity --build C1.
 python3 scripts/research_graph.py context exp.safety-external-identity --build C1.70
 ```
 
-**Next:** prioritize attributable board/revision evidence for reset
-scope and per-unit preservation. At L1, trace output-specific writes after
-ring wrap. Keep both lane schedules fixed and require an independent
-content witness.
-The practical L0 baseline needs an
-unaltered C1.70 recording with known take and mode. None of these
-results alone would establish safe modification.
+**Next:** prioritize the [missing per-body evidence](../experiments/safety-restore-inventory.md#inventory-open).
+At L1 identify the first later initializer of the named spans with
+distinct input and retained states. Independently bound W3/W6 allocation
+and actual reader lifetime. The practical L0 baseline still needs an
+unaltered C1.70 recording with known take and mode.
+
+**Publication workflow for this track.** Preserve stage commits on the
+[active draft](https://github.com/Findefor/Z6ModKit/pull/36); review each
+locally, obtain independent acceptance, publish the branch, update the
+draft and check Actions against the exact head. After merge, start the next
+independent stage on a fresh research branch from current main with its
+own draft. No force pushes, branch deletion, settings changes, marking
+ready or merging as part of this workflow. Publication is not hardware
+authorization.
