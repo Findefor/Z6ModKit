@@ -1,8 +1,23 @@
 # Z6ModKit research status
 
-Updated 14 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
+Updated 15 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Current question and result
+
+**Does movie STOP return the 120 W8 descriptors?** No, not in this
+replay. The file closes and both subscriber queues empty. The first
+capture graph, however, waits for lane 1. Another 119 packets wait
+behind it. All 120 frames still hold their descriptors. The notification
+after submit (`0x041B0080`) is not graph return (`0x041B0040`).
+Only a separate callback test reaches the last-owner check and frees
+the allocation record and descriptor. The live replay enters midway
+through capture; this is not evidence of a camera leak.
+
+**Can we repeat START and measure growth across two clips?** Not yet.
+On the same guest, the upper START path finds an unset settings byte
+before opening another file. Four more test acquisitions give 124
+distinct objects on the same two pixel regions. This tests allocation,
+not two complete recording cycles.
 
 **Does MIPU request new W8 descriptors?** Not with the pinned stream
 model. Its 120 callbacks leave 116 MIPU references pending even though
@@ -22,6 +37,9 @@ supplied-plane control. This is not a camera recording.
 
 | Replay | C1.62 | C1.70 | What was actually checked |
 | --- | --- | --- | --- |
+| [W8 lifetime through STOP](experiments/avc-stop-pending.md#avc-w8-lifetime) | PASS | PASS | 120 submits, no terminal callback. Separate mask 2 releases; mask 3 retains. |
+| [IRQ and content controls](experiments/avc-w8-lifetime.json) | PASS | PASS | Status before ACK distinguishes the two modeled thresholds, not the physical one. All 120 pictures match; replaying old pixels fails at 61. |
+| Continuous capture disposal / second clip | BLOCKED | BLOCKED | Missing lane completion and missing upper START parameter are separate boundaries. |
 | [W8 status and refill](experiments/avc-stop-pending.md#avc-w8-refill) | PASS | PASS | Independent IRQ controls, START sender activation, full node 2 worker, first two bank changes and 29 total in each conditional model. |
 | [W8 controls and balance](experiments/avc-w8-refill.json) | PASS | PASS | Delayed IRQ, insufficient RAW, inactive sender and stale redelivery. Two descriptor queues peak at four under the tested hypotheses. Frame disposal is separate. |
 | Device origin of `0x400` | BLOCKED | BLOCKED | The pinned stream posts `0x1000`. Its status producers never set bit 10. |
@@ -74,22 +92,22 @@ switch, STOP returns 0 but the header overwrites video bytes. Only the
 independently checked file counts as saved.
 [Traces, hashes and tables](experiments/movie-file-trace.json)
 
-## Next question: when does status bit 10 appear?
+## Next question: what allows the first capture graph to finish?
 
-Compare status before acknowledgement against actual transfer and
-line cursors, bank selection and commit near entries 3 and 4. A wake,
-the crop register and an empty queue cannot answer this. The conditional
-replay ends with +8C still set and no more inputs. Identify the capture
-task that disposes of frames after both subscribers finish before claiming
-bounded memory use. Physical exposures, component order, hardware
-encoding and internal 10-bit N-Log are still unverified.
+Start at capture admission, before the current node-2 entry. Trace the
+owner byte at frame+0C and the native setters for the first two wait
+groups at handler+40/+44. Follow lanes 1–4 to the all-lane check without
+injecting completion. For a second clip, trace the sender of property
+`0x1B0C` into the upper START snapshot. The physical source of bit 10
+still needs independent pre-ACK observations. Sensor exposure, component
+order, hardware encoding and internal 10-bit N-Log are unverified.
 
 ## What you can reproduce
 
 - **Without firmware:** [public checks](../README.md#quick-start) validate
   the tracked files, dependencies, evidence graph and synthetic tests.
-  Use `python3 scripts/research_graph.py index avc-w8-refill`, then
-  `python3 scripts/research_graph.py context question.avc-w8-refill --build C1.70`
+  Use `python3 scripts/research_graph.py index avc-w8`, then
+  `python3 scripts/research_graph.py context question.avc-w8-admission --build C1.70`
   (or `C1.62`). A graph link is not a continuous execution trace.
 - **With private inputs:** [replay commands and input hashes](../README.md#replay-the-movie-path)
   cover both builds. The [experiment card](experiments/avc-stop-pending.md)

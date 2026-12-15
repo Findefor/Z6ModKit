@@ -145,6 +145,9 @@ class Stream(Mipu):
                     assert word(t, META+lane+8) == i
                     t.run(self.owner.surface.list_push, META+lane, obj)
 
+    def run_worker(self, n):
+        self.t.advance(self.r.gs.worker, self.r.gs.complete, thumb=True)
+
     def dispatch(self, n):
         """Schedule the preceding graph packet when the next frame is ready.
 
@@ -187,7 +190,7 @@ class Stream(Mipu):
         with self.owner.services(), code_hooks(t, hooks):
             for reg, value in ((R0, task), (R1, packet), (SP, STACK), (LR, STOP | 1)):
                 cpu.reg_write(reg, value)
-            t.advance(gs.worker, gs.complete, thumb=True)
+            self.run_worker(n)
         assert not word(t, arg+4) and not word(t, self.m.counter), (n, saw)
         assert not r.flags.bits(r.group) & 0x400000
         assert saw[0] == (entry, arg) and saw[1][0] == predicate

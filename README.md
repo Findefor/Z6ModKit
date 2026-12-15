@@ -43,7 +43,8 @@ pixel in all 120 pictures. No host muxer creates the movie.
   Nikon `NCDT` metadata for the movie's `udta` section. They are not video
   samples. The scaling and chroma fixes are for the offline image model.
 
-[W8 refill and lifetime](docs/experiments/avc-stop-pending.md#avc-w8-refill) ·
+[W8 lifetime and repeat START](docs/experiments/avc-stop-pending.md#avc-w8-lifetime) ·
+[W8 refill](docs/experiments/avc-stop-pending.md#avc-w8-refill) ·
 [MIPU → live IIP → AVC → MOV](docs/experiments/avc-stop-pending.md#avc-w8-source) ·
 [Earlier supplied IIP input](docs/experiments/avc-stop-pending.md#avc-producer) ·
 [Two GOPs with supplied planes](docs/experiments/avc-stop-pending.md#avc-next-idr) ·
@@ -236,6 +237,17 @@ mean the frame objects were freed. Output names include `-conditional`.
 ```sh
 "$py" scripts/check_w8_refill.py C1.62 "$master162" --check-trace --output work/avc-w8-refill
 "$py" scripts/check_w8_refill.py C1.70 "$master170" --check-trace --output work/avc-w8-refill
+```
+
+The [lifetime replay](docs/experiments/avc-stop-pending.md#avc-w8-lifetime)
+checks the same files and follows the capture tasks through movie STOP.
+The first graph waits for another lane; the remaining 119 packets queue.
+A second START reaches a missing settings byte before OPEN. Neither
+result establishes a memory leak or a fixed pool limit on the camera.
+
+```sh
+"$py" scripts/check_w8_lifetime.py C1.62 "$master162" --check-trace
+"$py" scripts/check_w8_lifetime.py C1.70 "$master170" --check-trace
 ```
 
 For the **separate preview replay**, supply the pinned

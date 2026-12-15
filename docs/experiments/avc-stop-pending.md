@@ -2245,6 +2245,165 @@ the vector length to separate a low-watermark, drain, switch or line
 event. Separately identify who schedules the capture cleanup and frame
 disposal after the final consumer. No sensor exposure or N-Log finding.
 
+<a id="avc-w8-lifetime"></a>
+### W8 lifetime: movie STOP is not capture graph return
+
+15 December 2026 · [static, emulated] · C1.62 **PASS**, C1.70 **PASS**
+for the [boundary replay and controls](avc-w8-lifetime.json).
+**Refuted in this schedule:** consuming both W8 queues and closing the
+file returns the descriptors. **BLOCKED:** natural capture retirement
+and a second complete clip. **OPEN:** physical bit 10 and steady-state
+memory use. The first unfinished graph explains why STOP cannot answer
+the pool question here; this is not a leak finding about a camera.
+
+**Prediction.** If the notice after AVC submit is the capture return,
+the guest should remove the corresponding graph and enter the mask
+handler. Instead, 120 submits reach a different callback. If retirement
+requires the last owner, clearing mask 2 with initial byte 3 should
+retain the same object that initial byte 2 releases. Test that second
+prediction separately, never by calling cleanup inside the movie.
+
+Runtime hex, EG load base `10020000`. Subtract the base for code offsets
+only. Per-build module names and hashes are in the trace and graph.
+
+| Site | C1.62 | C1.70 |
+| --- | --- | --- |
+| Capture list append / list header in RAM | 103D27EC / C2377BF4 | 103D361C / C237A874 |
+| Post-submit BLX / forwarded receiver | 1026B106 / 10323FAC | 1026B242 / 10324920 |
+| Lane-state BNE / retry BL | 10245332 / 10245340 | 1024546E / 1024547C |
+| All-done BX / installed terminal | 1024536E / 103D24BE | 102454AA / 103D32EE |
+| Terminal notice BLX / capture decoder | 103D2622 / 1031D5B0 | 103D3452 / 1031DF24 |
+| Clear owner / dispose frame / clear W8 pointer | 10326262 / 10326250 / 10266DA4 | 10326BD6 / 10326BC4 / 10266EE0 |
+| Upper START / snapshot byte in RAM | 10665B64 / C296B994 | 10662E50 / C296E654 |
+| Missing-byte CBZ / target | 10458F8A / 10458FB0 | 10459E5E / 10459E84 |
+| Property receiver / byte store | 10459FBE / 1045A358 | 1045AE92 / 1045B22C |
+
+#### One resident guest through file close
+
+Keep the [refill conditions](#avc-w8-refill), including profile 2,
+mode 6, two marked input scenes and the 2000 ms OPEN input. The bench
+still provides partial frame headers, RAW admissions, serialized task
+windows and entry into **node 2** of lanes 0 and 5, not a complete
+capture START. Run the stock callback installers, list initializer,
+selected-graph append and lane scan. The bench supplies heap storage
+and omits the enclosing admission locks. `arg+6C=1` records list
+membership; **not** the capture owner byte at `frame+0C` (zero here).
+The adjacent byte at +0D is mode 6.
+
+Continue the original workers beyond the old cut points. Each
+`041B0080` follows the same frame and W8 pointer through the gateway
+and receiver. Actual completion flags wake the scheduler, which posts
+the next node to native mailboxes. Lane 5 completes node 3 for all
+120 graphs. For the first graph, lane 0 reaches the loop requiring
+**all eleven** bytes at `graph+8C+8*i` to equal 3. At BNE the observed
+(index, byte) pairs are (0,3), (1,0). **Graph**+94 is lane 1, not
+**frame**+94. Lanes 1–4 have not run. Preserve this CPU at the call
+to sleep(10), before executing the BL. Do not fast-forward or restart
+the receiver. The all-done tail would branch through `graph+2C8`
+with R0=`43080001`, R1=graph. It has **zero** live visits.
+
+| Resource | At the end of submissions, after STOP and after refused START |
+| --- | --- |
+| Capture graph list | 120 ordered pointers (5 inline nodes + 115 heap nodes); all arg+6C still 1 |
+| Lane 0 | First graph on scheduler +1B8; 119 subsequent node-3 packets, checked by walking each link |
+| Lane 5 mailbox | Empty |
+| W8 +70 / +90 | 0 / 0 pending; each subscriber copied each object once |
+| Frame references | 120 distinct live 0x68-byte objects and 120 live 8-byte records; zero frees or clears |
+| W8 +10 / resource 1A | Two ready replacements / two alternating pixel spans, not 120 images |
+
+**Earlier-entry control.** Without graph credits the scheduler requeues
+the first graph (pending 1). Running the first native credit initializer
+at `102E8C88/102E8F94` permits dispatch of column 0 to lanes 0–3.
+Run receivers 0 and 1 to their actual waits: independent groups at
+handler_context+40/+44, mask 2 for frame 1, mode 0, timeout 1000 ticks.
+Do not expire the waits or run lanes 2/3 in this control. In the movie
+window neither group receives SET. This locates missing inputs, not an
+impossibility proof for another schedule.
+
+#### Separate last-owner test, not a continuation of STOP
+
+With four objects issued and both subscriber lists consumed, enter
+the selected terminal for the first enrolled graph with its tail
+arguments. This entry, the initial owner byte and backlog 2 are test
+inputs. Nikon removes the graph, clears arg+6C and itself sends
+`041B0040`. With mode 6 and frame+38 zero, the capture decoder clears
+mask 2. On **2→0**, CFG+2F88 falls 2→1; the frame routine frees the
+8-byte record then the 0x68-byte object and clears frame+94. Stop
+before outer frame release. On **3→1**, the graph is still removed
+but there is no decrement, free or pointer clear. This identifies
+the conditional initiator, not who supplies live admission or the
+remaining owner.
+
+#### Repeat START, without resetting the guest
+
+After actual close, offer the mode-2 START veneer the resident caller
+arguments. Leave the prior dispatch queued in one run; in the other,
+run it first through `0416001C` (original SVC rejects handle zero).
+Both STARTs post `10`. Nikon copies its 0x190-byte snapshot and finds
+byte +18C zero, returning `80000000`. The upper task processes its own
+`4000` and changes phase to 2. Neither lower OPEN runs; no second STOP
+is reached. The first clip used the lower OPEN with supplied settings,
+not the missing upper settings publication.
+
+In **fresh, isolated** receiver tests only key `1B0C` stores the
+marker byte 55 at +18C; `187D`, `1B0B` and `1B0D` do not. This does
+not identify a valid camera setting. No marker is written to the
+movie guest. A separate acquisition test after refusal offers four
+blank frame workspaces on the same pool. Nikon takes the two ready
+objects and their replacements. Old references survive: **124**
+distinct issued objects, two ready, +70/+90 now 4/4, still only two
+pixel spans. No extra DMA or clip. Growth under these acquisitions
+does not establish growth across two successful START/STOP cycles.
+
+#### Pre-ACK discriminator and verification
+
+`avc_w8_bank.c` adds only a read-only model cursor getter (the two
+source hashes in the #27 trace change, no observation changes).
+`irq` rows record active bank and zero-based entry before transfer,
+next bank and entry, device status before ACK and actual guest read
+at +24. Verify the matching W1C and zero after it. For bank 0:
+
+| Transfer | Cursor before → after | Early status | Drain status |
+| --- | --- | --- | --- |
+| 3 | 0:2 → 0:3 | 1400 | 1000 |
+| 4 | 0:3 → 1:0 | 1000 | 1400 |
+
+The distinction repeats every quartet. Both conditional adapters give
+29 guest refills and identical MOV bytes. Neither the pinned model nor
+these assumptions supply an independent hardware trace or line cursor.
+Delaying the IRQ holds `1400` with no wake or gate. At transfer 61 the
+**negative control only** replays `1400` to the ISR with device status
+zero, unchanged cursor 1:0 and no producer I/O. Submit accepts it;
+the content check rejects stale A instead of B after 1,620 IIP writes.
+
+**Reproduce** using the [same private inputs and pinned sources](#avc-w8-source):
+
+```sh
+"$py" scripts/check_w8_lifetime.py C1.62 "$master162" --check-trace --output work/avc-w8-lifetime
+"$py" scripts/check_w8_lifetime.py C1.70 "$master170" --check-trace --output work/avc-w8-lifetime
+```
+
+`--trace` prints one build. The optional output keeps only the verified
+drain MOV. The checker compares the original sample tables, NALs,
+timestamps and decoded pictures to the #27 controls. Independent Astra
+replay verified 720/720 pictures across six files: 60 A, 60 B, sync
+1/61, 1001/120000 s per picture, identical [#27 SHA](#avc-w8-refill).
+Public tests check the saved traces and reject swapped, missing or
+cyclic mailbox entries; they do not execute the private masters.
+
+`avc_w8_graph.py` extends the existing producer and worker cut points;
+`avc_w8_lifetime.py` observes the capture callbacks. `avc_w8_restart.py`
+runs before the current movie context is discarded, via the optional
+post-STOP hook in `check_avc_pixels.py`. Both master replays matched
+the new trace. The six prior movie regressions (#22–27) and 16 MIPU
+surface cases passed per build. Local suite: 73 passed with optional
+dependencies, 66 passed and 7 skipped without them.
+
+**Next:** trace capture admission, frame+0C creation and the two
+column-0 event setters through the remaining lanes. Separately find
+the real `1B0C` sender before retrying upper START. No camera, sensor
+exposure or physical N-Log conclusion.
+
 <details>
 <summary>Evidence graph metadata</summary>
 
@@ -2886,7 +3045,7 @@ disposal after the final consumer. No sensor exposure or N-Log finding.
     {"id":"claim.avc-w8-disposal","label":"The 120 frames still own W8 metadata at movie STOP. Only a separate capture disposal window frees records and objects and clears frame+94.","evidence":["static","emulated"],"hypothesis":"supported"},
     {"id":"condition.avc-w8-refill","label":"The pin emits 0x1000 only on stream ticks. Service after 3 or 4 entries is an explicit hypothesis; the bench schedules packets, RAW admissions and separate disposal."},
     {"id":"question.avc-w8-bit10","label":"Which device transition raises bit 10 relative to the third/fourth transfers, line cursor, bank select and +10 commit?","evidence":["unverified"],"hypothesis":"open"},
-    {"id":"question.avc-w8-lifetime","label":"What schedules capture disposal of the last frame+94 owner after both W8 subscribers and movie STOP?","evidence":["unverified"],"hypothesis":"open"}
+    {"id":"question.avc-w8-lifetime","anchor":"avc-w8-lifetime","label":"What schedules capture disposal of the last frame+94 owner after both W8 subscribers and movie STOP?","evidence":["unverified"],"hypothesis":"open"}
   ],
   "edges": [
     ["claim.avc-w8-event","depends_on","object.avc-w8-status"],
@@ -2903,11 +3062,68 @@ disposal after the final consumer. No sensor exposure or N-Log finding.
     ["claim.avc-w8-disposal","depends_on","object.avc-w8-clear"],
     ["claim.avc-w8-disposal","limited_by","condition.avc-w8-refill"],
     ["claim.avc-w8-disposal","supports","question.avc-w8-refill"],
+    ["question.avc-w8-bit10","depends_on","claim.avc-w8-preack"],
+    ["question.avc-w8-lifetime","depends_on","claim.avc-w8-held"],
+    ["question.avc-w8-lifetime","depends_on","claim.avc-w8-last-owner"],
+    ["question.avc-w8-lifetime","depends_on","question.avc-w8-admission"],
+    ["question.avc-w8-lifetime","depends_on","question.avc-w8-second-clip"],
     ["question.avc-w8-bit10","depends_on","claim.avc-w8-refill"],
     ["question.avc-w8-bit10","depends_on","claim.avc-w8-event"],
     ["question.avc-w8-bit10","limited_by","condition.avc-w8-refill"],
     ["question.avc-w8-lifetime","depends_on","claim.avc-w8-disposal"],
     ["question.avc-w8-lifetime","limited_by","condition.avc-w8-refill"]
+  ]
+}
+```
+
+<!-- research-graph -->
+```json
+{
+  "id": "exp.avc-w8-lifetime",
+  "label": "W8 frame lifetime: capture graph barrier, conditional last-owner return and repeat START refusal",
+  "anchor": "avc-w8-lifetime",
+  "runs": {
+    "C1.62": {"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"},
+    "C1.70": {"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"}
+  },
+  "scripts": ["scripts/check_w8_lifetime.py","scripts/avc_w8_graph.py","scripts/avc_w8_lifetime.py","scripts/avc_w8_restart.py","scripts/check_w8_refill.py","scripts/avc_w8_refill.py","scripts/avc_w8_status.py","scripts/avc_w8_retire.py","scripts/check_avc_w8.py","scripts/avc_w8_mipu.py","scripts/avc_w8_owner.py","scripts/avc_w8_crop.py","scripts/check_pool_origin.py","scripts/movie_worker_resources.py","scripts/check_frontend_model_writer.py","scripts/movie_chroma_stock.py","scripts/check_avc_producer.py","scripts/avc_producer_stream.py","scripts/avc_producer_config.py","scripts/movie_iip_model.py","scripts/trace_mipu_image_wait.py","scripts/trace_frame_identity.py","scripts/check_avc_pixels.py","scripts/avc_pixel_model.py","scripts/avc_pixel_planes.py","scripts/avc_pixel_request.py","scripts/check_movie_file.py","scripts/movie_file_backend.py","scripts/verify_movie_file.py","scripts/movie_mode2_upper.py","scripts/movie_mode2_work.py","scripts/movie_tail_inventory.py","scripts/check_avc_output.py","scripts/avc_output_source.py","scripts/check_movie_jpeg_consumer.py","scripts/movie_jpeg_consumer.py","scripts/check_movie_teardown.py","scripts/movie_mux_worker.py","scripts/check_avc_stop_pending.py","scripts/avc_stop_timer.py","scripts/trace_avc_service.py","scripts/analyze_frame_input.py","scripts/analyze_frame_producer.py","scripts/trace_card_avc.py","scripts/trace_card_wait.py","scripts/trace_card_format.py","scripts/trace_iip_completion.py","scripts/trace_mipu_registration.py","scripts/trace_mipu_wait.py"],
+  "conditions": "Same Full HD replay as refill. Extend node 2, native graph mail and upper START after file close. Earlier entry, owner masks, property messages and extra acquisitions are separate controls.",
+  "limits": "Partial capture headers, no complete admission, no live terminal or second OPEN. Synthetic scene, conditional MIPU thresholds. No long-run pool bound or camera inference.",
+  "nodes": [
+    {"id":"object.avc-w8-notice","label":"Post-submit 041B0080 call","space":"runtime-code","addresses":{"C1.62":"0x1026B106","C1.70":"0x1026B242"}},
+    {"id":"object.avc-w8-barrier","label":"First incomplete graph lane BNE","space":"runtime-code","addresses":{"C1.62":"0x10245332","C1.70":"0x1024546E"}},
+    {"id":"object.avc-w8-terminal","label":"Graph terminal sends 041B0040","space":"runtime-code","addresses":{"C1.62":"0x103D2622","C1.70":"0x103D3452"}},
+    {"id":"object.avc-w8-mask","label":"Clear capture owner bits at frame+0C","space":"runtime-code","addresses":{"C1.62":"0x10326262","C1.70":"0x10326BD6"}},
+    {"id":"object.avc-w8-start-check","label":"Upper START checks snapshot+18C","space":"runtime-code","addresses":{"C1.62":"0x10458F8A","C1.70":"0x10459E5E"}},
+    {"id":"object.avc-w8-property","label":"Property 1B0C stores snapshot byte","space":"runtime-code","addresses":{"C1.62":"0x1045A358","C1.70":"0x1045B22C"}},
+    {"id":"claim.avc-w8-held","label":"120 submit notices do not return capture ownership. Lane 0 finds lane 1 unfinished. One graph waits and 119 packets queue through STOP; no terminal callback or W8 free.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.avc-w8-last-owner","label":"Only in the separate graph terminal test: 041B0040 clears bit 1. Mask 2 releases record then object, mask 3 retains them.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.avc-w8-restart","label":"Repeat upper START on the same guest refuses a zero snapshot+18C before OPEN with or without prior dispatch. Four separate acquisitions reach 124 objects, not a second clip.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.avc-w8-preack","label":"Bank and cursor at guest IRQ read distinguish conditional 1400 after entry 3 vs 4. Both yield the same 29 refills and A to B MOV. Replayed status with no new bytes fails freshness.","evidence":["emulated"],"hypothesis":"supported"},
+    {"id":"condition.avc-w8-lifetime","label":"Node-2 schedule omits earlier capture owners and other lanes. No group +40/+44 SET. Separate mask and property tests do not supply the missing inputs in the movie. Thresholds are model choices."},
+    {"id":"question.avc-w8-admission","label":"Who admits frame+0C and signals the first two graph waits at handler+40/+44 so that lanes 1–4 can complete and the selected terminal can run?","evidence":["unverified"],"hypothesis":"open"},
+    {"id":"question.avc-w8-second-clip","label":"Who publishes 1B0C before a valid upper START and what is the live-object balance across two complete clips?","evidence":["unverified"],"hypothesis":"open"}
+  ],
+  "edges": [
+    ["claim.avc-w8-held","depends_on","claim.avc-w8-refill"],
+    ["claim.avc-w8-held","depends_on","object.avc-w8-notice"],
+    ["claim.avc-w8-held","depends_on","object.avc-w8-barrier"],
+    ["claim.avc-w8-held","limited_by","condition.avc-w8-lifetime"],
+    ["claim.avc-w8-last-owner","depends_on","object.avc-w8-terminal"],
+    ["claim.avc-w8-last-owner","depends_on","object.avc-w8-mask"],
+    ["claim.avc-w8-last-owner","depends_on","claim.avc-w8-disposal"],
+    ["claim.avc-w8-last-owner","limited_by","condition.avc-w8-lifetime"],
+    ["claim.avc-w8-restart","depends_on","object.avc-w8-start-check"],
+    ["claim.avc-w8-restart","depends_on","object.avc-w8-property"],
+    ["claim.avc-w8-restart","limited_by","condition.avc-w8-lifetime"],
+    ["claim.avc-w8-preack","depends_on","claim.avc-w8-event"],
+    ["claim.avc-w8-preack","depends_on","claim.avc-w8-refill"],
+    ["claim.avc-w8-preack","limited_by","condition.avc-w8-lifetime"],
+    ["question.avc-w8-admission","depends_on","claim.avc-w8-held"],
+    ["question.avc-w8-admission","depends_on","claim.avc-w8-last-owner"],
+    ["question.avc-w8-admission","limited_by","condition.avc-w8-lifetime"],
+    ["question.avc-w8-second-clip","depends_on","claim.avc-w8-restart"],
+    ["question.avc-w8-second-clip","limited_by","condition.avc-w8-lifetime"]
   ]
 }
 ```

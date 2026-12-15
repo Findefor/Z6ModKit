@@ -15,6 +15,12 @@ static struct {
     uint64_t scene;
 } banks;
 
+/* Read-only observation of the next entry, not a guest register. */
+unsigned bank_position(void)
+{
+    return (banks.current << 8) | banks.cursor;
+}
+
 static uint64_t scene_hash(void)
 {
     return fe_hash(0xcbf29ce484222325ULL, s_scene.px, (size_t)s_scene.w * s_scene.h * 2);
