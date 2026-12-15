@@ -20,7 +20,10 @@ inspect the traces and run the public tests without a camera.
 On **C1.62 and C1.70**, the original movie writer now saves **A then B
 in one continuous MOV**. The first 60 pictures show A. Picture 61 changes
 to B and the last 59 repeat it. An independent decoder checks every active
-pixel in all 120 pictures. No host muxer creates the movie.
+pixel in all 120 pictures. No host muxer creates the movie. **This test
+opens the lower session separately.** Starting earlier, at the
+[upper recording request](docs/experiments/avc-stop-pending.md#avc-w8-upper-start),
+does not yet produce a movie.
 
 - **Nikon:** selects a Full HD preset, publishes two input surfaces,
   allocates card slots, programs MIPU, live IIP rows and the encoder, services their
@@ -291,7 +294,13 @@ continues the live graph through a decoded IDR and five repeats. It uses
 a separately opened lower session. Upper START fails and posts STOP;
 the six container calls do not produce a saved movie.
 
-For the port, lane and recording-field replays also place
+The [upper START replay](docs/experiments/avc-stop-pending.md#avc-w8-upper-start)
+removes that separate OPEN. Nikon delivers the previously missing setting
+but still rejects START. Two distinct images reach the six submit calls;
+the inactive encoder accepts none. Six notifications do not mean six
+encoded pictures.
+
+For the port, lane, recording-field and upper START replays also place
 [expeed6_dsp.c at 663416a2](https://github.com/abaeyens/qemu-expeed/blob/663416a2eebf9ea67c6e4fd3bfe5e05606525975/qemu/expeed6_dsp.c)
 in `work/vendor/frontend-model-663416a2/`. The runner checks its hash
 and compiles the IPCU functions in a temporary directory.
@@ -309,6 +318,8 @@ and compiles the IPCU functions in a temporary directory.
 "$py" scripts/check_w8_lane.py C1.62 "$master162" --check-trace
 "$py" scripts/check_w8_frame.py C1.70 "$master170" --check-trace
 "$py" scripts/check_w8_frame.py C1.62 "$master162" --check-trace
+"$py" scripts/check_w8_upper.py C1.70 "$master170" --check-trace
+"$py" scripts/check_w8_upper.py C1.62 "$master162" --check-trace
 ```
 
 For the **separate preview replay**, supply the pinned

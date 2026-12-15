@@ -53,6 +53,8 @@ PRODUCER_STACK = 0x20086800
 
 
 class MovieTask:
+    lower_checkpoint = True
+
     def __init__(self, service, build):
         self.build = build
         self.s = s = SITES[build]
@@ -84,9 +86,10 @@ class MovieTask:
         # Supply the already-recording checkpoint for movie and its upstream
         # phase client (normally set after the distinct OPEN reply).
         assert trace.unpack(s.initial_state, 'B') == (0,)
-        trace.put(s.initial_state, 'B', 1)
         assert word(trace, s.phase_reply + 4) == 0
-        trace.put(s.phase_reply + 4, 'I', 1)
+        if self.lower_checkpoint:
+            trace.put(s.initial_state, 'B', 1)
+            trace.put(s.phase_reply + 4, 'I', 1)
         trace.put(PRODUCER_TCB + 0x2b, 'B', 1)
         select_task(trace, service.wait, self.tcb)
         enter(trace, service.s.task_loop, service.wait.parked, service.stack[2], (s.task,))
