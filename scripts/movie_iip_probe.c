@@ -1,4 +1,4 @@
-/* Host bus and explicit model clock for the pinned one-shot IIP implementation.
+/* Host bus and explicit model clock for the pinned one-shot and live IIP paths.
  * The upstream code is assembled locally from hash-checked files, not vendored. */
 #include <assert.h>
 #include <inttypes.h>
@@ -41,10 +41,31 @@ typedef int GHashTable;
 
 static char why[256], path[128];
 static int render_result;
+/* One job can have several output units. A later path must not overwrite
+ * the card unit's dry-run diagnostic, or stand in for its render result. */
+static struct {
+    char path[128], why[256];
+    int result;
+} outputs[IIP_UNIT_OUTS];
+
+static void record_output(unsigned out, IipOutPath *p, int rc, IipEval *ev)
+{
+    unsigned k = out - IIP_UNIT_OUT0;
+    assert(k < IIP_UNIT_OUTS);
+    snprintf(outputs[k].path, sizeof(outputs[k].path), "%s", p->path);
+    snprintf(outputs[k].why, sizeof(outputs[k].why), "%s", rc ? iip_eval_why(ev) : "");
+    outputs[k].result = rc;
+}
+
+const char *probe_output_path(unsigned k) { assert(k < IIP_UNIT_OUTS); return outputs[k].path; }
+const char *probe_output_why(unsigned k) { assert(k < IIP_UNIT_OUTS); return outputs[k].why; }
+int probe_output_result(unsigned k) { assert(k < IIP_UNIT_OUTS); return outputs[k].result; }
 
 static int observe_trace(IipEval *ev, unsigned out, IipOutPath *p)
 {
     int rc = iip_out_trace(ev, out, p);
+    if (outputs[out - IIP_UNIT_OUT0].result == -3)
+        record_output(out, p, rc ? -2 : 1, ev);
     snprintf(path, sizeof(path), "%s", p->path);
     if (rc) snprintf(why, sizeof(why), "%s", iip_eval_why(ev));
     return rc;
@@ -53,12 +74,26 @@ static int observe_trace(IipEval *ev, unsigned out, IipOutPath *p)
 static int observe_run(IipEval *ev, unsigned out, IipOutPath *p)
 {
     render_result = iip_out_run(ev, out, p);
+    record_output(out, p, render_result, ev);
     if (render_result) snprintf(why, sizeof(why), "%s", iip_eval_why(ev));
     return render_result;
 }
 
 #define iip_out_trace observe_trace
 #define iip_out_run observe_run
+/* The movie test supplies a memory window, not a sensor stream. The
+ * second LV pass consults the real encoder's 64-entry snapshot. */
+typedef struct { const uint8_t *y, *c; uint32_t w, h, gen; } Expeed6LvDevelop;
+static bool expeed6_mipu_lv_develop(Expeed6LvDevelop *d) { return false; }
+static const uint32_t *encoder_inputs;
+static bool expeed6_h264_is_input_plane(uint32_t addr)
+{
+    for (unsigned i = 0; addr && encoder_inputs && i < 64; i += 2)
+        if (addr == encoder_inputs[i]) return true;
+    return false;
+}
+#define qemu_clock_get_ns(clock) (now * 1000)
+#define expeed6_fe_frame_ns(as, interval) (interval)
 #include "movie_iip_upstream.inc"
 
 static Expeed6IipState dev;
@@ -95,12 +130,26 @@ int64_t probe_due(void) { return timer.due; }
 const char *probe_path(void) { return path; }
 const char *probe_why(void) { return why; }
 
+void probe_live(const uint32_t *inputs)
+{
+    QEMUTimer next = {0};
+    dev.lv_timer = &next;
+    encoder_inputs = inputs;
+    memset(outputs, 0, sizeof(outputs));
+    for (unsigned k = 0; k < IIP_UNIT_OUTS; k++) outputs[k].result = -3;
+    expeed6_iip_lv_frame(&dev);
+    encoder_inputs = NULL;
+    dev.lv_timer = NULL;
+}
+
 int probe_fire(void)
 {
     assert(timer_pending(&timer));
     now = timer.due;
     timer.due = -1;
     *why = *path = 0;
+    memset(outputs, 0, sizeof(outputs));
+    for (unsigned k = 0; k < IIP_UNIT_OUTS; k++) outputs[k].result = -3;
     render_result = -2; /* armed does not mean rendered */
     expeed6_iip_job_done(&dev);
     return render_result;

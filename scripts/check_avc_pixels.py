@@ -39,8 +39,7 @@ class PixelFlow(FileFlow):
     parameter_set = None
 
     def submit(self, p, planes, ordinal):
-        pointers = planes.supply(ordinal)
-        row = p.request(ordinal, *pointers, descriptor=SLOT + 0x18 if ordinal == 1 else None)
+        row = planes.deliver(p, ordinal)
         if planes.count > COUNT:
             if ordinal in planes.idr_y:
                 self.add('IDR input', after_frames=planes.m.frames, descriptor=row['descriptor'],
@@ -178,7 +177,7 @@ def collect(p, m, planes, flow, alarm, *, zero_limit):
         for k in range(total):
             indexed = start_job(p, m)
             if total > COUNT and k == 57:
-                assert indexed[:2] == list(enumerate(addresses(COUNT + 1)))
+                assert indexed[:2] == list(enumerate(planes.pair(COUNT + 1)))
                 flow.add('slot 0/1', before_frame=m.frames, stores=indexed[:2])
             au = planes.encode()
             last = (k + 1) % COUNT == 0
@@ -287,7 +286,7 @@ def stop(p, m, movie, alarm):
     return outcome
 
 
-def execute(data, build, lib, variant, path, *, zero_limit=False):
+def execute(data, build, lib, variant, path, *, zero_limit=False, producer=None):
     rows = []
     control = variant in ('pin', 'early')
     total = COUNT if control else COUNT * len(variant)
@@ -311,23 +310,28 @@ def execute(data, build, lib, variant, path, *, zero_limit=False):
         s, alarm, mux, movie = stack.enter_context(session(
             data, build, rows, LIMIT, event_capacity=48, media_alignment=ALIGNMENT, file_tasks=files,
             movie_task=lambda service, version: Recording(service, version, rows), preset=PRESET, model=model,
-            open_hooks={copy: preset_copy}, duration_ms=duration))
+            open_hooks={copy: preset_copy}, duration_ms=duration,
+            prepare_card=producer.prepare if producer else None))
         p = PixelRequests(s, build)
         t = s.trace
         config = SITES[build].codec_config
         assert t.unpack(config, '4BH') == (1, 5, 1, 0, COUNT)
         assert selected == [(1920, 1080, 120000, 1001, 0, 1, 60, 144000000, 120000000, 0)]
         assert t.unpack(mux.s.queue + 0x48 + 0x66, '3B') == PRESET
-        planes = Planes(t, model, build, 'A' if control else variant)
+        planes = (producer.connect(s, model, build, variant) if producer else
+                  Planes(t, model, build, 'A' if control else variant))
         flow = PixelFlow(s, mux, build, planes.units, container=True)
         flow.rows = rows
         movie.mux = mux
         movie.owner = FirstRecordOwner(s, build, subscribe=True)
-        movie.work = Mode2Work(s, build, rows)
-        # Match the model pool key and the first submitted descriptor.
-        movie.work.source_planes = addresses(1)
-        t.put(SLOT + 0xc, 'I', addresses(1)[0])
-        t.cpu.mem_write(SLOT + 0x18, descriptor_bytes(*addresses(1)))
+        if producer:
+            movie.work = planes.attach(stack, rows)
+        else:
+            movie.work = Mode2Work(s, build, rows)
+            # Match the model pool key and the first submitted descriptor.
+            movie.work.source_planes = addresses(1)
+            t.put(SLOT + 0xc, 'I', addresses(1)[0])
+            t.cpu.mem_write(SLOT + 0x18, descriptor_bytes(*addresses(1)))
         stack.enter_context(movie.owner.observe())
         # Mode2Work's full lifecycle observer requires the upper STOP.
         # The zero-duration probe ends earlier, at the writer discard.
@@ -376,7 +380,7 @@ def execute(data, build, lib, variant, path, *, zero_limit=False):
               if e['kind'] == 'mmio' and e['direction'] == 'write']
     slots = p.indexed_planes(writes)
     assert slots == [(((i // 3) % 2) * 32 + 4 * (i % 3) + plane, addr)
-                     for i in range(total) for plane, addr in enumerate(addresses(i + 1))]
+                     for i in range(total) for plane, addr in enumerate(planes.pair(i + 1))]
     assert not any(offset == 0x440 and value & 1 for offset, value in writes)
     assert writes.count((0xc00, 0x2000)) == 1
     completed = [e['frames'] for e in model.events if e['kind'] == 'fire' and e['status'] & 0x1000]

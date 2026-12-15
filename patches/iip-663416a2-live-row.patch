@@ -1,0 +1,16 @@
+--- a/qemu/expeed6_iip.c
++++ b/qemu/expeed6_iip.c
+@@ -122,4 +122,13 @@
+         unsigned n = p.win;
+         uint32_t buf = (uint32_t)p.dst.y;
++        /* Without a developed MIPU frame there is no DRAM generation
++         * key. Run the scheduled memory row once, never speculative rows
++         * that still happen to appear in the encoder's input table. */
++        if (!have && !p.stream) {
++            if (!only_enc) {
++                iip_out_run(ev, out, &p);
++            }
++            continue;
++        }
+         if (only_enc && !expeed6_h264_is_input_plane(buf)) {
+             continue;

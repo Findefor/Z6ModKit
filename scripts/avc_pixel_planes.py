@@ -98,6 +98,8 @@ def luma(variant):
 
 
 class Planes:
+    pair = staticmethod(addresses)
+
     def __init__(self, trace, model, build, variant):
         assert variant in ('A', 'B', 'AB', 'AA')
         self.t, self.m = trace, model
@@ -112,9 +114,13 @@ class Planes:
         self.bank = self.ring = None
         model.guard = self.guard
 
+    def deliver(self, p, ordinal):
+        from movie_mode2_work import SLOT
+        return p.request(ordinal, *self.supply(ordinal), descriptor=SLOT + 0x18 if ordinal == 1 else None)
+
     def supply(self, ordinal):
         assert ordinal == len(self.inputs) + 1 and ordinal <= self.count
-        ya, ca = addresses(ordinal)
+        ya, ca = self.pair(ordinal)
         cpu = self.t.cpu
         # The driver is given a descriptor, never a preprogrammed MMIO index.
         y = self.idr_y.get(ordinal)
@@ -144,7 +150,7 @@ class Planes:
             t.cpu.mem_write(start, POISON * n)
         order = (1, 2, 3, 4, 5, 6)
         for index, generation in zip((0, 4, 8, 32, 36, 40), order):
-            assert tuple(self.m.inputs[index:index + 2]) == addresses(generation)
+            assert tuple(self.m.inputs[index:index + 2]) == self.pair(generation)
         return dict(bank=bank, capacity=cap, guest_498=other, capacity2=cap2, model_474=r(0x474), raw_limit=limit,
                     ring=self.ring, ring_size=self.ring_size, ring2=r(0x4b4), ring_size2=r(0x4c8),
                     pitch_register=r(0x480), gop_register=r(0xe10), order=order)
@@ -154,7 +160,7 @@ class Planes:
         if direction == 'read':
             generation = len(self.units) + 1
             assert generation in self.idr_y
-            ya, ca = addresses(generation)
+            ya, ca = self.pair(generation)
             assert (address, size) in ((ya, Y_SIZE), (ca, C_SIZE))
         else:
             assert direction == 'write' and self.bank is not None
@@ -171,7 +177,7 @@ class Planes:
             # The pinned core chooses the pair by absolute frame, not GOP-local POC.
             slot = 32 * (m.frames // 3 & 1) + 4 * (m.frames % 3)
             pair = tuple(m.inputs[slot:slot + 2])
-            ya, ca = addresses(k + 1)
+            ya, ca = self.pair(k + 1)
             assert k < len(self.inputs) and pair == (ya, ca), (k, slot, pair, (ya, ca))
             expected = [('read', ya, y), ('read', ca, CHROMA)]
         start, at, rec = len(m.events), self.bank + m.bank_off, self.ring + m.ring_off
@@ -213,7 +219,7 @@ class Planes:
                                  (self.ring, m.ring_off, self.ring_size)):
             assert bytes(cpu.mem_read(addr + used, size - used)) == POISON * (size - used)
         for generation, y in self.idr_y.items():
-            ya, ca = addresses(generation)
+            ya, ca = self.pair(generation)
             assert bytes(cpu.mem_read(ya, ca - ya)) == y + POISON * (ca - ya - Y_SIZE)
             assert bytes(cpu.mem_read(ca, C_SIZE)) == CHROMA
             assert bytes(cpu.mem_read(ca + C_SIZE, 4 * PITCH)) == POISON * (4 * PITCH)

@@ -75,10 +75,12 @@ def decode(data, pictures=1):
 @contextmanager
 def session(data, build, rows, limit, *, initialize=True, file_tasks=FileTasks, movie_task=MovieTask,
             event_capacity=32, media_alignment=0, preset=(0, 2, 0), model=None, open_hooks=None,
-            duration_ms=None):
+            duration_ms=None, prepare_card=None):
     sites = STOP_SITES[build]
     with ExitStack() as stack:
-        t, flags, *_ = stack.enter_context(completion_fixture(data, build, event_capacity=event_capacity))
+        options = {} if prepare_card is None else dict(prepare_card=prepare_card)
+        t, flags, card, *_ = stack.enter_context(completion_fixture(
+            data, build, event_capacity=event_capacity, **options))
         if model is not None:
             stack.enter_context(model.attach(t))
         ring = prepare_encoder(t, build, create_flags=False)
@@ -88,6 +90,7 @@ def session(data, build, rows, limit, *, initialize=True, file_tasks=FileTasks, 
         ensure_page(t, 0x93000000)
         t.run(NATIVE_ENCODER[build].buffers, 4, 0x93000000, 0x1000)
         service = prepare_service(t, flags, build, ring)
+        service.card = card
         alarm = StopAlarm(service, build)
         # Include the following registration of the writer -> AVC release callback.
         start, end = sites.callback_binding

@@ -21,6 +21,7 @@ from trace_mipu_wait import PC, word
 IIP = 0x20100000
 PHASE_PATCH = Path(__file__).resolve().parents[1] / 'patches/iip-663416a2-phase-y.patch'
 CHROMA_PATCH = PHASE_PATCH.with_name('iip-663416a2-chroma.patch')
+LIVE_PATCH = PHASE_PATCH.with_name('iip-663416a2-live-row.patch')
 JPEG62_SHA256 = '3738d4c83621823e877e389de5c311e3923cef2ed6faf8af613b9c1ab1908ac9'
 
 
@@ -73,7 +74,7 @@ BUS = ct.CFUNCTYPE(None, ct.c_void_p, ct.c_uint64, ct.c_void_p, ct.c_size_t)
 
 
 @lru_cache(maxsize=3)
-def _load(phase_y=False, chroma=False):
+def _load(phase_y=False, chroma=False, live_row=False):
     if chroma and not phase_y:
         raise ValueError('Compare chroma layouts with the same corrected Y phase')
     sources = {}
@@ -83,16 +84,18 @@ def _load(phase_y=False, chroma=False):
             raise OSError(f'Unexpected model source for {PIN}: {name}')
         sources[name] = data
     core, dev = sources['expeed6.c'], sources['expeed6_iip.c']
-    pieces = (
-        core[core.index(b'#define RTOS_MEM_LO'):core.index(b'bool expeed6_fw_peek')],
-        core[core.index(b'bool expeed6_dma_guard_ok'):core.index(b'void mipu_mem_read')],
-        dev[dev.index(b'#define IIP_BASE'):dev.index(b'#define TYPE_EXPEED6_IIP')],
-        dev[dev.index(b'struct Expeed6IipState {'):dev.index(b'#define IIP_LV_ROWS')],
-        dev[dev.index(b'static MipuMem iip_mem'):dev.index(b'static void iip_lv_outputs')],
-        dev[dev.index(b'static void expeed6_iip_job_done'):dev.index(b'static const MemoryRegionOps')],
-    )
     with TemporaryDirectory() as tmp:
         path = Path(tmp)
+        if live_row:
+            (path / 'expeed6_iip.c').write_bytes(dev)
+            subprocess.run(['git', 'apply', '--no-index', '-p2', str(LIVE_PATCH)], cwd=tmp, check=True)
+            dev = (path / 'expeed6_iip.c').read_bytes()
+        pieces = (
+            core[core.index(b'#define RTOS_MEM_LO'):core.index(b'bool expeed6_fw_peek')],
+            core[core.index(b'bool expeed6_dma_guard_ok'):core.index(b'void mipu_mem_read')],
+            dev[dev.index(b'#define IIP_BASE'):dev.index(b'#define TYPE_EXPEED6_IIP')],
+            dev[dev.index(b'struct Expeed6IipState {'):dev.index(b'static const MemoryRegionOps')],
+        )
         for name in ('iip_model.c', 'iip_model.h', 'iip_regs.h', 'mipu_model.h', 'mipu_regs.h',
                      'jpeg_model.h', 'expeed6_jpeg.c', 'jpeg_model.c'):
             (path / name).write_bytes(sources[name])
@@ -147,12 +150,12 @@ def _load(phase_y=False, chroma=False):
 
 
 class Device:
-    """One explicitly scheduled, non-streaming model instance per replay."""
-    def __init__(self, trace, *, phase_y=False, chroma=False):
+    """One explicitly scheduled model instance per replay."""
+    def __init__(self, trace, *, phase_y=False, chroma=False, live_row=False):
         self.trace = trace
         self.phase_y = phase_y
         self.chroma = chroma
-        self.lib = _load(phase_y, chroma)
+        self.lib = _load(phase_y, chroma, live_row)
         self.io, self.error = [], None
         self.callbacks = (BUS(self._read), BUS(self._write))
         self.lib.probe_init(*self.callbacks)
@@ -282,7 +285,7 @@ def baseline_dimensions(data):
     raise AssertionError('missing scan')
 
 
-def device(trace, *, phase_y=False, chroma=False):
+def device(trace, *, phase_y=False, chroma=False, live_row=False):
     return Device(trace, phase_y=phase_y, chroma=chroma)
 
 
