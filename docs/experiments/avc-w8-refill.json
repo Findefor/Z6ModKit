@@ -14,7 +14,7 @@
       "enable": "0x102c1440",
       "publisher": "0x102c1576"
     },
-    "bank_model_sha256": "0bb975904dbf1cbe5c77b9e7f86f210cadf5a198a3ed6b8e640f5081efeef5c6",
+    "bank_model_sha256": "e9e6b98c9f46b5eb8024d2b00486d9696e2e252080f1eeaba61cb0f52faeb7bb",
     "scenarios": {
       "delay": {
         "last_service": [8, 1, 4, 4, 0, 0],
@@ -1641,7 +1641,7 @@
       "enable": "0x102c17f4",
       "publisher": "0x102c192a"
     },
-    "bank_model_sha256": "0bb975904dbf1cbe5c77b9e7f86f210cadf5a198a3ed6b8e640f5081efeef5c6",
+    "bank_model_sha256": "e9e6b98c9f46b5eb8024d2b00486d9696e2e252080f1eeaba61cb0f52faeb7bb",
     "scenarios": {
       "delay": {
         "last_service": [8, 1, 4, 4, 0, 0],

@@ -347,9 +347,11 @@ def fresh_output(transactions, pair, expected_y, y, c, source=SOURCE):
 class Produced(Planes):
     """One work item per live frame, not one transaction per IDR."""
 
+    producer_type = Producer
+
     def __init__(self, service, model, build, variant, case):
         super().__init__(service.trace, model, build, variant)
-        self.r = Producer(service, build, model, case)
+        self.r = self.producer_type(service, build, model, case)
         self.service = service
         self.last = {}
         self.refills = []

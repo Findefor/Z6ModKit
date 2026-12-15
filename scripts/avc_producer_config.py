@@ -84,17 +84,17 @@ def descriptor(trace, slot):
 
 
 def select_movie_mode(trace, build, *, family=1, flags=4, dimension=1, rate=5, quality=0,
-                      apply_snapshot_filter=False, crop_height=1080):
+                      apply_snapshot_filter=False, crop_height=1080, config=CFG):
     """Run the native movie selectors with or without the prior snapshot filter."""
     video = VIDEO[build]
-    trace.put(CFG, 'BB', family, 0)
-    trace.put(CFG + 0xac, 'I', flags)
-    trace.put(CFG + 0x4d4, '3B', quality, dimension, rate)
+    trace.put(config, 'BB', family, 0)
+    trace.put(config + 0xac, 'I', flags)
+    trace.put(config + 0x4d4, '3B', quality, dimension, rate)
     if apply_snapshot_filter:
         _, start, stop = SNAPSHOT[build]
-        trace.put(CFG + 0xd8, 'h', crop_height)
-        trace.run(start, stop=stop, regs=((R4, CFG), (R5, 0)))
-    trace.run(video.mode_selector, CFG)
+        trace.put(config + 0xd8, 'h', crop_height)
+        trace.run(start, stop=stop, regs=((R4, config), (R5, 0)))
+    trace.run(video.mode_selector, config)
     mode = trace.cpu.reg_read(R0)
     trace.run(video.job_selector, mode)
     return mode, trace.cpu.reg_read(R0)
