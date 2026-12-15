@@ -43,6 +43,7 @@ pixel in all 120 pictures. No host muxer creates the movie.
   Nikon `NCDT` metadata for the movie's `udta` section. They are not video
   samples. The scaling and chroma fixes are for the offline image model.
 
+[F12: two waits and a late reply](docs/experiments/avc-stop-pending.md#avc-w8-port) ·
 [From RAW to W8 assignment](docs/experiments/avc-stop-pending.md#avc-w8-companion) ·
 [Capture source and RAW lists](docs/experiments/avc-stop-pending.md#avc-w8-raw) ·
 [First capture graph](docs/experiments/avc-stop-pending.md#avc-w8-admission) ·
@@ -274,9 +275,20 @@ The [next replay](docs/experiments/avc-stop-pending.md#avc-w8-companion)
 includes the omitted pool constructor and runs Nikon's resource selector.
 The request builder now copies all four entries. Nikon assigns W8 to frames
 12–18. Four companion descriptors recur while older frames still hold
-them. The first assigned graph sends a device command and waits for a
-reply the bench does not supply. No pixels or movie are produced by
-this path. The MOV above starts at a later point in a separate guest.
+them. Keep this replay as the silent-device control: the first assigned
+graph sends a command and waits.
+
+The [IPCU replay](docs/experiments/avc-stop-pending.md#avc-w8-port)
+adds the pinned model's signals. Nikon waits twice: once for the mailbox
+acknowledgement and again for a reply. A late reply to frame 12 can
+satisfy frame 13's second wait. The model does **not** execute the job.
+Another wait expires and Nikon clears frame 12's companion, W8 and card
+references without reading those pixels. The MOV above starts later,
+in a separate guest.
+For `check_w8_port.py` also place
+[expeed6_dsp.c at 663416a2](https://github.com/abaeyens/qemu-expeed/blob/663416a2eebf9ea67c6e4fd3bfe5e05606525975/qemu/expeed6_dsp.c)
+in `work/vendor/frontend-model-663416a2/`. The runner checks its hash
+and compiles the IPCU functions in a temporary directory.
 
 ```sh
 "$py" scripts/check_w8_admission.py C1.62 "$master162" --check-trace
@@ -285,6 +297,8 @@ this path. The MOV above starts at a later point in a separate guest.
 "$py" scripts/check_w8_raw.py C1.70 "$master170" --check-trace
 "$py" scripts/check_w8_raw.py C1.62 "$master162" --companion --check-trace
 "$py" scripts/check_w8_raw.py C1.70 "$master170" --companion --check-trace
+"$py" scripts/check_w8_port.py C1.62 "$master162" --check-trace
+"$py" scripts/check_w8_port.py C1.70 "$master170" --check-trace
 ```
 
 For the **separate preview replay**, supply the pinned
@@ -426,7 +440,8 @@ remaining gaps. This is independent research and is not affiliated with Nikon.
 
 ## License
 
-The [H.264 host shim](scripts/avc_pixel_probe.c) and the two
+The [H.264 host shim](scripts/avc_pixel_probe.c),
+[IPCU host shim](scripts/w8_ipcu_probe.c) and the two
 [IIP/JPEG model patches](docs/experiments/avc-stop-pending.md#movie-iip-deadline)
 are based on Arne Baeyens’ qemu-expeed and retain
 [GPL-2.0-or-later](patches/COPYING). The [ZRV PCM patch](patches/zrv-v043-pcm-timeline.patch)

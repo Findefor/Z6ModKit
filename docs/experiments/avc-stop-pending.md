@@ -3197,6 +3197,265 @@ public tests, 85 passed and 7 skipped without the optional xioi analyzer
 (3), pinned arm64 converter (1) and patched converter (3). All 92
 passed with those tools. Public CI does not run the private masters.
 
+<a id="avc-w8-port"></a>
+### F12: mailbox acknowledgement, reply and the next image barrier
+
+15 December 2026 · `static`, `emulated` · From `a2ba387`.
+[Per-build trace](avc-w8-port.json) · [silent control](#avc-w8-companion).
+
+**Result.** One request, **two waits on different objects**. The first
+IRQ acknowledges the send. The second delivers nine words. Nikon accepts
+the first word as status, even when the signal belongs to the preceding
+request. The pinned peer does not execute Core B's program. Lane 1
+returns; lane 3 then times out and F12 follows the skip path, not the
+single-row image path. Neither a zero status nor graph return proves
+that anyone read a pixel.
+
+| EG master | Request / ACK / reply / both waits | Status consumer | Lane 3 wait → skip | Operation / pixels / AVC | Last use |
+| --- | --- | --- | --- | --- | --- |
+| C1.62 | PASS (conditional transport) | `102B80E0` | `10269372 → 1026939A` | BLOCKED | OPEN |
+| C1.70 | PASS (conditional transport) | `102B8494` | `102694AE → 102694D6` | BLOCKED | OPEN |
+
+PCs, addresses, byte spans, offsets, masks and channel IDs below
+are hex, **C1.62 / C1.70**. EG runtime base
+`10020000`; subtract it for file offsets, **not** for MMIO or RAM.
+F numbers, counts and timer intervals are decimal.
+
+#### Replay and evidence boundary
+
+Start with the [existing private masters and offline model inputs](../../README.md#replay-the-movie-path).
+Also place Arne Baeyens' [expeed6_dsp.c](https://github.com/abaeyens/qemu-expeed/blob/663416a2eebf9ea67c6e4fd3bfe5e05606525975/qemu/expeed6_dsp.c)
+in `work/vendor/frontend-model-663416a2/`. The [adapter](../../scripts/w8_ipcu_model.py)
+requires SHA-256 `36b7a49636ca4e9c6cf5047bd4c25d19f6ac58c6823f0257764d962b054eb6bb`.
+It compiles the original `ipcu_read/write/answer` with a temporary
+[GPL host shim](../../scripts/w8_ipcu_probe.c). No change to the pin or
+image patches. The model is **IPCU unit 1 inside the SoC**, not evidence
+of another EXPEED or an LLI exchange.
+
+```sh
+"$py" scripts/check_w8_port.py C1.62 "$master162" --check-trace
+"$py" scripts/check_w8_port.py C1.70 "$master170" --check-trace
+```
+
+`--trace` prints one new run instead. Each schedule starts fresh. Before
+sharing observations the runner compares assignments, markers, accesses,
+frame/queue state and the entire first parked graph with the old trace.
+`operations` records (PC, R/W, device-relative offset, value); `steps.mmio`
+counts completed bus operations. `edges` use half-open ranges in that
+log. `effects` includes same-value stores. `frame` identifies the subject
+of each step, changing at F13's `next_send`. `fields` follows F12;
+`initial` plus `graph.changes` records the frame delta. The binding
+control differs only in `other`; table controls retain only differing
+table evidence. No variable addresses or timestamps are discarded.
+
+- **Bench:** the previous mode-6 boot slices, native profile 4 selection,
+  heap storage, MMIO mappings, capture ticks and FIFO task turns. No
+  supplied frame contents, callback result, owner, event bit, or image
+  IRQ. `arg+74` is per-frame routing. The threshold 12 is conditional
+  on these inputs. F1–11 finish with owner 1; F12–14 are active and
+  F15–18 pending at the first wait. The separate MOV guest is not joined.
+- **Model:** SEND arms one timer. At 50,000 virtual ns it asserts ACK
+  then reply, **not** two independent job timers. For `ack` only, stop
+  this callback at its first IRQ assertion, before it creates mailbox 7.
+  The isolated echo test sends `5A17`, checks eight following zeros and
+  an untouched tenth sentinel. This is not a Nikon command.
+- **Dispatch:** the bench supplies CPU peripheral-base reads per
+  [expeed6.h](https://github.com/abaeyens/qemu-expeed/blob/663416a2eebf9ea67c6e4fd3bfe5e05606525975/qemu/expeed6.h),
+  the IRQ stack, exception entry and chosen asserted level in GICC IAR.
+  Nikon constructs the GIC pointers, installs both vectors via
+  `80430200` and enables CPU 0. [IRQ bridge](../../scripts/avc_w8_irq.py):
+  run `10100018` through the original handler, bridge SVC 7 through
+  the guest vector and check EOI. Restore the interrupted context, not a
+  scheduler tail. As before, SVC 6 dispatches to original kernel services;
+  saved blocked stacks resume only after the TCB becomes runnable.
+  These are controlled deliveries, not a full machine boot or measured
+  interrupt latency.
+
+#### The first request, before any response
+
+[Publisher observer](../../scripts/avc_w8_payload.py). F12 frame
+`30037000` → graph `30037800` → argument `30038000`. Lane 1 column 0
+receives `30037918`. At `10269A0C / 10269B48` the graph passes a
+static record containing frame+68's RAW descriptor and **this frame**.
+The full branch of `102B8084 / 102B8438` uses packer
+`102B7E46 / 102B81FA`. The extra-pass field is zero.
+
+| Object | C1.62 | C1.70 | Observed use |
+| --- | --- | --- | --- |
+| Envelope | `C2372880` | `C2375500` | `5E8`-byte cache range: leading 1→0, byte +4 = 0, pointer +8 |
+| Pointed request | `C237288C` | `C237550C` | Remaining `5DC` bytes; 60 stores, last byte +581, **not** a fully populated schema |
+| Row storage | `C2372E80` | `C2375B00` | Separate `1500`-byte range; 21 pointers at request+50C, spacing 28 hex |
+| Sender | `10244618` | `10244754` | Clears stack area, writes words +4/+8 and byte +0 at `31103F58` |
+| Post → SEND PC | `10243832 → 10387B5E` | `1024396E → 10388872` | `[2,0,pointer]`; only the last two words enter DATA |
+
+The first byte is a **word count**, not a proven opcode. The sender
+gets zero from the envelope byte. Neither command semantics nor the
+meaning of every packed field follows from this. Request+8 is **not**
+initialized as a result by the packer. After a successful second wait
+and a zero envelope byte, Nikon itself copies the reply there.
+
+**Table provenance.** The resource-50 setter `102FA582 / 102FADBA`
+publishes `C7F00000`. Nikon adds `11FDE0` and translates the address to
+`15F1FDE0`. The bench maps separate zero storage, not real coherent
+calibration bytes. The [whole-resource recipe](mipu-avc-frame-identity.md#resource50-fill-command)
+would put the source at `13F9FDE0`; the first `CA100`-byte slice does
+not reach it. This run performs no such fill. At `102FF96C / 103001A4`
+the code uses a `170`-byte cache range, but reads only `168` bytes:
+144 signed bytes and 108 signed halfwords (last start `15F1FF46`).
+For source column `i=0…11` and row `j=0…20` the observed word is at
+`rows + floor(i/2)*0x380 + j*0x28 + (i%2)*4`. Inside marks `81` and
+`8123` at offsets 0 and 90 hex change exactly the first word and
+word at +1E0 by sign extension. A mark at +168 changes neither.
+The row hash changes only inside; the inline request hash and SEND
+stay fixed. This tests pointer indirection, not valid table contents.
+
+**Program boundary.** At `102445DE / 1024471A` the skipped transfer
+would use `122A4F38 / 122BD960`, length `27800`, destination `80300000`.
+Same SHA-256 `3d4ec1c8d56984cc296d732cd5d9dc06b5fdcaeb74b811cd92f3c013dbfe4dac`.
+Both slices actually write `8030C000` to `24060014`. A start register
+write is not a download. The peer does not execute this image, dereference
+DATA[1], consume the table or produce any job output. No claim about its
+ISA or unseen command handler.
+
+#### Transport and the counterexample
+
+The boot now includes the `0x14`-byte channel `0x154` RX descriptor copy
+from `C1806EF4` to `C1CEE6BC / C1CF113C` (tail `1024369A / 102437D6`).
+Without this step the separate RX unit field is zero. This is a port
+descriptor, not the pointed request. The unit-1 table row
+`1078C9FC / 1078F57C` selects `24061080/84`. The write of 1 goes to
+**MMIO** `24061000 + 100 + 08 = 24061108`, not an instruction address.
+
+| Native path | C1.62 | C1.70 |
+| --- | --- | --- |
+| ARM IRQ → wrapper | `10103674 → 101071D8` | `101036A8 → 1010720C` |
+| E3 / E4 Thumb ISR | `10387864 / 1038785E` | `10388578 / 10388572` |
+| Dispatch → channel callback | `103877F4 → 102435E2` | `10388508 → 1024371E` |
+| ACK SET / reply listener → SET | `10243656 / 10244588 → 10244592` | `10243792 / 102446C4 → 102446CE` |
+| Reply word → request+8 store | `C1D3F064 → 1024467A` | `C1D41AE4 → 102447B6` |
+
+1. `silent`: at 49,999 ns TCB `31100300` is still linked on
+   `200026A0` (handle `01000036` in `C1806EC0`). Mask/mode 1/1,
+   infinite timeout. `FFCE0000` alone is not expiry.
+2. `normal`: the timer raises both lines. Service **only E3** (SPI
+   195+32). MBADR0=100; callback (0,0) reads +138=2, clears +134=2,
+   SETs mask 1 (bit 0). The same task returns 1, releases mailbox 0 and parks
+   on **another** object, `200026C0` (handle `01000037` in
+   `C1808D24`), mask/mode 1/1, 10,000 ticks. IRQ1 remains high.
+3. Deliver **E4** (196+32). MBADR1=480; callback (1,7) reads nine
+   words from +4C0…+4E0, clears +494=2 and passes the counted copy
+   to the listener. Word 0 echoes outgoing DATA[0], the rest are zero.
+   SET, return 1, clear the reply bit, load → store → read of status
+   zero. The builder returns 1 and clears the leading word. Lane 1
+   completes `10000000` with the original graph. `early` services E4
+   then E3 before either wait. Both bits persist until consumed;
+   the transport bit is cleared **before the next SEND**.
+4. `ack` produces no reply. Only the first wait succeeds. In
+   `held/late/prior` both levels are generated, but IRQ1 is not
+   serviced before expiry. The kernel deadline queue keeps the TCB
+   asleep through tick 10104 and releases it at 10105 (start 104,
+   timeout 10000 plus one quantum). The builder returns **0**, no
+   status transfer occurs, yet the graph caller still returns through
+   the same lane. Kernel ticks and virtual device ns are independent.
+5. The same lane then accepts F13 packet `3003C918` for graph
+   `3003C800`, another RAW descriptor, same TCB and same static
+   request address. Mailbox 0 is released on ACK. A reply bit can
+   survive the next SEND. `held` and `late` match through F13 SEND. Hold E4:
+   F13's ACK alone leaves it blocked. Dispatch **F12's pending E4**
+   after F13 SEND but **before** the second timer fires: the first
+   object's wait is unchanged, the second object's bit is now 1.
+   F13 gets its own ACK and accepts status zero **without servicing
+   its own E4**. `prior` delivers F12's E4 even before F13 enters
+   the sender, with the same result. No request token comparison
+   on this route. No invented foreign channel or duplicate IRQ;
+   this is a delayed level, not proof of device behavior in flight.
+
+#### First actual consumer and lifetime
+
+[Continuation](../../scripts/avc_w8_port.py). The first proven consumer
+of the **reply** is the listener, then the sender and builder. It is
+not an image consumer. The next independent wait is lane 3 column 0,
+TCB `31100500`. The cell `C1864360 / C18647D8` holds handle
+`01000001` for kernel object `20002000`. Only
+`20000000` is present against mask `81000000`. After 1000 ticks plus
+one quantum the kernel returns failure. The caller tests the sign of
+the **unchanged output pattern** initialized to `81000000`, not a
+received high bit. It sets argument+4 to 1. Remaining queued nodes
+finish via skip. No entry at `10269A18 / 10269B54` or AVC submit
+`10486644 / 10487514`.
+
+- **Next candidate, static:** `10263BCC / 10263D08` tests `42193081`,
+  argument bit 0 and a signed counter. A positive count is decremented;
+  only the other arm SETs `01000000` at `10263BF8 / 10263D34`.
+  The earlier register slice ended before its installer. `bind` runs
+  the original final load and tail branch into `102B8256 / 102B860A`:
+  the cell `C1864844 / C1864CBC` now holds the Thumb listener. Still
+  no call. The count was set to 1 at `10265916 / 10265A52` and stays
+  there. Earlier `42193081` configuration replies use different callback
+  pointers. **OPEN:** which live job delivers qualifying reports before
+  this deadline? The START workers are still suspended after publishing
+  their replies. No manual listener entry, IRQ synthesis for image
+  completion or assumed dependence on Core B.
+- **Observed terminal:** `43080001` reaches `103D24BE / 103D32EE`.
+  Membership +6C goes 4→0. The skip arm calls disposal at
+  `10266D22 / 10266E5E`. F12's W8 record `31430D68` then descriptor
+  `31430D00` reach the heap wrapper. Both exit at
+  `1034B354 / 1034C278` without matching either arena: the bench
+  supplies storage, not registered native heaps. **Requests**, not
+  successful frees. Nikon clears +94, +A8 and +AC, then changes
+  owner 3→1 at `1032627A / 10326BEE`. +68 and RAW mirror +130
+  persist. The old `raw[].companion` names that mirror, not +AC.
+- **Still shared:** F12–18 initially hold A,B,C,D,A,B,C. Mode 6 clears
+  F12's A without releasing the allocation. F16 still holds A, B and C
+  retain both aliases. Rotation (+10) is D,A,B,C, not a free list;
+  staging (+50) empty, history/subscriber (+70/+90) A,B,C. The W8
+  queues retain the last three descriptors. Seven distinct W8 allocation
+  records reference two spans (base `EDB82C00` or `EF5A6A00`, length
+  `1A23E00`, C at +22C2C0). The guest reads F12's +AC field in disposal,
+  not its backing. No observed CPU read/write of `8AF14400…8AF4A3FF`
+  or either W8 span, no model image I/O. F labels are observer ordinals.
+  Neither first backing read nor last use of a generation is established.
+
+**Method, not a port.** The [external evidence registry](../RESEARCH.md)
+distinguishes retained inputs and codec release. At JKWTCN
+`dac7884addd0dd583ef516d9a498b33d21980f5e`,
+[codec_released / repeat_retained](https://github.com/JKWTCN/z7ii-extensions/blob/dac7884addd0dd583ef516d9a498b33d21980f5e/extensions/plugins/movie_slow_shutter/movie_slow_shutter_frames.h)
+check pending references and actual use separately;
+[z72_raw_copy_status_once](https://github.com/JKWTCN/z7ii-extensions/blob/dac7884addd0dd583ef516d9a498b33d21980f5e/extensions/sdk/movie/movie_raw_source.h)
+distinguishes token, index, address and cursor. Here we log aliases,
+allocations and accesses separately. Neither the foreign addresses nor
+a generation token were imported.
+
+#### Verification
+
+Sol traced the publisher and implemented the pinned adapter. The lead
+integrated IRQ delivery and replay. Independent `gpt-6.3-astra` (xhigh)
+reran all ten schedules on each master, checked guest IAR, EOI, kernel
+SET and the sign branch, and tested an additional cut: in a temporary
+observer, use `fire(ack_only=True)` only for the second timer (deadline
+100000 ns) and check the remaining IRQ levels accordingly. With **no
+new reply generated**, `late/prior` still complete F13 with both lines
+low; `held` still blocks. That extra control is separate from the
+recorded full-peer runs.
+
+The [old RAW](#avc-w8-raw) and six [companion](#avc-w8-companion)
+controls remain unchanged. The former preserves 3→3→4, alignment
+at seven, and the 1000-retry fallthrough without a fourth entry:
+`041B0080(argument)` via +54 at `10268D4A / 10268E86` is **not**
+the post-submit `041B0080(frame)` via +58 at `1026B106 / 1026B242`.
+Companion `delay` holds the fourth publication, not a waiting consumer;
+its `early` is an isolated builder test, not the early-IRQ schedule.
+
+On each master these controls, first admission, 16 MIPU surface cases
+and the separate lifetime replay passed. The latter checks 120 decoded
+pictures and stale redelivery, not a movie from F12. Two clips, physical
+`0x400`, sensor exposure and internal N-Log remain unverified.
+
+Repository, dependencies, graph and CLI checks passed locally. With
+optional tools: 97/97 tests passed. Without them: 90 passed, 7 skipped
+(three pinned xioi analyzer tests, one arm64 converter and three patched
+converter tests). Public CI does not replay the private masters.
+
 <details>
 <summary>Evidence graph metadata</summary>
 
@@ -4146,6 +4405,85 @@ passed with those tools. Public CI does not run the private masters.
     ["question.avc-w8-port","depends_on","claim.avc-w8-ac-wait"],
     ["question.avc-w8-port","depends_on","object.avc-w8-ac-reply"],
     ["question.avc-w8-port","limited_by","condition.avc-w8-ac"]
+  ]
+}
+```
+
+<!-- research-graph -->
+```json
+{
+  "id": "exp.avc-w8-port",
+  "label": "F12 IPCU transport, stale reply across frames and the lane 3 timeout",
+  "anchor": "avc-w8-port",
+  "runs": {
+    "C1.62": {
+      "module": "eg1850_mas_0162a",
+      "sha256": "cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b",
+      "status": "PASS"
+    },
+    "C1.70": {
+      "module": "eg1850_mas_01700",
+      "sha256": "bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4",
+      "status": "PASS"
+    }
+  },
+  "scripts": ["scripts/check_w8_port.py","scripts/avc_w8_port.py","scripts/avc_w8_payload.py","scripts/avc_w8_irq.py","scripts/w8_ipcu_model.py","scripts/trace_resource50.py","scripts/check_w8_raw.py","scripts/avc_w8_prepared.py","scripts/avc_w8_companion.py","scripts/avc_w8_raw.py","scripts/avc_w8_holder.py","scripts/check_surface_producer.py","scripts/compare_hdmi_card.py","scripts/check_w8_admission.py","scripts/avc_w8_admit.py","scripts/avc_w8_wake.py","scripts/avc_w8_metadata.py","scripts/avc_w8_property.py","scripts/trace_card_controller.py","scripts/avc_w8_graph.py","scripts/avc_w8_lifetime.py","scripts/avc_w8_restart.py","scripts/avc_w8_refill.py","scripts/avc_w8_status.py","scripts/avc_w8_retire.py","scripts/avc_w8_mipu.py","scripts/avc_w8_owner.py","scripts/avc_w8_crop.py","scripts/check_pool_origin.py","scripts/movie_worker_resources.py","scripts/check_frontend_model_writer.py","scripts/movie_chroma_stock.py","scripts/avc_producer_stream.py","scripts/avc_producer_config.py","scripts/movie_iip_model.py","scripts/trace_mipu_image_wait.py","scripts/trace_frame_identity.py","scripts/check_avc_pixels.py","scripts/avc_pixel_model.py","scripts/avc_pixel_planes.py","scripts/avc_pixel_request.py","scripts/check_movie_file.py","scripts/movie_file_backend.py","scripts/verify_movie_file.py","scripts/movie_mode2_upper.py","scripts/movie_mode2_work.py","scripts/movie_tail_inventory.py","scripts/check_avc_output.py","scripts/avc_output_source.py","scripts/check_movie_jpeg_consumer.py","scripts/movie_jpeg_consumer.py","scripts/check_movie_teardown.py","scripts/movie_mux_worker.py","scripts/check_avc_stop_pending.py","scripts/avc_stop_timer.py","scripts/trace_avc_service.py","scripts/analyze_frame_input.py","scripts/analyze_frame_producer.py","scripts/trace_card_avc.py","scripts/trace_card_wait.py","scripts/trace_card_format.py","scripts/trace_iip_completion.py","scripts/trace_mipu_registration.py","scripts/trace_mipu_wait.py"],
+  "conditions": "Ten fresh mode-6 guests per EG master. Compare silent, two table marks, full, early, listener bind, ACK cut and three delayed IRQ schedules.",
+  "limits": "QEMU signalling only. Timeout disposal is not final use, image processing or a path into the separate movie guest.",
+  "nodes": [
+    {"id":"condition.avc-w8-port","label":"Pinned IPCU signalling, scheduled interrupts and kernel time, host arenas, mapped zero table. No Core B job, image IRQ or linked movie."},
+    {"id":"object.avc-w8-port-send","label":"Mailbox 0 SEND store PC","space":"runtime-code","addresses":{"C1.62":"0x10387B5E","C1.70":"0x10388872"}},
+    {"id":"object.avc-w8-port-mmio","label":"IPCU unit 1, mailbox 0 SEND register","space":"mmio","addresses":{"C1.62":"0x24061108","C1.70":"0x24061108"}},
+    {"id":"object.avc-w8-port-pack","label":"First full pack into the static envelope","space":"runtime-code","addresses":{"C1.62":"0x102B7E46","C1.70":"0x102B81FA"}},
+    {"id":"object.avc-w8-port-table","label":"Resource 50 table address calculation","space":"runtime-code","addresses":{"C1.62":"0x102FF96C","C1.70":"0x103001A4"}},
+    {"id":"object.avc-w8-port-sender","label":"Two DATA words, transport call then timed wait","space":"runtime-code","addresses":{"C1.62":"0x10244618","C1.70":"0x10244754"}},
+    {"id":"object.avc-w8-port-irq","label":"ARM IRQ entry before dispatch","space":"runtime-code","addresses":{"C1.62":"0x10103674","C1.70":"0x101036A8"}},
+    {"id":"object.avc-w8-port-notify","label":"Nine-word reply listener","space":"runtime-code","addresses":{"C1.62":"0x10244588","C1.70":"0x102446C4"}},
+    {"id":"object.avc-w8-port-status","label":"Nikon checks status at request+8","space":"runtime-code","addresses":{"C1.62":"0x102B80E0","C1.70":"0x102B8494"}},
+    {"id":"object.avc-w8-port-wait","label":"Lane 3 wait with initial output 81000000","space":"runtime-code","addresses":{"C1.62":"0x10269372","C1.70":"0x102694AE"}},
+    {"id":"object.avc-w8-port-candidate","label":"Static 42193081 listener; registered but not called in bind","space":"runtime-code","addresses":{"C1.62":"0x10263BCC","C1.70":"0x10263D08"}},
+    {"id":"object.avc-w8-port-clear","label":"F12 mode 6 clears its +AC reference","space":"runtime-code","addresses":{"C1.62":"0x10266E76","C1.70":"0x10266FB2"}},
+    {"id":"claim.avc-w8-port-publish","label":"F12 packs a shared request. Signed resource-50 marks change two referenced words but neither the inline hash nor the two mailbox data words.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.avc-w8-port-delivery","label":"On the conditional peer E3 wakes the transport wait; E4 separately delivers nine words and wakes the same TCB on a different group. The sender writes status and the builder checks it.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.avc-w8-port-ack","label":"The ACK alone delivers the reply and finishes the timed wait.","evidence":["static","emulated"],"hypothesis":"refuted"},
+    {"id":"claim.avc-w8-port-late","label":"Delay the first reply past timeout. Its dispatch before or just after F13 SEND satisfies F13 without dispatching the new reply. Withhold dispatch and F13 waits.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.avc-w8-port-skip","label":"Lane 3 expires. The unchanged signed pattern sets skip, the terminal clears F12 +AC and W8, owner 3 to 1. F16 still holds A. Neither W8 heap request matches an arena.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.avc-w8-port-bind","label":"Extending registration installs the second image listener, but it is never called. Its initial counter remains one. No image, single-row consumption or AVC submit.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"question.avc-w8-lane3","label":"Which live job delivers qualifying 42193081 reports past the initial count and sets 01000000 before F12 lane 3 expires? Does that path read the shared backing?","evidence":["unverified"],"hypothesis":"open"}
+  ],
+  "edges": [
+    ["claim.avc-w8-port-publish","depends_on","claim.avc-w8-ac-wait"],
+    ["claim.avc-w8-port-publish","depends_on","claim.resource50-fill-command"],
+    ["claim.avc-w8-port-publish","depends_on","object.avc-w8-port-send"],
+    ["claim.avc-w8-port-publish","depends_on","object.avc-w8-port-mmio"],
+    ["claim.avc-w8-port-publish","depends_on","object.avc-w8-port-pack"],
+    ["claim.avc-w8-port-publish","depends_on","object.avc-w8-port-table"],
+    ["claim.avc-w8-port-publish","depends_on","object.avc-w8-port-sender"],
+    ["claim.avc-w8-port-publish","limited_by","condition.avc-w8-port"],
+    ["claim.avc-w8-port-delivery","depends_on","claim.avc-w8-port-publish"],
+    ["claim.avc-w8-port-delivery","depends_on","object.avc-w8-port-irq"],
+    ["claim.avc-w8-port-delivery","depends_on","object.avc-w8-port-notify"],
+    ["claim.avc-w8-port-delivery","depends_on","object.avc-w8-port-status"],
+    ["claim.avc-w8-port-delivery","limited_by","condition.avc-w8-port"],
+    ["claim.avc-w8-port-delivery","supports","question.avc-w8-port"],
+    ["claim.avc-w8-port-ack","depends_on","claim.avc-w8-port-delivery"],
+    ["claim.avc-w8-port-ack","limited_by","condition.avc-w8-port"],
+    ["claim.avc-w8-port-late","depends_on","claim.avc-w8-port-delivery"],
+    ["claim.avc-w8-port-late","depends_on","claim.avc-w8-port-ack"],
+    ["claim.avc-w8-port-late","limited_by","condition.avc-w8-port"],
+    ["claim.avc-w8-port-skip","depends_on","claim.avc-w8-port-delivery"],
+    ["claim.avc-w8-port-skip","depends_on","claim.avc-w8-ac-repeat"],
+    ["claim.avc-w8-port-skip","depends_on","object.avc-w8-port-wait"],
+    ["claim.avc-w8-port-skip","depends_on","object.avc-w8-port-clear"],
+    ["claim.avc-w8-port-skip","limited_by","condition.avc-w8-port"],
+    ["claim.avc-w8-port-bind","depends_on","claim.avc-w8-port-skip"],
+    ["claim.avc-w8-port-bind","depends_on","object.avc-w8-port-candidate"],
+    ["claim.avc-w8-port-bind","limited_by","condition.avc-w8-port"],
+    ["question.avc-w8-lane3","depends_on","claim.avc-w8-port-bind"],
+    ["question.avc-w8-lane3","depends_on","claim.avc-w8-port-late"],
+    ["question.avc-w8-lane3","depends_on","object.avc-w8-port-wait"],
+    ["question.avc-w8-lane3","depends_on","object.avc-w8-port-candidate"],
+    ["question.avc-w8-lane3","limited_by","condition.avc-w8-port"]
   ]
 }
 ```

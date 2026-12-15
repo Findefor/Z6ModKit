@@ -106,15 +106,12 @@ class Prepared(Capture):
         for pc in (reg.task_setup, reg.task_setup+0x12):
             self.call(pc, reg.task_receive+0x3e)
         self.primary, self.peer = MIPU[self.build].event_object
-        # Bounded port/device boot. No OS task creation, interrupt vector
-        # installation or program download. Keep the real event constructors,
-        # lookup, callback stores, port selection and chip-start writes.
+        # Assignment-only boot omits IRQ registration and the RX clone.
+        # Port extends the two initializers; neither probe downloads code.
         for addr in (0x24060000, 0x24061000, 0x15f1fde0, 0x15f20000):
             ensure_page(t, addr)
-        self.call(r.port, r.port+0x26)
-        self.call(r.device, r.device+12)
-        self.until(r.device+20, STOP)
-        self.call(r.device+0xa8, r.device+0xd0)
+        self.init_port()
+        self.init_device()
         for pc in (r.device+0xfc0, r.device+0xfd6):
             self.call(pc)
         self.call(r.device+0x1022, r.device+0x104c)
@@ -129,6 +126,15 @@ class Prepared(Capture):
         assert len(set(groups)) == 4 and not any(self.flags.bits(h) for h in groups)
         self.selection.update(events=groups, registry1f=word(t, self.owner.resource.registry+4*0x1f),
                               boot=self.admission['boot']['entries'])
+
+    def init_device(self):
+        r = self.route
+        self.call(r.device, r.device+12)
+        self.until(r.device+20, STOP)
+        self.call(r.device+0xa8, r.device+0xd0)
+
+    def init_port(self):
+        self.call(self.route.port, self.route.port+0x26)
 
     def inspect(self, variant):
         t, b = self.t, self.build

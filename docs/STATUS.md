@@ -4,6 +4,20 @@ Updated 15 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Current question and result
 
+**What wakes the first assigned frame?** On both builds the
+[channel 0x154 replay](experiments/avc-stop-pending.md#avc-w8-port)
+shows two different waits. The model acknowledges the send, then Nikon
+needs a second interrupt for the reply. In the late-delivery control
+**frame 13 accepts frame 12's reply** while its own reply interrupt
+is still pending. The model only signals. It does not execute Core B's
+program or process the request data.
+
+**Where is the next barrier?** F12 lane 1 finishes, but lane 3 waits for
+`0x81000000`. Only `0x20000000` is present. When the kernel timer
+expires, Nikon skips processing, clears this frame's companion, W8 and
+card references and reduces the owner mask from 3 to 1. F16 still refers
+to the same companion. Neither final use nor safe reuse is established.
+
 **Why was the request empty?** The [RAW replay](experiments/avc-stop-pending.md#avc-w8-raw)
 started one call too late in pool setup. On both builds the [extended replay](experiments/avc-stop-pending.md#avc-w8-companion)
 executes the missing constructor. Nikon now publishes four companion
@@ -18,12 +32,6 @@ the bypass and receives a companion, W8 and a card slot. Frames 13–18
 also receive them. Four companion descriptors circulate: the first
 three recur while earlier frames still reference them. These are seven
 assignments, not seven completed uses or seven new pictures.
-
-**Where does it stop?** The first eleven graphs finish without W8 and
-retain owner mask 1. Frame 12 sends a device command, then waits for mask 1
-on a separate event group. The bench provides boot inputs, storage,
-capture ticks and task order, not a reply. This path has not processed
-pixels, submitted AVC or reached movie STOP.
 
 **Does movie STOP return the 120 W8 descriptors?** No, not in the
 separate node-2 replay. The file closes and both subscriber queues empty. The first
@@ -67,7 +75,8 @@ supplied-plane control. This is not a camera recording.
 | [Metadata and next wait](experiments/avc-stop-pending.md#avc-w8-admission) | PASS | PASS | The short callback window publishes records 1 and 2 without posting +24. The longer window posts it and reaches the RAW list check. |
 | [Capture source and RAW](experiments/avc-w8-raw.json) | PASS | PASS | Same frame through list membership, paired metadata and RAW 3→3→4. Alignment at depths 3/4/6/7: −1/−1/−1/3. |
 | [Companion and W8 assignment](experiments/avc-w8-companion.json) | PASS | PASS | Delay/resume fourth publication, omit constructor and profile-2 controls. Assignment F12–18, four companion records and two W8 spans. |
-| Image completion / AVC submit / second clip | BLOCKED | BLOCKED | F12 lane 1 waits after the write to `24061108`. No joined pixel, last-use, settings or second OPEN evidence. |
+| [F12 request, ACK, reply and continuation](experiments/avc-w8-port.json) | PASS | PASS | Pinned signalling only. Delay IRQ1 past timeout: the old signal can satisfy F13. Lane 3 expiry takes the skip path. |
+| Core B work / image completion / AVC submit / second clip | BLOCKED | BLOCKED | No job execution, pixel generation or joined movie. Last use and reuse safety remain OPEN. |
 | [W8 status and refill](experiments/avc-stop-pending.md#avc-w8-refill) | PASS | PASS | Independent IRQ controls, START sender activation, full node 2 worker, first two bank changes and 29 total in each conditional model. |
 | [W8 controls and balance](experiments/avc-w8-refill.json) | PASS | PASS | Delayed IRQ, insufficient RAW, inactive sender and stale redelivery. Two descriptor queues peak at four under the tested hypotheses. Frame disposal is separate. |
 | Device origin of `0x400` | BLOCKED | BLOCKED | The pinned stream posts `0x1000`. Its status producers never set bit 10. |
@@ -120,12 +129,13 @@ switch, STOP returns 0 but the header overwrites video bytes. Only the
 independently checked file counts as saved.
 [Traces, hashes and tables](experiments/movie-file-trace.json)
 
-## Next question: what completes the first channel 0x154 command?
+## Next question: what supplies the lane 3 event before expiry?
 
-Follow the reply to the `24061108` write through the registered channel
-callback to F12's parked lane (mask 1). Do not inject a successful reply
-or a SET. Track the first real consumer and final disposition of the
-shared +AC references before inferring safe reuse. A second clip also
+Trace the live job to the `42193081` listener, its initial count of
+one and the first qualifying `0x01000000` signal. Installing the listener
+alone did not invoke it. Track actual reads and writes before inferring
+last use of +AC or W8. Separately, establish the missing Core B operation
+and table contents rather than treating a reply as its output. A second clip also
 needs the property reports and two complete recordings in one guest.
 Physical bit 10 (`0x400`), sensor exposure, component order, hardware
 encoding and internal 10-bit N-Log remain unverified.
@@ -134,8 +144,8 @@ encoding and internal 10-bit N-Log remain unverified.
 
 - **Without firmware:** [public checks](../README.md#quick-start) validate
   the tracked files, dependencies, evidence graph and synthetic tests.
-  Use `python3 scripts/research_graph.py index avc-w8-port`, then
-  `python3 scripts/research_graph.py context question.avc-w8-port --build C1.70`
+  Use `python3 scripts/research_graph.py index avc-w8-lane3`, then
+  `python3 scripts/research_graph.py context question.avc-w8-lane3 --build C1.70`
   (or `C1.62`). A graph link is not a continuous execution trace.
 - **With private inputs:** [replay commands and input hashes](../README.md#replay-the-movie-path)
   cover both builds. The [experiment card](experiments/avc-stop-pending.md)
