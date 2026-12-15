@@ -309,7 +309,13 @@ def validate(result):
             assert {i: tuple(s['different']) for i, s in aa['cuts']} == delta
             assert all(s['different'] == [0, 0] and s['sha256'] == bb['expected']
                        for _, s in bb['cuts'])
-            for _, shot in aa['cuts']:
+            # The last gate alone does not establish when the slate was lost.
+            # T11's first overlapping W6 row starts at F22 luma offset zero.
+            slate = int(frame) - 11
+            assert all(shot['slate'] == slate for _, shot in bb['cuts'])
+            for ordinal, shot in aa['cuts']:
+                erased = frame == '22' and (a['tick'], ordinal) >= (11, 5108)
+                assert shot['slate'] == (None if erased else slate)
                 assert len(shot['sha256']) == len(aa['expected']) == 2
                 assert all(len(bytes.fromhex(digest)) == 32 for digest in shot['sha256'])
                 assert [n == 0 for n in shot['different']] == [

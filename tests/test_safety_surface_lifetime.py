@@ -48,6 +48,21 @@ class SafetySurfaceLifetimeTests(unittest.TestCase):
         self.reject(lambda j: j['shared'].update(pixel_cpu_accesses=1))
         self.reject(lambda j: j['separate']['output'][7].update(w8_crop=['0'*64, '0'*64]))
 
+    def test_reject_false_slate_at_intermediate_cuts(self):
+        for build, reference in self.records.items():
+            for sink, tick, frame, ordinal, false_slate in (
+                    ('shared', 11, '22', 5107, None), ('shared', 11, '22', 5108, 11),
+                    ('shared', 12, '22', 4261, 11), ('shared', 10, '21', 4261, None),
+                    ('separate', 11, '22', 5108, None)):
+                with self.subTest(build=build, sink=sink, tick=tick, ordinal=ordinal):
+                    result = deepcopy(reference)
+                    cuts = result[sink]['output'][tick-3]['targets'][frame]['cuts']
+                    shot = dict(cuts)[ordinal]
+                    self.assertNotEqual(shot['slate'], false_slate)
+                    shot['slate'] = false_slate
+                    with self.assertRaises(AssertionError):
+                        life.validate(result)
+
     def test_reject_same_structural_defect_in_both_sinks(self):
         def shorten(j):
             for mode in ('shared', 'separate'):

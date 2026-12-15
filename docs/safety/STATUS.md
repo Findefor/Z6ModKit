@@ -71,7 +71,7 @@ loss of power.
   confirmation PASS with the same model transactions per build. The
   outcome depends on effective backing, not just output programming.
   Existing MIPU controls: 16/16 per build.
-* Local checks: 170 tests run, 163 passed, 7 optional skips. All 63
+* Local checks: 171 tests run, 164 passed, 7 optional skips. All 64
   safety tests passed. Dependency, public file, graph and CLI checks PASS.
   See [the draft](https://github.com/Findefor/Z6ModKit/pull/36) for
   independent acceptance and CI, not hardware results.

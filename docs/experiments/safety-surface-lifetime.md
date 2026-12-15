@@ -130,6 +130,12 @@ plane overlap, attributing it to W4, changing the sink's input digest,
 or claiming a private gate sample is an observed CPU read must fail
 the corresponding tests.
 
+**Review counterexample.** The first public validator (`6f31928`)
+accepted a false intermediate slate 11 at T11 #5108, although a full
+guest replay rejected the altered record. Validate every measured slate
+in both arms, including #5107, #5108 and the following turn. Ten negative
+mutations across two builds are now rejected. No reference was changed.
+
 <a id="surface-lifetime-limits"></a>
 ## Limits and next step
 
