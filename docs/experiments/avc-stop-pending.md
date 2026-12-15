@@ -2856,6 +2856,10 @@ only. **84 IIP register writes, zero modeled image transfers**.
 
 #### First missing input: a second pool, not another RAW pointer
 
+This is the historical control. The [constructor and subscriber
+experiment](#avc-w8-companion) below separates this empty queue from
+the independent per-frame bypass.
+
 The resumed controller calls the builder at `10265BB0 / 10265CEC`
 with F1 and 4. The +AC pool `C235BC30 / C235E870` has four available
 objects at +10 and **zero pending** at +90. It is neither the RAW
@@ -2941,6 +2945,257 @@ IIP producer, W8, refill controls (short, inactive, zero98) and lifetime
 detects stale picture 61 and validates the 120-picture MOV. No new
 comparison of the two bit-10 models. Those movies and the `1B0C` guest
 are **not** continuations of F1. No second clip, exposure or N-Log claim.
+
+<a id="avc-w8-companion"></a>
+### From four companion rows to the first assigned capture graph
+
+15 December 2026 · `static`, `emulated` · Continuation of `8008032`.
+
+**Result.** The empty subscriber list in the
+[RAW run](#avc-w8-raw) was a boot omission, not a shortage of buffers.
+**Publication precedes the first assignment.** The controller's type-8
+job prepares the four rows even though the first seven frames all skip
+assignment. The subscriber copies them to the MIPU request. For the
+tested mode-6 inputs F12 is the first frame with both a companion at
++AC and a W8 descriptor at +94. The first assigned graph then waits
+for a channel reply. [Per-build traces and hashes](avc-w8-companion.json).
+
+| EG master | Run / W8 assignment | Fourth subscriber append BL | First +AC / W8 stores | Last command write | Image completion / AVC submit / second clip |
+| --- | --- | --- | --- | --- | --- |
+| C1.62 | PASS / PASS | `102CE070` | `102643E8 / 10264412` | `10387B5E` | BLOCKED / BLOCKED / BLOCKED |
+| C1.70 | PASS / PASS | `102CE424` | `10264524 / 1026454E` | `10388872` | BLOCKED / BLOCKED / BLOCKED |
+
+Runtime hex, **C1.62 / C1.70**, subtract `10020000` for EG file offsets.
+Frame ordinals, queue lengths and counts below are decimal.
+
+#### Reproduce and distinguish the inputs
+
+Use the [same private masters, model files and environment](../../README.md#replay-the-movie-path).
+Run the old command pair without `--companion` as the original negative
+control, then:
+
+```sh
+"$py" scripts/check_w8_raw.py C1.62 "$master162" --companion --check-trace
+"$py" scripts/check_w8_raw.py C1.70 "$master170" --companion --check-trace
+```
+
+`--trace` instead of `--check-trace` prints one fresh build. The runner
+checks each master against `BUILDS`. The record includes both module
+hashes, qemu-expeed `663416a2eebf9ea67c6e4fd3bfe5e05606525975`,
+H.264 source and four unchanged patch digests. No color-model update.
+As in the [pinned comparisons](#avc-w8-raw), the transferable JKWTCN
+method is to count references, uses and retirement separately; no
+foreign addresses or live-view holders enter this experiment.
+
+- **Bench:** six fresh guests per build. One uninterrupted guest for
+  `normal` from F1 through the channel wait. Retain the RAW run's
+  startup windows, command-1 prefix, service omissions, chosen factory
+  and capture-tick cadence, allocator, mapped zero storage and task
+  scheduling. The enclosing writer harness already opens a temporary
+  file; this does not demonstrate a sample, movie STOP or close.
+  The bench dispatches receiver turns, supplies task stacks and runnable
+  TCBs, not graph states, list contents, owner masks or event replies.
+- **Boot differences:** `avc_w8_admit.py` executes the selected resource
+  loops, now also for 1F, and an earlier pool entry. `avc_w8_prepared.py`
+  adds job 9, both MIPU task contexts and bounded device setup. 13
+  mailboxes, 55 event slots and 32 mutexes. Do not initialize the old
+  selector scratch at `200026BC`: it overlaps event slot 54. The live
+  configuration is `31600000`. Platform handles E8/156/152 have scratch
+  storage; power status `0428700C` stays zero at setup. Port and
+  device registration, lookup, callback stores, event
+  creation and chip-start writes execute in slices, without guest OS
+  boot, vector setup or loading a device program.
+- **Model:** the channel registers are mapped memory, not a responding
+  device. MIPU setup and GO are observed; no frame DMA is scheduled.
+  The IIP observer records 84 writes at the first job and 264 by the
+  end, zero modeled transfers. No RAW bytes, generated images or
+  successful device replies are supplied. `seq` and F labels identify
+  trace observations and factory issues, not pixel generations.
+
+#### What was missing before the builder?
+
+1. The old entry `10263EAE / 10263FEA` constructed W8 but skipped the
+   preceding ten bytes at `10263EA4 / 10263FE0`. These call
+   `102CC806 / 102CCBBA` with (pool `C235BC30 / C235E870`, **1**, 8).
+   Pool+0 is the subscriber count. The 8 initializes list-node reserves,
+   not eight image buffers. An initial empty teardown/release is **before**
+   reservation, not the end of use. At `102669DE / 10266B1A` Nikon
+   requests four records from common resource 19. Registration
+   `102CD0CA / 102CD47E` installs the refresh and copy functions (+8/+C)
+   and adds four descriptors to +10.
+2. Each descriptor holds an allocation-record pointer at +4, index at
+   +8, cached base at +C, transient field at +10 and metadata including
+   the base at +1C. Four different allocation records cover
+   `[8AF14400,8AF4A400)` in steps of `D800`. These are **not** RAW
+   (+68), its +130 mirror, W8 (+94) or card (+A8). The `raw[].companion`
+   pair inherited from the earlier trace names the **+130 mirror**,
+   not this pool. `companion.events` here follows only the +AC pool.
+3. After the same RAW 3→3→4 wait and shift of 3 at depth 7, type 8
+   `1026527A / 102653B6` takes F1 and count 4. F1+AC is null.
+   Four calls at `102653E0 / 1026551C` use `102CE0B6 / 102CE46A`:
+   pop +70 if available, otherwise rotate (`102CE02A / 102CE3DE`).
+   Here +70 starts empty. Pop +10, refresh via +8 with R0=0, append
+   the same pointer to +10, stage it at +50, then append the original
+   pointer to `pool+90+20*i` for each subscriber `i < pool[0]`.
+   The +C callback copies eight words into `job_data+1C4+20*i`.
+   The snapshots and actual destinations agree. These are descriptor
+   bytes, **not** the contents of the backing spans.
+4. Type 8 sends `42193081` to mailbox 11. Job 8 command 4 replies
+   with mask 4. The builder called from `10265BB0 / 10265CEC` sees
+   nonempty +90 and count 4. `102CE16E / 102CE522` removes the four
+   references in order, copying the same rows to
+   `request+18+20*i` (`C235C354 / C235EF94`). The RAW references at
+   request+8 are D,A,B,C of the **RAW** ring. The four +AC rows stay
+   staged at +50. A different W8 pool also has four rows at +50 and
+   +90. Its subscriber copies them before the next controller wait.
+
+**Correction to “four free, zero prepared.”** +10 is a rotation, not
+an exclusive free list. With only the constructor omitted (`omit`,
+even with profile 4) +10 **and** +50 contain A,B,C,D, subscriber count
+is zero and +90 stays empty. `10264F0E / 1026504A` takes the empty
+branch. Result 0, no RAW copy. The old reference remains unchanged.
+The absence of a frame+AC assignment is not the reason for this failure.
+
+**Causality.** `delay` stops inside the producer immediately before
+the fourth subscriber append. +50 contains four, +90 three, the lane is
+parked, no type-8 send yet. This is **not** a consumer observed waiting
+on a three-item queue. Execute the same BL with the untouched fourth
+pointer: only +90 and the observation count advance. Resume through
+the ordinary send, worker and consumer. The runner requires equality
+with the entire normal result before retaining just the pause. Separately
+`early` stops a fresh guest at the identical PC and calls the builder
+**in isolation** on another stack. With four RAW references and four
+staged rows, nonempty +90 still fails `3 < 4` at `10264F18 / 10265054`.
+Result 0, lists unchanged, no continuation. At four, the real path
+returns 1. The original caller does not branch on that return alone.
+
+#### Which setting allows the controller to finish?
+
+The historical profile 2 and the current mode number 6 are different
+inputs. In `profile2`, even with the constructor and resource iteration
+1F, both common and selected table pointers for 1F are zero. The builder
+succeeds but the two output-0 descriptor stores at `102669CE / 10266B0A`
+both get zero. Request+370 enables the path, request+34C is null.
+Stop **before** `LDRH r3,[r3,#1A]` at `102BF8EA / 102BFC9E`.
+
+In `normal` the original caller `10314E8A / 103157FE` executes the
+selector `10314E28 / 1031579C`. With CFG+2795=0, family byte 1 and
+CFG+4D5=1 (not 2), it selects **4**. +4D6=0 is not consulted on this
+branch. Run into the packer through `STRB` at `10314D86 / 103156FA`,
+then pass its stack parameter to the bounded resource loops. Table
+`1197AFAC / 119938F4` supplies 1F (`F0FCA800`, length `45A800`);
+the two output-0 descriptors repeat in A,B,A,B order. Neither is
+the 19 companion nor the 1A W8 surface. This selection is conditional
+on the bench configuration, not a general rule for Full HD.
+
+1. Job 9 command 4 (`42193081`) posts mask 2. MIPU `42190802`
+   carries the same request pointer. The peer processes `42190810`,
+   acknowledges the primary, and the primary callback posts mask 1.
+   The controller resumes its mask-2 wait and takes mask 1 immediately.
+   The helper returns 1 at `103CDDF2 / 103CEC22`; the lane waiting
+   for `10000000` is runnable. These are task replies, not image completion.
+2. **The threshold was calculated earlier**, during the first controller
+   turn. `changes` records value changes, not identical stores. F1 also
+   writes zero over zero. From `103CDD62 / 103CEB92`, F1 ID 1 + 4 + 1
+   gives 6. The newest ID 7 exceeds 6, so store 8. The alignment test
+   advances once to 9, then adds 4−1 to give **12**. After configuration
+   F7 is still below 12 and is not reassigned.
+3. In controller state 1, mode 6, `103D28EE / 103D371E` first writes
+   byte 1 at argument+74. At `103D2976 / 103D37A6` test signed
+   `threshold > 0 && id >= threshold`. F1–7 saw zero, F8–11 see 12
+   but are too early. At `103CDA4E / 103CE87E` the nonzero byte skips
+   the BL. F12 satisfies both comparisons, sends `4000`, resets +4C,
+   and stores 0 to **the same argument** at `103D29AA / 103D37DA`.
+   The gate now executes `1026431A / 10264456`. This is a per-frame
+   route, not a pool-ready flag. No general meaning assigned to value 2.
+4. The next controller turn sees `5000` including the factory's `1000`.
+   Jobs 9 and 8 get `42193083` and return masks 20 and 40. Mask 40
+   alone leaves the second waiter parked. `42190803 → 42190804`
+   supplies 10, satisfying 50. Nikon writes 1 to `20380008` and enters
+   state 2 (`103CDA38 / 103CE868`). F13–18 now write 0 directly at
+   `103D28CA / 103D36FA`. The IIP start workers are suspended after
+   their callbacks, not treated as finished image jobs.
+5. **Counterexample (`defer`):** repeat through the identical F12 issue,
+   schedule F13 *before* that controller turn. +4C=0, state 1,
+   `5000` still pending. Same ID 13 and argument address, but +74=1,
+   all three fields zero and +50 unchanged. Merely passing 12 does
+   not open the route for subsequent frames.
+
+#### Assignment, outstanding owners and first missing reply
+
+In `assignments` the first four rows are F8–11. The remaining seven are
+F12–18. First identity: frame `30037000` → graph `30037800` → argument
+`30038000`, whose +C points back to the frame. The +AC acquisition
+`102CE0F8 / 102CE4AC` pops +50, **not** +90. R0 and both the immediate
+and later readback of the stores agree.
+
+| Frames | +AC descriptors (both builds) | Other references |
+| --- | --- | --- |
+| 12–15 | A=`31430C60`, B=`31430C88`, C=`31430CB0`, D=`31430CD8` | +50 drains to zero; four different W8 descriptors. |
+| 16–18 | A, B, C again | F12–14 still point to A, B, C. +10 ends D,A,B,C. +70 and +90 each hold A,B,C. |
+
+When +50 is empty, the normal acquire path rotates +10, publishes
+to +50/+90, appends the same pointer to +70, then takes +50. No
+manual refill. +30 and +130 stay empty in this pool. The late accesses
+to each A/B/C descriptor are reads of +4/+8/+10 and writes to
++8/+4/+C/+10 in refresh. Allocation, index, cached base and metadata
+are unchanged. There are seven different W8 and card descriptors,
+but W8 plane addresses alternate between Y `EDB82C00` and `EF5A6A00`,
+C at Y+`22C2C0`. W8's +70/+90 also retain its last three descriptors.
+No +AC backing access in the monitored post-builder window. This is
+one complete **rotation**, not seven completed uses, safe pixel reuse
+or a bound on live references.
+
+- The scheduler restores the original F1 wait and processes the actual
+  graph packets and source turns through F12, not an entry at node 2.
+  F1 first lost mask 4 (`7→3`), still active. F1–11 finish with
+  graph membership `4→0` and owner `3→1`, **not free**. Source list
+  ready+40 still contains F1–12. F12–14 are active, F15–18 pending;
+  F17 has mask 7, the other six have 3. No assigned +AC was cleared.
+- F12 lane 1, column 0 takes packet `30037918`. The graph reaches
+  table reads (252 distinct addresses, `15F1FDE0…15F1FF46`, mapped
+  zeros) and device 14B, channel 154. At `10243832 / 1024396E`
+  the command is (2, 0, `C237288C / C237550C`). At MMIO `24061100`
+  the observed offset/value sequence is 00/1, 04/3, 10/4, 40/0,
+  44/pointer, **08/1**. The kernel parks the actual task `31100300`
+  on the group at `C1806EC0` (handle `01000036`, mask 1, mode 1,
+  timeout `FFFFFFFF`, no bits). No reply in this harness. This does
+  not establish how complete QEMU or physical hardware responds.
+- **Next (static only):** channel callback `102435E2 / 1024371E`
+  is installed at port+0C. Its low-byte-zero arm at
+  `10243640 / 1024377C` services the port then sets mask 1 at
+  `10243656 / 10243792`. What device action delivers that callback
+  for this request? No injected SET or callback. The single-row path
+  at `10269A18 / 10269B54`, last consumer, real return and AVC submit
+  remain unobserved. Physical MIPU `0x400` is a separate OPEN question.
+- **Isolated only:** after saving the delayed guest's final evidence,
+  run the disposal prologue and just the +AC arm (`10266E06 / 10266F42`)
+  for each assigned frame. Mode 6 branches around the release call at
+  `10266E70 / 10266FAC`, clearing one field at a time, without changing
+  the lists or the other aliases. A separate drain at
+  `10266CDE / 10266E1A` removes the six +70/+90 references, not the
+  four rotation records or their allocations. Never resume this guest.
+  These slices establish local semantics, **not** a natural last use.
+
+#### Verification
+
+Sol (`gpt-6.2-sol`, high) supplied the read-only pool observer and
+traced the selector. The lead integrated capture, tasks, controls and
+validation. Independent `gpt-6.3-astra` (xhigh) replayed both masters
+on a clean snapshot, inspected the instructions, read both assignments
+back after the stores and independently ran the three-row builder and
+delayed-controller counterexamples. These controls are included above.
+
+On both builds the unchanged RAW schedules (including the thousand
+retries with no F4 and the 3/4/6/7 alignment cases), all six new
+schedules, pool origin, admission, 16 MIPU surface cases, live IIP
+producer, W8, refill and lifetime replays passed. The separate MOV
+checks still decode 120 pictures and reject stale picture 61. They do
+not continue this graph. No second clip, physical exposure or N-Log
+claim. Repository, dependency, graph and CLI checks passed. Of 92
+public tests, 85 passed and 7 skipped without the optional xioi analyzer
+(3), pinned arm64 converter (1) and patched converter (3). All 92
+passed with those tools. Public CI does not run the private masters.
 
 <details>
 <summary>Evidence graph metadata</summary>
@@ -3761,7 +4016,7 @@ are **not** continuations of F1. No second clip, exposure or N-Log claim.
     {"id":"claim.avc-w8-metadata-turn","label":"Command 1 publishes F1; 0 wakes both tasks but omits the metadata slot. The original 041A000A verifies membership and posts +24 before writing the two flags.","evidence":["static","emulated"],"hypothesis":"supported"},
     {"id":"claim.avc-w8-raw-turn","label":"Factory turns append four rotating descriptors. Withhold F4: 3 twice. Admit F4: 4. Withhold for 1000 delays: same 041B0080(argument), not AVC submit.","evidence":["static","emulated"],"hypothesis":"supported"},
     {"id":"claim.avc-w8-alignment","label":"First controller turn at 3, 4 or 6 returns shift -1. At 7, shift 3 retains D A B C; +70 still holds seven references. A table callback wakes only the controller.","evidence":["static","emulated"],"hypothesis":"supported"},
-    {"id":"claim.avc-w8-companion","label":"All seven argument+74 checks skip allocation. With four aligned RAW entries the +AC pending list is empty; builder returns 0. No W8 or AVC submit.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.avc-w8-companion","label":"RAW control without the +AC constructor: all seven argument+74 checks skip allocation. With four aligned RAW entries the subscriber list is empty; builder returns 0. No W8 or AVC submit.","evidence":["static","emulated"],"hypothesis":"supported"},
     {"id":"claim.avc-w8-display-hold","label":"Separate display guest: rotating +714 to +718 on an empty turn does not imply a new callback. Display packet identity is not capture-frame identity.","evidence":["static","emulated"],"hypothesis":"supported"},
     {"id":"condition.avc-w8-raw","label":"Factory cadence, command prefixes, zero backing, scheduled task turns. Deferred state-3 worker in main. Display guest and MOV separate. No RAW bytes, camera timing, exposure or hardware 0x400."},
     {"id":"question.avc-w8-companion","label":"Which stock transition admits argument+74=0 frames and fills the +AC pending list before the builder? Track frame ownership through W8 assignment and real submit.","evidence":["unverified"],"hypothesis":"open"}
@@ -3805,6 +4060,92 @@ are **not** continuations of F1. No second clip, exposure or N-Log claim.
     ["question.avc-w8-companion","depends_on","claim.avc-w8-alignment"],
     ["question.avc-w8-companion","depends_on","claim.avc-w8-companion"],
     ["question.avc-w8-companion","limited_by","condition.avc-w8-raw"]
+  ]
+}
+```
+
+<!-- research-graph -->
+```json
+{
+  "id": "exp.avc-w8-companion",
+  "label": "Mode-6 companion publication, route threshold and repeated W8 assignment through the first port command",
+  "anchor": "avc-w8-companion",
+  "runs": {
+    "C1.62": {"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"},
+    "C1.70": {"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"}
+  },
+  "scripts": ["scripts/check_w8_raw.py","scripts/avc_w8_prepared.py","scripts/avc_w8_companion.py","scripts/avc_w8_raw.py","scripts/avc_w8_holder.py","scripts/check_surface_producer.py","scripts/compare_hdmi_card.py","scripts/check_w8_admission.py","scripts/avc_w8_admit.py","scripts/avc_w8_wake.py","scripts/avc_w8_metadata.py","scripts/avc_w8_property.py","scripts/trace_card_controller.py","scripts/trace_resource50.py","scripts/avc_w8_graph.py","scripts/avc_w8_lifetime.py","scripts/avc_w8_restart.py","scripts/avc_w8_refill.py","scripts/avc_w8_status.py","scripts/avc_w8_retire.py","scripts/avc_w8_mipu.py","scripts/avc_w8_owner.py","scripts/avc_w8_crop.py","scripts/check_pool_origin.py","scripts/movie_worker_resources.py","scripts/check_frontend_model_writer.py","scripts/movie_chroma_stock.py","scripts/avc_producer_stream.py","scripts/avc_producer_config.py","scripts/movie_iip_model.py","scripts/trace_mipu_image_wait.py","scripts/trace_frame_identity.py","scripts/check_avc_pixels.py","scripts/avc_pixel_model.py","scripts/avc_pixel_planes.py","scripts/avc_pixel_request.py","scripts/check_movie_file.py","scripts/movie_file_backend.py","scripts/verify_movie_file.py","scripts/movie_mode2_upper.py","scripts/movie_mode2_work.py","scripts/movie_tail_inventory.py","scripts/check_avc_output.py","scripts/avc_output_source.py","scripts/check_movie_jpeg_consumer.py","scripts/movie_jpeg_consumer.py","scripts/check_movie_teardown.py","scripts/movie_mux_worker.py","scripts/check_avc_stop_pending.py","scripts/avc_stop_timer.py","scripts/trace_avc_service.py","scripts/analyze_frame_input.py","scripts/analyze_frame_producer.py","scripts/trace_card_avc.py","scripts/trace_card_wait.py","scripts/trace_card_format.py","scripts/trace_iip_completion.py","scripts/trace_mipu_registration.py","scripts/trace_mipu_wait.py"],
+  "conditions": "Stock resource selector, factory F1–18, controller and receiver turns. Compare omit, profile2, delay/resume, isolated count 3 and deferred controller at F13.",
+  "limits": "Assignment is not new data or retirement. Bounded boot, no device program or channel reply. No new MOV, second clip, physical bit 10 or camera claim.",
+  "nodes": [
+    {"id":"object.avc-w8-ac-pool","label":"Companion pool, not RAW, its mirror, W8 or the card pool","space":"runtime-ram","addresses":{"C1.62":"0xC235BC30","C1.70":"0xC235E870"}},
+    {"id":"object.avc-w8-ac-ctor","label":"Constructor caller loading the companion pool, one subscriber, eight cached list nodes","space":"runtime-code","addresses":{"C1.62":"0x10263EA4","C1.70":"0x10263FE0"}},
+    {"id":"object.avc-w8-ac-prepare","label":"Type 8 prepares four companion rows for F1","space":"runtime-code","addresses":{"C1.62":"0x1026527A","C1.70":"0x102653B6"}},
+    {"id":"object.avc-w8-ac-publish","label":"Subscriber append BL paused on the fourth row","space":"runtime-code","addresses":{"C1.62":"0x102CE070","C1.70":"0x102CE424"}},
+    {"id":"object.avc-w8-ac-count","label":"Nonempty subscriber count versus four required rows","space":"runtime-code","addresses":{"C1.62":"0x10264F18","C1.70":"0x10265054"}},
+    {"id":"object.avc-w8-ac-consume","label":"Pop subscriber reference and copy a descriptor to the MIPU request","space":"runtime-code","addresses":{"C1.62":"0x102CE16E","C1.70":"0x102CE522"}},
+    {"id":"object.avc-w8-ac-profile","label":"Family 1, CFG+2795=0, +4D5=1: resource selector returns 4","space":"runtime-code","addresses":{"C1.62":"0x10314E28","C1.70":"0x1031579C"}},
+    {"id":"object.avc-w8-ac-aux","label":"Profile 2 boundary: output 0 enabled with null request+34C","space":"runtime-code","addresses":{"C1.62":"0x102BF8EA","C1.70":"0x102BFC9E"}},
+    {"id":"object.avc-w8-ac-limit","label":"Mode-6 compare: positive controller+4C at or below current ID","space":"runtime-code","addresses":{"C1.62":"0x103D2976","C1.70":"0x103D37A6"}},
+    {"id":"object.avc-w8-ac-grant","label":"Clear the route byte of F12 after threshold comparison","space":"runtime-code","addresses":{"C1.62":"0x103D29AA","C1.70":"0x103D37DA"}},
+    {"id":"object.avc-w8-ac-state","label":"Controller enters state 2 after job and MIPU start callbacks","space":"runtime-code","addresses":{"C1.62":"0x103CDA38","C1.70":"0x103CE868"}},
+    {"id":"object.avc-w8-ac-store","label":"Store R0 into this frame+AC","space":"runtime-code","addresses":{"C1.62":"0x102643E8","C1.70":"0x10264524"}},
+    {"id":"object.avc-w8-ac-w8","label":"Store dynamic W8 descriptor into this frame+94","space":"runtime-code","addresses":{"C1.62":"0x10264412","C1.70":"0x1026454E"}},
+    {"id":"object.avc-w8-ac-port","label":"F12 lane 1 command entry","space":"runtime-code","addresses":{"C1.62":"0x10243832","C1.70":"0x1024396E"}},
+    {"id":"object.avc-w8-ac-doorbell","label":"Write 1 to 24061108 before waiting for reply","space":"runtime-code","addresses":{"C1.62":"0x10387B5E","C1.70":"0x10388872"}},
+    {"id":"object.avc-w8-ac-reply","label":"Registered channel callback, low-byte-zero arm (static only)","space":"runtime-code","addresses":{"C1.62":"0x10243640","C1.70":"0x1024377C"}},
+    {"id":"claim.avc-w8-ac-publish","label":"Type 8 stages four rows before assignment. With the omitted constructor restored, +90 receives all four. Withhold the fourth: only three are visible. Resume: the same request takes four and succeeds.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.avc-w8-ac-free","label":"Four rotating pointers constitute an exclusive free list or guarantee four published entries. With no subscriber +50 holds all four and +90 none.","evidence":["static","emulated"],"hypothesis":"refuted"},
+    {"id":"claim.avc-w8-ac-profile","label":"The original selector yields 4 for the supplied mode-6 preset. The profile-2 control lacks output 0 even after the companion count succeeds.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.avc-w8-ac-route","label":"F12 clears +74 at threshold 12 and receives +AC and W8. F13 only receives them after the pending controller turn enters state 2.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.avc-w8-ac-repeat","label":"F12–18 take A,B,C,D,A,B,C with three live aliases. Seven W8 descriptors reference two surface pairs. No assigned object has reached final use.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.avc-w8-ac-wait","label":"F1–11 finish with owner 1. F12 issues a channel 0x154 command and blocks on mask 1. No image completion or AVC submit.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"condition.avc-w8-ac","label":"Bounded boot and device registration, supplied storage and cadence. Separate three-row builder and disposal probes. No channel response, pixel transfer or joined STOP."},
+    {"id":"question.avc-w8-port","label":"Which channel 0x154 response after 0x24061108 invokes the registered callback for F12, wakes lane 1 and permits the first assigned graph to reach its actual consumers?","evidence":["unverified"],"hypothesis":"open"}
+  ],
+  "edges": [
+    ["claim.avc-w8-ac-publish","depends_on","claim.avc-w8-alignment"],
+    ["claim.avc-w8-ac-publish","depends_on","claim.avc-w8-companion"],
+    ["claim.avc-w8-ac-publish","depends_on","object.avc-w8-ac-pool"],
+    ["claim.avc-w8-ac-publish","depends_on","object.avc-w8-ac-ctor"],
+    ["claim.avc-w8-ac-publish","depends_on","object.avc-w8-ac-prepare"],
+    ["claim.avc-w8-ac-publish","depends_on","object.avc-w8-ac-publish"],
+    ["claim.avc-w8-ac-publish","depends_on","object.avc-w8-ac-count"],
+    ["claim.avc-w8-ac-publish","depends_on","object.avc-w8-ac-consume"],
+    ["claim.avc-w8-ac-publish","limited_by","condition.avc-w8-ac"],
+    ["claim.avc-w8-ac-publish","supports","question.avc-w8-companion"],
+    ["claim.avc-w8-ac-free","depends_on","claim.avc-w8-ac-publish"],
+    ["claim.avc-w8-ac-free","limited_by","condition.avc-w8-ac"],
+    ["claim.avc-w8-ac-profile","depends_on","claim.avc-w8-ac-publish"],
+    ["claim.avc-w8-ac-profile","depends_on","object.avc-w8-ac-profile"],
+    ["claim.avc-w8-ac-profile","depends_on","object.avc-w8-ac-aux"],
+    ["claim.avc-w8-ac-profile","limited_by","condition.avc-w8-ac"],
+    ["claim.avc-w8-ac-profile","supports","question.avc-w8-companion"],
+    ["claim.avc-w8-ac-route","depends_on","claim.avc-w8-ac-profile"],
+    ["claim.avc-w8-ac-route","depends_on","object.avc-w8-ac-limit"],
+    ["claim.avc-w8-ac-route","depends_on","object.avc-w8-ac-grant"],
+    ["claim.avc-w8-ac-route","depends_on","object.avc-w8-ac-state"],
+    ["claim.avc-w8-ac-route","depends_on","object.avc-w8-ac-store"],
+    ["claim.avc-w8-ac-route","depends_on","object.avc-w8-ac-w8"],
+    ["claim.avc-w8-ac-route","limited_by","condition.avc-w8-ac"],
+    ["claim.avc-w8-ac-route","supports","question.avc-w8-companion"],
+    ["claim.avc-w8-ac-repeat","depends_on","claim.avc-w8-ac-route"],
+    ["claim.avc-w8-ac-repeat","depends_on","object.avc-w8-ac-pool"],
+    ["claim.avc-w8-ac-repeat","limited_by","condition.avc-w8-ac"],
+    ["claim.avc-w8-ac-repeat","supports","question.avc-w8-companion"],
+    ["claim.avc-w8-ac-wait","depends_on","claim.avc-w8-ac-route"],
+    ["claim.avc-w8-ac-wait","depends_on","claim.avc-w8-ac-repeat"],
+    ["claim.avc-w8-ac-wait","depends_on","object.avc-w8-ac-port"],
+    ["claim.avc-w8-ac-wait","depends_on","object.avc-w8-ac-doorbell"],
+    ["claim.avc-w8-ac-wait","limited_by","condition.avc-w8-ac"],
+    ["claim.avc-w8-ac-wait","supports","question.avc-w8-companion"],
+    ["question.avc-w8-port","depends_on","claim.avc-w8-ac-publish"],
+    ["question.avc-w8-port","depends_on","claim.avc-w8-ac-profile"],
+    ["question.avc-w8-port","depends_on","claim.avc-w8-ac-route"],
+    ["question.avc-w8-port","depends_on","claim.avc-w8-ac-repeat"],
+    ["question.avc-w8-port","depends_on","claim.avc-w8-ac-wait"],
+    ["question.avc-w8-port","depends_on","object.avc-w8-ac-reply"],
+    ["question.avc-w8-port","limited_by","condition.avc-w8-ac"]
   ]
 }
 ```

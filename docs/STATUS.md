@@ -4,27 +4,26 @@ Updated 15 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Current question and result
 
-**Does the first graph need a supplied work item?** No, in the
-[new source replay](experiments/avc-stop-pending.md#avc-w8-raw) on both builds.
-The second factory call moves the first frame to ready. The original
-`04200001` callback selects it and sends `041A0009` **before** the
-state-3 branch of `041A0001`. The supplier queue stays empty. With
-command 1, Nikon checks that same frame in the metadata list, signals
-group +24, then publishes both records. Command 0 wakes the first two
-tasks but does not publish the frame to the metadata task.
+**Why was the request empty?** The [RAW replay](experiments/avc-stop-pending.md#avc-w8-raw)
+started one call too late in pool setup. On both builds the [extended replay](experiments/avc-stop-pending.md#avc-w8-companion)
+executes the missing constructor. Nikon now publishes four companion
+descriptors to one subscriber. The builder copies them and returns 1.
+The first seven frames still bypass assignment. That bypass did not
+cause the empty queue. Four RAW references, or the same notice after
+1,000 retries at three, do not establish readiness of either pool.
 
-**What still blocks the picture?** Four RAW entries end the first wait.
-Even three can produce the same notification after 1,000 unsuccessful
-polls. Neither means the request is ready. With seven entries referencing
-four allocations, the controller aligns the list and runs a table job.
-The request builder then sees an empty pending list in a separate pool
-(`frame+AC`). It returns 0. No W8 assignment or AVC submit. The graph
-remains active; the first frame's owner byte is 3, not zero.
+**Which frame gets W8?** For the supplied mode-6 configuration Nikon
+selects resource profile 4 and sets a threshold of 12. Frame 12 clears
+the bypass and receives a companion, W8 and a card slot. Frames 13–18
+also receive them. Four companion descriptors circulate: the first
+three recur while earlier frames still reference them. These are seven
+assignments, not seven completed uses or seven new pictures.
 
-The bench schedules factory calls, command prefixes and task turns.
-This is not a full camera START. The [earlier replay](experiments/avc-stop-pending.md#avc-w8-admission)
-with supplied work still tests the bypass: without published metadata
-eight tasks skip processing and `041B0040` clears only one owner (`7→5`).
+**Where does it stop?** The first eleven graphs finish without W8 and
+retain owner mask 1. Frame 12 sends a device command, then waits for mask 1
+on a separate event group. The bench provides boot inputs, storage,
+capture ticks and task order, not a reply. This path has not processed
+pixels, submitted AVC or reached movie STOP.
 
 **Does movie STOP return the 120 W8 descriptors?** No, not in the
 separate node-2 replay. The file closes and both subscriber queues empty. The first
@@ -67,7 +66,8 @@ supplied-plane control. This is not a camera recording.
 | [IRQ and content controls](experiments/avc-w8-lifetime.json) | PASS | PASS | Status before ACK distinguishes the two modeled thresholds, not the physical one. All 120 pictures match; replaying old pixels fails at 61. |
 | [Metadata and next wait](experiments/avc-stop-pending.md#avc-w8-admission) | PASS | PASS | The short callback window publishes records 1 and 2 without posting +24. The longer window posts it and reaches the RAW list check. |
 | [Capture source and RAW](experiments/avc-w8-raw.json) | PASS | PASS | Same frame through list membership, paired metadata and RAW 3→3→4. Alignment at depths 3/4/6/7: −1/−1/−1/3. |
-| Productive graph / second clip | BLOCKED | BLOCKED | The +AC pool has four available objects but none pending. No joined W8, submit, settings or second OPEN. |
+| [Companion and W8 assignment](experiments/avc-w8-companion.json) | PASS | PASS | Delay/resume fourth publication, omit constructor and profile-2 controls. Assignment F12–18, four companion records and two W8 spans. |
+| Image completion / AVC submit / second clip | BLOCKED | BLOCKED | F12 lane 1 waits after the write to `24061108`. No joined pixel, last-use, settings or second OPEN evidence. |
 | [W8 status and refill](experiments/avc-stop-pending.md#avc-w8-refill) | PASS | PASS | Independent IRQ controls, START sender activation, full node 2 worker, first two bank changes and 29 total in each conditional model. |
 | [W8 controls and balance](experiments/avc-w8-refill.json) | PASS | PASS | Delayed IRQ, insufficient RAW, inactive sender and stale redelivery. Two descriptor queues peak at four under the tested hypotheses. Frame disposal is separate. |
 | Device origin of `0x400` | BLOCKED | BLOCKED | The pinned stream posts `0x1000`. Its status producers never set bit 10. |
@@ -120,14 +120,13 @@ switch, STOP returns 0 but the header overwrites video bytes. Only the
 independently checked file counts as saved.
 [Traces, hashes and tables](experiments/movie-file-trace.json)
 
-## Next question: when does the companion pool receive its entries?
+## Next question: what completes the first channel 0x154 command?
 
-All seven admissions had `argument+74=1` and skipped allocation. Trace
-the original transition to 0 and the resulting +AC entries **before**
-request construction. Track which frames supply them and which receives
-W8. The controller threshold of 12 appears only after these admissions.
-Do not join this path to a movie without assignment and submit on the
-same guest. A second clip also needs the property reports there.
+Follow the reply to the `24061108` write through the registered channel
+callback to F12's parked lane (mask 1). Do not inject a successful reply
+or a SET. Track the first real consumer and final disposition of the
+shared +AC references before inferring safe reuse. A second clip also
+needs the property reports and two complete recordings in one guest.
 Physical bit 10 (`0x400`), sensor exposure, component order, hardware
 encoding and internal 10-bit N-Log remain unverified.
 
@@ -135,8 +134,8 @@ encoding and internal 10-bit N-Log remain unverified.
 
 - **Without firmware:** [public checks](../README.md#quick-start) validate
   the tracked files, dependencies, evidence graph and synthetic tests.
-  Use `python3 scripts/research_graph.py index avc-w8`, then
-  `python3 scripts/research_graph.py context question.avc-w8-companion --build C1.70`
+  Use `python3 scripts/research_graph.py index avc-w8-port`, then
+  `python3 scripts/research_graph.py context question.avc-w8-port --build C1.70`
   (or `C1.62`). A graph link is not a continuous execution trace.
 - **With private inputs:** [replay commands and input hashes](../README.md#replay-the-movie-path)
   cover both builds. The [experiment card](experiments/avc-stop-pending.md)

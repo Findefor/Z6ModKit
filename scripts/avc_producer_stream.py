@@ -41,6 +41,9 @@ def frame_addresses(n):
 
 
 class Producer:
+    # Legacy selector scratch overlaps event slot 54 in larger capture guests.
+    seed_legacy_config = True
+
     def __init__(self, service, build, model, case):
         self.case = case
         self.t, self.flags, self.build, self.avc = service.trace, service.flags, build, model
@@ -70,7 +73,8 @@ class Producer:
             ensure_page(t, addr)
         t.put(PARAMETER + 0x10, 'I', SCHEDULER)
         t.run(self.gs.list_init, SCHEDULER + 0xb0 + 5 * 12)
-        t.put(CFG + 0x16bc, 'I', 1)
+        if self.seed_legacy_config:
+            t.put(CFG + 0x16bc, 'I', 1)
 
         def store(cpu, action, addr, width, value, unused):
             self.dev.write(addr, width, value)

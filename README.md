@@ -43,6 +43,7 @@ pixel in all 120 pictures. No host muxer creates the movie.
   Nikon `NCDT` metadata for the movie's `udta` section. They are not video
   samples. The scaling and chroma fixes are for the offline image model.
 
+[From RAW to W8 assignment](docs/experiments/avc-stop-pending.md#avc-w8-companion) ·
 [Capture source and RAW lists](docs/experiments/avc-stop-pending.md#avc-w8-raw) ·
 [First capture graph](docs/experiments/avc-stop-pending.md#avc-w8-admission) ·
 [W8 lifetime and repeat START](docs/experiments/avc-stop-pending.md#avc-w8-lifetime) ·
@@ -266,14 +267,24 @@ removes those work and metadata inputs. A second factory call makes
 the first frame ready. The original capture callback selects it even
 with the supplier queue empty. Nikon publishes both metadata records
 and checks a shared RAW list. Seven entries refer to just four buffers.
-After aligning the list, the request builder finds a **different**
-pool with no pending entries. This path has not reached W8 or AVC.
+After alignment the original test stops at a **different** pool with
+no entries published to its subscriber. Keep that test as a control.
+
+The [next replay](docs/experiments/avc-stop-pending.md#avc-w8-companion)
+includes the omitted pool constructor and runs Nikon's resource selector.
+The request builder now copies all four entries. Nikon assigns W8 to frames
+12–18. Four companion descriptors recur while older frames still hold
+them. The first assigned graph sends a device command and waits for a
+reply the bench does not supply. No pixels or movie are produced by
+this path. The MOV above starts at a later point in a separate guest.
 
 ```sh
 "$py" scripts/check_w8_admission.py C1.62 "$master162" --check-trace
 "$py" scripts/check_w8_admission.py C1.70 "$master170" --check-trace
 "$py" scripts/check_w8_raw.py C1.62 "$master162" --check-trace
 "$py" scripts/check_w8_raw.py C1.70 "$master170" --check-trace
+"$py" scripts/check_w8_raw.py C1.62 "$master162" --companion --check-trace
+"$py" scripts/check_w8_raw.py C1.70 "$master170" --companion --check-trace
 ```
 
 For the **separate preview replay**, supply the pinned
