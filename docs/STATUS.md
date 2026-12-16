@@ -4,15 +4,25 @@ Updated 16 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Current question and result
 
-**Which slot should we model first?** [Probe controls](experiments/avc-w8-slot-routes.md)
+**Does a normal movie request work?** Yes in the [full QEMU guest](experiments/avc-w8-full-movie.md)
+on both builds. A lever change publishes key 3 → 4 → `168C` → `+35`
+even without a card. With CFexpress/XQD backed by a new FAT32 image,
+the stock request returns (1,0), stores success, submits to active AVC
+and closes a file after STOP. No manually supplied lower OPEN or admission.
+C1.70 also mounts a nearly full volume but reports zero usable space
+and does not send the request. This is a guest file, **not** a fresh
+tone reference: 46 of 51 samples are full skips, only 50 pictures
+are presented and composition runs cover 17 samples. Next: measure
+which surfaces AVC actually reads with a changing test source.
+
+**Why CFexpress/XQD first?** [Probe controls](experiments/avc-w8-slot-routes.md)
 separate active-low SD detect from CFexpress/XQD. On both builds the
 SD-only case reaches an uninitialized transport, not PCI config. With
-both present (C1.70), CF failure precedes that SD request. Use the
-existing single-master PCIe/NVMe machine with a separate FAT32 image
-before adding any new transport. Detection is not movie destination
+both present (C1.70), CF failure precedes that SD request. The full run above reuses the
+existing single-master PCIe/NVMe machine and a separate FAT32 image. Detection is not movie destination
 selection, mount or admission.
 
-**Does the recording request start the encoder?** Not yet. On both
+**What still blocks the partial guest?** On both
 C1.70 and C1.62 the [upper START replay](experiments/avc-stop-pending.md#avc-w8-upper-start)
 now runs the original settings publisher, queue and subscriber.
 Four reports and a consistent cache deliver `1B0C=1` to snapshot
@@ -24,7 +34,7 @@ presence but no PCI device, the driver fails and START returns
 unusable slot. A separate boot check confirms key 4 is initialized
 to zero; the other setting (`+35`) stays zero in all four captures.
 
-**What reaches AVC?** F12–17 reach six submit calls with two distinct
+**What reaches AVC in that partial guest?** F12–17 reach six submit calls with two distinct
 1920×1080 images. Without a separate lower OPEN the encoder is inactive.
 All six calls bypass the queue, although all six notifications arrive.
 No AVC job, write or closed MOV follows. In the
@@ -124,7 +134,9 @@ supplied-plane control. This is not a camera recording.
 | [Capture graph → AVC → writer](experiments/avc-w8-frame30.json) | PASS | PASS | Seven guests per build. F12/13/16, delayed START or IIP IRQ, old and unwritten inputs, two distinct decoded IDRs, owner subscription control. |
 | [Upper START, media gate and owner FIFO](experiments/avc-w8-upper-start.json) | PASS | PASS | 15 guests per build. Stock readiness, two rejection bits, six bypasses without lower OPEN. GPIO initialization lets the STOP callback finish. |
 | [Slot 0 through the driver and START](experiments/avc-w8-media-admission.json) | PASS | PASS | Four cold runs plus three separate property checks. Reply 2 does not change the slot until the worker runs. Attach fails with `043A0089`. No PCI endpoint. |
-| Connected capture → closed MOV | BLOCKED | BLOCKED | Upper START posts STOP. Only the pre-opened control reaches six container calls. No backend write. |
+| [Full QEMU request → FAT movie](experiments/avc-w8-full-movie.md#full-closure) | PASS | PASS | Cold UI, active submissions, STOP, join, close, disk extraction. Seven cases / two controls. |
+| [Full guest timing and fresh images](experiments/avc-w8-full-movie.md#full-integrity) | FAIL | FAIL | Five IDRs, 46 skips; first IDR is preroll. Not a STANDARD/N-Log pair. |
+| Partial Unicorn capture → closed MOV | BLOCKED | BLOCKED | Upper START posts STOP. Only the pre-opened control reaches six container calls. No backend write. |
 | Core B work / W2 companion / second clip | BLOCKED | BLOCKED | Unsupported IIP unit `28` on W2. No second complete START/STOP. |
 | [W8 status and refill](experiments/avc-stop-pending.md#avc-w8-refill) | PASS | PASS | Independent IRQ controls, START sender activation, full node 2 worker, first two bank changes and 29 total in each conditional model. |
 | [W8 controls and balance](experiments/avc-w8-refill.json) | PASS | PASS | Delayed IRQ, insufficient RAW, inactive sender and stale redelivery. Two descriptor queues peak at four under the tested hypotheses. Frame disposal is separate. |
