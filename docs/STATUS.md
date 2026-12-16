@@ -45,6 +45,14 @@ reaches the same callback but skips the initializer. The three later
 lookups still see 2. Next: what event reaches the other store with 1,
 and would the remaining tests admit a change?
 
+**Is the 38 ms override necessary?** [No, not in every guest](experiments/avc-w8-unshifted.md).
+With the predicate probes, two direct and two inverse C1.70 captures
+on the default model clock retain all five coded marks including sample 49.
+W1 precedes each read by 4 ms. The C1.62 control reads 37 ms too early:
+one older image, then four zero IDRs. These are separate runs from
+the earlier zero-plane captures. No change of effective profile is
+established. Next: isolate the first useful tick relative to W1.
+
 **Does a normal movie request work?** Yes in the [full QEMU guest](experiments/avc-w8-full-movie.md)
 on both builds. A lever change publishes key 3 → 4 → `168C` → `+35`
 even without a card. With CFexpress/XQD backed by a new FAT32 image,
