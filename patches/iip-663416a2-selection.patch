@@ -1,0 +1,133 @@
+--- a/qemu/expeed6_iip.c
++++ b/qemu/expeed6_iip.c
+@@ -128,4 +128,24 @@
+ } PlaneTrace;
+ static PlaneTrace *active_trace;
++
++/* Single-board passive witness. Bounds are conservative envelopes:
++ * a gap between successful callbacks need not have been written. */
++static struct {
++    uint64_t lo, hi;
++    size_t bytes, failed;
++} transfers;
++static int traced_output(IipEval *ev, unsigned out, IipOutPath *p,
++                         int channel, unsigned turn, int sweep)
++{
++    memset(&transfers, 0, sizeof(transfers));
++    int rc = iip_out_run(ev, out, p);
++    if (getenv("LAB_ROWS")) {
++        fprintf(stderr, "RS out %lld %d %u %d %d %d %llx %llx %zu %zu\n",
++                (long long)qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL), channel, turn, sweep,
++                p->win, rc, (unsigned long long)transfers.lo, (unsigned long long)transfers.hi,
++                transfers.bytes, transfers.failed);
++    }
++    return rc;
++}
+ static void iip_mem_write(void *opaque, uint64_t addr, const void *buf, size_t len)
+ {
+@@ -134,4 +154,9 @@
+         if (status == MEMTX_OK) {
+             expeed6_trace_plane(addr, buf, len, sample.writer);
++            transfers.lo = transfers.bytes ? MIN(transfers.lo, addr) : addr;
++            transfers.hi = MAX(transfers.hi, addr + len);
++            transfers.bytes += len;
++        } else {
++            transfers.failed += len;
+         }
+         PlaneTrace *t = active_trace;
+@@ -235,5 +260,5 @@
+                                      .chroma = g_checksum_new(G_CHECKSUM_SHA256) };
+                     active_trace = &t;
+-                    int rc = iip_out_run(ev, out, &p);
++                    int rc = traced_output(ev, out, &p, ch, s->lv_frames[ch], only_enc);
+                     active_trace = NULL;
+                     if (sample.turn) {
+@@ -252,5 +277,5 @@
+                     g_checksum_free(t.chroma);
+                 } else {
+-                    iip_out_run(ev, out, &p);
++                    traced_output(ev, out, &p, ch, s->lv_frames[ch], only_enc);
+                 }
+             }
+@@ -278,5 +303,5 @@
+         s->lv_out_gen[n][j] = gen;
+         s->lv_out_geom[n][j] = geom;
+-        iip_out_run(ev, out, &p);
++        traced_output(ev, out, &p, ch, s->lv_frames[ch], only_enc);
+     }
+     memset(&sample, 0, sizeof(sample));
+@@ -302,4 +327,9 @@
+         memcpy(&s->reg[(IIP_CH_ROW_REG + ch * IIP_CH_ROW_STRIDE) / 4], r, IIP_LV_SLOTS * 4);
+         s->reg[(IIP_CH_RUNNING_REG + ch * IIP_CH_RUNNING_STRIDE) / 4] |= 1u << IIP_CH_RUNNING_SHIFT;
++        if (getenv("LAB_ROWS")) {
++            fprintf(stderr, "RS take %lld %d %u %u %x %x %x %x %x\n",
++                    (long long)qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL), ch, f + 1, row,
++                    r[1], r[3], r[4], r[6], r[8]);
++        }
+         iip_lv_outputs(s, ch, r, false);
+         for (unsigned rr = 0; rr < 2 * IIP_LV_ROWS; rr++) {
+@@ -339,5 +369,5 @@
+         if (traced[k] && run) {
+             IipOutPath q;
+-            iip_out_run(ev, IIP_UNIT_OUT0 + k, &q);
++            traced_output(ev, IIP_UNIT_OUT0 + k, &q, -1, 0, 0);
+         }
+     }
+@@ -367,4 +397,8 @@
+     } else {
+         s->reg[off / 4] = val;
++        if (getenv("LAB_ROWS") && off >= IIP_RING_REG && off < IIP_RING_REG + 2 * IIP_RING_STRIDE) {
++            fprintf(stderr, "RS set %lld %x %u %x\n", (long long)qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL),
++                    (unsigned)off, size, (unsigned)val);
++        }
+         for (int ch = 0; ch < 2; ch++) {
+             if (off == IIP_CH_START_REG + ch * IIP_CH_START_STRIDE && !(val & (1u << IIP_CH_START_SHIFT))) {
+--- a/qemu/expeed6_h264.c
++++ b/qemu/expeed6_h264.c
+@@ -321,4 +321,10 @@
+         h264_slice_rbsp(&w, k, s->frames / gop, y, c);
+         h264_nal(au, idr ? 0x65 : 0x01, rb);
++        if (getenv("LAB_ROWS")) {
++            g_autofree char *digest = g_compute_checksum_for_data(G_CHECKSUM_SHA256,
++                                                                au->data + at + 4, au->len - at - 4);
++            fprintf(stderr, "RS nal %lld %u %d %s\n", (long long)qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL),
++                    s->frames + 1, idr, digest);
++        }
+         nal[n++] = (typeof(nal[0])){ at, au->len - at, idr ? 5 : 1 };
+     }
+@@ -400,4 +406,8 @@
+     if (off == 0x43c) {
+         s->in_addr[s->reg[0x438 / 4] & 0x3f] = (uint32_t)val;
++        if (getenv("LAB_ROWS")) {
++            fprintf(stderr, "RS slot %lld %u %x\n", (long long)qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL),
++                    s->reg[0x438 / 4] & 0x3f, (unsigned)val);
++        }
+     }
+     if (s->frame_ns) {
+--- a/qemu/expeed6_mipu.c
++++ b/qemu/expeed6_mipu.c
+@@ -421,4 +421,5 @@
+         bool cok =
+             ca >= 0x80000000u && expeed6_dma_guard_ok(ca, (size_t)pitch * (d->h / 2), "the MIPU stream's planes");
++        size_t ny = 0, nc = 0;
+         for (uint32_t y = 0; y < d->h; y++) {
+             uint64_t dst = ya + (uint64_t)y * pitch;
+@@ -426,4 +427,5 @@
+             if (address_space_write(s->as, dst, MEMTXATTRS_UNSPECIFIED, src, d->w) == MEMTX_OK) {
+                 expeed6_trace_plane(dst, src, d->w, 128 + s->lv_gen);
++                ny += d->w;
+             }
+             if (cok && y < d->h / 2) {
+@@ -432,6 +434,12 @@
+                 if (address_space_write(s->as, dst, MEMTXATTRS_UNSPECIFIED, src, d->w) == MEMTX_OK) {
+                     expeed6_trace_plane(dst, src, d->w, 128 + s->lv_gen);
++                    nc += d->w;
+                 }
+             }
++        }
++        if (getenv("LAB_ROWS")) {
++            fprintf(stderr, "RS develop %lld %d %u %d %x %x %u %u %u %zu %zu\n",
++                    (long long)qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL), ch, s->lv_gen, e,
++                    ya, ca, d->w, d->h, pitch, ny, nc);
+         }
+     }

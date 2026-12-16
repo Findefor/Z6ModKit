@@ -16,6 +16,7 @@
 !/patches/iip-663416a2-w8-row.patch
 !/patches/iip-663416a2-bars.patch
 !/patches/iip-663416a2-input.patch
+!/patches/iip-663416a2-selection.patch
 !/docs/
 /docs/*
 !/docs/RESEARCH.md
@@ -80,9 +81,11 @@
 !/docs/experiments/avc-w8-full-movie.md
 !/docs/experiments/avc-w8-pixel-audit.md
 !/docs/experiments/avc-w8-input-bytes.md
+!/docs/experiments/avc-w8-row-selection.md
 !/docs/experiments/avc-w8-full-movie.json
 !/docs/experiments/avc-w8-pixel-audit.json
 !/docs/experiments/avc-w8-input-bytes.json
+!/docs/experiments/avc-w8-row-selection.json
 !/docs/experiments/movie-mode2-trace.json
 !/docs/experiments/movie-worker-pixels.json
 !/docs/experiments/movie-iip-deadline.json
@@ -229,6 +232,7 @@
 !/scripts/check_w8_finalization.py
 !/scripts/check_w8_pixel_audit.py
 !/scripts/check_w8_input_bytes.py
+!/scripts/check_w8_row_selection.py
 !/scripts/w8_recorded_mov.py
 !/scripts/avc_w8_media.py
 !/scripts/check_w8_refill.py
@@ -311,6 +315,7 @@
 !/tests/test_w8_finalization.py
 !/tests/test_w8_pixel_audit.py
 !/tests/test_w8_input_bytes.py
+!/tests/test_w8_row_selection.py
 !/tests/test_w8_recorded_mov.py
 !/tests/test_capture_rst.py
 !/tests/test_zrv_export_manifest.py

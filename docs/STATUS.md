@@ -4,6 +4,13 @@ Updated 16 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Current question and result
 
+**Which row was actually used?** [Six instrumented guests](experiments/avc-w8-row-selection.md)
+on C1.70 and C1.62 follow the model's eight-turn counter, not the last
+W8 setting. An AVC slot can name a future write. The late diagnostic
+reads current W1 on C1.70 yet still loses scene identity when rows
+4/0 select preview or unattributed data rather than the current develop.
+Next: find the guest source of these words and the two-turn offset.
+
 **Where can current pixels be lost?** [Four C1.70 byte-traced guests](experiments/avc-w8-input-bytes.md)
 reproduce the diagnostic clock cases below. Every compared FE segment
 matches at MIPU. At 15 selected turns the live evaluation reads current
