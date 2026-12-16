@@ -29,6 +29,10 @@ distinguish a future slot, an older surface, a blank pair and a new W1
 with mixed input. The absence of W6 writes in that interval invalidates neither
 the [separate overlap control](../experiments/safety-surface-lifetime.md)
 nor the need for an independent last-consumer witness before reuse.
+In the [later W4 interval](../experiments/safety-post-roll.md#post-result)
+a model refusal preceded a zero return with neither committed nor
+failed transaction bytes. Require positive transfer evidence; no
+hardware overwrite or recovery outcome follows.
 
 | Requirement | Discriminating acceptance test | Evidence today / missing proof |
 | --- | --- | --- |
