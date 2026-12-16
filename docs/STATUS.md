@@ -1,8 +1,16 @@
 # Z6ModKit research status
 
-Updated 15 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
+Updated 16 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Current question and result
+
+**Which slot should we model first?** [Probe controls](experiments/avc-w8-slot-routes.md)
+separate active-low SD detect from CFexpress/XQD. On both builds the
+SD-only case reaches an uninitialized transport, not PCI config. With
+both present (C1.70), CF failure precedes that SD request. Use the
+existing single-master PCIe/NVMe machine with a separate FAT32 image
+before adding any new transport. Detection is not movie destination
+selection, mount or admission.
 
 **Does the recording request start the encoder?** Not yet. On both
 C1.70 and C1.62 the [upper START replay](experiments/avc-stop-pending.md#avc-w8-upper-start)
