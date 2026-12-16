@@ -47,8 +47,8 @@ COLD = ('cold', 'omit', 'no_cache', 'no_mode', 'latch', 'no_ui') + DIAGNOSTIC
 WARM = ('stream', 'no_gpio', 'first_b', 'cached', 'late', 'no_develop')
 
 
-def guest(data, build, h264, peer, name):
-    session = Session(name)
+def guest(data, build, h264, peer, name, *, session_type=Session):
+    session = session_type(name)
 
     def observe(planes, movie, requests, flow):
         r = planes.r

@@ -8,8 +8,13 @@ Updated 15 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 C1.70 and C1.62 the [upper START replay](experiments/avc-stop-pending.md#avc-w8-upper-start)
 now runs the original settings publisher, queue and subscriber.
 Four reports and a consistent cache deliver `1B0C=1` to snapshot
-`+18C`. START still returns `80000001`: the selected media slot
-is not ready and a different setting (`+35`) remains zero.
+`+18C`. The [media replay](experiments/avc-stop-pending.md#avc-w8-media-admission)
+now runs the slot probe, the storage task and its driver before START.
+With no card, a delayed driver or an unread reply, START returns `80000001`. With
+presence but no PCI device, the driver fails and START returns
+`80000002`. A successful **information query** still describes an
+unusable slot. A separate boot check confirms key 4 is initialized
+to zero; the other setting (`+35`) stays zero in all four captures.
 
 **What reaches AVC?** F12–17 reach six submit calls with two distinct
 1920×1080 images. Without a separate lower OPEN the encoder is inactive.
@@ -110,6 +115,7 @@ supplied-plane control. This is not a camera recording.
 | [Live IIP, lane 3 and the card slot](experiments/avc-w8-lane3.json) | PASS | PASS | Two serviced rows, wait vs timeout, no-develop and stale interrupt controls; old IPCU reply still accepted with only a second ACK. |
 | [Capture graph → AVC → writer](experiments/avc-w8-frame30.json) | PASS | PASS | Seven guests per build. F12/13/16, delayed START or IIP IRQ, old and unwritten inputs, two distinct decoded IDRs, owner subscription control. |
 | [Upper START, media gate and owner FIFO](experiments/avc-w8-upper-start.json) | PASS | PASS | 15 guests per build. Stock readiness, two rejection bits, six bypasses without lower OPEN. GPIO initialization lets the STOP callback finish. |
+| [Slot 0 through the driver and START](experiments/avc-w8-media-admission.json) | PASS | PASS | Four cold runs plus three separate property checks. Reply 2 does not change the slot until the worker runs. Attach fails with `043A0089`. No PCI endpoint. |
 | Connected capture → closed MOV | BLOCKED | BLOCKED | Upper START posts STOP. Only the pre-opened control reaches six container calls. No backend write. |
 | Core B work / W2 companion / second clip | BLOCKED | BLOCKED | Unsupported IIP unit `28` on W2. No second complete START/STOP. |
 | [W8 status and refill](experiments/avc-stop-pending.md#avc-w8-refill) | PASS | PASS | Independent IRQ controls, START sender activation, full node 2 worker, first two bank changes and 29 total in each conditional model. |
@@ -166,9 +172,10 @@ independently checked file counts as saved.
 
 ## Next question: what makes both admission checks pass?
 
-Follow slot 0 from the presence read at `2B000010` to the actual media
-worker and slot information. Presence alone is not attachment. Separately
-trace when the rule reading key 4 can change `168C` before the snapshot.
+Connect a backed PCI function at `2A80003C` and follow the capability
+list through slot 0 attachment. Right now offset `34` reads all ones:
+the next pointer `FF` fails alignment. Independently identify a live
+key-4 update or a selector override for `168C` before the snapshot.
 Prove a real upper OPEN before testing multiple IDRs and comparing
 STANDARD and N-Log in a closed movie. Frame last use, physical MIPU
 bit 10, sensor exposure and internal 10-bit recording remain open.
@@ -177,8 +184,8 @@ bit 10, sensor exposure and internal 10-bit recording remain open.
 
 - **Without firmware:** [public checks](../README.md#quick-start) validate
   the tracked files, dependencies, evidence graph and synthetic tests.
-  Use `python3 scripts/research_graph.py index avc-w8-media-admission`, then
-  `python3 scripts/research_graph.py context question.avc-w8-media-admission --build C1.70`
+  Use `python3 scripts/research_graph.py index avc-w8-media-endpoint`, then
+  `python3 scripts/research_graph.py context question.avc-w8-media-endpoint --build C1.70`
   (use `C1.62` for verification or regression). A graph link is not a continuous execution trace.
 - **With private inputs:** [replay commands and input hashes](../README.md#replay-the-movie-path)
   cover both builds. The [experiment card](experiments/avc-stop-pending.md)
