@@ -27,7 +27,14 @@ the original callback sees the saved value, but the fourth word of its input vec
 (`40000113`) is 1. Both masters append `1688=0` to the collector.
 The later worklists omit this rule. Both requested runs record; two
 instrumented C1.70 ordinary runs do not reach admission. This is not
-a matched tone comparison. Next: identify the producer of input +44.
+a matched tone comparison.
+
+**Why does the later input +44 stay at 1?** [Both stock masters](experiments/avc-w8-selector-input.md)
+take an early exit with `168C=0`, then another exit after `168C=1`:
+the lookup reads 2 at object +`2D4` where it requires 1. Removing
+all timed keys leaves only the first path on C1.70. The three
+new guest traces pass; host quit fails after the observation window
+on both builds. No movie success is inferred. Next: who supplies +`2D4`?
 
 **Does a normal movie request work?** Yes in the [full QEMU guest](experiments/avc-w8-full-movie.md)
 on both builds. A lever change publishes key 3 → 4 → `168C` → `+35`
