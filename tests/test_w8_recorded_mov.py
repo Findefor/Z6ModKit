@@ -91,6 +91,8 @@ class RecordedMovTests(unittest.TestCase):
         expected = bytes([31])*(1920*1080) + bytes([83])*(960*540) + bytes([171])*(960*540)
         self.assertEqual(first['sha256'], last['sha256'])
         self.assertEqual(last['sha256'], sha256(expected).hexdigest())
+        nv12 = bytes([83, 171]) * (960*540)
+        self.assertEqual(last['nv12_chroma_sha256'], sha256(nv12).hexdigest())
         self.assertEqual([x['mean'] for x in last['planes'].values()], [31, 83, 171])
         self.assertEqual(track['ctts_counted'], 1)  # zero-count offset does not reorder anything
 

@@ -43,6 +43,11 @@ KEYS = dict(record=RECORD, absent=RECORD, unformatted=RECORD, full=RECORD,
             lever='v@20,v@25,v@29', still='', plain=RECORD)
 
 
+# C1.70 only. Record the saved request and *separate* effective properties.
+PROFILE_SITES = {'profile': 0x1035bebe, 'convert': 0x102747d0}
+PROFILE_CASES = {'ordinary': 0, 'nlog_requested': 1}
+
+
 def probes(sites, cells):
     """This function runs in the upstream GDB session. Only read state."""
     import gdb
@@ -60,6 +65,11 @@ def probes(sites, cells):
         print(json.dumps([tag, *values]), file=log)
 
     def observe(tag):
+        if 'profile' in sites and tag in ('profile', 'convert', 'admit', 'start', 'stop'):
+            field = reg(1) if tag == 'profile' else mem(reg(0)+0x50, 2) if tag == 'convert' else 0
+            emit('curve', tag, mem(0xc25730e8), mem(0xc253daa8), mem(0xc253db84), field)
+            if tag in ('profile', 'convert'):
+                return
         if tag in ('outer', 'batch'):
             for n in range(min(reg(2), 256)):
                 if mem(reg(0)+4*n) == (3 if tag == 'outer' else 4):
@@ -184,6 +194,8 @@ def run(build, master, upstream, output, cases):
     if hashlib.sha256(image).hexdigest() != MASTERS[build]:
         raise ValueError('wrong stock master')
     index = int(build == 'C1.62')
+    if any(c in PROFILE_CASES for c in cases) and (index or not all(c in PROFILE_CASES for c in cases)):
+        raise ValueError('use separate C1.70 runs for the saved-mode comparison')
     for key in list(os.environ):
         if key.startswith(('Z6II_', 'EXPEED_', 'EMU_')):
             del os.environ[key]
@@ -199,6 +211,11 @@ def run(build, master, upstream, output, cases):
                       EXPEED_IIP_PIXELS='1')
     original = drive.MASTER_GDB
     sites = {k: v[index] for k, v in PC.items()}
+    if cases[0] in PROFILE_CASES:
+        if [st.cell(image, key)[0] for key in (0x126e, 0x1688, 0x16bf)] != [
+                0xc25730e8, 0xc253daa8, 0xc253db84]:
+            raise ValueError('unexpected saved/effective property cells')
+        sites.update(PROFILE_SITES)
     for case in ['defaults', *cases]:
         dest = output/case
         dest.mkdir()
@@ -214,10 +231,12 @@ def run(build, master, upstream, output, cases):
         else:
             flags.append('0x0f=03')
             factory = (output/'defaults/factory.bin').read_bytes()
-            for a, contents in st.journal(layout, image, factory, settings).items():
+            extra = [(0x126e, PROFILE_CASES[case])] if case in PROFILE_CASES else []
+            keys = RECORD if extra else KEYS[case]
+            for a, contents in st.journal(layout, image, factory, settings+extra).items():
                 flash.put_bank(a, contents)
             card(case)
-            os.environ.update(EXPEED_H264='fe', EXPEED_H264_ENCODE='1', Z6II_KEYS=KEYS[case])
+            os.environ.update(EXPEED_H264='fe', EXPEED_H264_ENCODE='1', Z6II_KEYS=keys)
             args.extend(['--settle', '24'])
             if case != 'plain':
                 drive.MASTER_GDB += '\n'+inspect.getsource(probes)+f'\nprobes({sites!r}, {CELLS[index]!r})\n'
@@ -243,7 +262,7 @@ def run(build, master, upstream, output, cases):
                     subprocess.run(['mcopy', '-n', '-i', source, entry, '.'], check=True)
         if case != 'defaults':
             events = [] if case == 'plain' else [json.loads(s) for s in Path('events.jsonl').read_text().splitlines()]
-            result = dict(build=build, master=MASTERS[build], pin=PIN, case=case, keys=KEYS[case],
+            result = dict(build=build, master=MASTERS[build], pin=PIN, case=case, keys=keys,
                           events=events, files=[[p.name, p.stat().st_size] for p in sorted(dest.glob('*.MOV'))])
             Path('run.json').write_text(json.dumps(result, indent=2)+'\n')
 
@@ -253,6 +272,6 @@ if __name__ == '__main__':
     parser.add_argument('build', choices=MASTERS)
     for name in ('master', 'upstream', 'output'):
         parser.add_argument(name, type=lambda s: Path(s).resolve())
-    parser.add_argument('cases', choices=KEYS, nargs='+')
+    parser.add_argument('cases', choices=[*KEYS, *PROFILE_CASES], nargs='+')
     opts = parser.parse_args()
     run(opts.build, opts.master, opts.upstream, opts.output, opts.cases)
