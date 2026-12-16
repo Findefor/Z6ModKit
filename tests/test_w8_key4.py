@@ -52,8 +52,16 @@ class Key4Tests(unittest.TestCase):
 
     def test_batch_needs_a_changed_live_word_and_matching_queue_item(self):
         self.falsify(lambda r: r['batch']['on'].update(writes=[]),
-                     lambda r: r['batch']['on']['queue'][0].__setitem__(1, 0),
+                     lambda r: r['batch']['on']['queue'][0].update(requested=[4, 0]),
                      lambda r: r['batch']['on']['after'].__setitem__(1, 1),
                      lambda r: r['batch']['unchanged'].update(queue=[[4, 1]]),
                      lambda r: r['batch']['off'].update(scalar=[4]),
                      lambda r: r['batch']['other_key'].update(typed=[[0, 0]]))
+
+    def test_append_readback_and_full_packet_control(self):
+        self.falsify(lambda r: r['batch']['on'].update(queue=r['batch']['full']['queue']),
+                     lambda r: r['batch']['on']['queue'][0].update(count_after=0),
+                     lambda r: r['batch']['on']['queue'][0].update(pair_after=[4, 0]),
+                     lambda r: r['batch']['off']['queue'][0]['stores'].pop(1),
+                     lambda r: r['batch']['full']['queue'][0].update(count_after=513),
+                     lambda r: r['batch']['full']['queue'][0].update(pair_after=[4, 1]))

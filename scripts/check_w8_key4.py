@@ -4,13 +4,15 @@ import json
 from pathlib import Path
 from typing import NamedTuple
 
+from unicorn import UC_HOOK_MEM_WRITE
+
 from analyze_frame_producer import BASE, BUILDS, RAM, STACK, STOP, load_master
 from avc_w8_property import SITES as PROPERTY
 from avc_w8_restart import SITES as RECORD
 from avc_w8_upper import SITES as UPPER
 from trace_card_avc import prepare_mutex_pool, source_probe
 from trace_mipu_registration import initialise, resume
-from trace_mipu_wait import (LR, R0, R1, R2, R3, R4, SP, REGISTRATION,
+from trace_mipu_wait import (LR, PC, R0, R1, R2, R3, R4, SP, REGISTRATION,
                              SITES as WAIT, NativeFlags, WaitTrace, code_hooks, ensure_page,
                              registers, watch_writes, word)
 
@@ -32,15 +34,16 @@ class Sites(NamedTuple):
     chunk_call: int
     batch_mutex: int
     batch_work: int
+    queue_pool: int
 
 
 SITES = {
     'C1.70': Sites(0x1198f8a8, 0x1010261e, 0x1045a9b6, 0x1045b17c, 0x11906c70,
                   0x10102294, 0x10102240, 0xc185e5f4, 0x103f7d9a, 0x103f7e78,
-                  0x10289102, 0xc188ccc0, 0xc2a4bb8c),
+                  0x10289102, 0xc188ccc0, 0xc2a4bb8c, 0xc2437fa0),
     'C1.62': Sites(0x11976f60, 0x101025ea, 0x10459ae2, 0x1045a2a8, 0x118ee3b8,
                   0x10102260, 0x1010220c, 0xc185e180, 0x103e6202, 0x103e62e0,
-                  0x10288f2c, 0xc188c7fc, 0xc2a48ec0),
+                  0x10288f2c, 0xc188c7fc, 0xc2a48ec0, 0xc24352f8),
 }
 SELECTORS = (0x1b0c, 4, 0x168c, 0x4000011b, 0x4000011c, 0x40000330, 0x40000112, 0x40000100)
 WORDS = (4, 0x168c)
@@ -216,12 +219,16 @@ def snapshot_probes(t, build, s, upper, location):
 
 BATCH_CASES = (('other_key', 5, 0), ('on', 4, 1),
                ('unchanged', 4, 1), ('off', 4, 0))
+BATCH_FULL = ('full', 4, 1)
 BATCH_SET = 0x101005dc
 TYPED_STORE = 0x10101a8e
-QUEUE_ENTRY = 0x10101000
+QUEUE_ENTRY, QUEUE_EXIT = 0x10101000, 0x10101022
+QUEUE_FREE_LITERAL, QUEUE_POOL_LITERAL = 0x1010119c, 0x101011a0
+QUEUE_VALUES, QUEUE_COUNT, QUEUE_CAPACITY, QUEUE_STRIDE = 0x800, 0x1000, 512, 0x1008
+FULL_TAIL = (0x1234, 0x55667788)
 
 
-def batch_probes(t, build, s, cells):
+def batch_probes(t, build, s, cells, *, full=False):
     """Native batch API through the live property store and queue, not its producer."""
     ensure_page(t, s.batch_mutex)
     t.run(t.s.copy-0x88, s.batch_mutex)
@@ -230,13 +237,39 @@ def batch_probes(t, build, s, cells):
         guest_call(t, pc)
     guest_call(t, 0x10100350, stop=0x1010035c)  # command event and free list
     guest_call(t, 0x10101d10)  # separate case series, using real defaults
+    assert word(t, QUEUE_POOL_LITERAL) == s.queue_pool
     keys, values = RAM+0x9a00, RAM+0x9b00
+    free_head = word(t, QUEUE_FREE_LITERAL)+0x800
     routes = s.batch_call, s.chunk_call, BATCH_SET
     cases = {}
-    for name, key, value in BATCH_CASES:
+    for name, key, value in (BATCH_FULL,) if full else BATCH_CASES:
+        candidate = word(t, word(t, free_head))
+        if full:
+            # Saturate one native queue packet in a fresh isolated guest. Mark
+            # the last valid pair to catch overwrite as well as over-capacity.
+            tail = candidate+4*(QUEUE_CAPACITY-1)
+            _, zi, length, _ = t.unpack(0x100340c0, '4I')
+            assert zi <= candidate < candidate+QUEUE_COUNT+4 <= zi+length
+            for address in (tail, tail+QUEUE_VALUES):
+                ensure_page(t, address)
+            t.put(candidate+QUEUE_COUNT, 'I', QUEUE_CAPACITY)
+            t.put(tail, 'I', FULL_TAIL[0])
+            t.put(tail+QUEUE_VALUES, 'I', FULL_TAIL[1])
         dispatch, queue, typed, scalar = [], [], [], []
+        queue_stores = []
+        append = None
+
+        def capture_queue(cpu, _access, address, width, value, _unused):
+            # Include an executed store even if the new word equals the old.
+            if append is not None:
+                queue_stores.append([cpu.reg_read(PC), address, width, value])
+
+        def read_pair(base, index):
+            key_address = base+4*index
+            return [word(t, key_address), word(t, key_address+QUEUE_VALUES)]
 
         def observe(cpu, pc, _width, _unused):
+            nonlocal append
             a, b, c, d = registers(cpu, R0, R1, R2, R3)
             if pc in routes:
                 assert c == 1
@@ -245,20 +278,48 @@ def batch_probes(t, build, s, cells):
             elif pc == TYPED_STORE and a in cells:
                 typed.append([a, cpu.reg_read(R4)])
             elif pc == QUEUE_ENTRY:
-                queue.append([b, c])
+                assert append is None and a == candidate
+                n = word(t, a+QUEUE_COUNT)
+                assert 0 <= n <= QUEUE_CAPACITY
+                index = min(n, QUEUE_CAPACITY-1)
+                append = dict(base=a, requested=[b, c], count_before=n,
+                              index=index, pair_before=read_pair(a, index))
+            elif pc == QUEUE_EXIT:
+                assert append is not None
+                base, index = append['base'], append['index']
+                queue.append(dict(append, count_after=word(t, base+QUEUE_COUNT),
+                                  pair_after=read_pair(base, index), stores=queue_stores.copy()))
+                append = None
+                queue_stores.clear()
             elif pc == 0x10100640:
                 scalar.append(a)
 
         t.put(keys, 'I', key)
         t.put(values, 'I', value)
         before = [word(t, cell) for cell in cells]
-        hooks = dict.fromkeys((*routes, TYPED_STORE, QUEUE_ENTRY, 0x10100640), observe)
-        with code_hooks(t, hooks), watch_writes(t, [(cell, 4) for cell in cells]) as writes:
-            ret = guest_call(t, s.batch_entry, keys, values, 1)
+        hooks = dict.fromkeys((*routes, TYPED_STORE, QUEUE_ENTRY, QUEUE_EXIT, 0x10100640), observe)
+        mem_hook = t.cpu.hook_add(UC_HOOK_MEM_WRITE, capture_queue,
+                                  begin=candidate, end=candidate+QUEUE_COUNT+3)
+        try:
+            with code_hooks(t, hooks), watch_writes(t, [(cell, 4) for cell in cells]) as writes:
+                ret = guest_call(t, s.batch_entry, keys, values, 1)
+        finally:
+            t.cpu.hook_del(mem_hook)
+        assert append is None
         cases[name] = dict(before=before, after=[word(t, cell) for cell in cells],
                            result=ret, dispatch=dispatch, queue=queue, typed=typed,
                            scalar=scalar, writes=list(writes))
     return cases
+
+
+def full_batch_probe(data, build, s, cells):
+    """Keep the deliberately saturated queue out of every baseline case."""
+    t = WaitTrace(data, BUILDS[build][1])
+    initialise(t, REGISTRATION[build])
+    with source_probe(t):
+        flags = NativeFlags(t, WAIT[build])
+        prepare_mutex_pool(t, flags, build, 16, RAM+0xc000)
+        return batch_probes(t, build, s, cells, full=True)
 
 
 def replay(data, build):
@@ -266,14 +327,16 @@ def replay(data, build):
     initialise(t, REGISTRATION[build])
     s, upper = SITES[build], UPPER[build]
     boot = boot_evidence(t, s)
+    cells = [location['address'] for location in boot['keys']]
     with source_probe(t):
         controls = copy_controls(t, boot, s)
         rules = rule_probes(t, s, upper, build)
         flags = NativeFlags(t, WAIT[build])
         prepare_mutex_pool(t, flags, build, 16, RAM+0xc000)
         mirror = mirror_probes(t, s, boot)
-        snapshot = snapshot_probes(t, build, s, upper, boot['keys'][1]['address'])
-        batch = batch_probes(t, build, s, [location['address'] for location in boot['keys']])
+        snapshot = snapshot_probes(t, build, s, upper, cells[1])
+        batch = batch_probes(t, build, s, cells)
+    batch.update(full_batch_probe(data, build, s, cells))
     result = dict(build=build, sha256=BUILDS[build][0], load_base=BASE,
                   boot=boot, controls=controls, rules=rules, mirror=mirror,
                   snapshot=snapshot, batch=batch)
@@ -335,10 +398,16 @@ def validate(trace):
         if update is not None:
             row['update'] = [[s.event_store, field, 1, live, final]] if update else []
         assert snap[name] == row, (name, snap[name], row)
-    batch = trace['batch']
-    assert set(batch) == {case[0] for case in BATCH_CASES}
+    validate_batch(trace['batch'], s, cells)
+
+
+def validate_batch(batch, s, cells):
+    cases = (*BATCH_CASES, BATCH_FULL)
+    assert set(batch) == {case[0] for case in cases}
     old = 0
-    for name, key, value in BATCH_CASES:
+    for slot, (name, key, value) in enumerate(cases):
+        if name == 'full':
+            old, slot = 0, 0  # an independent guest, not a fifth allocation
         new = value if key == 4 else old
         after = [new, 0]
         changed = old != new
@@ -347,9 +416,24 @@ def validate(trace):
                     for pc, flag in sites]
         actual = batch[name]
         expected = dict(before=[old, 0], after=after, result=1, dispatch=dispatch,
-                        queue=[[key, value]] if changed else [], scalar=[],
+                        queue=[], scalar=[],
                         typed=[[cells[0], new]] if changed else [],
                         writes=[[TYPED_STORE, cells[0], 4, old, new]] if changed else [])
+        if changed:
+            base = s.queue_pool+slot*QUEUE_STRIDE
+            observation = dict(base=base, requested=[key, value])
+            if name == 'full':
+                observation.update(count_before=QUEUE_CAPACITY, count_after=QUEUE_CAPACITY,
+                                   index=QUEUE_CAPACITY-1, pair_before=list(FULL_TAIL),
+                                   pair_after=list(FULL_TAIL), stores=[])
+            else:
+                # The fresh packet provides n=0 in each successful trial.
+                observation.update(count_before=0, count_after=1, index=0, pair_before=[0, 0],
+                                   pair_after=[key, value],
+                                   stores=[[0x1010100e, base, 4, key],
+                                           [0x10101018, base+QUEUE_VALUES, 4, value],
+                                           [0x10101020, base+QUEUE_COUNT, 4, 1]])
+            expected['queue'] = [observation]
         assert actual == expected, (name, actual, expected)
         old = new
 

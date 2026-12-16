@@ -18,7 +18,9 @@ to zero; the other setting (`+35`) stays zero in all four captures.
 
 **What can change key 4 and snapshot `+35`?** The [property replay](experiments/avc-w8-key4-origin.md)
 shows the original batch API writes live key 4 and queues changed values on
-both builds; it does not immediately write `168C`. The tested startup import
+both builds when the packet has room. With a full packet the live word
+still changes, but there is no append. The batch does not immediately write
+`168C`. The tested startup import
 omits both groups. A separate mirror represents key 4 as two bytes, but a
 reverse load is unproven. The native rule can select key 4, retain the previous
 value or apply an override or inhibit. The snapshot reads `168C`, not key 4,

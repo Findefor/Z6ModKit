@@ -30,7 +30,8 @@ python3 -m unittest discover -s tests -p test_w8_key4.py
 Both private master replays **PASS** against the
 [public trace](avc-w8-key4-origin.json). C1.70 explores 17 rule packets;
 C1.62 replays 8 key cases. Both run the same five default/import controls,
-two mirror controls, four native batch controls and seven snapshot controls.
+two mirror controls, four native batch controls, a fresh saturated-packet
+control and seven snapshot controls.
 
 ## Expected and observed
 
@@ -67,12 +68,26 @@ The bench submits arrays of one key and one value to the outer entry.
 At the two calls, the native scratch addresses carry the copied arrays
 in R0/R1 and R2 is the count. `101005DC` receives the same arrays with
 R3=1. It reaches the original kind-7 store `10101A8E` (R0=live address,
-R4=new word) and stages the changed pair at `10101000` (R1=key, R2=value).
-The unchanged-key and neighboring-key controls neither store nor enqueue
-key 4. Across the four complete calls (key 5 with 0; key 4 with 1, 1, 0)
-live key 4 is `0,1,1,0`, with just the two expected stores. The scalar
-setter `10100640` is not entered. `168C` stays zero in this window:
-the live store and property-rule processing are not the same operation.
+R4=new word) and requests append at `10101000` (R0=base, R1=key, R2=value).
+An entry hit is not an append. At `10101022` the checker uses the original
+base and count `n` to read back the key at `base+4*n`, the value at
+`base+0x800+4*n`, and the count at `base+0x1000`. It also records all
+three native stores, including the zero-to-zero value store when turning off.
+On both builds the two changed cases start with `n=0`, store `(4,1)`
+or `(4,0)` and leave count 1. Across the four complete calls (key 5
+with 0; key 4 with 1, 1, 0) live key 4 is `0,1,1,0`, with just the two
+expected live stores and two actual appends. Neither the unchanged nor the
+neighboring key attempts an append.
+
+The independent saturation control seeds count 512 and marks the last
+valid pair in a native packet. The same key-4 request reaches the same
+append entry and writes the live word 0→1, but returns without any
+append stores. Count remains 512 and the marked pair is intact. The
+outer batch still returns 1. This counterexample separates an actual
+append from a request, a live write and outer success. This control does
+not run the property consumer or validate delivery of the old packet.
+The scalar setter `10100640` is not entered in any batch case, and
+`168C` stays zero: the live store and rule processing are separate.
 
 ### Rule and recording snapshot
 
@@ -118,7 +133,7 @@ and media-admission results otherwise stand.
 
 The bench supplies one-entry arrays, boundary calls and their ordering,
 kernel storage for mutexes and event objects, the rule packet and collector,
-and RAM-only sentinel/mirror and snapshot input fixtures. Real firmware
+and RAM-only sentinel/mirror, snapshot and saturated-packet fixtures. Real firmware
 executes each body. No firmware patch, injected success, autonomous guest
 startup, media device, persistence test or upper START is used. The native
 batch's input producer is outside the window. The record's two admission
@@ -165,7 +180,7 @@ then reload cycle on synthetic state before asserting persistence.
     "scripts/trace_mipu_wait.py",
     "scripts/analyze_frame_producer.py"
   ],
-  "conditions": "Four batch calls, five startup/import controls, two mirror controls and seven snapshot cases per build; 17 C1.70 rule cases and 8 C1.62 key checks.",
+  "conditions": "Four baseline batch calls and a separate saturated-packet control, five startup/import controls, two mirror controls and seven snapshot cases per build; 17 C1.70 rule cases and 8 C1.62 key checks.",
   "limits": "Bounded EG windows. Synthetic inputs and service backing; no continuous boot, medium, persistence, START or physical device.",
   "nodes": [
     {"id":"object.avc-w8-key4-batch","label":"Outer batch property setter","space":"runtime-code","addresses":{"C1.70":"0x103F7D9A","C1.62":"0x103E6202"}},
@@ -175,7 +190,8 @@ then reload cycle on synthetic state before asserting persistence.
     {"id":"object.avc-w8-key4-snapshot","label":"Snapshot subscriber stores settings byte +35","space":"runtime-code","addresses":{"C1.70":"0x1045B17C","C1.62":"0x1045A2A8"}},
     {"id":"claim.avc-w8-key4-import","label":"The tested mode-group loader imports a nonzero key 4 or 168C. Both groups are omitted, have zero import rows and return success without writing either live word.","evidence":["static","emulated"],"hypothesis":"refuted"},
     {"id":"claim.avc-w8-key4-mirror","label":"Key 4 appears as a two-byte field in a distinct RAM mirror; 168C is absent. Neither mirror control writes either live word.","evidence":["static","emulated"],"hypothesis":"supported"},
-    {"id":"claim.avc-w8-key4-batch","label":"A supplied batch reaches the original four-byte key 4 store and queues the changed pair; unchanged and neighboring-key controls do not. 168C is unchanged in the batch window.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.avc-w8-key4-batch","label":"A supplied batch reaches the original four-byte key 4 store. With room, the changed pair and incremented count are read back; unchanged and neighboring-key controls do not append. 168C is unchanged in this window.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.avc-w8-key4-batch-full","label":"A live key 4 store and a hit at the append entry prove an append. In a saturated packet neither payload nor count is written, although the request and live store both occur and the batch returns 1.","evidence":["static","emulated"],"hypothesis":"refuted"},
     {"id":"claim.avc-w8-key4-override","label":"The original rule selects inhibit, bit-0 override, retained 168C, ordinary override or key 4 in that order; key 4 alone is neither necessary nor sufficient.","evidence":["static","emulated"],"hypothesis":"supported"},
     {"id":"claim.avc-w8-key4-snapshot","label":"Original initialization and the 168C subscriber update snapshot +35; a key 4 notice does not. The readiness helper requires +35 exactly 1 and nonzero +18C.","evidence":["static","emulated"],"hypothesis":"supported"},
     {"id":"question.avc-w8-key4-source","label":"Which original mode-input publisher supplies nonzero key 4 through this batch in continuous boot, independently of slot readiness? Does a reverse mirror path ever supply it?","evidence":["unverified"],"hypothesis":"open"}
@@ -184,6 +200,7 @@ then reload cycle on synthetic state before asserting persistence.
     ["claim.avc-w8-key4-import","depends_on","claim.avc-w8-media-key"],
     ["claim.avc-w8-key4-batch","depends_on","object.avc-w8-key4-batch"],
     ["claim.avc-w8-key4-batch","depends_on","object.avc-w8-key4-word"],
+    ["claim.avc-w8-key4-batch-full","depends_on","claim.avc-w8-key4-batch"],
     ["claim.avc-w8-key4-override","depends_on","object.avc-w8-key4-rule"],
     ["claim.avc-w8-key4-override","depends_on","object.avc-w8-key4-168c"],
     ["claim.avc-w8-key4-snapshot","depends_on","object.avc-w8-key4-snapshot"],
