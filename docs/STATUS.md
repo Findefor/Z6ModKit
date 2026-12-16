@@ -245,6 +245,20 @@ recording remain open.
 
 ## Related video work
 
+- [Hardware safety and recovery](safety/STATUS.md) (separate offline track):
+  a one-sample short write can decode cleanly with 14 of 15 declared
+  pictures. [Per-build controls](experiments/hardware-safety-recovery.md)
+  do not establish device recovery or authorize a hardware experiment.
+  [Stage 2](experiments/safety-recovery-validation.md) distinguishes an
+  old IRQ at F13 expiry from a reset, and shows why even 15 decoded
+  pictures are insufficient. [External claims](safety/Z6II_EXTERNAL_VALIDATION.md)
+  are not reproduced camera results.
+  [Stage 3](experiments/safety-frame-chain.md) follows IIP and IPCU
+  separately through F22. A resumed wait cadence need not restore +90;
+  [physical recovery](safety/STATE_PERSISTENCE.md) remains unverified.
+  [Stage 4](safety/STATUS.md#safety-stage4) separates empty rows, cached
+  outputs and W6 overlap in the safety fixture. Zero balances and a
+  correct W3 transfer do not by themselves establish frame identity.
 - [Frontend slot writes](experiments/frontend-surface-request.md#preview-writer):
   the model writes 1,146,840 new bytes per slot on each build; without
   launch it writes none. This does not raise group-5 bits 26/27.
