@@ -72,8 +72,10 @@
 !/docs/experiments/avc-w8-key4-origin.json
 !/docs/experiments/avc-w8-selector.md
 !/docs/experiments/avc-w8-selector-input.md
+!/docs/experiments/avc-w8-input-predicate.md
 !/docs/experiments/avc-w8-selector.json
 !/docs/experiments/avc-w8-selector-input.json
+!/docs/experiments/avc-w8-input-predicate.json
 !/docs/experiments/avc-w8-slot-routes.json
 !/docs/experiments/avc-w8-slot-routes.md
 !/docs/experiments/avc-w8-full-movie.md
@@ -218,8 +220,10 @@
 !/scripts/check_w8_key4.py
 !/scripts/run_w8_selector.py
 !/scripts/run_w8_selector_input.py
+!/scripts/run_w8_input_predicate.py
 !/scripts/check_w8_selector.py
 !/scripts/check_w8_selector_input.py
+!/scripts/check_w8_input_predicate.py
 !/scripts/check_w8_selector_media.py
 !/scripts/check_w8_slot_routes.py
 !/scripts/run_w8_full_movie.py
@@ -302,6 +306,7 @@
 !/tests/test_w8_key4.py
 !/tests/test_w8_selector.py
 !/tests/test_w8_selector_input.py
+!/tests/test_w8_input_predicate.py
 !/tests/test_w8_selector_media.py
 !/tests/test_w8_slot_routes.py
 !/tests/test_w8_full_movie.py

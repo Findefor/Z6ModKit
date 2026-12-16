@@ -36,7 +36,14 @@ all timed keys leaves only the first path on C1.70. The three
 new guest traces pass; host quit fails after the observation window
 on both builds. [Separate FAT readback](experiments/avc-w8-selector-input.md#input-media)
 recovers both clips, but every C1.70 IDR contains only zero bytes in its
-image planes. Next: who supplies +`2D4`?
+image planes.
+
+**Who writes that 2?** On [both masters](experiments/avc-w8-input-predicate.md)
+argument 2 reaches callback 20 (zero-based) and runs an initializer
+that writes a separate literal 2 to `+2D4` before the rule. Argument 3
+reaches the same callback but skips the initializer. The three later
+lookups still see 2. Next: what event reaches the other store with 1,
+and would the remaining tests admit a change?
 
 **Does a normal movie request work?** Yes in the [full QEMU guest](experiments/avc-w8-full-movie.md)
 on both builds. A lever change publishes key 3 → 4 → `168C` → `+35`
