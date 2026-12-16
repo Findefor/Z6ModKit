@@ -48,6 +48,17 @@ an admission decision, not a technical assertion that recovery is impossible.
 | Confirm Z6 II emergency recovery | UNVERIFIED | No independent C1.70 failure-to-recovery comparison. Other bodies and normal OFF/ON do not count. |
 | Allow hardware modifications | **NO-GO** | No L3–L5 admission. A new task alone cannot supply missing technical evidence. |
 
+<a id="safety-post-roll"></a>
+## After the last marked render
+
+[Six full-guest logs](../experiments/safety-post-roll.md) give 79
+nonempty channel-1 W4 calls and one empty return following a refused
+request (C1.70 mixed). All return zero with zero failed transaction
+bytes. Counting successful calls would overstate actual writes. Neither
+the earlier W1 trace nor a later reader is established by this count.
+The C1.62 plain controls do not reproduce the empty return. Keep
+actual transfer length and independent readback as separate checks.
+
 <a id="safety-stage6"></a>
 ## Stage 6 — what does EX actually refresh?
 

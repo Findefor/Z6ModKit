@@ -11,6 +11,12 @@ reads current W1 on C1.70 yet still loses scene identity when rows
 4/0 select preview or unattributed data rather than the current develop.
 Next: find the guest source of these words and the two-turn offset.
 
+**Does a successful output call imply a transfer?** No. In the
+[later channel-1 window](experiments/safety-post-roll.md#post-result)
+one C1.70 W4 call returned zero with zero failed transaction bytes
+but committed nothing. This was after the last encoded sample, not
+an explanation of the earlier W1/AVC mismatch.
+
 **Where can current pixels be lost?** [Four C1.70 byte-traced guests](experiments/avc-w8-input-bytes.md)
 reproduce the diagnostic clock cases below. Every compared FE segment
 matches at MIPU. At 15 selected turns the live evaluation reads current
