@@ -270,7 +270,9 @@ recording remain open.
 - [MIPU callback timing](experiments/mipu-callback-order.md) separates
   interrupt assertion, actual plane writes and guest reads. The
   [tone-bank replay](experiments/mipu-tone-bank-pixels.md) changes modeled
-  pixels. The [host color fit](experiments/host-tone-fit.md) is not
+  pixels. [Two model revisions](experiments/mipu-y2c-order.md) agree on Y
+  but differ by up to 17 codes in C on the same small target on both
+  builds. Keep revision and chroma explicit. The [host color fit](experiments/host-tone-fit.md) is not
   in-camera LUT support.
 - [Capture diagnostics](experiments/frontend-owner.md) and the
   [ZRV export manifest](experiments/zrv-export-manifest.md) distinguish
