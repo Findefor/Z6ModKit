@@ -10,8 +10,9 @@ matches at MIPU. At 15 selected turns the live evaluation reads current
 MIPU bytes while computing W3 and reuses an intermediate result for
 W1. On five other turns the monitored input matches W3/W4 writes or
 has no known writer. Thus even a new FE render and matching W1/AVC
-hashes do not prove source identity. Next: separate row selection from
-programming and locate read 49 in the writer shutdown sequence.
+hashes do not prove source identity. Row selection and programming
+are separate questions. [Read 49](experiments/avc-w8-finalization.md)
+was encoded but never published to the writer in the two-result tail.
 
 **What does the encoder read?** In the [C1.70 changing-source controls](experiments/avc-w8-pixel-audit.md),
 AVC reads W1 pairs, not the scheduled W3 outputs. Reads precede the
@@ -221,11 +222,22 @@ switch, STOP returns 0 but the header overwrites video bytes. Only the
 independently checked file counts as saved.
 [Traces, hashes and tables](experiments/movie-file-trace.json)
 
+## Which pictures reach the file at STOP?
+
+[The native tail comparison](experiments/avc-w8-finalization.md#final-result)
+on C1.70 and C1.62 acts on staged **codec results**, not input submits.
+At 50 results the last two, including IDR 49, never reach the writer.
+At 53 results only 49–51 are added. The same IDR bytes survive the
+later STOP within each build. C1.70: one extra 40 ms period changes
+the STOP observation but not the file; +120 ms crosses the measured
+boundary. C1.62 replicates the grouping, **not** readable scene marks.
+The first-tick delay is diagnostic. No physical loss rule follows.
+
 ## Next questions for the full guest
 
 The full guest now reaches START. The bounded media and settings
-probes above retain their original limits. Trace the first W8 input
-divergence and follow AVC read 49 through STOP. Check frame freshness
+probes above retain their original limits. Determine which event fixes
+the number of codec results arriving after the upper STOP. Check frame freshness
 and presentation timing before comparing STANDARD and N-Log. Frame
 last use, physical MIPU bit 10, sensor exposure and internal 10-bit
 recording remain open.
