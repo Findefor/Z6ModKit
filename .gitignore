@@ -220,6 +220,7 @@
 !/scripts/run_w8_selector_input.py
 !/scripts/check_w8_selector.py
 !/scripts/check_w8_selector_input.py
+!/scripts/check_w8_selector_media.py
 !/scripts/check_w8_slot_routes.py
 !/scripts/run_w8_full_movie.py
 !/scripts/check_w8_full_movie.py
@@ -301,6 +302,7 @@
 !/tests/test_w8_key4.py
 !/tests/test_w8_selector.py
 !/tests/test_w8_selector_input.py
+!/tests/test_w8_selector_media.py
 !/tests/test_w8_slot_routes.py
 !/tests/test_w8_full_movie.py
 !/tests/test_w8_pixel_audit.py

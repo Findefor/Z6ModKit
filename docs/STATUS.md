@@ -34,7 +34,9 @@ take an early exit with `168C=0`, then another exit after `168C=1`:
 the lookup reads 2 at object +`2D4` where it requires 1. Removing
 all timed keys leaves only the first path on C1.70. The three
 new guest traces pass; host quit fails after the observation window
-on both builds. No movie success is inferred. Next: who supplies +`2D4`?
+on both builds. [Separate FAT readback](experiments/avc-w8-selector-input.md#input-media)
+recovers both clips, but every C1.70 IDR contains only zero bytes in its
+image planes. Next: who supplies +`2D4`?
 
 **Does a normal movie request work?** Yes in the [full QEMU guest](experiments/avc-w8-full-movie.md)
 on both builds. A lever change publishes key 3 → 4 → `168C` → `+35`

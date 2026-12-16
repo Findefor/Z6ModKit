@@ -109,14 +109,14 @@ different transfer curve or physical behavior was observed.
 **Host result, separate from guest evidence: FAIL for all three
 wrappers.** After the 34 s virtual endpoint and `VTIME-END`, the pinned
 launcher saw a connection reset while waiting for the QMP quit reply.
-No `run.json`, movie extraction or clean teardown is claimed. Both
+No `run.json`, launcher extraction or clean teardown is claimed. Both
 recording logs report blocked re-entrant XDMAC I/O. The model also
 **refused** a 1,024-byte IIP write at `C2D19300` (C1.70, 31.151 s) and
 `C2D0BE80` (C1.62, 30.471 s), not completed writes. An independent
 C1.70 recording replay reproduced all 77 events byte for byte and the
 same host failure **without** the IIP warning. No cause of the QMP
 failure is established. Instrumentation and model timing remain
-limitations. No claim about media completion or pixels.
+limitations. The event check by itself says nothing about the movie.
 
 | Original events.jsonl | Rows | SHA-256 |
 | --- | ---: | --- |
@@ -128,6 +128,50 @@ limitations. No claim about media completion or pixels.
 whether any original input changes the observed return and the later
 comparison. A different byte alone would not satisfy all downstream
 tests. No hardware action is implied.
+
+<a id="input-media"></a>
+## Separate readback of these same two recording images
+
+Does a failed QMP quit imply no readable movie? **Refuted** for both
+images. Read the cards **after** exit, without mounting or changing
+them. The two FAT copies agree within each image, the complete cluster
+chain matches the external copy byte for byte, and both files pass
+[the container and decoder checks](avc-w8-full-movie.md#full-closure).
+The no-keys image has no MOV in its directory listing. This does not
+reconstruct the missing host result or prove which guest close calls ran.
+
+| Guest | MOV bytes | SHA-256 |
+| --- | ---: | --- |
+| C1.70 record | 24,069,198 | `904ee75cdf19142dc17e853f8b536abfb84517819c4a378f2b09c309343f7042` |
+| C1.62 confirm | 16,276,561 | `9d44d97a2f435d6e1e25fb1cbc24af7e6dfb0f9f295b4beda3ad419cdbdba54a` |
+
+Both have 51 coded samples, 50 presented (sample 1 edited out),
+46 all-skip P pictures, 97,920 audio sample frames and the earlier
+timing limitations: 17 samples covered by `ctts`, 1,000 ticks overhang.
+Pair actual reads **by ordinal** with IDRs 1/13/25/37/49; verify both
+Y and interleaved chroma hashes against the coded planes. FFmpeg
+independently decodes with and without edits. A skip is not another
+scene observation.
+
+* **C1.70:** all five reads and IDRs have zero bytes throughout the
+  active Y, Cb and Cr planes, **not** neutral black. No earlier scheduled
+  range among 217 logged W1–W4 paths overlaps either active plane.
+  The first W1 to each pair is 37 virtual ms **later** (turns
+  13/25/37/49/61; 60 W1 writes total), with different bytes.
+* **C1.62:** among 230 paths and 63 W1 writes, the sole preceding
+  overlapping path per read is W1 at −284 ms (4/16/28/40/52). Both
+  hashes match. The [existing marker test](avc-w8-pixel-audit.md#bar-clock)
+  rejects all five. Post hoc, the eight Y taps are 2 or 57, with
+  positions of 57 spelling those same turn numbers low bit first.
+  No threshold was changed. That association is not independent
+  validation of scene identity, freshness or a tone curve.
+
+These are **scheduled** paths, not a census of other writers.
+Neither build establishes effective N-Log. The old pixel audit is
+specific to its own captures: here some C1.70 RAW-to-W1 gaps are
+36 ms, and C1.62 W1 turns 6 and 17 repeat a Y hash. Do not relax
+the old fixture or conflate these recordings with it. The separate
+check tests the observed paths, reads and media, not RAW uniqueness.
 
 <a id="input-replay"></a>
 ## Reproduce
@@ -160,6 +204,23 @@ guest observations, not a reconstruction of missing host metadata.
 file. [Mutation tests](../../tests/test_w8_selector_input.py) edit public
 observations only, never the guest.
 
+For the original post-end failures, use mtools with the source volume
+read-only and a fresh destination. The [readback checker](../../scripts/check_w8_selector_media.py)
+rechecks the actual event records and failed quits, not just filenames.
+Its output lists previous/following W1 as turn, signed write-minus-read
+ms and both-hash equality. This is a regression for the two observed
+recordings, not a general validation of every fresh guest.
+
+```sh
+movies=$(mktemp -d)
+for arm in record/nlog_requested confirm/record; do
+  mcopy -n -i "$out/$arm/card.img@@4194304" ::/DCIM/100NZ6_2/DSC_0001.MOV "$movies/${arm%/*}.MOV"
+done
+mdir -b -/ -i "$out/still/nlog_requested/card.img@@4194304" ::
+python3 -B scripts/check_w8_selector_media.py "$out" "$movies"
+python3 -B -m unittest discover -s tests -p test_w8_selector_media.py
+```
+
 <details>
 <summary>Evidence graph — later input, not a changed selector</summary>
 
@@ -173,11 +234,15 @@ observations only, never the guest.
     "C1.70":{"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"},
     "C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"}
   },
-  "scripts":["scripts/check_w8_selector_input.py","scripts/run_w8_selector_input.py","scripts/check_w8_selector.py","scripts/run_w8_selector.py","scripts/run_w8_full_movie.py"],
+  "scripts":["scripts/check_w8_selector_input.py","scripts/run_w8_selector_input.py","scripts/check_w8_selector.py","scripts/run_w8_selector.py","scripts/run_w8_full_movie.py","scripts/check_w8_selector_media.py","scripts/check_w8_full_movie.py","scripts/check_w8_pixel_audit.py","scripts/w8_recorded_mov.py"],
   "conditions":"Guest observations through virtual 34 s, saved 126E=1, recorded inputs and C1.70 no-timed-keys control. Static checks use independently hashed masters.",
-  "limits":"PASS is for guest observations only. Host QMP quit failures after VTIME-END are separate. No changed gate, repeat rule, media completion, connector identity or hardware inference.",
+  "limits":"Guest observations PASS. Separate post-exit card readback PASS. Host QMP quit FAIL after VTIME-END. No changed gate, repeat rule, proven close path, fresh scene, connector identity or hardware inference.",
   "nodes":[
-    {"id":"condition.avc-w8-input-scope","label":"Original guest probes and synthetic inputs only. No causal inference from event numbers to hardware, no movie result. Host failures are tracked separately.","anchor":"input-control"},
+    {"id":"condition.avc-w8-input-scope","label":"Original guest probes and synthetic inputs only. No causal inference from event numbers to hardware. Host failures and post-exit media checks are tracked separately.","anchor":"input-control"},
+    {"id":"condition.avc-w8-input-media","label":"Original two cards and scheduled PX paths, not every writer. Readable media cannot establish clean host teardown, a guest close sequence or current source pixels.","anchor":"input-media"},
+    {"id":"claim.avc-w8-input-media","label":"The failed post-end QMP quits did not preclude readable 51-sample movies on the two virtual cards. Both direct and FFmpeg checks pass with the known timing defects.","anchor":"input-media","evidence":["emulated"],"hypothesis":"supported"},
+    {"id":"claim.avc-w8-input-empty","builds":["C1.70"],"label":"All five IDR reads and coded planes are zero. No earlier logged path overlaps; W1 first writes each pair 37 virtual ms later.","anchor":"input-media","evidence":["emulated"],"hypothesis":"supported"},
+    {"id":"claim.avc-w8-input-earlier","builds":["C1.62"],"label":"All five IDR reads match W1 from 284 virtual ms earlier. The 2 and 57 taps fail the existing marker test.","anchor":"input-media","evidence":["emulated"],"hypothesis":"supported"},
     {"id":"object.avc-w8-input-predicate","label":"Byte compared with 1 before the table can be built","anchor":"input-path","space":"runtime-ram","addresses":{"C1.70":"0xC1D0D390","C1.62":"0xC1D0A910"}},
     {"id":"claim.avc-w8-input-source","label":"3300=0 selects the fallback. It exits first on 168C=0, later on a table fetch rejected by byte 2, before the subsequent rejection of a nonzero 126D low byte. Both return zero and store +44=1.","anchor":"input-path","evidence":["static","emulated"],"hypothesis":"supported"},
     {"id":"claim.avc-w8-input-control","builds":["C1.70"],"label":"With no timed keys the same status events 0410000B and 0410000D still write 1 then 2, but only the first input reaches the comparison and no table lookup occurs on this path.","anchor":"input-control","evidence":["emulated"],"hypothesis":"supported"},
@@ -185,6 +250,13 @@ observations only, never the guest.
   ],
   "edges":[
     ["exp.avc-w8-selector-input","depends_on","exp.avc-w8-selector"],
+    ["claim.avc-w8-input-media","depends_on","claim.avc-w8-full-closure"],
+    ["claim.avc-w8-input-media","limited_by","condition.avc-w8-input-media"],
+    ["claim.avc-w8-input-empty","depends_on","claim.avc-w8-input-media"],
+    ["claim.avc-w8-input-empty","depends_on","claim.avc-w8-plane-read"],
+    ["claim.avc-w8-input-empty","limited_by","condition.avc-w8-input-media"],
+    ["claim.avc-w8-input-earlier","depends_on","claim.avc-w8-input-media"],
+    ["claim.avc-w8-input-earlier","limited_by","condition.avc-w8-input-media"],
     ["claim.avc-w8-input-source","depends_on","question.avc-w8-selector-source"],
     ["claim.avc-w8-input-source","depends_on","object.avc-w8-input-predicate"],
     ["claim.avc-w8-input-source","limited_by","condition.avc-w8-input-scope"],
