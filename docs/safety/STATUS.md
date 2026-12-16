@@ -80,9 +80,16 @@ loss of power.
 ## Handoff to N-Log (C1.70 first)
 
 **Minimum evidence for frame identity:** distinguish completion from
-freshness, match the actual W3 destination to this frame's card, then
+freshness, identify the actual destination (not always W3), then
 compare **both** active planes through a demonstrated last consumer.
 An unchanged pointer, a slate or a release bit cannot replace this check.
+
+* [Full guest, both builds](../experiments/avc-w8-row-selection.md#row-limits):
+  no W6 output in 384 monitored live turns. The bounded W6 → W3
+  counterexample below stands, but these AVC reads target W1. Even
+  without that overwrite, reads can be early, blank or from a W1
+  backed by an unrelated input. No evidence of final release or
+  recovery follows. Physical readiness is unchanged.
 
 * [Draft #33](https://github.com/Findefor/Z6ModKit/pull/33) reviewed at
   [29073ed](https://github.com/Findefor/Z6ModKit/blob/29073ed9686172f39b6043f34c016c7bb852663e/docs/experiments/avc-stop-pending.md#avc-w8-frame30),

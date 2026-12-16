@@ -24,6 +24,12 @@ physical interaction and by itself would not close an evidence gap.
 
 ## Requirements for a future experimental system
 
+At L1, [scheduled rows and both AVC planes](../experiments/avc-w8-row-selection.md#row-result)
+distinguish a future slot, an older surface, a blank pair and a new W1
+with mixed input. The absence of W6 writes in that interval invalidates neither
+the [separate overlap control](../experiments/safety-surface-lifetime.md)
+nor the need for an independent last-consumer witness before reuse.
+
 | Requirement | Discriminating acceptance test | Evidence today / missing proof |
 | --- | --- | --- |
 | Optional and off by default | Absent data and disabled feature must preserve the same observable stock behavior; compare a valid distinct payload as a sensitivity control. No resident dependency may be hidden in “off”. | [Host controls](FAILURE_SCENARIOS.md) preserve synthetic output. [Z30](EXTERNAL_EVIDENCE.md) distinguishes optional behavior from persistent installation. No Z6 II proof. |
