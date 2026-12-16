@@ -1,0 +1,1562 @@
+{
+  "ordinary": {
+    "raw": 66,
+    "raw_sequence": "e772897967335e43a97eddca240f1cb28fa3918fc573d4108f93b125975e8bf7",
+    "develop_sequence": "82fe94f5d20c4dcdb15bd778d237bf2db4f08086a76bbad344e9c6ebae31fbf2",
+    "w1": 62,
+    "w1_sequence": "9830467eacbefa98266c80be1975aa96a1898717f45cc798d4205d687e90c2b5",
+    "w3": 50,
+    "reads": [
+      {
+        "ordinal": 1,
+        "ms": 26355,
+        "slot": [
+          "8dce6000",
+          "8dee5e00"
+        ],
+        "planes": [
+          "11283ef755895422e6f28b93f3d78cad7539891cf2893c9fdccefb923c5bf70b",
+          "2a2cdc6867289e6e4ebc5405b17ce0f71c4c16026cbc6ac47fe5632157bd3980"
+        ],
+        "taps": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "prior": null,
+        "following": [
+          13,
+          36,
+          "91f978f25b13de56dad7d30cf40f88981dbc9781a5f6030a5a9fa41bfed277c7",
+          "9bb4729c9c898fae8118fdd2db875260bda61bb79975ed98312bf56757a79d9a",
+          "cff54400",
+          4
+        ]
+      },
+      {
+        "ordinal": 13,
+        "ms": 26835,
+        "slot": [
+          "90398000",
+          "90597e00"
+        ],
+        "planes": [
+          "11283ef755895422e6f28b93f3d78cad7539891cf2893c9fdccefb923c5bf70b",
+          "2a2cdc6867289e6e4ebc5405b17ce0f71c4c16026cbc6ac47fe5632157bd3980"
+        ],
+        "taps": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "prior": null,
+        "following": [
+          25,
+          36,
+          "d6f8138fd89917f3f8204ef2d4a58b7a418436773903c110ba03915ee0af482a",
+          "7d63ed42bd5fc16656abc66aebdd4117c0229e66ad51c3b7a6be88b96cab8d40",
+          "ed2aec00",
+          3
+        ]
+      },
+      {
+        "ordinal": 25,
+        "ms": 27315,
+        "slot": [
+          "92a4a000",
+          "92c49e00"
+        ],
+        "planes": [
+          "11283ef755895422e6f28b93f3d78cad7539891cf2893c9fdccefb923c5bf70b",
+          "2a2cdc6867289e6e4ebc5405b17ce0f71c4c16026cbc6ac47fe5632157bd3980"
+        ],
+        "taps": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "prior": null,
+        "following": [
+          37,
+          36,
+          "ffa0c68584a6c7b0239b97fb87866af642d2faef022fee7e0ee723c9a0bfee6e",
+          "a489db5a81a12bb24da018842b5e7ebd7c91b03989390bc47db987d388a19b1a",
+          "ed2aec00",
+          3
+        ]
+      },
+      {
+        "ordinal": 37,
+        "ms": 27795,
+        "slot": [
+          "9474f800",
+          "9494f600"
+        ],
+        "planes": [
+          "11283ef755895422e6f28b93f3d78cad7539891cf2893c9fdccefb923c5bf70b",
+          "2a2cdc6867289e6e4ebc5405b17ce0f71c4c16026cbc6ac47fe5632157bd3980"
+        ],
+        "taps": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "prior": null,
+        "following": [
+          49,
+          36,
+          "a3415bbbc99def4aac51004cf8e97e49d894520758e6c7792563e06be5ee9d18",
+          "e5bfcad16d698112595e728bd3c650e9590c02ca36b64b83e387d661e0aa4cab",
+          "ed2aec00",
+          3
+        ]
+      },
+      {
+        "ordinal": 49,
+        "ms": 28275,
+        "slot": [
+          "9576f000",
+          "9596ee00"
+        ],
+        "planes": [
+          "11283ef755895422e6f28b93f3d78cad7539891cf2893c9fdccefb923c5bf70b",
+          "2a2cdc6867289e6e4ebc5405b17ce0f71c4c16026cbc6ac47fe5632157bd3980"
+        ],
+        "taps": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "prior": null,
+        "following": [
+          61,
+          36,
+          "afffd88e626a2a76326839a58008074026db866efaf53234894adad4bcda6875",
+          "98a5b43c1e86d231fb636cb41c20ace463e3dcf8c371859534f2913faabb84e7",
+          "ed2aec00",
+          3
+        ]
+      }
+    ],
+    "movie": "a4e5b5550b062dc85eaeee7da6f5f982f43b8838b60567a889f99376324b53ef",
+    "count": 51,
+    "skips": 46,
+    "profile": {
+      "saved": 0,
+      "effective": 0,
+      "hlg": 0,
+      "selector": 0,
+      "convert_count": 524
+    }
+  },
+  "request": {
+    "raw": 64,
+    "raw_sequence": "06821d26038e65cba5515c35c8f1dbe865c235b864b197448935610733530f68",
+    "develop_sequence": "3e0efab19fbb759d8798f478b70612f3400abd1a3172f5daed5404452186530f",
+    "w1": 60,
+    "w1_sequence": "d6367022b43c6f934285c647f8b08c5ba07a07f1adeb8f76fd40acb57da3d645",
+    "w3": 43,
+    "reads": [
+      {
+        "ordinal": 1,
+        "ms": 26354,
+        "slot": [
+          "8d673000",
+          "8d872e00"
+        ],
+        "planes": [
+          "b5e617bc062d5e1447e73915f7ad7078bddc61f6c89e735c104a6d9a9dcee460",
+          "c7371e4cb11b329f6c63b311a68e9b7384aaa2fd1dd79efa14ebb84e6fdadcc4"
+        ],
+        "taps": [
+          246,
+          246,
+          9,
+          9,
+          9,
+          9,
+          9,
+          9
+        ],
+        "prior": [
+          3,
+          -283,
+          "b5e617bc062d5e1447e73915f7ad7078bddc61f6c89e735c104a6d9a9dcee460",
+          "c7371e4cb11b329f6c63b311a68e9b7384aaa2fd1dd79efa14ebb84e6fdadcc4",
+          "edb82c00",
+          null
+        ],
+        "following": [
+          11,
+          37,
+          "fab6cc3d0db50046812a15573306d6d9e93d55fe4c2e82bc59c3f51612f21033",
+          "a7804ce7f881e27304a24078240ca8e02bbc4d34a097f9c9c0461fa7661b6a00",
+          "edb82c00",
+          null
+        ]
+      },
+      {
+        "ordinal": 13,
+        "ms": 26834,
+        "slot": [
+          "8fd25000",
+          "8ff24e00"
+        ],
+        "planes": [
+          "11283ef755895422e6f28b93f3d78cad7539891cf2893c9fdccefb923c5bf70b",
+          "2a2cdc6867289e6e4ebc5405b17ce0f71c4c16026cbc6ac47fe5632157bd3980"
+        ],
+        "taps": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "prior": null,
+        "following": [
+          23,
+          37,
+          "d261ecea36789e859bd01dd8f52a63e05e79d15c9105776d8a9c2f0b615c2d14",
+          "687677feb12c0d7425e168090e4a891b854aa54007d00aa301fbde426000f251",
+          "edb82c00",
+          4
+        ]
+      },
+      {
+        "ordinal": 25,
+        "ms": 27314,
+        "slot": [
+          "923d7000",
+          "925d6e00"
+        ],
+        "planes": [
+          "11283ef755895422e6f28b93f3d78cad7539891cf2893c9fdccefb923c5bf70b",
+          "2a2cdc6867289e6e4ebc5405b17ce0f71c4c16026cbc6ac47fe5632157bd3980"
+        ],
+        "taps": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "prior": null,
+        "following": [
+          35,
+          37,
+          "f757a3dd49763ac5d7e15184017ffcde9ace1ea316e01c209e24334b852b62a9",
+          "5f6e648a83d5cc6244459ef48586d0bf7015604e78bf7cd52f4b3f2f0a621c7b",
+          "edb82c00",
+          4
+        ]
+      },
+      {
+        "ordinal": 37,
+        "ms": 27794,
+        "slot": [
+          "940dc800",
+          "942dc600"
+        ],
+        "planes": [
+          "11283ef755895422e6f28b93f3d78cad7539891cf2893c9fdccefb923c5bf70b",
+          "2a2cdc6867289e6e4ebc5405b17ce0f71c4c16026cbc6ac47fe5632157bd3980"
+        ],
+        "taps": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "prior": null,
+        "following": [
+          47,
+          37,
+          "7cd5426a050b817eb9b4634b784a41152bd2991121159c21f8b9f12e3a4a1e91",
+          "69d08af6e9bd2cdd8fdad9e3821aff14174d448c5d0dba589175c17854a1f656",
+          "edb82c00",
+          4
+        ]
+      },
+      {
+        "ordinal": 49,
+        "ms": 28274,
+        "slot": [
+          "9576f000",
+          "9596ee00"
+        ],
+        "planes": [
+          "11283ef755895422e6f28b93f3d78cad7539891cf2893c9fdccefb923c5bf70b",
+          "2a2cdc6867289e6e4ebc5405b17ce0f71c4c16026cbc6ac47fe5632157bd3980"
+        ],
+        "taps": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "prior": null,
+        "following": [
+          59,
+          37,
+          "4795568cd5925fbae34c449c7f56db2baa7c2f04decc6836c3976aa8dbb79c00",
+          "008124a78f6ee6b5e26426f0afc0adc6ea549e7fc0f16d0196b8cb31048077c6",
+          "edb82c00",
+          4
+        ]
+      }
+    ],
+    "movie": "a46d5c595512f48ab8c75389f49275d40d9386c1be66307f163e513f73ca25ef",
+    "count": 51,
+    "skips": 46,
+    "profile": {
+      "saved": 1,
+      "effective": 0,
+      "hlg": 0,
+      "selector": 0,
+      "convert_count": 521
+    }
+  },
+  "inverse": {
+    "raw": 66,
+    "raw_sequence": "ca2168caf5f0645886f3dbe9cbce6e178901d031ced982692ba02a0407b6ee92",
+    "develop_sequence": "1487ca020607c6fcf55823dc0baa20aacc1ff34abe1dc5b39d4864fc99bffa16",
+    "w1": 62,
+    "w1_sequence": "90b15fe0a202c5da757d63f333aaeff59c9b345df02236a025e38c5d5f3ccbbf",
+    "w3": 50,
+    "reads": [
+      {
+        "ordinal": 1,
+        "ms": 26355,
+        "slot": [
+          "8dce6000",
+          "8dee5e00"
+        ],
+        "planes": [
+          "11283ef755895422e6f28b93f3d78cad7539891cf2893c9fdccefb923c5bf70b",
+          "2a2cdc6867289e6e4ebc5405b17ce0f71c4c16026cbc6ac47fe5632157bd3980"
+        ],
+        "taps": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "prior": null,
+        "following": [
+          13,
+          36,
+          "fcc3a8fb0ce0d867feb0ae7f6c936f47c457ce5cda525352ffcc6b3c5818f454",
+          "7cad9b43cbe92318ecc477bda1766abcd58727d440ca78b1e3b6c5e39a11ff2e",
+          "cff54400",
+          4
+        ]
+      },
+      {
+        "ordinal": 13,
+        "ms": 26835,
+        "slot": [
+          "90398000",
+          "90597e00"
+        ],
+        "planes": [
+          "11283ef755895422e6f28b93f3d78cad7539891cf2893c9fdccefb923c5bf70b",
+          "2a2cdc6867289e6e4ebc5405b17ce0f71c4c16026cbc6ac47fe5632157bd3980"
+        ],
+        "taps": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "prior": null,
+        "following": [
+          25,
+          36,
+          "5085d6660d291cabde76eb2c6898ee506bace37826a32204fe095f2da98f09d0",
+          "30bddd86ce445d451b8f1d1455bc1fc71ed22878659eec777170b550c829d72f",
+          "ed2aec00",
+          3
+        ]
+      },
+      {
+        "ordinal": 25,
+        "ms": 27315,
+        "slot": [
+          "92a4a000",
+          "92c49e00"
+        ],
+        "planes": [
+          "11283ef755895422e6f28b93f3d78cad7539891cf2893c9fdccefb923c5bf70b",
+          "2a2cdc6867289e6e4ebc5405b17ce0f71c4c16026cbc6ac47fe5632157bd3980"
+        ],
+        "taps": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "prior": null,
+        "following": [
+          37,
+          36,
+          "a306fbcb9f937da1fba310d29d0385389b224247adee01949a13fe34f50b9d3d",
+          "bdfa1a3161ad499621b734d9ce40a354c4366bfc4e58ab06ee0479abae8fc54f",
+          "ed2aec00",
+          3
+        ]
+      },
+      {
+        "ordinal": 37,
+        "ms": 27795,
+        "slot": [
+          "9474f800",
+          "9494f600"
+        ],
+        "planes": [
+          "11283ef755895422e6f28b93f3d78cad7539891cf2893c9fdccefb923c5bf70b",
+          "2a2cdc6867289e6e4ebc5405b17ce0f71c4c16026cbc6ac47fe5632157bd3980"
+        ],
+        "taps": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "prior": null,
+        "following": [
+          49,
+          36,
+          "02ac68e9970d17e2936f97f24c6395bab27a1c85a350285ee0e450145ff766bd",
+          "eb4a434df980d0f357d71c8d707281485c7696c37b6ec3acac6f2a7b50758c2b",
+          "ed2aec00",
+          3
+        ]
+      },
+      {
+        "ordinal": 49,
+        "ms": 28275,
+        "slot": [
+          "9576f000",
+          "9596ee00"
+        ],
+        "planes": [
+          "11283ef755895422e6f28b93f3d78cad7539891cf2893c9fdccefb923c5bf70b",
+          "2a2cdc6867289e6e4ebc5405b17ce0f71c4c16026cbc6ac47fe5632157bd3980"
+        ],
+        "taps": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "prior": null,
+        "following": [
+          61,
+          36,
+          "bcd07b7271924929634c7690807a7ad98470086fe27a73971daa1ae272ca5cd8",
+          "0a449c7e6e977b000aceabce6afb93f91775db351a6dfdd7774109a63ee352e8",
+          "ed2aec00",
+          3
+        ]
+      }
+    ],
+    "movie": "ae3f60566d3bc2bbd89ef86efaec926c8bb946d6c595173cdf2ffa4ce4c8d5b5",
+    "count": 51,
+    "skips": 46,
+    "profile": {
+      "saved": 0,
+      "effective": 0,
+      "hlg": 0,
+      "selector": 0,
+      "convert_count": 524
+    }
+  },
+  "plain": {
+    "raw": 64,
+    "raw_sequence": "06821d26038e65cba5515c35c8f1dbe865c235b864b197448935610733530f68",
+    "develop_sequence": "3e0efab19fbb759d8798f478b70612f3400abd1a3172f5daed5404452186530f",
+    "w1": 58,
+    "w1_sequence": "b84e22d1e578839087ef331fba5682d38a1f2a4981c93fd1f82147406ad3936c",
+    "w3": 46,
+    "reads": [
+      {
+        "ordinal": 1,
+        "ms": 26355,
+        "slot": [
+          "8d673000",
+          "8d872e00"
+        ],
+        "planes": [
+          "b5e617bc062d5e1447e73915f7ad7078bddc61f6c89e735c104a6d9a9dcee460",
+          "c7371e4cb11b329f6c63b311a68e9b7384aaa2fd1dd79efa14ebb84e6fdadcc4"
+        ],
+        "taps": [
+          246,
+          246,
+          9,
+          9,
+          9,
+          9,
+          9,
+          9
+        ],
+        "prior": [
+          3,
+          -284,
+          "b5e617bc062d5e1447e73915f7ad7078bddc61f6c89e735c104a6d9a9dcee460",
+          "c7371e4cb11b329f6c63b311a68e9b7384aaa2fd1dd79efa14ebb84e6fdadcc4",
+          "edb82c00",
+          null
+        ],
+        "following": [
+          11,
+          36,
+          "fab6cc3d0db50046812a15573306d6d9e93d55fe4c2e82bc59c3f51612f21033",
+          "a7804ce7f881e27304a24078240ca8e02bbc4d34a097f9c9c0461fa7661b6a00",
+          "edb82c00",
+          4
+        ]
+      },
+      {
+        "ordinal": 13,
+        "ms": 26835,
+        "slot": [
+          "8fd25000",
+          "8ff24e00"
+        ],
+        "planes": [
+          "11283ef755895422e6f28b93f3d78cad7539891cf2893c9fdccefb923c5bf70b",
+          "2a2cdc6867289e6e4ebc5405b17ce0f71c4c16026cbc6ac47fe5632157bd3980"
+        ],
+        "taps": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "prior": null,
+        "following": [
+          23,
+          36,
+          "d261ecea36789e859bd01dd8f52a63e05e79d15c9105776d8a9c2f0b615c2d14",
+          "687677feb12c0d7425e168090e4a891b854aa54007d00aa301fbde426000f251",
+          "edb82c00",
+          4
+        ]
+      },
+      {
+        "ordinal": 25,
+        "ms": 27315,
+        "slot": [
+          "923d7000",
+          "925d6e00"
+        ],
+        "planes": [
+          "11283ef755895422e6f28b93f3d78cad7539891cf2893c9fdccefb923c5bf70b",
+          "2a2cdc6867289e6e4ebc5405b17ce0f71c4c16026cbc6ac47fe5632157bd3980"
+        ],
+        "taps": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "prior": null,
+        "following": [
+          35,
+          36,
+          "f757a3dd49763ac5d7e15184017ffcde9ace1ea316e01c209e24334b852b62a9",
+          "5f6e648a83d5cc6244459ef48586d0bf7015604e78bf7cd52f4b3f2f0a621c7b",
+          "edb82c00",
+          4
+        ]
+      },
+      {
+        "ordinal": 37,
+        "ms": 27795,
+        "slot": [
+          "940dc800",
+          "942dc600"
+        ],
+        "planes": [
+          "11283ef755895422e6f28b93f3d78cad7539891cf2893c9fdccefb923c5bf70b",
+          "2a2cdc6867289e6e4ebc5405b17ce0f71c4c16026cbc6ac47fe5632157bd3980"
+        ],
+        "taps": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "prior": null,
+        "following": [
+          47,
+          36,
+          "7cd5426a050b817eb9b4634b784a41152bd2991121159c21f8b9f12e3a4a1e91",
+          "69d08af6e9bd2cdd8fdad9e3821aff14174d448c5d0dba589175c17854a1f656",
+          "edb82c00",
+          4
+        ]
+      },
+      {
+        "ordinal": 49,
+        "ms": 28275,
+        "slot": [
+          "9576f000",
+          "9596ee00"
+        ],
+        "planes": [
+          "11283ef755895422e6f28b93f3d78cad7539891cf2893c9fdccefb923c5bf70b",
+          "2a2cdc6867289e6e4ebc5405b17ce0f71c4c16026cbc6ac47fe5632157bd3980"
+        ],
+        "taps": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "prior": null,
+        "following": [
+          59,
+          36,
+          "4795568cd5925fbae34c449c7f56db2baa7c2f04decc6836c3976aa8dbb79c00",
+          "008124a78f6ee6b5e26426f0afc0adc6ea549e7fc0f16d0196b8cb31048077c6",
+          "edb82c00",
+          4
+        ]
+      }
+    ],
+    "movie": "1df70c5e337bdd7e074b0f0a1751d41c98f64346b0540d81f8d1152b633a1df8",
+    "count": 51,
+    "skips": 46
+  },
+  "plain_inverse": {
+    "raw": 64,
+    "raw_sequence": "3355060f5c28e18e18d5ccb3aeb79f7531a09c82589b4359a8b4313a90c099f7",
+    "develop_sequence": "7924afb78a3840e6597fd24a722a3b7f95651800519c9541ce99774541a8e18e",
+    "w1": 60,
+    "w1_sequence": "2fa0e1e6345aedba93011313368378feb9653eb1ee3e5f3e9d2e73fda74bd31f",
+    "w3": 47,
+    "reads": [
+      {
+        "ordinal": 1,
+        "ms": 26354,
+        "slot": [
+          "8d673000",
+          "8d872e00"
+        ],
+        "planes": [
+          "47d3572c62c9211389b6da86b89280516a339ec87d5de1c0a58afce7d4bb9461",
+          "65e7326bc27a0a31487543c5a1d1911a1cfb36f89f92a8eb38132868e0678c50"
+        ],
+        "taps": [
+          9,
+          9,
+          246,
+          246,
+          246,
+          246,
+          246,
+          246
+        ],
+        "prior": [
+          3,
+          -283,
+          "47d3572c62c9211389b6da86b89280516a339ec87d5de1c0a58afce7d4bb9461",
+          "65e7326bc27a0a31487543c5a1d1911a1cfb36f89f92a8eb38132868e0678c50",
+          "edb82c00",
+          null
+        ],
+        "following": [
+          11,
+          37,
+          "da0071b6b4e0102918de97db3f7fc801debb6a9516f19105839a5e70e0e6d667",
+          "3286c8bbefe59f4914d72909ca50081d2c016688e53a7d33df7f11074c0d06f8",
+          "edb82c00",
+          4
+        ]
+      },
+      {
+        "ordinal": 13,
+        "ms": 26834,
+        "slot": [
+          "8fd25000",
+          "8ff24e00"
+        ],
+        "planes": [
+          "11283ef755895422e6f28b93f3d78cad7539891cf2893c9fdccefb923c5bf70b",
+          "2a2cdc6867289e6e4ebc5405b17ce0f71c4c16026cbc6ac47fe5632157bd3980"
+        ],
+        "taps": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "prior": null,
+        "following": [
+          23,
+          37,
+          "baf9fd4477d4410737cee5ab34d0495bfa92757d7a735beb6b90743411a38b9c",
+          "18b3007318e2e85eb43a87ccf55da9d593e659ad7bc0fbbcff9b8376fad8e637",
+          "edb82c00",
+          4
+        ]
+      },
+      {
+        "ordinal": 25,
+        "ms": 27314,
+        "slot": [
+          "923d7000",
+          "925d6e00"
+        ],
+        "planes": [
+          "11283ef755895422e6f28b93f3d78cad7539891cf2893c9fdccefb923c5bf70b",
+          "2a2cdc6867289e6e4ebc5405b17ce0f71c4c16026cbc6ac47fe5632157bd3980"
+        ],
+        "taps": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "prior": null,
+        "following": [
+          35,
+          37,
+          "4ba7d81cc41b3439e5ddc1d588bb3ba65f99e044ee392ccdae91b4a47ee7a91b",
+          "9f1ee8066801ecd8cd4e9937cb0cfab92b9b132dff6c8833b64f8f7d72b3229a",
+          "edb82c00",
+          4
+        ]
+      },
+      {
+        "ordinal": 37,
+        "ms": 27794,
+        "slot": [
+          "940dc800",
+          "942dc600"
+        ],
+        "planes": [
+          "11283ef755895422e6f28b93f3d78cad7539891cf2893c9fdccefb923c5bf70b",
+          "2a2cdc6867289e6e4ebc5405b17ce0f71c4c16026cbc6ac47fe5632157bd3980"
+        ],
+        "taps": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "prior": null,
+        "following": [
+          47,
+          37,
+          "11a80f3f3c5e640dd0a4a99982365ab2cfb166a74adb3e3c32ad7b210494a79c",
+          "218e38d98909ad0ad1f0a565ee476179f7971148ff0670febb2805bc5a2ed731",
+          "edb82c00",
+          4
+        ]
+      },
+      {
+        "ordinal": 49,
+        "ms": 28274,
+        "slot": [
+          "9576f000",
+          "9596ee00"
+        ],
+        "planes": [
+          "11283ef755895422e6f28b93f3d78cad7539891cf2893c9fdccefb923c5bf70b",
+          "2a2cdc6867289e6e4ebc5405b17ce0f71c4c16026cbc6ac47fe5632157bd3980"
+        ],
+        "taps": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "prior": null,
+        "following": [
+          59,
+          37,
+          "e9d545be172c14edf1606f1e3ec6dcbaf61f88d67bd528705f244c0612b81830",
+          "845b7d70f4423c4d28b3196f4c9fbea0c70684c167b977de61bcf542fab2136c",
+          "edb82c00",
+          4
+        ]
+      }
+    ],
+    "movie": "30dd7fd6354a7330f7f5f508b299ad451f84015f375ef696f48e3bbc140ef51f",
+    "count": 51,
+    "skips": 46
+  },
+  "late": {
+    "raw": 66,
+    "raw_sequence": "e772897967335e43a97eddca240f1cb28fa3918fc573d4108f93b125975e8bf7",
+    "develop_sequence": "82fe94f5d20c4dcdb15bd778d237bf2db4f08086a76bbad344e9c6ebae31fbf2",
+    "w1": 62,
+    "w1_sequence": "9830467eacbefa98266c80be1975aa96a1898717f45cc798d4205d687e90c2b5",
+    "w3": 49,
+    "reads": [
+      {
+        "ordinal": 1,
+        "ms": 26393,
+        "slot": [
+          "8dce6000",
+          "8dee5e00"
+        ],
+        "planes": [
+          "91f978f25b13de56dad7d30cf40f88981dbc9781a5f6030a5a9fa41bfed277c7",
+          "9bb4729c9c898fae8118fdd2db875260bda61bb79975ed98312bf56757a79d9a"
+        ],
+        "taps": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "prior": [
+          13,
+          -2,
+          "91f978f25b13de56dad7d30cf40f88981dbc9781a5f6030a5a9fa41bfed277c7",
+          "9bb4729c9c898fae8118fdd2db875260bda61bb79975ed98312bf56757a79d9a",
+          "cff54400",
+          4
+        ],
+        "following": [
+          44,
+          1238,
+          "e42593cbb6dab92390209ab19090acc5ccbdf3d0168fd800c9a09d229b1b7a1b",
+          "d7440cd010f593ded1f7427070082816d6caddcaaf02426a326165900c525f2b",
+          "ef5a6a00",
+          null
+        ]
+      },
+      {
+        "ordinal": 13,
+        "ms": 26873,
+        "slot": [
+          "90398000",
+          "90597e00"
+        ],
+        "planes": [
+          "d6f8138fd89917f3f8204ef2d4a58b7a418436773903c110ba03915ee0af482a",
+          "7d63ed42bd5fc16656abc66aebdd4117c0229e66ad51c3b7a6be88b96cab8d40"
+        ],
+        "taps": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "prior": [
+          25,
+          -2,
+          "d6f8138fd89917f3f8204ef2d4a58b7a418436773903c110ba03915ee0af482a",
+          "7d63ed42bd5fc16656abc66aebdd4117c0229e66ad51c3b7a6be88b96cab8d40",
+          "ed2aec00",
+          3
+        ],
+        "following": null
+      },
+      {
+        "ordinal": 25,
+        "ms": 27353,
+        "slot": [
+          "92a4a000",
+          "92c49e00"
+        ],
+        "planes": [
+          "ffa0c68584a6c7b0239b97fb87866af642d2faef022fee7e0ee723c9a0bfee6e",
+          "a489db5a81a12bb24da018842b5e7ebd7c91b03989390bc47db987d388a19b1a"
+        ],
+        "taps": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "prior": [
+          37,
+          -2,
+          "ffa0c68584a6c7b0239b97fb87866af642d2faef022fee7e0ee723c9a0bfee6e",
+          "a489db5a81a12bb24da018842b5e7ebd7c91b03989390bc47db987d388a19b1a",
+          "ed2aec00",
+          3
+        ],
+        "following": null
+      },
+      {
+        "ordinal": 37,
+        "ms": 27833,
+        "slot": [
+          "9474f800",
+          "9494f600"
+        ],
+        "planes": [
+          "a3415bbbc99def4aac51004cf8e97e49d894520758e6c7792563e06be5ee9d18",
+          "e5bfcad16d698112595e728bd3c650e9590c02ca36b64b83e387d661e0aa4cab"
+        ],
+        "taps": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "prior": [
+          49,
+          -2,
+          "a3415bbbc99def4aac51004cf8e97e49d894520758e6c7792563e06be5ee9d18",
+          "e5bfcad16d698112595e728bd3c650e9590c02ca36b64b83e387d661e0aa4cab",
+          "ed2aec00",
+          3
+        ],
+        "following": null
+      },
+      {
+        "ordinal": 49,
+        "ms": 28313,
+        "slot": [
+          "9576f000",
+          "9596ee00"
+        ],
+        "planes": [
+          "afffd88e626a2a76326839a58008074026db866efaf53234894adad4bcda6875",
+          "98a5b43c1e86d231fb636cb41c20ace463e3dcf8c371859534f2913faabb84e7"
+        ],
+        "taps": null,
+        "prior": [
+          61,
+          -2,
+          "afffd88e626a2a76326839a58008074026db866efaf53234894adad4bcda6875",
+          "98a5b43c1e86d231fb636cb41c20ace463e3dcf8c371859534f2913faabb84e7",
+          "ed2aec00",
+          3
+        ],
+        "following": null
+      }
+    ],
+    "movie": "208ee38a7e983b8e0f4738e5640288a831f693b8f70aa5e3b8855ebe8d5af6d1",
+    "count": 48,
+    "skips": 44,
+    "profile": {
+      "saved": 0,
+      "effective": 0,
+      "hlg": 0,
+      "selector": 0,
+      "convert_count": 525
+    }
+  },
+  "late_plain": {
+    "raw": 64,
+    "raw_sequence": "06821d26038e65cba5515c35c8f1dbe865c235b864b197448935610733530f68",
+    "develop_sequence": "3e0efab19fbb759d8798f478b70612f3400abd1a3172f5daed5404452186530f",
+    "w1": 60,
+    "w1_sequence": "cd92cfe06daf656d7756a1988df030c2a3bfc19c3172ea9fb76b10e8a25f5787",
+    "w3": 46,
+    "reads": [
+      {
+        "ordinal": 1,
+        "ms": 26393,
+        "slot": [
+          "8d673000",
+          "8d872e00"
+        ],
+        "planes": [
+          "fab6cc3d0db50046812a15573306d6d9e93d55fe4c2e82bc59c3f51612f21033",
+          "a7804ce7f881e27304a24078240ca8e02bbc4d34a097f9c9c0461fa7661b6a00"
+        ],
+        "taps": [
+          246,
+          246,
+          9,
+          246,
+          9,
+          9,
+          9,
+          9
+        ],
+        "prior": [
+          11,
+          -2,
+          "fab6cc3d0db50046812a15573306d6d9e93d55fe4c2e82bc59c3f51612f21033",
+          "a7804ce7f881e27304a24078240ca8e02bbc4d34a097f9c9c0461fa7661b6a00",
+          "edb82c00",
+          4
+        ],
+        "following": [
+          32,
+          838,
+          "c3b95fe2294cbb4031d262e3f48a9c73e0b743a1c8420fe280086bfee484f357",
+          "9b6a9a1e8dc1d799eaf23ed81545e663a72d4debc59e61dd58a963df62a16e55",
+          "ef5a6a00",
+          null
+        ]
+      },
+      {
+        "ordinal": 13,
+        "ms": 26873,
+        "slot": [
+          "8fd25000",
+          "8ff24e00"
+        ],
+        "planes": [
+          "d261ecea36789e859bd01dd8f52a63e05e79d15c9105776d8a9c2f0b615c2d14",
+          "687677feb12c0d7425e168090e4a891b854aa54007d00aa301fbde426000f251"
+        ],
+        "taps": [
+          246,
+          246,
+          246,
+          9,
+          246,
+          9,
+          9,
+          9
+        ],
+        "prior": [
+          23,
+          -2,
+          "d261ecea36789e859bd01dd8f52a63e05e79d15c9105776d8a9c2f0b615c2d14",
+          "687677feb12c0d7425e168090e4a891b854aa54007d00aa301fbde426000f251",
+          "edb82c00",
+          4
+        ],
+        "following": null
+      },
+      {
+        "ordinal": 25,
+        "ms": 27353,
+        "slot": [
+          "923d7000",
+          "925d6e00"
+        ],
+        "planes": [
+          "f757a3dd49763ac5d7e15184017ffcde9ace1ea316e01c209e24334b852b62a9",
+          "5f6e648a83d5cc6244459ef48586d0bf7015604e78bf7cd52f4b3f2f0a621c7b"
+        ],
+        "taps": [
+          246,
+          246,
+          9,
+          9,
+          9,
+          246,
+          9,
+          9
+        ],
+        "prior": [
+          35,
+          -2,
+          "f757a3dd49763ac5d7e15184017ffcde9ace1ea316e01c209e24334b852b62a9",
+          "5f6e648a83d5cc6244459ef48586d0bf7015604e78bf7cd52f4b3f2f0a621c7b",
+          "edb82c00",
+          4
+        ],
+        "following": null
+      },
+      {
+        "ordinal": 37,
+        "ms": 27833,
+        "slot": [
+          "940dc800",
+          "942dc600"
+        ],
+        "planes": [
+          "7cd5426a050b817eb9b4634b784a41152bd2991121159c21f8b9f12e3a4a1e91",
+          "69d08af6e9bd2cdd8fdad9e3821aff14174d448c5d0dba589175c17854a1f656"
+        ],
+        "taps": [
+          246,
+          246,
+          246,
+          246,
+          9,
+          246,
+          9,
+          9
+        ],
+        "prior": [
+          47,
+          -2,
+          "7cd5426a050b817eb9b4634b784a41152bd2991121159c21f8b9f12e3a4a1e91",
+          "69d08af6e9bd2cdd8fdad9e3821aff14174d448c5d0dba589175c17854a1f656",
+          "edb82c00",
+          4
+        ],
+        "following": null
+      },
+      {
+        "ordinal": 49,
+        "ms": 28313,
+        "slot": [
+          "9576f000",
+          "9596ee00"
+        ],
+        "planes": [
+          "4795568cd5925fbae34c449c7f56db2baa7c2f04decc6836c3976aa8dbb79c00",
+          "008124a78f6ee6b5e26426f0afc0adc6ea549e7fc0f16d0196b8cb31048077c6"
+        ],
+        "taps": null,
+        "prior": [
+          59,
+          -2,
+          "4795568cd5925fbae34c449c7f56db2baa7c2f04decc6836c3976aa8dbb79c00",
+          "008124a78f6ee6b5e26426f0afc0adc6ea549e7fc0f16d0196b8cb31048077c6",
+          "edb82c00",
+          4
+        ],
+        "following": null
+      }
+    ],
+    "movie": "39fe4925a8141620e2a28f0428813836b8c8b94ddc203f2c52ca617a3b14de3c",
+    "count": 48,
+    "skips": 44
+  },
+  "late_inverse": {
+    "raw": 64,
+    "raw_sequence": "3355060f5c28e18e18d5ccb3aeb79f7531a09c82589b4359a8b4313a90c099f7",
+    "develop_sequence": "7924afb78a3840e6597fd24a722a3b7f95651800519c9541ce99774541a8e18e",
+    "w1": 60,
+    "w1_sequence": "2fa0e1e6345aedba93011313368378feb9653eb1ee3e5f3e9d2e73fda74bd31f",
+    "w3": 47,
+    "reads": [
+      {
+        "ordinal": 1,
+        "ms": 26392,
+        "slot": [
+          "8d673000",
+          "8d872e00"
+        ],
+        "planes": [
+          "da0071b6b4e0102918de97db3f7fc801debb6a9516f19105839a5e70e0e6d667",
+          "3286c8bbefe59f4914d72909ca50081d2c016688e53a7d33df7f11074c0d06f8"
+        ],
+        "taps": [
+          9,
+          9,
+          246,
+          9,
+          246,
+          246,
+          246,
+          246
+        ],
+        "prior": [
+          11,
+          -1,
+          "da0071b6b4e0102918de97db3f7fc801debb6a9516f19105839a5e70e0e6d667",
+          "3286c8bbefe59f4914d72909ca50081d2c016688e53a7d33df7f11074c0d06f8",
+          "edb82c00",
+          4
+        ],
+        "following": [
+          32,
+          839,
+          "20126ae6e3679c08fdd4387c2df340e8d025e8c52554bee5dc0df7b839984c6d",
+          "8540f89eb0301e4dd7f7fd8bf6f6f0f035cdbfaf1cd239ecc3b5d5e75fecfcaf",
+          "ef5a6a00",
+          null
+        ]
+      },
+      {
+        "ordinal": 13,
+        "ms": 26872,
+        "slot": [
+          "8fd25000",
+          "8ff24e00"
+        ],
+        "planes": [
+          "baf9fd4477d4410737cee5ab34d0495bfa92757d7a735beb6b90743411a38b9c",
+          "18b3007318e2e85eb43a87ccf55da9d593e659ad7bc0fbbcff9b8376fad8e637"
+        ],
+        "taps": [
+          9,
+          9,
+          9,
+          246,
+          9,
+          246,
+          246,
+          246
+        ],
+        "prior": [
+          23,
+          -1,
+          "baf9fd4477d4410737cee5ab34d0495bfa92757d7a735beb6b90743411a38b9c",
+          "18b3007318e2e85eb43a87ccf55da9d593e659ad7bc0fbbcff9b8376fad8e637",
+          "edb82c00",
+          4
+        ],
+        "following": null
+      },
+      {
+        "ordinal": 25,
+        "ms": 27352,
+        "slot": [
+          "923d7000",
+          "925d6e00"
+        ],
+        "planes": [
+          "4ba7d81cc41b3439e5ddc1d588bb3ba65f99e044ee392ccdae91b4a47ee7a91b",
+          "9f1ee8066801ecd8cd4e9937cb0cfab92b9b132dff6c8833b64f8f7d72b3229a"
+        ],
+        "taps": [
+          9,
+          9,
+          246,
+          246,
+          246,
+          9,
+          246,
+          246
+        ],
+        "prior": [
+          35,
+          -1,
+          "4ba7d81cc41b3439e5ddc1d588bb3ba65f99e044ee392ccdae91b4a47ee7a91b",
+          "9f1ee8066801ecd8cd4e9937cb0cfab92b9b132dff6c8833b64f8f7d72b3229a",
+          "edb82c00",
+          4
+        ],
+        "following": null
+      },
+      {
+        "ordinal": 37,
+        "ms": 27832,
+        "slot": [
+          "940dc800",
+          "942dc600"
+        ],
+        "planes": [
+          "11a80f3f3c5e640dd0a4a99982365ab2cfb166a74adb3e3c32ad7b210494a79c",
+          "218e38d98909ad0ad1f0a565ee476179f7971148ff0670febb2805bc5a2ed731"
+        ],
+        "taps": [
+          9,
+          9,
+          9,
+          9,
+          246,
+          9,
+          246,
+          246
+        ],
+        "prior": [
+          47,
+          -1,
+          "11a80f3f3c5e640dd0a4a99982365ab2cfb166a74adb3e3c32ad7b210494a79c",
+          "218e38d98909ad0ad1f0a565ee476179f7971148ff0670febb2805bc5a2ed731",
+          "edb82c00",
+          4
+        ],
+        "following": null
+      },
+      {
+        "ordinal": 49,
+        "ms": 28312,
+        "slot": [
+          "9576f000",
+          "9596ee00"
+        ],
+        "planes": [
+          "e9d545be172c14edf1606f1e3ec6dcbaf61f88d67bd528705f244c0612b81830",
+          "845b7d70f4423c4d28b3196f4c9fbea0c70684c167b977de61bcf542fab2136c"
+        ],
+        "taps": null,
+        "prior": [
+          59,
+          -1,
+          "e9d545be172c14edf1606f1e3ec6dcbaf61f88d67bd528705f244c0612b81830",
+          "845b7d70f4423c4d28b3196f4c9fbea0c70684c167b977de61bcf542fab2136c",
+          "edb82c00",
+          4
+        ],
+        "following": null
+      }
+    ],
+    "movie": "036c7de6e56d30fd7e53a4ecd24fc1e070fc51e53ca00ceb66c20bd1c68c2978",
+    "count": 48,
+    "skips": 44
+  },
+  "late_request": {
+    "raw": 64,
+    "raw_sequence": "06821d26038e65cba5515c35c8f1dbe865c235b864b197448935610733530f68",
+    "develop_sequence": "3e0efab19fbb759d8798f478b70612f3400abd1a3172f5daed5404452186530f",
+    "w1": 60,
+    "w1_sequence": "f5c7899488bec8ad535b05862a43cb0879a134f136f77cc732736b0fcc71524b",
+    "w3": 45,
+    "reads": [
+      {
+        "ordinal": 1,
+        "ms": 26392,
+        "slot": [
+          "8d673000",
+          "8d872e00"
+        ],
+        "planes": [
+          "fab6cc3d0db50046812a15573306d6d9e93d55fe4c2e82bc59c3f51612f21033",
+          "a7804ce7f881e27304a24078240ca8e02bbc4d34a097f9c9c0461fa7661b6a00"
+        ],
+        "taps": [
+          246,
+          246,
+          9,
+          246,
+          9,
+          9,
+          9,
+          9
+        ],
+        "prior": [
+          11,
+          -1,
+          "fab6cc3d0db50046812a15573306d6d9e93d55fe4c2e82bc59c3f51612f21033",
+          "a7804ce7f881e27304a24078240ca8e02bbc4d34a097f9c9c0461fa7661b6a00",
+          "edb82c00",
+          null
+        ],
+        "following": [
+          32,
+          839,
+          "c3b95fe2294cbb4031d262e3f48a9c73e0b743a1c8420fe280086bfee484f357",
+          "9b6a9a1e8dc1d799eaf23ed81545e663a72d4debc59e61dd58a963df62a16e55",
+          "ef5a6a00",
+          4
+        ]
+      },
+      {
+        "ordinal": 13,
+        "ms": 26872,
+        "slot": [
+          "8fd25000",
+          "8ff24e00"
+        ],
+        "planes": [
+          "d261ecea36789e859bd01dd8f52a63e05e79d15c9105776d8a9c2f0b615c2d14",
+          "687677feb12c0d7425e168090e4a891b854aa54007d00aa301fbde426000f251"
+        ],
+        "taps": [
+          246,
+          246,
+          246,
+          9,
+          246,
+          9,
+          9,
+          9
+        ],
+        "prior": [
+          23,
+          -1,
+          "d261ecea36789e859bd01dd8f52a63e05e79d15c9105776d8a9c2f0b615c2d14",
+          "687677feb12c0d7425e168090e4a891b854aa54007d00aa301fbde426000f251",
+          "edb82c00",
+          4
+        ],
+        "following": null
+      },
+      {
+        "ordinal": 25,
+        "ms": 27352,
+        "slot": [
+          "923d7000",
+          "925d6e00"
+        ],
+        "planes": [
+          "f757a3dd49763ac5d7e15184017ffcde9ace1ea316e01c209e24334b852b62a9",
+          "5f6e648a83d5cc6244459ef48586d0bf7015604e78bf7cd52f4b3f2f0a621c7b"
+        ],
+        "taps": [
+          246,
+          246,
+          9,
+          9,
+          9,
+          246,
+          9,
+          9
+        ],
+        "prior": [
+          35,
+          -1,
+          "f757a3dd49763ac5d7e15184017ffcde9ace1ea316e01c209e24334b852b62a9",
+          "5f6e648a83d5cc6244459ef48586d0bf7015604e78bf7cd52f4b3f2f0a621c7b",
+          "edb82c00",
+          4
+        ],
+        "following": null
+      },
+      {
+        "ordinal": 37,
+        "ms": 27832,
+        "slot": [
+          "940dc800",
+          "942dc600"
+        ],
+        "planes": [
+          "7cd5426a050b817eb9b4634b784a41152bd2991121159c21f8b9f12e3a4a1e91",
+          "69d08af6e9bd2cdd8fdad9e3821aff14174d448c5d0dba589175c17854a1f656"
+        ],
+        "taps": [
+          246,
+          246,
+          246,
+          246,
+          9,
+          246,
+          9,
+          9
+        ],
+        "prior": [
+          47,
+          -1,
+          "7cd5426a050b817eb9b4634b784a41152bd2991121159c21f8b9f12e3a4a1e91",
+          "69d08af6e9bd2cdd8fdad9e3821aff14174d448c5d0dba589175c17854a1f656",
+          "edb82c00",
+          4
+        ],
+        "following": null
+      },
+      {
+        "ordinal": 49,
+        "ms": 28312,
+        "slot": [
+          "9576f000",
+          "9596ee00"
+        ],
+        "planes": [
+          "4795568cd5925fbae34c449c7f56db2baa7c2f04decc6836c3976aa8dbb79c00",
+          "008124a78f6ee6b5e26426f0afc0adc6ea549e7fc0f16d0196b8cb31048077c6"
+        ],
+        "taps": null,
+        "prior": [
+          59,
+          -1,
+          "4795568cd5925fbae34c449c7f56db2baa7c2f04decc6836c3976aa8dbb79c00",
+          "008124a78f6ee6b5e26426f0afc0adc6ea549e7fc0f16d0196b8cb31048077c6",
+          "edb82c00",
+          4
+        ],
+        "following": null
+      }
+    ],
+    "movie": "ea9c074705c057cb6d40df96d8eac9b84a4a94a960314f59c1b986fabb7cc100",
+    "count": 48,
+    "skips": 44,
+    "profile": {
+      "saved": 1,
+      "effective": 0,
+      "hlg": 0,
+      "selector": 0,
+      "convert_count": 524
+    }
+  }
+}

@@ -16,7 +16,10 @@ ACTIVE = 0xc181177c
 
 
 def summarize(path):
-    report = inspect_movie(path)
+    return summarize_report(inspect_movie(path))
+
+
+def summarize_report(report):
     video, audio = report['video'], report['audio']
     assert Fraction(audio['duration'], audio['timescale']) == Fraction(video['duration'], video['timescale'])
     assert (audio['channels'], audio['depth'], audio['sample_rate']) == (2, 16, 48000)
@@ -41,6 +44,13 @@ def check_clip(clip):
 
 
 def validate(run):
+    if run['case'] in ('record', 'plain'):
+        check_clip(run['clip'])
+    validate_control(run)
+
+
+def validate_control(run):
+    # Shared control path; codec clocks have separate, explicit file predicates.
     build, case, rows = run['build'], run['case'], run['events']
     old = int(build == 'C1.62')
     key, _, snap = CELLS[old]
@@ -49,7 +59,6 @@ def validate(run):
     assert all(row[0] in {*PC, 'key4'} for row in rows)
     files = run['files']
     if case in ('record', 'plain'):
-        check_clip(run['clip'])
         assert files == [['DSC_0001.MOV', run['clip']['bytes']]]
     else:
         assert files == [] and 'clip' not in run

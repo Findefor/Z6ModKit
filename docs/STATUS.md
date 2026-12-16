@@ -4,6 +4,16 @@ Updated 16 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Current question and result
 
+**What does the encoder read?** In the [C1.70 changing-source controls](experiments/avc-w8-pixel-audit.md),
+AVC reads W1 pairs, not the scheduled W3 outputs. Reads precede the
+next matching writes by 36–37 virtual ms: old or zero pixels. Delaying
+only the model's first codec tick by 38 ms lets four IDRs carry
+11/23/35/47 and their inverses. A fifth read does not reach the file.
+Another delayed case has four different IDRs but no valid marks.
+The saved N-Log request loads; the effective selector stays zero.
+No valid STANDARD/N-Log pair. Next: verify the W8 source bytes and
+account for the fifth read through writer shutdown.
+
 **Does a normal movie request work?** Yes in the [full QEMU guest](experiments/avc-w8-full-movie.md)
 on both builds. A lever change publishes key 3 → 4 → `168C` → `+35`
 even without a card. With CFexpress/XQD backed by a new FAT32 image,
@@ -12,8 +22,7 @@ and closes a file after STOP. No manually supplied lower OPEN or admission.
 C1.70 also mounts a nearly full volume but reports zero usable space
 and does not send the request. This is a guest file, **not** a fresh
 tone reference: 46 of 51 samples are full skips, only 50 pictures
-are presented and composition runs cover 17 samples. Next: measure
-which surfaces AVC actually reads with a changing test source.
+are presented and composition runs cover 17 samples.
 
 **Why CFexpress/XQD first?** [Probe controls](experiments/avc-w8-slot-routes.md)
 separate active-low SD detect from CFexpress/XQD. On both builds the
@@ -135,6 +144,7 @@ supplied-plane control. This is not a camera recording.
 | [Upper START, media gate and owner FIFO](experiments/avc-w8-upper-start.json) | PASS | PASS | 15 guests per build. Stock readiness, two rejection bits, six bypasses without lower OPEN. GPIO initialization lets the STOP callback finish. |
 | [Slot 0 through the driver and START](experiments/avc-w8-media-admission.json) | PASS | PASS | Four cold runs plus three separate property checks. Reply 2 does not change the slot until the worker runs. Attach fails with `043A0089`. No PCI endpoint. |
 | [Full QEMU request → FAT movie](experiments/avc-w8-full-movie.md#full-closure) | PASS | PASS | Cold UI, active submissions, STOP, join, close, disk extraction. Seven cases / two controls. |
+| [Changing scene, W1 → IDRs](experiments/avc-w8-pixel-audit.md#bar-clock) | — | PASS | C1.70 only. Nine cases; late tick is diagnostic. Four marked IDRs, not a full sequence. |
 | [Full guest timing and fresh images](experiments/avc-w8-full-movie.md#full-integrity) | FAIL | FAIL | Five IDRs, 46 skips; first IDR is preroll. Not a STANDARD/N-Log pair. |
 | Partial Unicorn capture → closed MOV | BLOCKED | BLOCKED | Upper START posts STOP. Only the pre-opened control reaches six container calls. No backend write. |
 | Core B work / W2 companion / second clip | BLOCKED | BLOCKED | Unsupported IIP unit `28` on W2. No second complete START/STOP. |

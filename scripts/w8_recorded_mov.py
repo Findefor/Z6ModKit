@@ -193,6 +193,12 @@ def _color(planes):
     return stats
 
 
+def _nv12_hash(planes):
+    nv12 = bytearray(len(planes[1])*2)
+    nv12[0::2], nv12[1::2] = planes[1], planes[2]
+    return sha256(nv12).hexdigest()
+
+
 def inspect_structure(data):
     """Native container parser + narrow renderer before any external decoder."""
     top = list(boxes(data))
@@ -236,7 +242,8 @@ def inspect_structure(data):
         props, planes = _slice(nal_list[1], video['width'], video['height'])
         if planes is not None:
             seen_sync.append(i)
-            pixels = dict(sha256=sha256(b''.join(planes)).hexdigest(), planes=_color(planes))
+            pixels = dict(sha256=sha256(b''.join(planes)).hexdigest(), planes=_color(planes),
+                          nv12_chroma_sha256=_nv12_hash(planes))
             reference = i
         else:
             assert reference is not None and props['poc'] == ((last_poc+2) & 255)
