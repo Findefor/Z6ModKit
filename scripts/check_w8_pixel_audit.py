@@ -128,8 +128,9 @@ def compare(rows, report, data):
                 w1=len(writes), w1_sequence=fingerprint(writes, 12), w3=len(preview), reads=observed)
 
 
-def capture(root, name):
-    suite, case = CASES[name]
+def capture(root, name, *, suite=None):
+    baseline, case = CASES[name]
+    suite = suite or baseline
     dest = root/'runs'/suite/case
     movie = dest/'DSC_0001.MOV'
     run = json.loads((dest/'run.json').read_text())

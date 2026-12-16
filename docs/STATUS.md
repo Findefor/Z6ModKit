@@ -4,6 +4,15 @@ Updated 16 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Current question and result
 
+**Where can current pixels be lost?** [Four C1.70 byte-traced guests](experiments/avc-w8-input-bytes.md)
+reproduce the diagnostic clock cases below. Every compared FE segment
+matches at MIPU. At 15 selected turns the live evaluation reads current
+MIPU bytes while computing W3 and reuses an intermediate result for
+W1. On five other turns the monitored input matches W3/W4 writes or
+has no known writer. Thus even a new FE render and matching W1/AVC
+hashes do not prove source identity. Next: separate row selection from
+programming and locate read 49 in the writer shutdown sequence.
+
 **What does the encoder read?** In the [C1.70 changing-source controls](experiments/avc-w8-pixel-audit.md),
 AVC reads W1 pairs, not the scheduled W3 outputs. Reads precede the
 next matching writes by 36–37 virtual ms: old or zero pixels. Delaying
@@ -11,8 +20,7 @@ only the model's first codec tick by 38 ms lets four IDRs carry
 11/23/35/47 and their inverses. A fifth read does not reach the file.
 Another delayed case has four different IDRs but no valid marks.
 The saved N-Log request loads; the effective selector stays zero.
-No valid STANDARD/N-Log pair. Next: verify the W8 source bytes and
-account for the fifth read through writer shutdown.
+No valid STANDARD/N-Log pair.
 
 **Does a normal movie request work?** Yes in the [full QEMU guest](experiments/avc-w8-full-movie.md)
 on both builds. A lever change publishes key 3 → 4 → `168C` → `+35`
@@ -144,6 +152,7 @@ supplied-plane control. This is not a camera recording.
 | [Upper START, media gate and owner FIFO](experiments/avc-w8-upper-start.json) | PASS | PASS | 15 guests per build. Stock readiness, two rejection bits, six bypasses without lower OPEN. GPIO initialization lets the STOP callback finish. |
 | [Slot 0 through the driver and START](experiments/avc-w8-media-admission.json) | PASS | PASS | Four cold runs plus three separate property checks. Reply 2 does not change the slot until the worker runs. Attach fails with `043A0089`. No PCI endpoint. |
 | [Full QEMU request → FAT movie](experiments/avc-w8-full-movie.md#full-closure) | PASS | PASS | Cold UI, active submissions, STOP, join, close, disk extraction. Seven cases / two controls. |
+| [Actual live input reads](experiments/avc-w8-input-bytes.md#input-result) | — | PASS | Four more C1.70 guests, 258 FE renders, 20 matched read pairs. Mixed inputs refute end-to-end freshness. |
 | [Changing scene, W1 → IDRs](experiments/avc-w8-pixel-audit.md#bar-clock) | — | PASS | C1.70 only. Nine cases; late tick is diagnostic. Four marked IDRs, not a full sequence. |
 | [Full guest timing and fresh images](experiments/avc-w8-full-movie.md#full-integrity) | FAIL | FAIL | Five IDRs, 46 skips; first IDR is preroll. Not a STANDARD/N-Log pair. |
 | Partial Unicorn capture → closed MOV | BLOCKED | BLOCKED | Upper START posts STOP. Only the pre-opened control reaches six container calls. No backend write. |
