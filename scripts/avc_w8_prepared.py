@@ -56,6 +56,7 @@ SEND = 0x80340200
 
 
 class Prepared(Capture):
+    extra_events = 0
     last_factory = 18
     initial_mailboxes = 13
     seed_legacy_config = False  # event 54 lives here, the real config is at CFG
@@ -115,7 +116,9 @@ class Prepared(Capture):
         for pc in (r.device+0xfc0, r.device+0xfd6):
             self.call(pc)
         self.call(r.device+0x1022, r.device+0x104c)
-        assert t.unpack(0xc1808d20, '3I') == (0xc1806ea8, 0x1000037, 1)
+        # A live dispatcher already has its handle; no second constructor.
+        expected = 0x1000037 - self.reuse_dispatcher + self.extra_events
+        assert t.unpack(0xc1808d20, '3I') == (0xc1806ea8, expected, 1), hex(word(t, 0xc1808d24))
         assert word(t, 0xc1806eb0) == 0xc1806ef4
         assert word(t, 0xc1806ef4+12) == ((r.device+0x22) | 1)
         self.port_group = word(t, 0xc1806ec0)
@@ -289,7 +292,7 @@ class Prepared(Capture):
                 raise Boundary(dict(issued=self.ledger, state=t.unpack(self.ctl+1, 'B')[0],
                                     threshold=word(t, self.ctl+0x4c), route=self.routes[-1]))
             self.start_stream()
-            self.more(13, 18)
+            self.more(13, self.last_factory)
             graph = self.progress()
         tail = self.balance()
         return dict(prefix, messages=self.transfers, control=self.control, assignments=self.ledger,
@@ -538,7 +541,7 @@ class Prepared(Capture):
         t = self.t
         q = GRAPH_QUEUE[self.build].header
         frames = []
-        for n in range(1, 19):
+        for n in range(1, self.last_factory+1):
             f, g, a = frame_addresses(n)
             frames.append((f, g, a, t.unpack(f+12, 'B')[0], word(t, a+0x6c),
                            word(t, f+0xac), word(t, f+0x94), word(t, f+0xa8)))

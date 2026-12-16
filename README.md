@@ -20,7 +20,10 @@ inspect the traces and run the public tests without a camera.
 On **C1.62 and C1.70**, the original movie writer now saves **A then B
 in one continuous MOV**. The first 60 pictures show A. Picture 61 changes
 to B and the last 59 repeat it. An independent decoder checks every active
-pixel in all 120 pictures. No host muxer creates the movie.
+pixel in all 120 pictures. No host muxer creates the movie. **This test
+opens the lower session separately.** Starting earlier, at the
+[upper recording request](docs/experiments/avc-stop-pending.md#avc-w8-upper-start),
+does not yet produce a movie.
 
 - **Nikon:** selects a Full HD preset, publishes two input surfaces,
   allocates card slots, programs MIPU, live IIP rows and the encoder, services their
@@ -44,6 +47,7 @@ pixel in all 120 pictures. No host muxer creates the movie.
   samples. The scaling and chroma fixes are for the offline image model.
 
 [F12: two waits and a late reply](docs/experiments/avc-stop-pending.md#avc-w8-port) ·
+[F12 capture graph to the AVC writer](docs/experiments/avc-stop-pending.md#avc-w8-frame30) ·
 [From RAW to W8 assignment](docs/experiments/avc-stop-pending.md#avc-w8-companion) ·
 [Capture source and RAW lists](docs/experiments/avc-stop-pending.md#avc-w8-raw) ·
 [First capture graph](docs/experiments/avc-stop-pending.md#avc-w8-admission) ·
@@ -285,7 +289,24 @@ satisfy frame 13's second wait. The model does **not** execute the job.
 Another wait expires and Nikon clears frame 12's companion, W8 and card
 references without reading those pixels. The MOV above starts later,
 in a separate guest.
-For `check_w8_port.py` also place
+The [recording-field replay](docs/experiments/avc-stop-pending.md#avc-w8-frame30)
+continues the live graph through a decoded IDR and five repeats. It uses
+a separately opened lower session. Upper START fails and posts STOP;
+the six container calls do not produce a saved movie.
+
+The [upper START replay](docs/experiments/avc-stop-pending.md#avc-w8-upper-start)
+removes that separate OPEN. Nikon delivers the previously missing setting
+but still rejects START. Two distinct images reach the six submit calls;
+the inactive encoder accepts none. Six notifications do not mean six
+encoded pictures.
+
+The [media replay](docs/experiments/avc-stop-pending.md#avc-w8-media-admission)
+follows the slot request to the driver. Reporting a card without an
+actual PCI device changes the START error; it does not open a file.
+The controls distinguish a missing card, a driver waiting to run and a
+driver reply the storage task has not read yet.
+
+For the port, lane, recording-field, upper START and media replays also place
 [expeed6_dsp.c at 663416a2](https://github.com/abaeyens/qemu-expeed/blob/663416a2eebf9ea67c6e4fd3bfe5e05606525975/qemu/expeed6_dsp.c)
 in `work/vendor/frontend-model-663416a2/`. The runner checks its hash
 and compiles the IPCU functions in a temporary directory.
@@ -299,6 +320,14 @@ and compiles the IPCU functions in a temporary directory.
 "$py" scripts/check_w8_raw.py C1.70 "$master170" --companion --check-trace
 "$py" scripts/check_w8_port.py C1.62 "$master162" --check-trace
 "$py" scripts/check_w8_port.py C1.70 "$master170" --check-trace
+"$py" scripts/check_w8_lane.py C1.70 "$master170" --check-trace
+"$py" scripts/check_w8_lane.py C1.62 "$master162" --check-trace
+"$py" scripts/check_w8_frame.py C1.70 "$master170" --check-trace
+"$py" scripts/check_w8_frame.py C1.62 "$master162" --check-trace
+"$py" scripts/check_w8_upper.py C1.70 "$master170" --check-trace
+"$py" scripts/check_w8_upper.py C1.62 "$master162" --check-trace
+"$py" scripts/check_w8_media.py C1.70 "$master170" --check-trace
+"$py" scripts/check_w8_media.py C1.62 "$master162" --check-trace
 ```
 
 For the **separate preview replay**, supply the pinned

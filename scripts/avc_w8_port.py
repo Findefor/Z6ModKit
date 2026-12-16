@@ -137,7 +137,7 @@ class Port(Prepared):
 
     def fire(self, ack_only=False):
         peer = self.peer_device
-        assert peer.deadline in (50000, 100000)
+        assert peer.deadline == 50000 * (self.subject - 11)
         peer.fire(ack_only=ack_only)
         # Read-only model observations; not guest reads.
         self.mark('timer', ack_only=ack_only, mbadr=(peer.read(0x80), peer.read(0x84)),
@@ -336,24 +336,24 @@ class Port(Prepared):
         return dict(turns=turns, heap=release, heap_calls=calls, terminal=self.excluded['terminal'],
                     single=self.pool_watch.s.single_gate, submit=self.excluded['submit'])
 
-    def send_next(self):
+    def send_next(self, n=13):
         """Serve the next real FIFO packet up to the transport ACK wait."""
         t, k = self.t, self.wait
-        self.stage = 'F13'
-        self.subject = 13
+        self.stage = f'F{n}'
+        self.subject = n
         if self.flags.bits(self.admission['worker_group']):
             self.call(self.d.worker, self.d.worker+0x1c, self.d.worker_context)
         self.scheduler()
-        f, g, a = frame_addresses(13)
+        f, g, a = frame_addresses(n)
         assert contents(t, self.s.ready)[0] == f
         self.call(self.cap.entry, SOURCE_GATE[self.build].send+2)
         assert contents(t, self.s.ready+32) == [f]
         for h, obj in zip(self.handles, self.tasks_ready):
             if self.flags.bits(h):
                 self.call(self.d.worker, self.d.worker+0x1c, obj)
-        self.receiver(13, (0, 0), self.gs.complete)
+        self.receiver(n, (0, 0), self.gs.complete)
         self.until(self.gs.complete, self.gs.receiver+0x20)
-        tc, packet = self.receiver(13, (1, 0), self.route.post)
+        tc, packet = self.receiver(n, (1, 0), self.route.post)
         request = self.payload.report()
         assert word(t, request['pack_source']+8) == f
         command = t.unpack(t.cpu.reg_read(R1), '3I')
@@ -361,7 +361,7 @@ class Port(Prepared):
         self.until(self.route.post, k.parked)
         first = self.park(tc, self.port_group)
         self.mark('next_send', task=tc, packet=packet, identity=(f, g, a), command=command,
-                  refs=self.references()['refs'][1], raw=word(t, request['pack_source']),
+                  refs=self.references()['refs'][n-12], raw=word(t, request['pack_source']),
                   busy=word(t, self.payload.s.envelope), wait=first[0], state=first[1])
         return first
 

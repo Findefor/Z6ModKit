@@ -1,0 +1,126 @@
+--- a/qemu/expeed6_mipu.c
++++ b/qemu/expeed6_mipu.c
+@@ -105,2 +105,17 @@
+     fe_dgains(fe, j.dgain);
++    /* Test source only. The cache key must include the changing scene. */
++    unsigned generation = 0;
++    if (getenv("LAB_BARS") && j.out_w == 2022 && j.out_h == 1138 &&
++        s_scene.w == 6064 && s_scene.h == 4040) {
++        static unsigned sequence;
++        generation = ++sequence;
++        unsigned code = generation ^ (g_str_equal(getenv("LAB_BARS"), "invert") ? 255u : 0u);
++        for (unsigned y = 1580; y < 2300; y++) {
++            for (unsigned x = 672; x < 5472; x++) {
++                unsigned bit = (x - 672) / 600;
++                s_scene.px[y * s_scene.w + x] = code & (1u << bit) ? 1480 : 1012;
++            }
++        }
++        geom = fe_hash(geom, &generation, sizeof(generation));
++    }
+     const uint64_t key = fe_hash(fe_hash(geom, &j.exposure, sizeof(j.exposure)), j.dgain, sizeof(j.dgain));
+@@ -124,2 +139,7 @@
+     fe_render(&s_scene, &j, buf);
++    if (generation) {
++        g_autofree char *hash = g_compute_checksum_for_data(G_CHECKSUM_SHA256, buf, n);
++        fprintf(stderr, "PX %lld raw %u %zu %s\n",
++                (long long)qemu_clock_get_ms(QEMU_CLOCK_VIRTUAL), generation, n, hash);
++    }
+     for (int k = 0; k < 4; k++) {
+@@ -209,2 +229,7 @@
+             s->lv_gen++;
++            if (getenv("LAB_BARS") && k.w == 2014 && k.h == 1130) {
++                g_autofree char *hash = g_compute_checksum_for_data(G_CHECKSUM_SHA256, h.y, h.ylen);
++                fprintf(stderr, "PX %lld dev %u %x %s\n",
++                        (long long)qemu_clock_get_ms(QEMU_CLOCK_VIRTUAL), s->lv_gen, (unsigned)k.in_addr, hash);
++            }
+         }
+--- a/qemu/expeed6_iip.c
++++ b/qemu/expeed6_iip.c
+@@ -55,3 +55,12 @@
+ }
+-
++
++/* One synchronous live output at a time in this single-board TCG run.
++ * Count only successful rows and require exact order within each plane. */
++typedef struct {
++    uint64_t y, c;
++    size_t ny, nc;
++    unsigned bad;
++    GChecksum *sum, *chroma;
++} PlaneTrace;
++static PlaneTrace *active_trace;
+ static void iip_mem_write(void *opaque, uint64_t addr, const void *buf, size_t len)
+@@ -59,3 +68,17 @@
+     if (expeed6_dma_guard_ok(addr, len, "the IIP model")) {
+-        address_space_write(opaque, addr, MEMTXATTRS_UNSPECIFIED, buf, len);
++        MemTxResult status = address_space_write(opaque, addr, MEMTXATTRS_UNSPECIFIED, buf, len);
++        PlaneTrace *t = active_trace;
++        if (t) {
++            if (status != MEMTX_OK || len != 1920) {
++                t->bad++;
++            } else if (addr == t->y + t->ny && t->ny < 1920 * 1080) {
++                t->ny += len;
++                g_checksum_update(t->sum, buf, len);
++            } else if (addr == t->c + t->nc && t->nc < 1920 * 540) {
++                t->nc += len;
++                g_checksum_update(t->chroma, buf, len);
++            } else {
++                t->bad++;
++            }
++        }
+     }
+@@ -120,2 +143,7 @@
+             continue;
++        }
++        if (getenv("LAB_BARS") && ch == 0 && !only_enc) {
++            fprintf(stderr, "PX %lld path %u %d %x %x %u %u %u %u\n",
++                    (long long)qemu_clock_get_ms(QEMU_CLOCK_VIRTUAL), s->lv_frames[ch], p.win,
++                    (unsigned)p.dst.y, (unsigned)p.dst.c, p.dst.w, p.dst.h, p.dst.ypitch, p.dst.cpitch);
+         }
+@@ -129,3 +157,18 @@
+             if (!only_enc) {
+-                iip_out_run(ev, out, &p);
++                if (getenv("LAB_BARS") && ch == 0 && p.win == 1) {
++                    PlaneTrace t = { .y = p.dst.y, .c = p.dst.c,
++                                     .sum = g_checksum_new(G_CHECKSUM_SHA256),
++                                     .chroma = g_checksum_new(G_CHECKSUM_SHA256) };
++                    active_trace = &t;
++                    int rc = iip_out_run(ev, out, &p);
++                    active_trace = NULL;
++                    fprintf(stderr, "PX %lld w1 %u %d %x %x %x %d %u %zu %zu %s %s\n",
++                            (long long)qemu_clock_get_ms(QEMU_CLOCK_VIRTUAL), s->lv_frames[ch],
++                            path[k].src_win, (unsigned)path[k].src_addr, (unsigned)t.y, (unsigned)t.c,
++                            rc, t.bad, t.ny, t.nc, g_checksum_get_string(t.sum), g_checksum_get_string(t.chroma));
++                    g_checksum_free(t.sum);
++                    g_checksum_free(t.chroma);
++                } else {
++                    iip_out_run(ev, out, &p);
++                }
+             }
+--- a/qemu/expeed6_h264.c
++++ b/qemu/expeed6_h264.c
+@@ -304,4 +304,10 @@
+         if (ya && ca) {
+-            address_space_read(s->as, ya, MEMTXATTRS_UNSPECIFIED, y, 1920 * 1080);
+-            address_space_read(s->as, ca, MEMTXATTRS_UNSPECIFIED, c, 1920 * 540);
++            MemTxResult ry = address_space_read(s->as, ya, MEMTXATTRS_UNSPECIFIED, y, 1920 * 1080);
++            MemTxResult rc = address_space_read(s->as, ca, MEMTXATTRS_UNSPECIFIED, c, 1920 * 540);
++            if (getenv("LAB_BARS")) {
++                g_autofree char *sy = g_compute_checksum_for_data(G_CHECKSUM_SHA256, y, 1920 * 1080);
++                g_autofree char *sc = g_compute_checksum_for_data(G_CHECKSUM_SHA256, c, 1920 * 540);
++                fprintf(stderr, "PX %lld read %u %u %x %x %u %u %s %s\n",
++                        (long long)qemu_clock_get_ms(QEMU_CLOCK_VIRTUAL), s->frames, idx, ya, ca, ry, rc, sy, sc);
++            }
+         } else {
+@@ -416,3 +422,10 @@
+             s->bank_off = s->ring_off = 0;
+-            timer_mod(s->sync, qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL) + expeed6_h264_period(s));
++            /* Diagnostic: shift only the initial free-running codec clock. */
++            int skew = getenv("LAB_LATE_CLOCK") ? 38 : 0;
++            if (skew) {
++                fprintf(stderr, "PX %lld phase %d\n",
++                        (long long)qemu_clock_get_ms(QEMU_CLOCK_VIRTUAL), skew);
++            }
++            timer_mod(s->sync, qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL) + expeed6_h264_period(s) +
++                      skew * SCALE_MS);
+         } else if (off == H264_CMD && val == 0x2000) {

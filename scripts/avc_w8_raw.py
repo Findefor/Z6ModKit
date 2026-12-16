@@ -62,6 +62,7 @@ SITES_RAW = {
 class Capture(FirstGraph):
     initial_mailboxes = FirstGraph.initial_mailboxes + 1  # 42193081 receiver
     last_factory = 7
+    reuse_dispatcher = False
 
     def call(self, start, stop=STOP, *args, stack=STACK):
         cpu = self.t.cpu
@@ -81,13 +82,25 @@ class Capture(FirstGraph):
         sizes = (0x2c0, 0x2cc, 0x3e44)
         blocks = iter(pair for n in range(2, self.last_factory+1) for pair in zip(sizes, frame_addresses(n)))
         self.aligned = []
+        self.side_configs = []
 
         def alloc(cpu, pc, width, unused):
             size, arena = registers(cpu, R0, R1)
             assert size
-            if arena == 1:  # alternate dispatcher only; a different configuration
-                assert size == 0x2f94 and cpu.reg_read(R2) == 64 and not self.extra_cfg
-                self.extra_cfg = dest = 0x31700000
+            if arena == 1 and size == 0x33e8 and self.reuse_dispatcher:
+                # Stage 2's movie workspace, separate from the config copy.
+                assert cpu.reg_read(R2) == 64
+                dest = 0x31900000
+                cpu.mem_map(dest, 0x4000)
+            elif arena == 1:
+                assert size == 0x2f94 and cpu.reg_read(R2) == 64
+                if self.extra_cfg:
+                    assert self.reuse_dispatcher
+                    assert len(self.side_configs) < 60
+                    dest = 0x31910000 + 0x3000 * len(self.side_configs)
+                    self.side_configs.append(dest)
+                else:
+                    self.extra_cfg = dest = 0x31700000
                 cpu.mem_map(dest, 0x3000)
             elif pc == base+0x12:
                 assert not arena
@@ -154,8 +167,9 @@ class Capture(FirstGraph):
         assert [word(t, addr+12) for addr in (*self.headers[1:], s.work)] == [3, 2, 5, 1]
         # The state-3 detour queues a different callback. Construct its
         # native 60-record ring too; don't silently drop an unbound send.
-        self.call(0x10201de6, d.worker_startup[1])
-        self.call(p.queue+14, p.queue+30)
+        if not self.reuse_dispatcher:
+            self.call(0x10201de6, d.worker_startup[1])
+            self.call(p.queue+14, p.queue+30)
         self.call(p.aux_task, p.aux_loop+0x3e)
         self.call(p.limits, p.limits+0x84)
         self.call(p.config_init, p.config_init+0x12)
@@ -243,6 +257,16 @@ class Capture(FirstGraph):
         self.call(self.loop, g.scheduler_sleep, SCHEDULER, stack=SCHED_STACK)
         self.advance_all(self.identity[1], peers_only=True)
 
+    def bind_side_profile(self):
+        t, p, gate = self.t, self.p, SOURCE_GATE[self.build]
+        res = self.src['owner'].resource
+        t.cpu.reg_write(R4, 0x15)
+        self.call(*res.common_loop)
+        start, stop = res.mode_loop
+        t.run(start-0x26, stop=start, regs=((R5, WORK_BASE+0x4400),))
+        t.run(start, stop=stop, regs=((R4, 0x15),))
+        t.run(p.queue+0x276, stop=p.queue+0x282, regs=((R4, gate.state-7+0x3e8),))
+
     def source_turn(self, literal):
         t, p, s, d, cap = self.t, self.p, self.s, self.d, self.cap
         frame, graph, arg = self.identity
@@ -278,19 +302,14 @@ class Capture(FirstGraph):
         ring = detour+0x2c
         packet, stride, capacity, depth = t.unpack(ring, '4I')
         assert (stride, capacity, depth) == (0x5c, 60, 1)
+        packet += stride * word(t, ring+16)  # real read cursor after any previous commands
         assert word(t, packet) == p.side_callback | 1
         self.side = dict(state=t.unpack(gate.state, 'B')[0], ring=ring, packet=packet,
                          callback=word(t, packet), depth=depth, stride=stride, capacity=capacity)
         if self.variant == 'detour':
             # Independent counterfactual schedule: also initialize the 0x15
             # profile row needed by this different frame and bind its table.
-            res = self.src['owner'].resource
-            t.cpu.reg_write(R4, 0x15)
-            self.call(*res.common_loop)
-            start, stop = res.mode_loop
-            t.run(start-0x26, stop=start, regs=((R5, WORK_BASE+0x4400),))
-            t.run(start, stop=stop, regs=((R4, 0x15),))
-            t.run(p.queue+0x276, stop=p.queue+0x282, regs=((R4, gate.state-7+0x3e8),))
+            self.bind_side_profile()
             self.call(d.worker, p.side_callback, detour)
             assert word(t, ring+12) == 0 and t.cpu.reg_read(R0) == packet
             self.until(p.side_callback, d.worker+0x1c)
