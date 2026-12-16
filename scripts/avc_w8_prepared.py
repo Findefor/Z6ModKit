@@ -56,6 +56,7 @@ SEND = 0x80340200
 
 
 class Prepared(Capture):
+    extra_events = 0
     last_factory = 18
     initial_mailboxes = 13
     seed_legacy_config = False  # event 54 lives here, the real config is at CFG
@@ -116,7 +117,8 @@ class Prepared(Capture):
             self.call(pc)
         self.call(r.device+0x1022, r.device+0x104c)
         # A live dispatcher already has its handle; no second constructor.
-        assert t.unpack(0xc1808d20, '3I') == (0xc1806ea8, 0x1000037 - self.reuse_dispatcher, 1)
+        expected = 0x1000037 - self.reuse_dispatcher + self.extra_events
+        assert t.unpack(0xc1808d20, '3I') == (0xc1806ea8, expected, 1), hex(word(t, 0xc1808d24))
         assert word(t, 0xc1806eb0) == 0xc1806ef4
         assert word(t, 0xc1806ef4+12) == ((r.device+0x22) | 1)
         self.port_group = word(t, 0xc1806ec0)

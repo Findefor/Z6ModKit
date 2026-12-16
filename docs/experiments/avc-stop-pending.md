@@ -3979,6 +3979,194 @@ tools 105 passed, seven skipped (three pinned analyzer, one arm64 CLI,
 three patched converter). This is not a CI run; private firmware
 replays are local only.
 
+<a id="avc-w8-upper-start"></a>
+### Upper START: real settings delivery, two refusal bits and the inactive AVC branch
+
+[Per-build traces](avc-w8-upper-start.json) · [replay and validator](../../scripts/check_w8_upper.py) ·
+[boot and observers](../../scripts/avc_w8_upper.py) · [prior capture](#avc-w8-frame30).
+
+**C1.70 primary, C1.62 confirmation.** `static`, `emulated`. Fifteen guests per
+master, PASS for the observations, BLOCKED for upper OPEN and a connected
+MOV. The four reports do reach the snapshot. **They do not suffice to
+start a recording.** Removing the separate lower OPEN leaves the same two
+images at the submit call, six notices, but **zero accepted jobs**.
+Addresses below are runtime hex, C1.70 / C1.62, ARM Thumb, EG load base
+`10020000`. Use the same two masters and SHA-256s as the previous section
+(also in this trace and the graph). Frame numbers and counts are decimal.
+
+#### Starting states and evidence boundary
+
+- `cold` means *before lower OPEN*, not a power-on trace. `before_open`
+  builds the cyclic service and binds callbacks. There is no separate
+  codec configuration client, media-limit input, FS opener, recording
+  byte or prior reply word. The scheduler marks a TCB runnable. The
+  dispatcher starts without the old recording checkpoint.
+- `stream` retains the [previous guest](#avc-w8-frame30): a separate
+  original lower OPEN, local temporary file, and the bench's two
+  already-open movie/phase values. It gets the same new boot slices,
+  recording caller and image sequence as `cold`. It **does not resume**
+  a failed cold OPEN. The two starting states differ by more than a bit.
+- The bench chooses boot windows, phase arguments, task order, modeled
+  waits/interrupts and fresh heap storage (`32000000..325FFFFF`); it does
+  not supply readiness, mode output, a GPIO pointer, an attach notice,
+  an AVC result or a successful write. Firmware initializes those objects
+  that exist. The settings startup task-launch call is stubbed; the
+  property loop and consumers run under explicit scheduling. This is not
+  a claim about a complete boot order. Mode 6/profile 4, marked test
+  scenes and gain, modeled MIPU, IIP, IPCU signalling, H.264 and patches
+  are unchanged from the [F12 replay](#avc-w8-frame30). No Core B job or
+  physical encoding is inferred.
+
+#### Why the snapshot used to be zero
+
+The old recording guest did not run the [separate settings path](#avc-w8-admission).
+Copying only its final mask would miss a prerequisite. Stock group
+initialization at `10101EDA` copies ROM defaults into RAM, including
+key 0 = `FFFFFFFF`, key 4 = 0 and `168C` = 0. The trace records actual
+stores even for zero → zero. The first reporting window now includes
+the eight-key batch getter `101004A0`, BL at `103EFDC8 / 103F14EC`.
+`1010181A` copies key 0 to cache `C23E3050 / C23E03B0` + C.
+The four stock call sites submit selectors 1, 8, 2, 4; accumulated
+masks are 1, 3, 7, F. These are selected instruction windows, not four
+autonomously scheduled reporters.
+
+The recording caller `103EC07C / 103ED7A0` reaches the live/cache checks
+for keys 0 and 4. At `1026D0CE / 1026CF92` the sampled and live masks
+must match and be nonzero for `1B28`. Only F also calls
+`10100640(1B0C,1,1)` at `1026D0FE / 1026CFC2`. Follow the same queue
+entry through `10101158 → 1010102C`, the property task at `1010028C`
+(event bits `32 → 1 → 0`) and `043F0000`. The 46-key subscription
+includes `1B0C` last. Receiver `1045AE92 / 10459FBE` stores 1 at
+`1045B22C / 1045A358` to `C296E654 / C296B994` (snapshot +18C).
+Both the earlier `20000` validation and actual `10` START after F2 read 1.
+
+| Change to the same boot | First difference | START result flags |
+| --- | --- | --- |
+| All four reports and batch | Both comparisons match, `1B0C=1` delivered | `80000001` |
+| `omit`: only three reports | Mask 7 publishes `1B28` but not readiness | `80000000`, early missing byte |
+| `no_cache`: omit just the eight-key BL | Mask F; key 0 compares `FFFFFFFF` to 0 at `103E8ECA / 103EA616`, before key 4. Also loses cached `056B/0C29`. No publisher. | `80000000`, early missing byte |
+
+#### Why START still refuses
+
+With readiness present the return pair is `(0,80000001)` at
+`1045A69E / 104597CA`. The instrumented ORs, not just the final word,
+distinguish the causes:
+
+1. **Bit 0.** The classifier `10477AF8 / 10476C24` sees slot bytes
+   `C188ABD8 / C188A738` both zero, so it does not call the information
+   query. It writes zero into both status fields. The selected index
+   `record+88` is 0. Status 0 or 1 at `record+48+20*index` sets bit 0
+   at `10459C36 / 10458D62`. A host filesystem is not a registered card.
+2. **Bit 31.** `record+1C` remains zero; `10459CC2 / 10458DEE` adds
+   `80000000`. With +18C set, `1045C14E / 1045B27A` tests **another**
+   byte, snapshot +35, against 1. It is zero, skipping the store at
+   `1045C158 / 1045B284`. In a separate receiver check `168C` writes
+   +35 (`1045B17C / 1045A2A8`); `168B`, `168D` and `1B0C` do not.
+
+For the latter, the early mode FIFO and caller OR 2 then 10 into
+`40000100`. Rule `1033AABA / 1033A146` (descriptor `11906C70 / 118EE3B8`)
+runs twice **before** the positive readiness notice. Its vector is
+`1B0C, 4, 168C, 4000011B, 4000011C, 40000330, 40000112, 40000100`,
+values `0,0,0,0,0,0,0,12`. In this branch `10327D74 / 10327400`
+selects the low byte of key 4. The rule stages `(168C,0)` twice;
+`1010060C` sees no change, so neither is sent. `latch` runs the stock
+selector window at `103E8DE2 / 103EA52E`: `40000112` becomes 1, so it
+keeps the previous zero. `no_mode` omits the early callback, leaving
+mode bits 10: an extra high-bit OR does not change the result. A
+nonzero key 4 or an applicable override has not been produced.
+
+Three diagnostic guests fork before F2; no unfinished request is
+returned to the START caller. Stock stores `1050995A / 10505FFE` put
+aliased object addresses `1570D840,158EAC80` at `C189DAB4 / C189B038`.
+`storage` calls `1050ABE6 / 1050728A` and gets `043A0085` without an
+attached descriptor, versus `043A0082` in `no_storage`. Neither is
+`043A0080`. `media` enters `1042EF52 / 1042E06A` with phase 1 and
+stops **before** the unbacked read `10519590 / 10515C34` at `2B000010`.
+The code computes `(value >> 2) & 101` and tests result bit 8 at
+`1049FFEE / 1049F11E`. This is not the MIPU interrupt status. The
+[upstream card-detect model](https://github.com/abaeyens/qemu-expeed/blob/663416a2eebf9ea67c6e4fd3bfe5e05606525975/qemu/expeed6_cd.c)
+has a presence input; this guest does not map it. Test that input
+separately from completion, publication and successful attachment.
+
+#### STOP, no job versus a repeated picture
+
+The refusal sends `04180000(0)` and posts `4000` to itself. Phase 3
+still arms frame eligibility. At `10492A84 / 10491BB4` the prior reply
+word `C188ABD0 / C188A730` is zero in `cold`. Execution returns at
+`10492AA4 / 10491BD4` without posting movie bit 2 or waiting for it.
+The bound `04180101(3) → 04160015(3)` callback is queued **before**
+the phase-3 owner work in this schedule. In `stream` the word is 1:
+movie bit 2, END and ACK precede the relay, reversing those two entries.
+
+| Observation | `cold` | `stream` |
+| --- | --- | --- |
+| F12, F13, F16 (+30,+34) | (1,8), (1,9), (1,12) | same |
+| Active W3 Y/C at submit and end | A, B×5 | same |
+| `C181177C` at six calls | 0; `10488CA6 / 10487DD6` branches to `10488D20 / 10487E50` | 1 after separate lower OPEN |
+| `041B0080` notices / accepted packets | 6 / 0, empty queue, no encoder DMA | 6 / 6 |
+| Encoded / writer / file | none | 1 IDR + 5 P-skip; 6 container calls; only FS OPEN, 0 bytes, no flush/close |
+
+`at_submit` records frame, card, both addresses and both full-plane
+hashes at the guard, not at an unrelated notification. `ffprobe` and
+FFmpeg consume the six **Annex B** units directly. All six 1920×1080
+NV12 images equal the first active pair byte for byte. `first_b`
+changes the first IDR to B, `cached` retains A despite the B request.
+`late` times out F12 and lets F13 proceed on an old interrupt;
+`no_develop` passes untouched fill. Neither early control is assigned
+a decoded tail. There is **no connected file** for a timebase,
+duration, sample table or STANDARD/N-Log comparison. The separate
+120-picture MOV is not this outcome.
+
+#### Finishing the callback is not releasing the last frame owner
+
+Boot windows `10200052..7A` and `10200FC2..CA` provide the logical
+table. Binding `107638DA / 10760D72` and phase 2 at `107638FA / 10760D92`
+reach `1043DF68 / 1043D0A8`. The stock store `1043E010 / 1043D150`
+sets `C1811A80` to `C1802C44`, a logical GPIO descriptor (ID 23, bit 4,
++8 = `04282008`), **not a video buffer**. Owner work loads it at
+`1043E244 / 1043D384`. `1038815A / 10387446` can now read +8 and
+`1038817A / 10387466` writes `00100010` to modeled register memory.
+`no_gpio` omits that phase and reproduces the null pointer with the
+STOP callback still queued. No physical GPIO is accessed.
+
+The bound FIFO drains, service state 2 → 3 → 4. Phase-1 UI setup
+`10204B96` installs `10204E3D`; the optional `0410003E` reaches a
+zero default at `1020E644 / 1020E618`. `no_ui` still drains. In the
+pre-opened run the other 20 dispatcher entries drain too. No
+`04180001` or transition to dispatcher phase 5 was seen. F12's
+`frame+0C` goes 0 → 1 → 3 → 1; F12–16 finish with mask 1, F17 with 5.
+F18/19 still have 3. As in the baseline, F12/F16 share upstream
+backing but **not** their video slots. Empty membership and the
+owner-service callback do not establish last use or safe reissue.
+
+#### Reproduce and falsify
+
+Use the [local inputs and tools](../../README.md#replay-the-movie-path)
+from the previous replay. The two base cases and their independent
+`remove`/`replace` deltas expand via `check_w8_upper.expand`. The
+baseline hash binds each master to its own `avc-w8-frame30.json`.
+`match` compares unchanged capture fields to that replay (excluding
+the upper log, renumbered event handles and changed continuation;
+cold submissions are checked separately and no cold codec is assumed).
+
+```sh
+"$py" scripts/check_w8_upper.py C1.70 "$master170" --check-trace
+"$py" scripts/check_w8_upper.py C1.62 "$master162" --check-trace
+"$py" -m unittest discover -s tests -p test_w8_upper.py
+```
+
+Independent Astra 6.3/xhigh acceptance: both 15-case JSON replays
+matched. Separate submit hooks and planar decoding for `stream`,
+`first_b` and `cached` recovered F12 × 6 per run (A/B/A); each of
+the 30 P pictures across those guests had `mb_skip_run=8160`.
+Both masters passed the previous surface (16/16), STOP, W8 lifetime,
+admission, RAW, companion, IPCU, lane 3, frame, refill, W8, producer,
+AVC output, file and one/two GOP regressions. The prior blocked cases
+remain blocked. Local dependency, repository, graph, CLI and unit checks
+passed: 119/119 with the optional tools; 112 passed and seven skipped
+without them. These are local results, not public CI.
+
+
 <details>
 <summary>Evidence graph metadata</summary>
 
@@ -5185,6 +5373,100 @@ replays are local only.
     ["question.avc-w8-upper-start","limited_by","condition.avc-w8-frame30"],
     ["claim.avc-w8-rec-fields","supports","question.avc-w8-frame30"],
     ["claim.avc-w8-rec-submit","supports","question.avc-w8-frame30"]
+  ]
+}
+```
+
+<!-- research-graph -->
+```json
+{
+  "id": "exp.avc-w8-upper-start",
+  "label": "Upper START before lower OPEN: readiness, two refusal bits, GPIO owner and AVC bypass",
+  "anchor": "avc-w8-upper-start",
+  "runs": {
+    "C1.62": {
+      "module": "eg1850_mas_0162a",
+      "sha256": "cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b",
+      "status": "PASS"
+    },
+    "C1.70": {
+      "module": "eg1850_mas_01700",
+      "sha256": "bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4",
+      "status": "PASS"
+    }
+  },
+  "scripts": ["scripts/check_w8_upper.py","scripts/avc_w8_upper.py","scripts/check_w8_frame.py","scripts/avc_w8_frame.py","scripts/check_w8_lane.py","scripts/avc_w8_lane.py","scripts/check_w8_port.py","scripts/avc_w8_port.py","scripts/avc_w8_payload.py","scripts/avc_w8_irq.py","scripts/w8_ipcu_model.py","scripts/trace_resource50.py","scripts/check_w8_raw.py","scripts/avc_w8_prepared.py","scripts/avc_w8_companion.py","scripts/avc_w8_raw.py","scripts/avc_w8_holder.py","scripts/check_surface_producer.py","scripts/compare_hdmi_card.py","scripts/check_w8_admission.py","scripts/avc_w8_admit.py","scripts/avc_w8_wake.py","scripts/avc_w8_metadata.py","scripts/avc_w8_property.py","scripts/trace_card_controller.py","scripts/avc_w8_graph.py","scripts/avc_w8_lifetime.py","scripts/avc_w8_restart.py","scripts/avc_w8_refill.py","scripts/avc_w8_status.py","scripts/avc_w8_retire.py","scripts/avc_w8_mipu.py","scripts/avc_w8_owner.py","scripts/avc_w8_crop.py","scripts/check_pool_origin.py","scripts/movie_worker_resources.py","scripts/check_frontend_model_writer.py","scripts/movie_chroma_stock.py","scripts/avc_producer_stream.py","scripts/avc_producer_config.py","scripts/movie_iip_model.py","scripts/trace_mipu_image_wait.py","scripts/trace_frame_identity.py","scripts/check_avc_pixels.py","scripts/avc_pixel_model.py","scripts/avc_pixel_planes.py","scripts/avc_pixel_request.py","scripts/check_movie_file.py","scripts/movie_file_backend.py","scripts/verify_movie_file.py","scripts/movie_mode2_upper.py","scripts/movie_mode2_work.py","scripts/movie_tail_inventory.py","scripts/check_avc_output.py","scripts/avc_output_source.py","scripts/check_movie_jpeg_consumer.py","scripts/movie_jpeg_consumer.py","scripts/check_movie_teardown.py","scripts/movie_mux_worker.py","scripts/check_avc_stop_pending.py","scripts/avc_stop_timer.py","scripts/trace_avc_service.py","scripts/analyze_frame_input.py","scripts/analyze_frame_producer.py","scripts/trace_card_avc.py","scripts/trace_card_wait.py","scripts/trace_card_format.py","scripts/trace_iip_completion.py","scripts/trace_mipu_registration.py","scripts/trace_mipu_wait.py"],
+  "conditions": "15 guests per master. Native property and platform init windows, mode-0 recording caller, scheduled tests with or without the separate lower OPEN.",
+  "limits": "No completed media attach, upper OPEN, connected MOV, last use, tone comparison or hardware observation.",
+  "nodes": [
+    {"id":"condition.avc-w8-upper-start","label":"Selected boot windows, scheduler and device models, no card detect in the media control. Lower OPEN and movie checkpoint only in the comparison family."},
+    {"id":"object.avc-w8-boot-copy","label":"Property group default initializer","space":"runtime-code","addresses":{"C1.62":"0x10101EDA","C1.70":"0x10101EDA"}},
+    {"id":"object.avc-w8-boot-batch","label":"Eight-property batch getter BL preceding report 1","space":"runtime-code","addresses":{"C1.62":"0x103F14EC","C1.70":"0x103EFDC8"}},
+    {"id":"object.avc-w8-boot-publish","label":"Call setter for 1B0C=1 after matched mask F","space":"runtime-code","addresses":{"C1.62":"0x1026CFC2","C1.70":"0x1026D0FE"}},
+    {"id":"object.avc-w8-boot-byte","label":"043F0000 subscriber stores snapshot+18C","space":"runtime-code","addresses":{"C1.62":"0x1045A358","C1.70":"0x1045B22C"}},
+    {"id":"object.avc-w8-boot-rule","label":"Property 4 rule stages key 168C","space":"runtime-code","addresses":{"C1.62":"0x1033A146","C1.70":"0x1033AABA"}},
+    {"id":"object.avc-w8-boot-check35","label":"Snapshot+35 compared to 1 before admission+1C store","space":"runtime-code","addresses":{"C1.62":"0x1045B27A","C1.70":"0x1045C14E"}},
+    {"id":"object.avc-w8-boot-slot","label":"OR 1 for selected status 0 or 1","space":"runtime-code","addresses":{"C1.62":"0x10458D62","C1.70":"0x10459C36"}},
+    {"id":"object.avc-w8-boot-high","label":"OR high bit for missing record+1C","space":"runtime-code","addresses":{"C1.62":"0x10458DEE","C1.70":"0x10459CC2"}},
+    {"id":"object.avc-w8-boot-volume","label":"Initialize slot objects in translated RAM","space":"runtime-code","addresses":{"C1.62":"0x10505FFE","C1.70":"0x1050995A"}},
+    {"id":"object.avc-w8-boot-detect","label":"Initial slot-0 probe reaches unbacked CD read at 2B000010","space":"runtime-code","addresses":{"C1.62":"0x10515C34","C1.70":"0x10519590"}},
+    {"id":"object.avc-w8-boot-guard","label":"Test AVC_ACTIVE before input enqueue","space":"runtime-code","addresses":{"C1.62":"0x10487DD4","C1.70":"0x10488CA4"}},
+    {"id":"object.avc-w8-boot-gpio","label":"Phase-2 GPIO descriptor store to C1811A80","space":"runtime-code","addresses":{"C1.62":"0x1043D150","C1.70":"0x1043E010"}},
+    {"id":"object.avc-w8-boot-mmio","label":"Owner GPIO store to modeled 04282008","space":"runtime-code","addresses":{"C1.62":"0x10387466","C1.70":"0x1038817A"}},
+    {"id":"object.avc-w8-boot-reply","label":"Prior phase word before movie STOP","space":"runtime-code","addresses":{"C1.62":"0x10491BB4","C1.70":"0x10492A84"}},
+    {"id":"claim.avc-w8-boot-ready","label":"ROM defaults, consistent property cache and four reports deliver 1B0C via the queue and set +18C before both checks. Omitting the last report or first batch prevents readiness.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.avc-w8-boot-sufficient","label":"Readiness alone admits START. With +18C=1 the selected slot is unready and +35 is still zero; OR 1 then OR 80000000 and self-STOP. The two unchanged 168C values produce no notice.","evidence":["static","emulated"],"hypothesis":"refuted"},
+    {"id":"claim.avc-w8-boot-medium","label":"Initializing translated slot objects changes query 043A0082 to 043A0085, not 043A0080. The independent stock media probe lacks the presence input.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.avc-w8-boot-notice","label":"A 041B0080 notice proves AVC input acceptance. Without independent lower OPEN, six correct cards produce six notices but bypass the queue at ACTIVE=0.","evidence":["static","emulated"],"hypothesis":"refuted"},
+    {"id":"claim.avc-w8-boot-owner","label":"Phase 2 binds the logical GPIO; the STOP relay drains in different FIFO order with and without the prior reply. Neither a final frame release nor file close follows in the tested interval.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.avc-w8-boot-repeat","label":"Only the separate lower OPEN accepts six. One IDR and five skips decode to identical planes even after the second input changes. Advancing B changes the first IDR.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"question.avc-w8-media-admission","label":"Can the stock slot probe publish an attached medium, and what changes the key-4 rule before snapshot+35? Test each gate before inferring upper OPEN, new images or final release.","evidence":["unverified"],"hypothesis":"open"}
+  ],
+  "edges": [
+    ["claim.avc-w8-boot-ready","depends_on","object.avc-w8-boot-copy"],
+    ["claim.avc-w8-boot-ready","depends_on","object.avc-w8-boot-batch"],
+    ["claim.avc-w8-boot-ready","depends_on","object.avc-w8-boot-publish"],
+    ["claim.avc-w8-boot-ready","depends_on","object.avc-w8-boot-byte"],
+    ["claim.avc-w8-boot-ready","depends_on","claim.avc-w8-setting"],
+    ["claim.avc-w8-boot-ready","limited_by","condition.avc-w8-upper-start"],
+    ["claim.avc-w8-boot-sufficient","depends_on","claim.avc-w8-boot-ready"],
+    ["claim.avc-w8-boot-sufficient","depends_on","object.avc-w8-boot-rule"],
+    ["claim.avc-w8-boot-sufficient","depends_on","object.avc-w8-boot-check35"],
+    ["claim.avc-w8-boot-sufficient","depends_on","object.avc-w8-boot-slot"],
+    ["claim.avc-w8-boot-sufficient","depends_on","object.avc-w8-boot-high"],
+    ["claim.avc-w8-boot-sufficient","limited_by","condition.avc-w8-upper-start"],
+    ["claim.avc-w8-boot-medium","depends_on","object.avc-w8-boot-volume"],
+    ["claim.avc-w8-boot-medium","depends_on","object.avc-w8-boot-detect"],
+    ["claim.avc-w8-boot-medium","depends_on","object.avc-w8-boot-slot"],
+    ["claim.avc-w8-boot-medium","limited_by","condition.avc-w8-upper-start"],
+    ["claim.avc-w8-boot-notice","depends_on","object.avc-w8-boot-guard"],
+    ["claim.avc-w8-boot-notice","depends_on","claim.avc-w8-rec-submit"],
+    ["claim.avc-w8-boot-notice","depends_on","claim.avc-w8-boot-sufficient"],
+    ["claim.avc-w8-boot-notice","limited_by","condition.avc-w8-upper-start"],
+    ["claim.avc-w8-boot-owner","depends_on","object.avc-w8-boot-gpio"],
+    ["claim.avc-w8-boot-owner","depends_on","object.avc-w8-boot-mmio"],
+    ["claim.avc-w8-boot-owner","depends_on","object.avc-w8-boot-reply"],
+    ["claim.avc-w8-boot-owner","depends_on","claim.avc-w8-rec-stop"],
+    ["claim.avc-w8-boot-owner","depends_on","claim.avc-w8-rec-refs"],
+    ["claim.avc-w8-boot-owner","limited_by","condition.avc-w8-upper-start"],
+    ["claim.avc-w8-boot-repeat","depends_on","object.avc-w8-boot-guard"],
+    ["claim.avc-w8-boot-repeat","depends_on","claim.avc-w8-rec-idr"],
+    ["claim.avc-w8-boot-repeat","depends_on","claim.avc-w8-rec-tail"],
+    ["claim.avc-w8-boot-repeat","limited_by","condition.avc-w8-upper-start"],
+    ["question.avc-w8-media-admission","depends_on","claim.avc-w8-boot-ready"],
+    ["question.avc-w8-media-admission","depends_on","claim.avc-w8-boot-sufficient"],
+    ["question.avc-w8-media-admission","depends_on","claim.avc-w8-boot-medium"],
+    ["question.avc-w8-media-admission","depends_on","claim.avc-w8-boot-notice"],
+    ["question.avc-w8-media-admission","depends_on","claim.avc-w8-boot-owner"],
+    ["question.avc-w8-media-admission","depends_on","claim.avc-w8-boot-repeat"],
+    ["question.avc-w8-media-admission","depends_on","object.avc-w8-boot-detect"],
+    ["question.avc-w8-media-admission","depends_on","object.avc-w8-boot-rule"],
+    ["question.avc-w8-media-admission","depends_on","object.avc-w8-boot-slot"],
+    ["question.avc-w8-media-admission","depends_on","object.avc-w8-boot-check35"],
+    ["question.avc-w8-media-admission","limited_by","condition.avc-w8-upper-start"],
+    ["claim.avc-w8-boot-ready","supports","question.avc-w8-upper-start"],
+    ["claim.avc-w8-boot-sufficient","supports","question.avc-w8-upper-start"],
+    ["claim.avc-w8-boot-owner","supports","question.avc-w8-upper-start"]
   ]
 }
 ```

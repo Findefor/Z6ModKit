@@ -4,24 +4,26 @@ Updated 15 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Current question and result
 
-**Can the live graph submit frame 12 to AVC?** Yes, on C1.70 and
-C1.62. The [connected replay](experiments/avc-stop-pending.md#avc-w8-frame30)
-uses Nikon's recording request instead of the old session checkpoint.
-The factory gives F12 an admission flag of 1 and a recording count
-of 8. Node 5.2 submits the video slot, not the upstream W8 address.
-The model reads that slot. Both active planes of the decoded IDR
-match F12, even though W8 already contains the next test image.
-Moving that change one turn earlier changes the IDR as predicted.
+**Does the recording request start the encoder?** Not yet. On both
+C1.70 and C1.62 the [upper START replay](experiments/avc-stop-pending.md#avc-w8-upper-start)
+now runs the original settings publisher, queue and subscriber.
+Four reports and a consistent cache deliver `1B0C=1` to snapshot
+`+18C`. START still returns `80000001`: the selected media slot
+is not ready and a different setting (`+35`) remains zero.
 
-**Did this run save a movie?** No. The upper START rejects a missing
-setting and posts STOP to itself. The lower encoder and writer were
-already open in the test setup. END sends one short group: the IDR and
-five repeats, not six new pictures. All six container calls return 0,
-but the file stays empty. The return notification is on a different
-channel than in the successful movie replay. With its stock subscriber
-installed, the STOP callback queues behind an earlier phase-3 request.
-That request reaches an uninitialized service pointer. No finalization
-or close was observed.
+**What reaches AVC?** F12–17 reach six submit calls with two distinct
+1920×1080 images. Without a separate lower OPEN the encoder is inactive.
+All six calls bypass the queue, although all six notifications arrive.
+No AVC job, write or closed MOV follows. In the
+[separately opened guest](experiments/avc-stop-pending.md#avc-w8-frame30)
+all six are accepted. FFmpeg decodes F12 six times: one IDR and five
+skips. Six container calls leave the file empty. The successful 120-frame
+MOV below uses a different starting point.
+
+**Did the owner callback finish?** Yes. The null pointer at
+`C1811A80` was a missing logical GPIO descriptor. Original startup
+code now installs it and the STOP notification drains. F12's owner
+mask still ends at 1. This is not a last release or a file close.
 
 **What wakes lane 3?** On both builds the [live IIP replay](experiments/avc-stop-pending.md#avc-w8-lane3)
 follows frame 12 through a real wait. The first interrupt report
@@ -73,10 +75,9 @@ the allocation record and descriptor. The live replay enters midway
 through capture; this is not evidence of a camera leak.
 
 **Can we repeat START and measure growth across two clips?** Not yet.
-On the movie guest, the upper START path finds an unset settings byte
-before opening another file. In a separate experiment, the original
-publisher sends `1B0C=1` when all four reports are present. Its subscriber
-sets snapshot+18C. This is not a second recording. Four more test acquisitions give 124
+The original restart test fails before the settings byte arrives. The
+new upper replay supplies it through Nikon code and still fails later.
+Neither result is a second recording. Four more test acquisitions give 124
 distinct objects on the same two pixel regions. This tests allocation,
 not two complete recording cycles.
 
@@ -108,7 +109,8 @@ supplied-plane control. This is not a camera recording.
 | [F12 request, ACK, reply and continuation](experiments/avc-w8-port.json) | PASS | PASS | Pinned signalling only. Delay IRQ1 past timeout: the old signal can satisfy F13. Lane 3 expiry takes the skip path. |
 | [Live IIP, lane 3 and the card slot](experiments/avc-w8-lane3.json) | PASS | PASS | Two serviced rows, wait vs timeout, no-develop and stale interrupt controls; old IPCU reply still accepted with only a second ACK. |
 | [Capture graph → AVC → writer](experiments/avc-w8-frame30.json) | PASS | PASS | Seven guests per build. F12/13/16, delayed START or IIP IRQ, old and unwritten inputs, two distinct decoded IDRs, owner subscription control. |
-| Connected capture → closed MOV | BLOCKED | BLOCKED | Upper START error, self-STOP, six container calls but no backend write. The closed movie tests below use separate guests. |
+| [Upper START, media gate and owner FIFO](experiments/avc-w8-upper-start.json) | PASS | PASS | 15 guests per build. Stock readiness, two rejection bits, six bypasses without lower OPEN. GPIO initialization lets the STOP callback finish. |
+| Connected capture → closed MOV | BLOCKED | BLOCKED | Upper START posts STOP. Only the pre-opened control reaches six container calls. No backend write. |
 | Core B work / W2 companion / second clip | BLOCKED | BLOCKED | Unsupported IIP unit `28` on W2. No second complete START/STOP. |
 | [W8 status and refill](experiments/avc-stop-pending.md#avc-w8-refill) | PASS | PASS | Independent IRQ controls, START sender activation, full node 2 worker, first two bank changes and 29 total in each conditional model. |
 | [W8 controls and balance](experiments/avc-w8-refill.json) | PASS | PASS | Delayed IRQ, insufficient RAW, inactive sender and stale redelivery. Two descriptor queues peak at four under the tested hypotheses. Frame disposal is separate. |
@@ -162,23 +164,21 @@ switch, STOP returns 0 but the header overwrites video bytes. Only the
 independently checked file counts as saved.
 [Traces, hashes and tables](experiments/movie-file-trace.json)
 
-## Next question: can the same guest complete upper START?
+## Next question: what makes both admission checks pass?
 
-Deliver the [four settings reports](experiments/avc-stop-pending.md#avc-w8-admission)
-through the stock publisher before the snapshot check, without setting
-`1B0C` or `+18C` by hand. Does the same mode-0 request avoid self-STOP
-and reach the ordinary termination route? Track the earlier owner work
-to the missing service at `C1811A80` separately. Its absence is not a
-demonstrated cause of the START failure. Physical bit 10 (`0x400`),
-sensor exposure, component order, hardware encoding and internal
-10-bit N-Log remain unverified.
+Follow slot 0 from the presence read at `2B000010` to the actual media
+worker and slot information. Presence alone is not attachment. Separately
+trace when the rule reading key 4 can change `168C` before the snapshot.
+Prove a real upper OPEN before testing multiple IDRs and comparing
+STANDARD and N-Log in a closed movie. Frame last use, physical MIPU
+bit 10, sensor exposure and internal 10-bit recording remain open.
 
 ## What you can reproduce
 
 - **Without firmware:** [public checks](../README.md#quick-start) validate
   the tracked files, dependencies, evidence graph and synthetic tests.
-  Use `python3 scripts/research_graph.py index avc-w8-upper-start`, then
-  `python3 scripts/research_graph.py context question.avc-w8-upper-start --build C1.70`
+  Use `python3 scripts/research_graph.py index avc-w8-media-admission`, then
+  `python3 scripts/research_graph.py context question.avc-w8-media-admission --build C1.70`
   (use `C1.62` for verification or regression). A graph link is not a continuous execution trace.
 - **With private inputs:** [replay commands and input hashes](../README.md#replay-the-movie-path)
   cover both builds. The [experiment card](experiments/avc-stop-pending.md)

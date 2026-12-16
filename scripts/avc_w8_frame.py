@@ -95,7 +95,8 @@ class RecordingLane(Lane):
         self.submission = None
         self.cache, self.cards, self.pixels, self.samples = {}, {}, {}, []
         # Isolate observer events from the backend's own operation log.
-        self.bridge.rows = []
+        if self.bridge is not None:
+            self.bridge.rows = []
         self.end_route = []
         self.owner_chain = []
         self.reports = []
@@ -264,10 +265,13 @@ class RecordingLane(Lane):
             self.flags.services[selector] = word(t, table+4*((selector >> 16)-0x10000))
         with self.switch():
             select_task(t, self.wait, ORIGIN_TCB)
-            self.call(self.site.caller, STOP, stack=ORIGIN_STACK)
+            self.recording_request()
             assert m.dispatch.pending() == 1
             assert m.dispatch.run() == (m.dispatch.handle, 3, 0x21)
             assert t.unpack(self.base+0x12, 'BB') == (1, 0)
+
+    def recording_request(self):
+        self.call(self.site.caller, STOP, stack=ORIGIN_STACK)
 
     def issue(self, n):
         super().issue(n)
@@ -283,10 +287,14 @@ class RecordingLane(Lane):
                 return  # no 04180000, no second readiness contribution
             # Let the higher task process *both* its 0x10 and the self-post
             # 0x4000. Do not mask the refusal just to keep the graph live.
-            assert high.run() == (m.phase_reply, 2, 1)
-            assert d.pending() == 1 and d.run() == (d.handle, 3, 0x21)
-            assert t.unpack(self.base+0x12, 'BB') == (3, 0) and word(t, self.base+0x114) == 1
-            self.arm_stop()
+            self.refused_start(high.run())
+
+    def refused_start(self, wait):
+        d, t = self.movie.dispatch, self.t
+        assert wait == (self.movie.phase_reply, 2, 1)
+        assert d.pending() == 1 and d.run() == (d.handle, 3, 0x21)
+        assert t.unpack(self.base+0x12, 'BB') == (3, 0) and word(t, self.base+0x114) == 1
+        self.arm_stop()
 
     def arm_stop(self):
         t, m, service = self.t, self.movie, self.service
@@ -673,6 +681,10 @@ class RecordingLane(Lane):
         assert self.end_route[1][2:] == (0x15, receiver, 3)
         assert t.unpack(self.base+0x12, 'BB') == (3, 0)
 
+        return self.after_ack(wake, ack, receiver)
+
+    def after_ack(self, wake, ack, receiver):
+        s, t, m = self.service, self.t, self.movie
         route = self.end_route[:]
         backlog = word(t, m.u.dispatch_task+0x2c+12)
         assert backlog == 20 and m.dispatch.pending() == 1

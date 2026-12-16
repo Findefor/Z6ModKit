@@ -73,9 +73,8 @@ def decode(data, pictures=1):
 
 
 @contextmanager
-def session(data, build, rows, limit, *, initialize=True, file_tasks=FileTasks, movie_task=MovieTask,
-            event_capacity=32, media_alignment=0, preset=(0, 2, 0), model=None, open_hooks=None,
-            duration_ms=None, prepare_card=None):
+def before_open(data, build, event_capacity, model, prepare_card):
+    """Construct the cyclic service without entering AVC or FS OPEN."""
     sites = STOP_SITES[build]
     with ExitStack() as stack:
         options = {} if prepare_card is None else dict(prepare_card=prepare_card)
@@ -96,6 +95,16 @@ def session(data, build, rows, limit, *, initialize=True, file_tasks=FileTasks, 
         start, end = sites.callback_binding
         t.run(start, stop=end + 6)
         assert t.unpack(CONTROLLER + 8, '2I') == (sites.output_receiver | 1,) * 2
+        yield service, alarm
+
+
+@contextmanager
+def session(data, build, rows, limit, *, initialize=True, file_tasks=FileTasks, movie_task=MovieTask,
+            event_capacity=32, media_alignment=0, preset=(0, 2, 0), model=None, open_hooks=None,
+            duration_ms=None, prepare_card=None):
+    sites = STOP_SITES[build]
+    with before_open(data, build, event_capacity, model, prepare_card) as (service, alarm):
+        t = service.trace
         # The lower AVC and writer openers copy the same 0x80-byte input.
         # Modeled media properties, NOT an FS success or free-space reply.
         t.put(TCB + 0x300 + 0x48, 'QI', limit, media_alignment)
