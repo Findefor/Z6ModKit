@@ -39,6 +39,18 @@ both present (C1.70), CF failure precedes that SD request. The full run above re
 existing single-master PCIe/NVMe machine and a separate FAT32 image. Detection is not movie destination
 selection, mount or admission.
 
+**What can change key 4 and snapshot `+35`?** The [property replay](experiments/avc-w8-key4-origin.md)
+shows the original batch API writes live key 4 and queues changed values on
+both builds when the packet has room. With a full packet the live word
+still changes, but there is no append. A key-3-only input also generates
+key 4 from `key3 != 0` before dispatch. The batch does not immediately write
+`168C`. The tested startup import omits both groups. A separate mirror
+represents key 4 as two bytes, but a
+reverse load is unproven. The native rule can select key 4, retain the previous
+value or apply an override or inhibit. The snapshot reads `168C`, not key 4,
+and validation needs `+35 == 1` and nonzero `+18C`. These isolated calls do not
+identify the live input publisher in a continuous guest.
+
 **What still blocks the partial guest?** On both
 C1.70 and C1.62 the [upper START replay](experiments/avc-stop-pending.md#avc-w8-upper-start)
 now runs the original settings publisher, queue and subscriber.
@@ -209,15 +221,14 @@ switch, STOP returns 0 but the header overwrites video bytes. Only the
 independently checked file counts as saved.
 [Traces, hashes and tables](experiments/movie-file-trace.json)
 
-## Next question: what makes both admission checks pass?
+## Next questions for the full guest
 
-Connect a backed PCI function at `2A80003C` and follow the capability
-list through slot 0 attachment. Right now offset `34` reads all ones:
-the next pointer `FF` fails alignment. Independently identify a live
-key-4 update or a selector override for `168C` before the snapshot.
-Prove a real upper OPEN before testing multiple IDRs and comparing
-STANDARD and N-Log in a closed movie. Frame last use, physical MIPU
-bit 10, sensor exposure and internal 10-bit recording remain open.
+The full guest now reaches START. The bounded media and settings
+probes above retain their original limits. Trace the first W8 input
+divergence and follow AVC read 49 through STOP. Check frame freshness
+and presentation timing before comparing STANDARD and N-Log. Frame
+last use, physical MIPU bit 10, sensor exposure and internal 10-bit
+recording remain open.
 
 ## What you can reproduce
 
