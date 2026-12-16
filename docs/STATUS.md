@@ -1,6 +1,6 @@
 # Z6ModKit research status
 
-Updated 15 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
+Updated 16 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Current question and result
 
@@ -15,6 +15,15 @@ presence but no PCI device, the driver fails and START returns
 `80000002`. A successful **information query** still describes an
 unusable slot. A separate boot check confirms key 4 is initialized
 to zero; the other setting (`+35`) stays zero in all four captures.
+
+**What can change key 4 and snapshot `+35`?** The [property replay](experiments/avc-w8-key4-origin.md)
+shows the original batch API writes live key 4 and queues changed values on
+both builds; it does not immediately write `168C`. The tested startup import
+omits both groups. A separate mirror represents key 4 as two bytes, but a
+reverse load is unproven. The native rule can select key 4, retain the previous
+value or apply an override or inhibit. The snapshot reads `168C`, not key 4,
+and validation needs `+35 == 1` and nonzero `+18C`. These isolated calls do not
+identify the live input publisher in a continuous guest.
 
 **What reaches AVC?** F12–17 reach six submit calls with two distinct
 1920×1080 images. Without a separate lower OPEN the encoder is inactive.
@@ -174,8 +183,9 @@ independently checked file counts as saved.
 
 Connect a backed PCI function at `2A80003C` and follow the capability
 list through slot 0 attachment. Right now offset `34` reads all ones:
-the next pointer `FF` fails alignment. Independently identify a live
-key-4 update or a selector override for `168C` before the snapshot.
+the next pointer `FF` fails alignment. Independently observe which native
+input supplies the key-4 batch and whether the rule publishes `168C` before
+the snapshot, with and without a usable medium.
 Prove a real upper OPEN before testing multiple IDRs and comparing
 STANDARD and N-Log in a closed movie. Frame last use, physical MIPU
 bit 10, sensor exposure and internal 10-bit recording remain open.

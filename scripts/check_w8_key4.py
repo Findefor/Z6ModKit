@@ -1,0 +1,375 @@
+"""Offline stock property rule and snapshot diagnostics; never calls START."""
+import argparse
+import json
+from pathlib import Path
+from typing import NamedTuple
+
+from analyze_frame_producer import BASE, BUILDS, RAM, STACK, STOP, load_master
+from avc_w8_property import SITES as PROPERTY
+from avc_w8_restart import SITES as RECORD
+from avc_w8_upper import SITES as UPPER
+from trace_card_avc import prepare_mutex_pool, source_probe
+from trace_mipu_registration import initialise, resume
+from trace_mipu_wait import (LR, R0, R1, R2, R3, R4, SP, REGISTRATION,
+                             SITES as WAIT, NativeFlags, WaitTrace, code_hooks, ensure_page,
+                             registers, watch_writes, word)
+
+
+TRACE = Path(__file__).resolve().parents[1] / "docs/experiments/avc-w8-key4-origin.json"
+
+
+class Sites(NamedTuple):
+    boot_table: int
+    import_check: int
+    live_snapshot: int
+    event_store: int
+    rule_descriptor: int
+    mirror_table_literal: int
+    mirror_write: int
+    mirror_mutex: int
+    batch_entry: int
+    batch_call: int
+    chunk_call: int
+    batch_mutex: int
+    batch_work: int
+
+
+SITES = {
+    'C1.70': Sites(0x1198f8a8, 0x1010261e, 0x1045a9b6, 0x1045b17c, 0x11906c70,
+                  0x10102294, 0x10102240, 0xc185e5f4, 0x103f7d9a, 0x103f7e78,
+                  0x10289102, 0xc188ccc0, 0xc2a4bb8c),
+    'C1.62': Sites(0x11976f60, 0x101025ea, 0x10459ae2, 0x1045a2a8, 0x118ee3b8,
+                  0x10102260, 0x1010220c, 0xc185e180, 0x103e6202, 0x103e62e0,
+                  0x10288f2c, 0xc188c7fc, 0xc2a48ec0),
+}
+SELECTORS = (0x1b0c, 4, 0x168c, 0x4000011b, 0x4000011c, 0x40000330, 0x40000112, 0x40000100)
+WORDS = (4, 0x168c)
+# (rule packet in SELECTORS order, effective value).
+TRIALS = {
+    'boot': ((0, 0, 0, 0, 0, 0, 0, 0x12), 0),
+    'key4': ((0, 1, 0, 0, 0, 0, 0, 0x12), 1),
+    'latched_zero': ((0, 1, 0, 0, 0, 0, 1, 0x12), 0),
+    'latched_one': ((0, 0, 1, 0, 0, 0, 1, 0x12), 1),
+    'override_zero': ((0, 1, 0, 1, 0, 0, 0, 0x12), 0),
+    'override_one': ((0, 0, 0, 1, 1, 0, 0, 0x12), 1),
+    'latch_beats_override': ((0, 1, 1, 1, 0, 0, 1, 0x12), 1),
+    'inhibit_beats_override': ((0, 1, 1, 1, 1, 0, 1, 0x92), 0),
+    'bit_5': ((0, 1, 0, 0, 0, 0, 0, 0x32), 0),
+    'bit_7': ((0, 1, 0, 0, 0, 0, 0, 0x92), 0),
+    'bit_9': ((0, 1, 0, 0, 0, 0, 0, 0x212), 0),
+    'unused_aux': ((0, 1, 0, 0, 0, 1, 0, 0x12), 1),
+    'bit_0': ((0, 1, 0, 0, 0, 0, 0, 0x13), 0),
+    'bit_0_override': ((0, 0, 0, 1, 1, 0, 1, 0x13), 1),
+    'readiness_same': ((1, 1, 1, 0, 0, 0, 0, 0x12), 1),
+    'readiness_changed': ((1, 1, 0, 0, 0, 0, 0, 0x12), 1),
+    'narrow_key4': ((0, 0x101, 0, 0, 0, 0, 0, 0x12), 1),
+}
+KEY_CONTROLS = ('boot', 'key4', 'latched_zero', 'override_one', 'bit_7',
+                'bit_0', 'bit_0_override', 'readiness_same')
+
+
+def guest_call(t, addr, *args, stop=STOP, regs=()):
+    for reg, value in [*zip((R0, R1, R2, R3), args), *regs]:
+        t.cpu.reg_write(reg, value)
+    t.cpu.reg_write(SP, STACK)
+    t.cpu.reg_write(LR, STOP | 1)
+    t.cpu.ctl_flush_tb()
+    resume(t, addr, stop, count=2_000_000)
+    return t.cpu.reg_read(R0)
+
+
+def boot_evidence(t, s):
+    table = word(t, 0x10101f94)
+    kinds = word(t, 0x10101be0)
+    import_table = word(t, 0x10101be8)
+    # Mode 0 begins at table+2; the other two modes start at terminators.
+    selectors = list(t.cpu.mem_read(s.boot_table, 83))
+    lists = [selectors[offset:selectors.index(0x52, offset)] for offset in (2, 0, 1)]
+    assert len(lists[0]) == 47 and lists[1:] == [[], []]
+    locations = []
+    for key in WORDS:
+        group = key >> 8
+        meta = table + 28*group
+        seq = t.unpack(meta+12, 'H')[0] + (key & 255)
+        kind, width, address, default = t.unpack(kinds + 16*seq, '4I')
+        size, base, origin = t.unpack(meta, '3I')
+        copy_flag = word(t, meta+24)
+        importer = t.unpack(import_table+16*group, '4I')
+        assert width == 4 and kind == 7 and base <= address <= base+size-width
+        assert origin+address-base == default and word(t, default) == 0
+        assert not any(group in ids for ids in lists) and not any(importer)
+        locations.append(dict(key=key, address=address, default=default, group=group, kind=kind,
+                              copy_flag=copy_flag, importer=list(importer)))
+    return dict(selector_table=s.boot_table, lists=lists, keys=locations)
+
+
+def copy_controls(t, boot, s):
+    cells = [loc['address'] for loc in boot['keys']]
+    for addr in cells:
+        ensure_page(t, addr)
+    probes = {}
+
+    def values():
+        return [word(t, addr) for addr in cells]
+
+    for name, pc in (('boot_copy', 0x10101d10), ('reset_persistent', 0x10101d40),
+                     ('reset_all', 0x10101eda)):
+        # Sentinels tell zero-to-zero from a real default write. Never
+        # reused as input to START, native mode or any later diagnostic.
+        for addr in cells:
+            t.put(addr, 'I', 0x5a)
+        with watch_writes(t, [(addr, 4) for addr in cells]) as writes:
+            guest_call(t, pc)
+        probes[name] = dict(values=values(), writes=[list(row) for row in writes])
+    for name, group in (('check_group0', 0), ('check_group16', 0x16)):
+        for addr in cells:
+            t.put(addr, 'I', 0x5a)
+        with watch_writes(t, [(addr, 4) for addr in cells]) as writes:
+            ret = guest_call(t, s.import_check, group)
+        probes[name] = dict(result=ret, values=values(), writes=[list(row) for row in writes])
+    guest_call(t, 0x10101eda)
+    assert values() == [0, 0]
+    return probes
+
+
+def rule_probes(t, s, upper, build):
+    packet, collector, keys, values, monitors = [RAM+n for n in (0x8000, 0x8100, 0x8400, 0x8500, 0x8600)]
+    index, _in, vector, _cfg, producer, _next = t.unpack(s.rule_descriptor, '6I')
+    assert index == 4 and producer == upper.rule | 1 and t.unpack(vector, 'I')[0] == 8
+    assert t.unpack(word(t, vector+4), '8I') == SELECTORS
+    results = {}
+    for name in TRIALS if build == 'C1.70' else KEY_CONTROLS:
+        inputs, expected = TRIALS[name]
+        t.put(packet, '8I', *inputs)
+        t.cpu.mem_write(collector, bytes(0x160))
+        t.put(collector, '4I', 2, 0, keys, values)
+        # No interested observers for the two staged keys. Inspect the
+        # collector at the rule boundary before the property task.
+        t.put(collector+0x15c, 'I', monitors)
+        t.put(monitors, 'I', 0)
+        code = guest_call(t, upper.rule, s.rule_descriptor, packet, 0, collector)
+        n = word(t, collector+4)
+        assert code == 1 and n <= 2
+        changes = [[word(t, keys+i*4), word(t, values+i*4)] for i in range(n)]
+        assert changes == ([] if inputs[0] == 1 and inputs[2] == expected else
+                           [[0x168c, expected], [0x161f, int(expected != 0)]]), (name, changes, expected)
+        results[name] = changes
+    return results
+
+
+def mirror_probes(t, s, boot):
+    """The pair of writes compares an included key against an excluded one."""
+    table = word(t, s.mirror_table_literal)
+    rows = [t.unpack(table+i*12, '3I') for i in range(0x1c5)]
+    assert rows[-1] == (0, 0, 0)  # inclusive binary-search upper bound at 0x1C4
+    key4, = [r for r in rows if r[0] == 4]
+    assert key4 == (4, 0x10, 2)
+    assert not any(r[0] == 0x168c for r in rows)
+    buffer = RAM+0x9000
+    cells = [loc['address'] for loc in boot['keys']]
+    t.run(t.s.copy-0x88, s.mirror_mutex)
+    assert word(t, s.mirror_mutex)
+    observations = []
+    for key in WORDS:
+        t.put(buffer+0x10, 'I', 0x5a5a0000)
+        with watch_writes(t, [(buffer+0x10, 4), *((addr, 4) for addr in cells)]) as stores:
+            guest_call(t, s.mirror_write, buffer, key, 0x1234)
+        observations.append(dict(key=key, after=word(t, buffer+0x10),
+                                 stores=list(stores), cells=[word(t, addr) for addr in cells]))
+    return dict(table=table, rows=len(rows)-1, key4=list(key4), observations=observations)
+
+
+def snapshot_probes(t, build, s, upper, location):
+    """Two original snapshot producers and the isolated +35/+18C helper."""
+    rec = RECORD[build]
+    mutex = word(t, ((rec.parameter_receiver+10) & ~3) + 0x50)
+    for addr in (mutex, rec.snapshot_literal):
+        ensure_page(t, addr)
+    t.run(t.s.copy-0x88, mutex)
+    assert word(t, mutex)
+    snap = word(t, rec.snapshot_literal)
+    for addr in (snap, snap+0x18c):
+        ensure_page(t, addr)
+    message, out = RAM+0x8800, RAM+0x8900
+    cases = {}
+    for name, live, notice, ready in (
+            ('base', 0, None, 1), ('copy_live', 1, None, 1), ('notify_168c', 0, 0x168c, 1),
+            ('notify_key4', 0, 4, 1), ('notify_neighbor', 0, 0x168d, 1), ('not_ready', 1, None, 0),
+            ('wrong_enum', 2, None, 1)):
+        t.put(location, 'I', live)  # diagnostic source, not a finding of a live producer
+        t.put(snap+0x18c, 'B', ready)
+        t.put(snap+0x35, 'B', 0xee)
+        with watch_writes(t, [(snap+0x35, 1)]) as stores:
+            guest_call(t, s.live_snapshot, stop=s.live_snapshot+12, regs=((R4, snap),))
+        cases[name] = dict(live=t.unpack(snap+0x35, 'B')[0], init=list(stores), ready=ready)
+        if notice is not None:
+            t.put(message+4, '3I', 1, notice, 1)
+            with watch_writes(t, [(snap+0x35, 1)]) as updates:
+                guest_call(t, rec.parameter_receiver, 0x043f0000, message)
+            cases[name]['update'] = list(updates)
+        cases[name]['snapshot'] = t.unpack(snap+0x35, 'B')[0]
+        guest_call(t, upper.check35-0x4e, 0, out)
+        cases[name]['eligible'] = word(t, out)
+        assert cases[name]['eligible'] == int(ready != 0 and cases[name]['snapshot'] == 1)
+    return cases
+
+
+BATCH_CASES = (('other_key', 5, 0), ('on', 4, 1),
+               ('unchanged', 4, 1), ('off', 4, 0))
+BATCH_SET = 0x101005dc
+TYPED_STORE = 0x10101a8e
+QUEUE_ENTRY = 0x10101000
+
+
+def batch_probes(t, build, s, cells):
+    """Native batch API through the live property store and queue, not its producer."""
+    ensure_page(t, s.batch_mutex)
+    t.run(t.s.copy-0x88, s.batch_mutex)
+    assert word(t, s.batch_mutex)
+    for pc in (PROPERTY[build].locks, 0x10100b44, 0x10101044):
+        guest_call(t, pc)
+    guest_call(t, 0x10100350, stop=0x1010035c)  # command event and free list
+    guest_call(t, 0x10101d10)  # separate case series, using real defaults
+    keys, values = RAM+0x9a00, RAM+0x9b00
+    routes = s.batch_call, s.chunk_call, BATCH_SET
+    cases = {}
+    for name, key, value in BATCH_CASES:
+        dispatch, queue, typed, scalar = [], [], [], []
+
+        def observe(cpu, pc, _width, _unused):
+            a, b, c, d = registers(cpu, R0, R1, R2, R3)
+            if pc in routes:
+                assert c == 1
+                dispatch.append([pc, a, b, c, word(t, a), word(t, b),
+                                 d if pc == BATCH_SET else None])
+            elif pc == TYPED_STORE and a in cells:
+                typed.append([a, cpu.reg_read(R4)])
+            elif pc == QUEUE_ENTRY:
+                queue.append([b, c])
+            elif pc == 0x10100640:
+                scalar.append(a)
+
+        t.put(keys, 'I', key)
+        t.put(values, 'I', value)
+        before = [word(t, cell) for cell in cells]
+        hooks = dict.fromkeys((*routes, TYPED_STORE, QUEUE_ENTRY, 0x10100640), observe)
+        with code_hooks(t, hooks), watch_writes(t, [(cell, 4) for cell in cells]) as writes:
+            ret = guest_call(t, s.batch_entry, keys, values, 1)
+        cases[name] = dict(before=before, after=[word(t, cell) for cell in cells],
+                           result=ret, dispatch=dispatch, queue=queue, typed=typed,
+                           scalar=scalar, writes=list(writes))
+    return cases
+
+
+def replay(data, build):
+    t = WaitTrace(data, BUILDS[build][1])
+    initialise(t, REGISTRATION[build])
+    s, upper = SITES[build], UPPER[build]
+    boot = boot_evidence(t, s)
+    with source_probe(t):
+        controls = copy_controls(t, boot, s)
+        rules = rule_probes(t, s, upper, build)
+        flags = NativeFlags(t, WAIT[build])
+        prepare_mutex_pool(t, flags, build, 16, RAM+0xc000)
+        mirror = mirror_probes(t, s, boot)
+        snapshot = snapshot_probes(t, build, s, upper, boot['keys'][1]['address'])
+        batch = batch_probes(t, build, s, [location['address'] for location in boot['keys']])
+    result = dict(build=build, sha256=BUILDS[build][0], load_base=BASE,
+                  boot=boot, controls=controls, rules=rules, mirror=mirror,
+                  snapshot=snapshot, batch=batch)
+    # Normalize observer tuples for exact comparison with public JSON.
+    result = json.loads(json.dumps(result))
+    validate(result)
+    return result
+
+
+def validate(trace):
+    build = trace['build']
+    s = SITES[build]
+    assert (trace['sha256'], trace['load_base']) == (BUILDS[build][0], BASE)
+    boot = trace['boot']
+    assert boot['selector_table'] == s.boot_table
+    assert len(boot['lists']) == 3 and boot['lists'][1:] == [[], []]
+    assert len(set(boot['lists'][0])) == 47 and {0, 0x16, 0x52}.isdisjoint(boot['lists'][0])
+    assert [row['key'] for row in boot['keys']] == list(WORDS)
+    for row in boot['keys']:
+        assert row['group'] == row['key'] >> 8 and row['kind'] == 7
+        assert row['copy_flag'] == 0 and row['importer'] == [0]*4
+    cells = [loc['address'] for loc in boot['keys']]
+    controls = trace['controls']
+    assert set(controls) == {'boot_copy', 'reset_all', 'reset_persistent', 'check_group0', 'check_group16'}
+    for label in ('boot_copy', 'reset_all'):
+        assert controls[label]['values'] == [0, 0]
+        assert [x[1] for x in controls[label]['writes']] == cells
+        assert [x[2:] for x in controls[label]['writes']] == [[4, 0x5a, 0]]*2
+    assert controls['reset_persistent'] == dict(values=[0x5a]*2, writes=[])
+    for label in ('check_group0', 'check_group16'):
+        assert controls[label] == dict(result=1, values=[0x5a]*2, writes=[])
+    modes = TRIALS if build == 'C1.70' else KEY_CONTROLS
+    assert set(trace['rules']) == set(modes)
+    for name in modes:
+        inputs, value = TRIALS[name]
+        unchanged_ready = inputs[0] == 1 and inputs[2] == value
+        assert trace['rules'][name] == ([] if unchanged_ready else
+                                        [[0x168c, value], [0x161f, int(value != 0)]])
+    mirror = trace['mirror']
+    assert mirror['rows'] == 452 and mirror['key4'] == [4, 16, 2]
+    written, ignored = mirror['observations']
+    store, = written['stores']
+    assert store[1:] == [RAM+0x9010, 2, 0, 0x1234]
+    assert written == dict(key=4, after=0x5a5a1234, cells=[0, 0], stores=[store])
+    assert ignored == dict(key=0x168c, after=0x5a5a0000, cells=[0, 0], stores=[])
+    snap = trace['snapshot']
+    # live_init, update store, readiness, resulting byte, helper output
+    expected = {
+        'base': (0, None, 1, 0, 0), 'copy_live': (1, None, 1, 1, 1),
+        'notify_168c': (0, True, 1, 1, 1), 'notify_key4': (0, False, 1, 0, 0),
+        'notify_neighbor': (0, False, 1, 0, 0), 'not_ready': (1, None, 0, 1, 0),
+        'wrong_enum': (2, None, 1, 2, 0),
+    }
+    assert set(snap) == set(expected)
+    field = 0xc296e4fd if build == 'C1.70' else 0xc296b83d
+    for name, (live, update, ready, final, eligible) in expected.items():
+        row = dict(live=live, init=[[s.live_snapshot+8, field, 1, 0xee, live]],
+                   ready=ready, snapshot=final, eligible=eligible)
+        if update is not None:
+            row['update'] = [[s.event_store, field, 1, live, final]] if update else []
+        assert snap[name] == row, (name, snap[name], row)
+    batch = trace['batch']
+    assert set(batch) == {case[0] for case in BATCH_CASES}
+    old = 0
+    for name, key, value in BATCH_CASES:
+        new = value if key == 4 else old
+        after = [new, 0]
+        changed = old != new
+        sites = ((s.batch_call, None), (s.chunk_call, None), (BATCH_SET, 1))
+        dispatch = [[pc, s.batch_work+4, s.batch_work+0x7d4, 1, key, value, flag]
+                    for pc, flag in sites]
+        actual = batch[name]
+        expected = dict(before=[old, 0], after=after, result=1, dispatch=dispatch,
+                        queue=[[key, value]] if changed else [], scalar=[],
+                        typed=[[cells[0], new]] if changed else [],
+                        writes=[[TYPED_STORE, cells[0], 4, old, new]] if changed else [])
+        assert actual == expected, (name, actual, expected)
+        old = new
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('build', choices=BUILDS)
+    parser.add_argument('master', type=Path)
+    parser.add_argument('--check-trace', action='store_true')
+    args = parser.parse_args()
+    if not __debug__:
+        parser.error('run with assertions enabled')
+    result = replay(load_master(args.master, args.build), args.build)
+    if args.check_trace:
+        if result != json.loads(TRACE.read_text())[args.build]:
+            raise SystemExit('changed evidence; inspect the new trace, do not overwrite')
+        print(f'{args.build} PASS: native key4 batch, rule, import and snapshot controls; no START')
+    else:
+        print(json.dumps(result, indent=2, sort_keys=True))
+
+
+if __name__ == '__main__':
+    main()

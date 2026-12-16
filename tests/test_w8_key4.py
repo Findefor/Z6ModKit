@@ -1,0 +1,59 @@
+"""Public trace controls; require no local master or recording hardware."""
+from copy import deepcopy
+import json
+from pathlib import Path
+import sys
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
+try:
+    from check_w8_key4 import TRACE, validate
+finally:
+    sys.path.pop(0)
+
+
+class Key4Tests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.records = json.loads(TRACE.read_text())
+
+    def falsify(self, *changes):
+        for build, reference in self.records.items():
+            for mutate in changes:
+                with self.subTest(build=build, edit=mutate):
+                    record = deepcopy(reference)
+                    mutate(record)
+                    with self.assertRaises((AssertionError, KeyError)):
+                        validate(record)
+
+    def test_scoped_replays(self):
+        self.assertEqual(self.records.keys(), {'C1.70', 'C1.62'})
+        for build, reference in self.records.items():
+            self.assertEqual(reference['build'], build)
+            validate(reference)
+        self.assertEqual(len(self.records['C1.70']['rules']), 17)
+        self.assertEqual(len(self.records['C1.62']['rules']), 8)
+
+    def test_main_import_is_not_mirror(self):
+        self.falsify(lambda r: r['boot']['lists'][0].__setitem__(1, 0x16),
+                     lambda r: r['controls']['reset_persistent']['values'].__setitem__(1, 0),
+                     lambda r: r['controls']['check_group16']['values'].__setitem__(1, 0),
+                     lambda r: r['mirror']['observations'][0]['cells'].__setitem__(0, 0x1234),
+                     lambda r: r['mirror']['observations'][0]['stores'][0].__setitem__(2, 4))
+
+    def test_reject_conflated_rule_and_snapshot(self):
+        self.falsify(lambda r: r['rules']['override_one'][0].__setitem__(1, 0),
+                     lambda r: r['rules']['latched_zero'][0].__setitem__(1, 1),
+                     lambda r: r['rules']['bit_7'][0].__setitem__(1, 1),
+                     lambda r: r['snapshot']['not_ready'].update(eligible=1),
+                     lambda r: r['snapshot']['wrong_enum'].update(eligible=1),
+                     lambda r: r['snapshot']['notify_key4'].update(snapshot=1),
+                     lambda r: r['snapshot']['notify_168c'].update(update=[]))
+
+    def test_batch_needs_a_changed_live_word_and_matching_queue_item(self):
+        self.falsify(lambda r: r['batch']['on'].update(writes=[]),
+                     lambda r: r['batch']['on']['queue'][0].__setitem__(1, 0),
+                     lambda r: r['batch']['on']['after'].__setitem__(1, 1),
+                     lambda r: r['batch']['unchanged'].update(queue=[[4, 1]]),
+                     lambda r: r['batch']['off'].update(scalar=[4]),
+                     lambda r: r['batch']['other_key'].update(typed=[[0, 0]]))
