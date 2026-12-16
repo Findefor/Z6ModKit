@@ -107,6 +107,19 @@ controls reject wrong times, another channel, an unmatched warning,
 a false commit and an invented failure count. They do not authenticate
 the logs.
 
+**Clock counterexample and correction.** The first checker at
+`db7d1dd` checked end-label order, not the timestamps of every row
+before the labels. In memory only, move the last take time from
+33,991,216,064 to 35,000,000,000 ns in each original case block
+(`block.replace(" 33991216064 ", " 35000000000 ")`). All six
+`analyze` results still equalled the original reduced witnesses.
+The host prints the labels after collection, so line order is not
+sufficient. Require nondecreasing RS nanoseconds through 34 s and
+compare PX at its integer-ms precision without losing the previous
+nanosecond bound. All six altered blocks are now rejected and all six
+originals still reproduce the unchanged reference. This tests the
+checker, not a delayed hardware event.
+
 <details>
 <summary>Evidence graph</summary>
 
@@ -124,7 +137,7 @@ the logs.
   "conditions":"Re-analysis of six complete private guest logs, channel 1 W4 only after last marked render; C1.62 plain controls only.",
   "limits":"An observed model refusal, not physical damage. No proof of readback, file-close order, consumer release or recovery.",
   "nodes":[
-    {"id":"condition.safety-post-window","label":"First-only warning, observed address-space transactions and returns in the later channel-1 window.","anchor":"post-inputs"},
+    {"id":"condition.safety-post-window","label":"First-only warning, observed address-space transactions and returns in the later channel-1 window. Check row clocks through 34 s, not only end-label order.","anchor":"post-check"},
     {"id":"claim.safety-post-return","label":"A zero return with no failed transaction bytes proves W4 committed data. C1.70 mixed turn 39 contradicts it.","anchor":"post-result","builds":["C1.70"],"evidence":["static","emulated"],"hypothesis":"refuted"},
     {"id":"claim.safety-post-program","label":"Selecting a W4 address in the model interval implies an observed transfer attempt.","anchor":"post-result","evidence":["emulated"],"hypothesis":"refuted"},
     {"id":"question.safety-post-reader","label":"Who supplied the late W4 address, and does any later consumer actually see retained bytes?","anchor":"post-result","evidence":["unverified"],"hypothesis":"open"}

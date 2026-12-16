@@ -30,7 +30,8 @@ def analyze(block):
     last = max(i for i, line in enumerate(rows) if re.match(r'^PX \d+ raw ', line))
     nal = [line.split() for line in rows if line.startswith('RS nal ')]
     end = int(nal[-1][2])
-    assert end < int(rows[last].split()[1])*1000000
+    floor_ns = int(rows[last].split()[1])*1_000_000
+    assert 0 < end < floor_ns <= 34_000_000_000
     bounds = [(i, s.strip()) for i, s in enumerate(rows) if s.strip().startswith('VTIME-')]
     assert [s for _, s in bounds] == ['VTIME-AT 10', 'VTIME-AT 34', 'VTIME-END']
     assert bounds[2][0] == bounds[1][0]+1 and 'Traceback' not in block
@@ -44,6 +45,16 @@ def analyze(block):
         if pos <= last:
             assert 'the IIP model writes' not in line
             continue
+        # VTIME labels are printed by the host after the observations.
+        # Position before the label cannot date an otherwise unreported turn.
+        if line.startswith('RS '):
+            stamp = int(line.split()[2])
+            assert floor_ns <= stamp <= 34_000_000_000, 'post-roll RS clock'
+            floor_ns = stamp
+        elif line.startswith('PX '):
+            ms = int(line.split()[1])
+            assert floor_ns//1_000_000 <= ms <= 34_000, 'post-roll PX clock'
+            floor_ns = max(floor_ns, ms*1_000_000)
         if warning:
             assert line.startswith('RS out ')
         if line.startswith('RS take '):
