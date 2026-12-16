@@ -65,3 +65,17 @@ class Key4Tests(unittest.TestCase):
                      lambda r: r['batch']['off']['queue'][0]['stores'].pop(1),
                      lambda r: r['batch']['full']['queue'][0].update(count_after=513),
                      lambda r: r['batch']['full']['queue'][0].update(pair_after=[4, 1]))
+
+    def test_key3_batch_expansion_uses_native_defaults_and_boolean_key4(self):
+        def trial(reference, case):
+            return reference['key3']['cases'][case]
+
+        self.falsify(
+            lambda r: trial(r, 'on')['dispatch'][0].update(keys=[3, 4], values=[1, 1]),
+            lambda r: trial(r, 'on').update(getter_values=[0x1234, 0x5678]),
+            lambda r: trial(r, 'on').update(flag=1),
+            lambda r: trial(r, 'on')['queue'][3].update(count_after=3),
+            lambda r: trial(r, 'nonboolean')['after'].__setitem__(0, 2),
+            lambda r: trial(r, 'nonboolean')['dispatch'][1]['values'].__setitem__(-1, 2),
+            lambda r: trial(r, 'zero')['after'].__setitem__(3, 0),
+            lambda r: trial(r, 'off')['dispatch'][1]['keys'].remove(4))

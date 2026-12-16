@@ -19,9 +19,10 @@ to zero; the other setting (`+35`) stays zero in all four captures.
 **What can change key 4 and snapshot `+35`?** The [property replay](experiments/avc-w8-key4-origin.md)
 shows the original batch API writes live key 4 and queues changed values on
 both builds when the packet has room. With a full packet the live word
-still changes, but there is no append. The batch does not immediately write
-`168C`. The tested startup import
-omits both groups. A separate mirror represents key 4 as two bytes, but a
+still changes, but there is no append. A key-3-only input also generates
+key 4 from `key3 != 0` before dispatch. The batch does not immediately write
+`168C`. The tested startup import omits both groups. A separate mirror
+represents key 4 as two bytes, but a
 reverse load is unproven. The native rule can select key 4, retain the previous
 value or apply an override or inhibit. The snapshot reads `168C`, not key 4,
 and validation needs `+35 == 1` and nonzero `+18C`. These isolated calls do not
@@ -185,8 +186,8 @@ independently checked file counts as saved.
 
 Connect a backed PCI function at `2A80003C` and follow the capability
 list through slot 0 attachment. Right now offset `34` reads all ones:
-the next pointer `FF` fails alignment. Independently observe which native
-input supplies the key-4 batch and whether the rule publishes `168C` before
+the next pointer `FF` fails alignment. Independently observe the native
+input to the key-3 batch and whether the rule publishes `168C` before
 the snapshot, with and without a usable medium.
 Prove a real upper OPEN before testing multiple IDRs and comparing
 STANDARD and N-Log in a closed movie. Frame last use, physical MIPU
