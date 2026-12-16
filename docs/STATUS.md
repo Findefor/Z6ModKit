@@ -23,6 +23,13 @@ Another delayed case has four different IDRs but no valid marks.
 The saved N-Log request loads; the effective selector stays zero.
 No valid STANDARD/N-Log pair.
 
+**Why is the saved request ineffective?** In [five guest traces](experiments/avc-w8-selector.md)
+the original callback sees the saved value, but the fourth word of its input vector
+(`40000113`) is 1. Both masters append `1688=0` to the collector.
+The later worklists omit this rule. Both requested runs record; two
+instrumented C1.70 ordinary runs do not reach admission. This is not
+a matched tone comparison. Next: identify the producer of input +44.
+
 **Does a normal movie request work?** Yes in the [full QEMU guest](experiments/avc-w8-full-movie.md)
 on both builds. A lever change publishes key 3 → 4 → `168C` → `+35`
 even without a card. With CFexpress/XQD backed by a new FAT32 image,
