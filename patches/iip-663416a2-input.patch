@@ -1,0 +1,191 @@
+--- a/qemu/expeed6.h
++++ b/qemu/expeed6.h
+@@ -70,2 +70,3 @@
+ bool expeed6_mipu_lv_develop(Expeed6LvDevelop *d);
++void expeed6_trace_plane(uint64_t a, const void *buf, size_t len, unsigned owner);
+ bool expeed6_h264_is_input_plane(uint32_t addr);
+--- a/qemu/expeed6_mipu.c
++++ b/qemu/expeed6_mipu.c
+@@ -70,3 +70,10 @@
+ }
+-
++
++/* Compare only successful modeled bus transactions with this FE render. */
++static struct {
++    uint8_t *copy;
++    size_t len, compared;
++    uint64_t addr[4];
++    unsigned generation, mask, used, errors;
++} fe_bytes;
+ uint64_t fe_hash(uint64_t h, const void *p, size_t n)
+@@ -139,2 +146,9 @@
+     fe_render(&s_scene, &j, buf);
++    if (generation && getenv("LAB_BYTES")) {
++        g_free(fe_bytes.copy);
++        memset(&fe_bytes, 0, sizeof(fe_bytes));
++        fe_bytes.copy = g_memdup2(buf, n);
++        fe_bytes.len = n;
++        fe_bytes.generation = generation;
++    }
+     if (generation) {
+@@ -146,3 +160,7 @@
+         if (addr[k] && expeed6_dma_guard_ok(addr[k], n, "the front end's output B")) {
+-            address_space_write(s->as, addr[k], MEMTXATTRS_UNSPECIFIED, buf, n);
++            MemTxResult status = address_space_write(s->as, addr[k], MEMTXATTRS_UNSPECIFIED, buf, n);
++            if (generation && fe_bytes.copy && status == MEMTX_OK) {
++                fe_bytes.mask |= 1u << k;
++                fe_bytes.addr[k] = addr[k];
++            }
+             s->fe_addr[k] = addr[k];
+@@ -188,3 +206,15 @@
+     MipuHostOut *h = opaque;
+-    address_space_read(h->as, addr, MEMTXATTRS_UNSPECIFIED, buf, len);
++    MemTxResult status = address_space_read(h->as, addr, MEMTXATTRS_UNSPECIFIED, buf, len);
++    if (fe_bytes.copy) {
++        for (int i = 0; i < 4; i++) {
++            uint64_t off = addr - fe_bytes.addr[i];
++            if ((fe_bytes.mask & (1u << i)) && off < fe_bytes.len && len <= fe_bytes.len - off) {
++                fe_bytes.used |= 1u << i;
++                fe_bytes.compared += len;
++                fe_bytes.errors += status != MEMTX_OK || memcmp(fe_bytes.copy + off, buf, len) != 0;
++                return;
++            }
++        }
++        fe_bytes.errors++;
++    }
+ }
+@@ -230,2 +260,7 @@
+             if (getenv("LAB_BARS") && k.w == 2014 && k.h == 1130) {
++                if (fe_bytes.copy) {
++                    fprintf(stderr, "BY fe %u %u %u %u %zu %u\n", fe_bytes.generation, s->lv_gen,
++                            fe_bytes.mask, fe_bytes.used, fe_bytes.compared, fe_bytes.errors);
++                    g_clear_pointer(&fe_bytes.copy, g_free);
++                }
+                 g_autofree char *hash = g_compute_checksum_for_data(G_CHECKSUM_SHA256, h.y, h.ylen);
+@@ -388,7 +423,13 @@
+         for (uint32_t y = 0; y < d->h; y++) {
+-            address_space_write(s->as, ya + (uint64_t)y * pitch, MEMTXATTRS_UNSPECIFIED,
+-                                s->lv_y + (size_t)y * d->w, d->w);
++            uint64_t dst = ya + (uint64_t)y * pitch;
++            uint8_t *src = s->lv_y + (size_t)y * d->w;
++            if (address_space_write(s->as, dst, MEMTXATTRS_UNSPECIFIED, src, d->w) == MEMTX_OK) {
++                expeed6_trace_plane(dst, src, d->w, 128 + s->lv_gen);
++            }
+             if (cok && y < d->h / 2) {
+-                address_space_write(s->as, ca + (uint64_t)y * pitch, MEMTXATTRS_UNSPECIFIED,
+-                                    s->lv_c + (size_t)y * d->w, d->w);
++                dst = ca + (uint64_t)y * pitch;
++                src = s->lv_c + (size_t)y * d->w;
++                if (address_space_write(s->as, dst, MEMTXATTRS_UNSPECIFIED, src, d->w) == MEMTX_OK) {
++                    expeed6_trace_plane(dst, src, d->w, 128 + s->lv_gen);
++                }
+             }
+--- a/qemu/expeed6_iip.c
++++ b/qemu/expeed6_iip.c
+@@ -50,6 +50,70 @@
+ };
+-
++
++/* Bounded, single-board TCG observer. No extra reads of guest memory.
++ * Tags describe the last observed writer, not a guest ownership mask. */
++#define WATCH_SIZE (4u << 20)
++static const uint32_t watch_base[] = { 0xedb82c00, 0xef5a6a00, 0xed2aec00, 0xcff54400 };
++static struct {
++    uint8_t *value, *tag;
++} shadow[G_N_ELEMENTS(watch_base)];
++static struct {
++    uint32_t base, generation;
++    unsigned writer, turn;
++    size_t current, stale, w3, w4, other, unknown, changed, outside, failed, consumer[5];
++} sample;
++void expeed6_trace_plane(uint64_t a, const void *buf, size_t len, unsigned owner)
++{
++    if (!getenv("LAB_BYTES") || !len) {
++        return;
++    }
++    for (unsigned i = 0; i < G_N_ELEMENTS(watch_base); i++) {
++        uint64_t lo = MAX(a, watch_base[i]), hi = MIN(a + len, watch_base[i] + WATCH_SIZE);
++        if (hi <= lo) {
++            continue;
++        }
++        if (!shadow[i].tag) {
++            shadow[i].value = g_malloc0(WATCH_SIZE);
++            shadow[i].tag = g_malloc0(WATCH_SIZE);
++        }
++        size_t off = lo - watch_base[i];
++        memcpy(shadow[i].value + off, (const uint8_t *)buf + (lo - a), hi - lo);
++        memset(shadow[i].tag + off, owner && owner < 256 ? owner : 127, hi - lo);
++    }
++}
+ static void iip_mem_read(void *opaque, uint64_t addr, void *buf, size_t len)
+ {
+-    address_space_read(opaque, addr, MEMTXATTRS_UNSPECIFIED, buf, len);
++    MemTxResult status = address_space_read(opaque, addr, MEMTXATTRS_UNSPECIFIED, buf, len);
++    if (sample.turn && len >= 64) {
++        if (status != MEMTX_OK) {
++            sample.failed += len;
++            return;
++        }
++        sample.consumer[sample.writer < 5 ? sample.writer : 0] += len;
++        for (unsigned i = 0; i < G_N_ELEMENTS(watch_base); i++) {
++            uint64_t off = addr - watch_base[i];
++            if (sample.base != watch_base[i] || off >= WATCH_SIZE || len > WATCH_SIZE - off) {
++                continue;
++            }
++            for (size_t j = 0; j < len; j++) {
++                unsigned tag = shadow[i].tag ? shadow[i].tag[off + j] : 0;
++                if (!tag) {
++                    sample.unknown++;
++                } else if (shadow[i].value[off + j] != ((const uint8_t *)buf)[j]) {
++                    sample.changed++;
++                } else if (tag == 128 + sample.generation) {
++                    sample.current++;
++                } else if (tag >= 128) {
++                    sample.stale++;
++                } else if (tag == 3) {
++                    sample.w3++;
++                } else if (tag == 4) {
++                    sample.w4++;
++                } else {
++                    sample.other++;
++                }
++            }
++            return;
++        }
++        sample.outside += len;
++    }
+ }
+@@ -69,2 +133,5 @@
+         MemTxResult status = address_space_write(opaque, addr, MEMTXATTRS_UNSPECIFIED, buf, len);
++        if (status == MEMTX_OK) {
++            expeed6_trace_plane(addr, buf, len, sample.writer);
++        }
+         PlaneTrace *t = active_trace;
+@@ -138,2 +205,8 @@
+     }
++    memset(&sample, 0, sizeof(sample));
++    if (ch == 0 && !only_enc && have && getenv("LAB_BYTES") && d.w == 2014 && d.h == 1130) {
++        sample.turn = s->lv_frames[ch];
++        sample.base = row[8];
++        sample.generation = d.gen;
++    }
+     for (unsigned k = 0; k < IIP_UNIT_OUTS; k++) {
+@@ -144,2 +217,3 @@
+         }
++        sample.writer = p.win;
+         if (getenv("LAB_BARS") && ch == 0 && !only_enc) {
+@@ -164,2 +238,10 @@
+                     active_trace = NULL;
++                    if (sample.turn) {
++                        fprintf(stderr, "BY mem %u %u %x %zu %zu %zu %zu %zu %zu %zu %zu %zu "
++                                "%zu %zu %zu %zu %zu %s %s\n", sample.turn, sample.generation, sample.base,
++                                sample.current, sample.stale, sample.w3, sample.w4, sample.other, sample.unknown,
++                                sample.changed, sample.outside, sample.failed, sample.consumer[0],
++                                sample.consumer[1], sample.consumer[2], sample.consumer[3], sample.consumer[4],
++                                path[k].path, p.path);
++                    }
+                     fprintf(stderr, "PX %lld w1 %u %d %x %x %x %d %u %zu %zu %s %s\n",
+@@ -199,2 +281,3 @@
+     }
++    memset(&sample, 0, sizeof(sample));
+     iip_eval_free(ev);
