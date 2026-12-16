@@ -265,7 +265,25 @@ class Lane(ObservedPort):
         self.win = {w['channel']: w for w in windows}
         self.targets = []
         d.targets = []
-        for row in self.rows[:2]:
+        self.map_rows(self.rows[:2])
+        self.setup = dict(cards=[descriptor(t, r['card_a8']) for r in self.at_start['refs'][:2]],
+                          rows=self.rows, windows=windows, channels=[(o, read(o)) for o in
+                          (0x10, 0x14, 0x2000, 0x2010, 0x2014, 0x2100, 0x2110, 0x2114, 0x2608, 0x2648)],
+                          masks=t.unpack(META+0x30, '2I'), adapter=word(t, META+0x20),
+                          table=t.unpack(IRQ_MAP, '30I'), jobs=[])
+        for i, job in enumerate(self.jobs, 8):
+            cell = self.bank+0x30*i+0x28
+            msg = word(t, cell)
+            desc = word(t, msg+0x14)
+            assert word(t, job+0x3c) == desc+0x40
+            self.setup['jobs'].append(dict(index=i, task=job, config=t.unpack(job+0x34, '3B'),
+                                           cell=cell, packet=msg, message=t.unpack(msg+8, '5I'),
+                                           descriptor=desc, fields=t.unpack(desc, '3I'),
+                                           list=word(t, job+0x3c), header=t.unpack(desc+0x40, '3I')))
+
+    def map_rows(self, rows):
+        t, d = self.t, self.dev
+        for row in rows:
             outputs = []
             for ch in (3, 4, 5, 6):
                 w = self.win[ch]
@@ -286,26 +304,15 @@ class Lane(ObservedPort):
                     d.targets.append((base, n*width))
                 outputs.append((dst, width, h))
             self.targets.append(outputs)
-        self.setup = dict(cards=[descriptor(t, r['card_a8']) for r in self.at_start['refs'][:2]],
-                          rows=self.rows, windows=windows, channels=[(o, read(o)) for o in
-                          (0x10, 0x14, 0x2000, 0x2010, 0x2014, 0x2100, 0x2110, 0x2114, 0x2608, 0x2648)],
-                          masks=t.unpack(META+0x30, '2I'), adapter=word(t, META+0x20),
-                          table=t.unpack(IRQ_MAP, '30I'), jobs=[])
-        for i, job in enumerate(self.jobs, 8):
-            cell = self.bank+0x30*i+0x28
-            msg = word(t, cell)
-            desc = word(t, msg+0x14)
-            assert word(t, job+0x3c) == desc+0x40
-            self.setup['jobs'].append(dict(index=i, task=job, config=t.unpack(job+0x34, '3B'),
-                                           cell=cell, packet=msg, message=t.unpack(msg+8, '5I'),
-                                           descriptor=desc, fields=t.unpack(desc, '3I'),
-                                           list=word(t, job+0x3c), header=t.unpack(desc+0x40, '3I')))
+
+    def active_outputs(self, index):
+        return self.targets[index]
 
     def live_tick(self, index):
         d = self.dev
         assert not any(d.status()) and not any(self.avc.inputs)
         row = self.rows[index]
-        src = self.sensor.pairs[index]
+        src = self.sensor.pairs[index % 2]
         before = image(self.t, src)
         off = len(d.io)
         d.lib.probe_live((ct.c_uint32*64)(*self.avc.inputs))
@@ -323,15 +330,17 @@ class Lane(ObservedPort):
         assert all(op == 'write' or src[0] <= a < src[0]+PLANE_SPAN or
                    0xc2bb0000 <= a < a+n <= 0xc2bc0000 for op, a, n in activity)
         # Match every scheduled row, including narrow/full-width passes and C.
+        active = self.active_outputs(index)
         expected = [(base+y*STRIDE, width)
-                    for width, h in ((W, H), (1920, 1080), (1920, 1080), (W, H))
+                    for _, w, height in active
+                    for width, h in [(W, H) if w == 1024 else (w, height)]
                     for base, nr in zip(src, (h, h//2)) for y in range(nr)]
         assert sorted((a, n) for _, a, n in reads) == sorted(expected)
         writes = [(a, n) for op, a, n in activity if op == 'write']
         destinations = []
         for pair, width, h in self.targets[index]:
             destinations.append(dict(pair=pair, width=width, height=h, sha256=image(self.t, pair, width, h, width)))
-        assert sorted(writes) == sorted((base+y*w, w) for pair, w, h in self.targets[index]
+        assert sorted(writes) == sorted((base+y*w, w) for pair, w, h in active
                                        for base, nr in zip(pair, (h, h//2)) for y in range(nr))
         crop = image(self.t, src, 1920, 1080, STRIDE)
         card = self.targets[index][0][0]

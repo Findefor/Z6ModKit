@@ -4,6 +4,25 @@ Updated 15 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Current question and result
 
+**Can the live graph submit frame 12 to AVC?** Yes, on C1.70 and
+C1.62. The [connected replay](experiments/avc-stop-pending.md#avc-w8-frame30)
+uses Nikon's recording request instead of the old session checkpoint.
+The factory gives F12 an admission flag of 1 and a recording count
+of 8. Node 5.2 submits the video slot, not the upstream W8 address.
+The model reads that slot. Both active planes of the decoded IDR
+match F12, even though W8 already contains the next test image.
+Moving that change one turn earlier changes the IDR as predicted.
+
+**Did this run save a movie?** No. The upper START rejects a missing
+setting and posts STOP to itself. The lower encoder and writer were
+already open in the test setup. END sends one short group: the IDR and
+five repeats, not six new pictures. All six container calls return 0,
+but the file stays empty. The return notification is on a different
+channel than in the successful movie replay. With its stock subscriber
+installed, the STOP callback queues behind an earlier phase-3 request.
+That request reaches an uninitialized service pointer. No finalization
+or close was observed.
+
 **What wakes lane 3?** On both builds the [live IIP replay](experiments/avc-stop-pending.md#avc-w8-lane3)
 follows frame 12 through a real wait. The first interrupt report
 from IIP job 8 reduces a shared count from one to zero. The second
@@ -20,11 +39,14 @@ frame 13 through without another IIP turn. This is separate from the
 frame 13 can accept frame 12's reply even when no new reply is generated.
 Neither result establishes camera timing or execution of Core B's program.
 
-**Where does the graph stop short of AVC?** With skip clear, node 5.2
-reads zero at `frame+30` and returns before submit. The terminal drops
-the owner mask from 3 to 1 but keeps the W8, card and companion
-references. Timeout clears them instead. Frame 16 still shares the
-first companion in both cases. Final use and safe reuse remain open.
+**Why did the previous graph miss AVC?** Its STOP fixture started
+in session mode 2, which bypasses the recording-field writer. Holding
+the upper START in mode 0 also leaves both fields zero. With admission
+enabled Nikon accepts even unchanged or unwritten test pixels.
+F12's terminal drops the owner mask from 3 to 1 but retains the W8,
+card and companion pointers. Timeout clears those fields instead.
+F16 shares the RAW and companion descriptors, not F12's video slot.
+Final use and safe reuse remain open.
 
 **Why was the request empty?** The [RAW replay](experiments/avc-stop-pending.md#avc-w8-raw)
 started one call too late in pool setup. On both builds the [extended replay](experiments/avc-stop-pending.md#avc-w8-companion)
@@ -66,7 +88,7 @@ and consume both W8 queues, with identical video. This establishes
 the software response, **not which device event raises bit 10**.
 All 120 frames still own their descriptors at movie STOP.
 
-**Who writes the live input to IIP?** In the Full HD mode-6 replay,
+**Who writes the live input to IIP?** In the separate Full HD mode-6 movie replay,
 Nikon programs MIPU with the same two Y/C pairs that IIP reads through
 window 8 (W8). Modeled MIPU writes both planes. The (4,4) offset crops
 its RAW input; IIP starts at the resulting surface origin. Two synthetic
@@ -85,7 +107,9 @@ supplied-plane control. This is not a camera recording.
 | [Companion and W8 assignment](experiments/avc-w8-companion.json) | PASS | PASS | Delay/resume fourth publication, omit constructor and profile-2 controls. Assignment F12–18, four companion records and two W8 spans. |
 | [F12 request, ACK, reply and continuation](experiments/avc-w8-port.json) | PASS | PASS | Pinned signalling only. Delay IRQ1 past timeout: the old signal can satisfy F13. Lane 3 expiry takes the skip path. |
 | [Live IIP, lane 3 and the card slot](experiments/avc-w8-lane3.json) | PASS | PASS | Two serviced rows, wait vs timeout, no-develop and stale interrupt controls; old IPCU reply still accepted with only a second ACK. |
-| Core B work / W2 companion / joined AVC submit / second clip | BLOCKED | BLOCKED | Unsupported IIP unit `28` on W2. The AVC gate reads `frame+30=0`. The movie tests below run separately. |
+| [Capture graph → AVC → writer](experiments/avc-w8-frame30.json) | PASS | PASS | Seven guests per build. F12/13/16, delayed START or IIP IRQ, old and unwritten inputs, two distinct decoded IDRs, owner subscription control. |
+| Connected capture → closed MOV | BLOCKED | BLOCKED | Upper START error, self-STOP, six container calls but no backend write. The closed movie tests below use separate guests. |
+| Core B work / W2 companion / second clip | BLOCKED | BLOCKED | Unsupported IIP unit `28` on W2. No second complete START/STOP. |
 | [W8 status and refill](experiments/avc-stop-pending.md#avc-w8-refill) | PASS | PASS | Independent IRQ controls, START sender activation, full node 2 worker, first two bank changes and 29 total in each conditional model. |
 | [W8 controls and balance](experiments/avc-w8-refill.json) | PASS | PASS | Delayed IRQ, insufficient RAW, inactive sender and stale redelivery. Two descriptor queues peak at four under the tested hypotheses. Frame disposal is separate. |
 | Device origin of `0x400` | BLOCKED | BLOCKED | The pinned stream posts `0x1000`. Its status producers never set bit 10. |
@@ -102,7 +126,7 @@ supplied-plane control. This is not a camera recording.
 | [STOP and ownership](experiments/avc-stop-pending.md#movie-teardown) | PASS | PASS | A reply can arrive while inputs remain pending. Teardown can clear a queue without consuming its contents. |
 | [IIP and JPEG](experiments/avc-stop-pending.md#movie-jpeg-consumer) | PASS | PASS | Four still views go into Nikon `NCDT` metadata for `udta`. This separate run does not supply video samples. |
 
-**Original code.** Nikon selects the preset, creates W8 descriptors
+**Separate two-GOP movie replay — original code.** Nikon selects the preset, creates W8 descriptors
 from the profile table, publishes them to separate MIPU and IIP lists
 and starts MIPU. It builds card descriptors, programs the live IIP ring
 and submits the descriptors to AVC. The
@@ -138,12 +162,14 @@ switch, STOP returns 0 but the header overwrites video bytes. Only the
 independently checked file counts as saved.
 [Traces, hashes and tables](experiments/movie-file-trace.json)
 
-## Next question: who enables AVC submission for a recording frame?
+## Next question: can the same guest complete upper START?
 
-Find the original source of `frame+30` and the related `+34` before
-node 5.2. Compare recording and idle admission without supplying the
-fields from the separate movie fixture. Keep companion processing,
-Core B and the second recording separate. Physical bit 10 (`0x400`),
+Deliver the [four settings reports](experiments/avc-stop-pending.md#avc-w8-admission)
+through the stock publisher before the snapshot check, without setting
+`1B0C` or `+18C` by hand. Does the same mode-0 request avoid self-STOP
+and reach the ordinary termination route? Track the earlier owner work
+to the missing service at `C1811A80` separately. Its absence is not a
+demonstrated cause of the START failure. Physical bit 10 (`0x400`),
 sensor exposure, component order, hardware encoding and internal
 10-bit N-Log remain unverified.
 
@@ -151,8 +177,8 @@ sensor exposure, component order, hardware encoding and internal
 
 - **Without firmware:** [public checks](../README.md#quick-start) validate
   the tracked files, dependencies, evidence graph and synthetic tests.
-  Use `python3 scripts/research_graph.py index avc-w8-frame30`, then
-  `python3 scripts/research_graph.py context question.avc-w8-frame30 --build C1.70`
+  Use `python3 scripts/research_graph.py index avc-w8-upper-start`, then
+  `python3 scripts/research_graph.py context question.avc-w8-upper-start --build C1.70`
   (use `C1.62` for verification or regression). A graph link is not a continuous execution trace.
 - **With private inputs:** [replay commands and input hashes](../README.md#replay-the-movie-path)
   cover both builds. The [experiment card](experiments/avc-stop-pending.md)

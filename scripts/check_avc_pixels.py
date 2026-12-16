@@ -93,7 +93,7 @@ class PixelFlow(FileFlow):
         read = self.t.cpu.mem_read
         assert (sps, pps) == (0x93000000, 0x93000400)
         assert [bytes(read(sps, ns)), bytes(read(pps, np))] == self.units[0].split(START_CODE)[2:4]
-        assert len(self.table) == len(self.converted) == COUNT
+        assert len(self.table) == len(self.converted) == self.group_size
         converted = []
         for i, (address, size, _, _, second, extra) in enumerate(self.table):
             assert (address, size, second, extra) == self.converted[i]
@@ -287,7 +287,7 @@ def stop(p, m, movie, alarm):
 
 
 def execute(data, build, lib, variant, path, *, zero_limit=False, producer=None, target=luma,
-            after_stop=None, event_capacity=48, mutex_capacity=16):
+            after_stop=None, event_capacity=48, mutex_capacity=16, capture_start=None):
     rows = []
     control = variant in ('pin', 'early')
     total = COUNT if control else COUNT * len(variant)
@@ -310,7 +310,8 @@ def execute(data, build, lib, variant, path, *, zero_limit=False, producer=None,
 
         s, alarm, mux, movie = stack.enter_context(session(
             data, build, rows, LIMIT, event_capacity=event_capacity, media_alignment=ALIGNMENT, file_tasks=files,
-            movie_task=lambda service, version: Recording(service, version, rows, mutex_capacity=mutex_capacity),
+            movie_task=lambda service, version: Recording(
+                service, version, rows, mutex_capacity=mutex_capacity, recording_checkpoint=capture_start is None),
             preset=PRESET, model=model,
             open_hooks={copy: preset_copy}, duration_ms=duration,
             prepare_card=producer.prepare if producer else None))
@@ -327,6 +328,10 @@ def execute(data, build, lib, variant, path, *, zero_limit=False, producer=None,
         flow.rows = rows
         movie.mux = mux
         movie.owner = FirstRecordOwner(s, build, subscribe=True)
+        if capture_start is not None:
+            # The lower OPEN is unchanged. Let the capture guest run the
+            # actual higher START and use this very same cyclic service.
+            capture_start(planes, movie, p, flow)
         if producer:
             movie.work = planes.attach(stack, rows)
         else:
