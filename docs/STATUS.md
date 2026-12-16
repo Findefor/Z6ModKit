@@ -4,17 +4,40 @@ Updated 16 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Current question and result
 
-**Does the recording request start the encoder?** Not yet. On both
-C1.70 and C1.62 the [upper START replay](experiments/avc-stop-pending.md#avc-w8-upper-start)
-now runs the original settings publisher, queue and subscriber.
-Four reports and a consistent cache deliver `1B0C=1` to snapshot
-`+18C`. The [media replay](experiments/avc-stop-pending.md#avc-w8-media-admission)
-now runs the slot probe, the storage task and its driver before START.
-With no card, a delayed driver or an unread reply, START returns `80000001`. With
-presence but no PCI device, the driver fails and START returns
-`80000002`. A successful **information query** still describes an
-unusable slot. A separate boot check confirms key 4 is initialized
-to zero; the other setting (`+35`) stays zero in all four captures.
+**Where can current pixels be lost?** [Four C1.70 byte-traced guests](experiments/avc-w8-input-bytes.md)
+reproduce the diagnostic clock cases below. Every compared FE segment
+matches at MIPU. At 15 selected turns the live evaluation reads current
+MIPU bytes while computing W3 and reuses an intermediate result for
+W1. On five other turns the monitored input matches W3/W4 writes or
+has no known writer. Thus even a new FE render and matching W1/AVC
+hashes do not prove source identity. Next: separate row selection from
+programming and locate read 49 in the writer shutdown sequence.
+
+**What does the encoder read?** In the [C1.70 changing-source controls](experiments/avc-w8-pixel-audit.md),
+AVC reads W1 pairs, not the scheduled W3 outputs. Reads precede the
+next matching writes by 36–37 virtual ms: old or zero pixels. Delaying
+only the model's first codec tick by 38 ms lets four IDRs carry
+11/23/35/47 and their inverses. A fifth read does not reach the file.
+Another delayed case has four different IDRs but no valid marks.
+The saved N-Log request loads; the effective selector stays zero.
+No valid STANDARD/N-Log pair.
+
+**Does a normal movie request work?** Yes in the [full QEMU guest](experiments/avc-w8-full-movie.md)
+on both builds. A lever change publishes key 3 → 4 → `168C` → `+35`
+even without a card. With CFexpress/XQD backed by a new FAT32 image,
+the stock request returns (1,0), stores success, submits to active AVC
+and closes a file after STOP. No manually supplied lower OPEN or admission.
+C1.70 also mounts a nearly full volume but reports zero usable space
+and does not send the request. This is a guest file, **not** a fresh
+tone reference: 46 of 51 samples are full skips, only 50 pictures
+are presented and composition runs cover 17 samples.
+
+**Why CFexpress/XQD first?** [Probe controls](experiments/avc-w8-slot-routes.md)
+separate active-low SD detect from CFexpress/XQD. On both builds the
+SD-only case reaches an uninitialized transport, not PCI config. With
+both present (C1.70), CF failure precedes that SD request. The full run above reuses the
+existing single-master PCIe/NVMe machine and a separate FAT32 image. Detection is not movie destination
+selection, mount or admission.
 
 **What can change key 4 and snapshot `+35`?** The [property replay](experiments/avc-w8-key4-origin.md)
 shows the original batch API writes live key 4 and queues changed values on
@@ -28,7 +51,19 @@ value or apply an override or inhibit. The snapshot reads `168C`, not key 4,
 and validation needs `+35 == 1` and nonzero `+18C`. These isolated calls do not
 identify the live input publisher in a continuous guest.
 
-**What reaches AVC?** F12–17 reach six submit calls with two distinct
+**What still blocks the partial guest?** On both
+C1.70 and C1.62 the [upper START replay](experiments/avc-stop-pending.md#avc-w8-upper-start)
+now runs the original settings publisher, queue and subscriber.
+Four reports and a consistent cache deliver `1B0C=1` to snapshot
+`+18C`. The [media replay](experiments/avc-stop-pending.md#avc-w8-media-admission)
+now runs the slot probe, the storage task and its driver before START.
+With no card, a delayed driver or an unread reply, START returns `80000001`. With
+presence but no PCI device, the driver fails and START returns
+`80000002`. A successful **information query** still describes an
+unusable slot. A separate boot check confirms key 4 is initialized
+to zero; the other setting (`+35`) stays zero in all four captures.
+
+**What reaches AVC in that partial guest?** F12–17 reach six submit calls with two distinct
 1920×1080 images. Without a separate lower OPEN the encoder is inactive.
 All six calls bypass the queue, although all six notifications arrive.
 No AVC job, write or closed MOV follows. In the
@@ -128,7 +163,11 @@ supplied-plane control. This is not a camera recording.
 | [Capture graph → AVC → writer](experiments/avc-w8-frame30.json) | PASS | PASS | Seven guests per build. F12/13/16, delayed START or IIP IRQ, old and unwritten inputs, two distinct decoded IDRs, owner subscription control. |
 | [Upper START, media gate and owner FIFO](experiments/avc-w8-upper-start.json) | PASS | PASS | 15 guests per build. Stock readiness, two rejection bits, six bypasses without lower OPEN. GPIO initialization lets the STOP callback finish. |
 | [Slot 0 through the driver and START](experiments/avc-w8-media-admission.json) | PASS | PASS | Four cold runs plus three separate property checks. Reply 2 does not change the slot until the worker runs. Attach fails with `043A0089`. No PCI endpoint. |
-| Connected capture → closed MOV | BLOCKED | BLOCKED | Upper START posts STOP. Only the pre-opened control reaches six container calls. No backend write. |
+| [Full QEMU request → FAT movie](experiments/avc-w8-full-movie.md#full-closure) | PASS | PASS | Cold UI, active submissions, STOP, join, close, disk extraction. Seven cases / two controls. |
+| [Actual live input reads](experiments/avc-w8-input-bytes.md#input-result) | — | PASS | Four more C1.70 guests, 258 FE renders, 20 matched read pairs. Mixed inputs refute end-to-end freshness. |
+| [Changing scene, W1 → IDRs](experiments/avc-w8-pixel-audit.md#bar-clock) | — | PASS | C1.70 only. Nine cases; late tick is diagnostic. Four marked IDRs, not a full sequence. |
+| [Full guest timing and fresh images](experiments/avc-w8-full-movie.md#full-integrity) | FAIL | FAIL | Five IDRs, 46 skips; first IDR is preroll. Not a STANDARD/N-Log pair. |
+| Partial Unicorn capture → closed MOV | BLOCKED | BLOCKED | Upper START posts STOP. Only the pre-opened control reaches six container calls. No backend write. |
 | Core B work / W2 companion / second clip | BLOCKED | BLOCKED | Unsupported IIP unit `28` on W2. No second complete START/STOP. |
 | [W8 status and refill](experiments/avc-stop-pending.md#avc-w8-refill) | PASS | PASS | Independent IRQ controls, START sender activation, full node 2 worker, first two bank changes and 29 total in each conditional model. |
 | [W8 controls and balance](experiments/avc-w8-refill.json) | PASS | PASS | Delayed IRQ, insufficient RAW, inactive sender and stale redelivery. Two descriptor queues peak at four under the tested hypotheses. Frame disposal is separate. |
@@ -182,16 +221,14 @@ switch, STOP returns 0 but the header overwrites video bytes. Only the
 independently checked file counts as saved.
 [Traces, hashes and tables](experiments/movie-file-trace.json)
 
-## Next question: what makes both admission checks pass?
+## Next questions for the full guest
 
-Connect a backed PCI function at `2A80003C` and follow the capability
-list through slot 0 attachment. Right now offset `34` reads all ones:
-the next pointer `FF` fails alignment. Independently observe the native
-input to the key-3 batch and whether the rule publishes `168C` before
-the snapshot, with and without a usable medium.
-Prove a real upper OPEN before testing multiple IDRs and comparing
-STANDARD and N-Log in a closed movie. Frame last use, physical MIPU
-bit 10, sensor exposure and internal 10-bit recording remain open.
+The full guest now reaches START. The bounded media and settings
+probes above retain their original limits. Trace the first W8 input
+divergence and follow AVC read 49 through STOP. Check frame freshness
+and presentation timing before comparing STANDARD and N-Log. Frame
+last use, physical MIPU bit 10, sensor exposure and internal 10-bit
+recording remain open.
 
 ## What you can reproduce
 

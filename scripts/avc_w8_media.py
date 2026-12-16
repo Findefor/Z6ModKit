@@ -264,11 +264,7 @@ class MediaLane(UpperLane):
             with watch_writes(t, [(dobj+0x34, 4)]) as reply:
                 e['turns'].append(worker.step(self))
                 e['blocked'] = (driver.pending(), worker.pending(), *t.unpack(s.slots, '2B'))
-                if self.media_case in ('no_endpoint', 'reply_pending'):
-                    e['turns'].append(driver.step(self))
-                    assert worker.pending() == 2 and not driver.pending()
-                    if self.media_case == 'no_endpoint':
-                        e['turns'].append(worker.step(self))
+                self.dispatch_slots(worker, driver)
                 e['reply_changes'] = reply
             # Do not service the other slot or manufacture a completion.
             high = self.movie.higher
@@ -277,6 +273,14 @@ class MediaLane(UpperLane):
             e['slots'] = writes
             e['allocations'] = [(a, arena[a]) for a in sorted(set(arena)-prior)]
             e['end'] = self.clock.snapshot()['now']
+
+    def dispatch_slots(self, worker, driver):
+        e = self.media
+        if self.media_case in ('no_endpoint', 'reply_pending'):
+            e['turns'].append(driver.step(self))
+            assert worker.pending() == 2 and not driver.pending()
+            if self.media_case == 'no_endpoint':
+                e['turns'].append(worker.step(self))
 
     def encode_group(self):
         self.media['bus'] = self.card_bus.report()
