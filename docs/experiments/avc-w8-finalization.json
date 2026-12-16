@@ -1,0 +1,230 @@
+{
+  "C1.70": {
+    "short": {
+      "keys": "v@20,r@25,r@28",
+      "stop_after": 40,
+      "staged": 50,
+      "at_tail": 2,
+      "formatted": null,
+      "remaining": 2,
+      "groups": [
+        12,
+        12,
+        12,
+        12
+      ],
+      "fs": [
+        12,
+        12,
+        12,
+        12
+      ],
+      "container": 48,
+      "marks": [
+        11,
+        23,
+        35,
+        47,
+        59
+      ],
+      "read49": [
+        28352,
+        "4795568cd5925fbae34c449c7f56db2baa7c2f04decc6836c3976aa8dbb79c00",
+        "008124a78f6ee6b5e26426f0afc0adc6ea549e7fc0f16d0196b8cb31048077c6"
+      ],
+      "prefix49": "0c4f33832de1ce9eb02a48bf9eebd35a559219d231d6a7490065c97104c4048f",
+      "stream": "b7ba4db20c4bbdea5a7aae363ec3ba6da5df5af4b55e7448cc837e28c67eb3f6",
+      "sample49": "d02d3d76f4e8ad173a50a6a507034b3560ee84c787384eee8d5dc88cf70e1cc0",
+      "mov49": null,
+      "movie": "39fe4925a8141620e2a28f0428813836b8c8b94ddc203f2c52ca617a3b14de3c",
+      "samples": 48,
+      "presented": 47,
+      "decoded": 48,
+      "ctts": 16,
+      "skips": 44,
+      "audio": 92160
+    },
+    "one": {
+      "keys": "v@20,r@25,r@28.04",
+      "stop_after": 41,
+      "staged": 50,
+      "at_tail": 2,
+      "formatted": null,
+      "remaining": 2,
+      "groups": [
+        12,
+        12,
+        12,
+        12
+      ],
+      "fs": [
+        12,
+        12,
+        12,
+        12
+      ],
+      "container": 48,
+      "marks": [
+        11,
+        23,
+        35,
+        47,
+        59
+      ],
+      "read49": [
+        28352,
+        "4795568cd5925fbae34c449c7f56db2baa7c2f04decc6836c3976aa8dbb79c00",
+        "008124a78f6ee6b5e26426f0afc0adc6ea549e7fc0f16d0196b8cb31048077c6"
+      ],
+      "prefix49": "0c4f33832de1ce9eb02a48bf9eebd35a559219d231d6a7490065c97104c4048f",
+      "stream": "b7ba4db20c4bbdea5a7aae363ec3ba6da5df5af4b55e7448cc837e28c67eb3f6",
+      "sample49": "d02d3d76f4e8ad173a50a6a507034b3560ee84c787384eee8d5dc88cf70e1cc0",
+      "mov49": null,
+      "movie": "39fe4925a8141620e2a28f0428813836b8c8b94ddc203f2c52ca617a3b14de3c",
+      "samples": 48,
+      "presented": 47,
+      "decoded": 48,
+      "ctts": 16,
+      "skips": 44,
+      "audio": 92160
+    },
+    "extend": {
+      "keys": "v@20,r@25,r@28.12",
+      "stop_after": 43,
+      "staged": 53,
+      "at_tail": 5,
+      "formatted": 3,
+      "remaining": 0,
+      "groups": [
+        12,
+        12,
+        12,
+        12,
+        3
+      ],
+      "fs": [
+        12,
+        12,
+        12,
+        12,
+        3
+      ],
+      "container": 51,
+      "marks": [
+        11,
+        23,
+        35,
+        47,
+        59
+      ],
+      "read49": [
+        28352,
+        "4795568cd5925fbae34c449c7f56db2baa7c2f04decc6836c3976aa8dbb79c00",
+        "008124a78f6ee6b5e26426f0afc0adc6ea549e7fc0f16d0196b8cb31048077c6"
+      ],
+      "prefix49": "0c4f33832de1ce9eb02a48bf9eebd35a559219d231d6a7490065c97104c4048f",
+      "stream": "5b6c008c2787fbb7783092ed3175c8ac40b988e3529b873f78b1728627bde928",
+      "sample49": "d02d3d76f4e8ad173a50a6a507034b3560ee84c787384eee8d5dc88cf70e1cc0",
+      "mov49": "d02d3d76f4e8ad173a50a6a507034b3560ee84c787384eee8d5dc88cf70e1cc0",
+      "movie": "958e904f7b9f81d8e78cf897f9868b376d73ce8fa1033c49be5717d40acfbb53",
+      "samples": 51,
+      "presented": 50,
+      "decoded": 51,
+      "ctts": 17,
+      "skips": 46,
+      "audio": 97920
+    }
+  },
+  "C1.62": {
+    "short": {
+      "keys": "v@20,r@25,r@28",
+      "stop_after": 41,
+      "staged": 50,
+      "at_tail": 2,
+      "formatted": null,
+      "remaining": 2,
+      "groups": [
+        12,
+        12,
+        12,
+        12
+      ],
+      "fs": [
+        12,
+        12,
+        12,
+        12
+      ],
+      "container": 48,
+      "marks": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "read49": [
+        28313,
+        "163d65dc717fcc6ec658cd81d33d8b1abeb4400cc3f934ae322d3420d5f276ce",
+        "e59eec899224f79a87deaa0d36b99bb9ec60ea2fe84e30a4041e9e09b7f736d6"
+      ],
+      "prefix49": "c1964a794946392b1ccb7290010594dc9255953b3fa16109fd6666217d9ee3f6",
+      "stream": "5f3985fa31e05e0dd3384276d7c67bd32eea58acf2f1c6aa59c3f813aa312859",
+      "sample49": "dc39878b7defea6a75252eb25fc8de7e7ac3f255286c7a54435ee84b1c860fe2",
+      "mov49": null,
+      "movie": "8351614a691bf1bf61ffb31a33bf186bfe4b9f8d10f061368298fac163121fb7",
+      "samples": 48,
+      "presented": 47,
+      "decoded": 48,
+      "ctts": 16,
+      "skips": 44,
+      "audio": 92160
+    },
+    "extend": {
+      "keys": "v@20,r@25,r@28.12",
+      "stop_after": 44,
+      "staged": 53,
+      "at_tail": 5,
+      "formatted": 3,
+      "remaining": 0,
+      "groups": [
+        12,
+        12,
+        12,
+        12,
+        3
+      ],
+      "fs": [
+        12,
+        12,
+        12,
+        12,
+        3
+      ],
+      "container": 51,
+      "marks": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "read49": [
+        28313,
+        "163d65dc717fcc6ec658cd81d33d8b1abeb4400cc3f934ae322d3420d5f276ce",
+        "e59eec899224f79a87deaa0d36b99bb9ec60ea2fe84e30a4041e9e09b7f736d6"
+      ],
+      "prefix49": "c1964a794946392b1ccb7290010594dc9255953b3fa16109fd6666217d9ee3f6",
+      "stream": "515d86e02a795627c5f9d1efec0d9df5f012210364328ececa5a933f982939be",
+      "sample49": "dc39878b7defea6a75252eb25fc8de7e7ac3f255286c7a54435ee84b1c860fe2",
+      "mov49": "dc39878b7defea6a75252eb25fc8de7e7ac3f255286c7a54435ee84b1c860fe2",
+      "movie": "3a428b10b0dc660f0ed7e87f78f3114fb94e2e487e8f665574a4d768e575edfb",
+      "samples": 51,
+      "presented": 50,
+      "decoded": 51,
+      "ctts": 17,
+      "skips": 46,
+      "audio": 97920
+    }
+  }
+}
