@@ -259,6 +259,9 @@ recording remain open.
   [Stage 4](safety/STATUS.md#safety-stage4) separates empty rows, cached
   outputs and W6 overlap in the safety fixture. Zero balances and a
   correct W3 transfer do not by themselves establish frame identity.
+  [EX post-scatter copy](experiments/safety-state-binding.md): C1.70
+  can expose six valid working pointers over entirely old synthetic
+  state. This is not a camera reset or a video-buffer measurement.
 - [Frontend slot writes](experiments/frontend-surface-request.md#preview-writer):
   the model writes 1,146,840 new bytes per slot on each build; without
   launch it writes none. This does not raise group-5 bits 26/27.

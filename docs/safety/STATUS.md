@@ -1,6 +1,6 @@
 # Hardware safety and recovery — decision record
 
-15 December 2026 · Nikon Z6 II · C1.70 primary, C1.62 confirmation only.
+16 December 2026 · Nikon Z6 II · C1.70 primary, C1.62 confirmation only.
 [Main research status](../STATUS.md) remains the N-Log team's working
 record. This independent track changes no recording-pipeline result.
 
@@ -47,6 +47,34 @@ an admission decision, not a technical assertion that recovery is impossible.
 | Confirm Z6 II reversibility | UNVERIFIED | No controlled restoration of a specified temporary or persistent change across the affected domains. |
 | Confirm Z6 II emergency recovery | UNVERIFIED | No independent C1.70 failure-to-recovery comparison. Other bodies and normal OFF/ON do not count. |
 | Allow hardware modifications | **NO-GO** | No L3–L5 admission. A new task alone cannot supply missing technical evidence. |
+
+<a id="safety-stage6"></a>
+## Stage 6 — what does EX actually refresh?
+
+[C1.70 EX, bounded dispatch](../experiments/safety-state-binding.md):
+one original callback has two successful returns with different effects.
+Argument 1 copies 3,628 + 4,540 + 24 bytes before publishing the first
+working view. Argument 2 leaves those pages alone. With a previously
+ready snapshot and a different synthetic source, all six child pointers
+can still succeed over old data. At offset 557 the same original reader
+stores the old byte (175) or the new byte (80) through the same pointer.
+A second copy can also expose mixed prefixes to isolated snapshot probes;
+no live race was demonstrated. C1.62 EX confirmation **BLOCKED**: only
+the master was independently matched, not an extracted EX pair.
+
+| State | Established scope | What a recovery claim still needs |
+| --- | --- | --- |
+| Release firmware | Hash-matched EG/EX modules; EG identity only here | Boot-independent restoration and independent verification of the affected domains |
+| User settings | [Nikon Save/Load](https://onlinemanual.nikonimglib.com/z7II_z6II/en/09_menu_guide_06_36.html) documents a same-model subset, including substitution of Auto for custom Picture Controls | Verify individual values after load, not just file acceptance |
+| EX working copy | This initializer covers the 60 bytes missing in the child projection, not the whole body | Identify first live reader, writer order and backing independently after the stated fault |
+| Body-specific and factory adjustments | Possible separate domains. No assignment of these 8,192 bytes to calibration or identity | Authoritative revision map, specimen-bound baseline, guards and independent same-body readback. A generic package cannot attest to original individual values |
+
+**L0–L1 only, hardware NO-GO.** [Troubleshooting a nonresponsive
+camera](https://onlinemanual.nikonimglib.com/z7II_z6II/en/14_troubleshooting_02.html),
+ordinary OFF/ON, function after restart, restoring settings and emergency
+recovery are separate tests. On 16 December the [Z6 II report thread](https://github.com/WonderLantern/z5-sapp-rescue/issues/2)
+still ended with the 15 December referral, not a matched before/after record.
+No target recovery or complete restoration is established.
 
 <a id="safety-stage5"></a>
 ## Stage 5 — restoration evidence and surface lifetime
@@ -263,6 +291,7 @@ linked from the card, not registered as a fictitious firmware run.
 
 ```sh
 python3 scripts/research_graph.py index safety
+python3 scripts/research_graph.py context question.safety-binding-order --build C1.70
 python3 scripts/research_graph.py context question.safety-inventory-closure --build C1.70
 python3 scripts/research_graph.py context exp.safety-surface-lifetime --build C1.70
 python3 scripts/research_graph.py context exp.safety-frame-chain --build C1.70
@@ -274,16 +303,12 @@ python3 scripts/research_graph.py context exp.safety-external-identity --build C
 ```
 
 **Next:** prioritize the [missing per-body evidence](../experiments/safety-restore-inventory.md#inventory-open).
-At L1 identify the first later initializer of the named spans with
-distinct input and retained states. Independently bound W3/W6 allocation
+At L1 trace earlier callbacks through the first actual reader in a
+continuous initialization path with distinct source and retained bytes.
+Independently bound W3/W6 allocation
 and actual reader lifetime. The practical L0 baseline still needs an
 unaltered C1.70 recording with known take and mode.
 
-**Publication workflow for this track.** Preserve stage commits on the
-[active draft](https://github.com/Findefor/Z6ModKit/pull/36); review each
-locally, obtain independent acceptance, publish the branch, update the
-draft and check Actions against the exact head. After merge, start the next
-independent stage on a fresh research branch from current main with its
-own draft. No force pushes, branch deletion, settings changes, marking
-ready or merging as part of this workflow. Publication is not hardware
-authorization.
+**Publication.** [PR #36](https://github.com/Findefor/Z6ModKit/pull/36)
+is merged. Each further stage uses a fresh research branch and its own
+review. Publication is not hardware authorization.
