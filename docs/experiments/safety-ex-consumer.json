@@ -1,0 +1,171 @@
+{
+  "build": "C1.70",
+  "cases": {
+    "cold_1": {
+      "argument": 1,
+      "child1": [
+        219,
+        187,
+        127
+      ],
+      "child6_first": 98,
+      "distinct_bytes": 75,
+      "first_offset": 16,
+      "loads": 69,
+      "matching_bytes": 8192,
+      "max_offset": 4932,
+      "parent_copies": 3,
+      "ready": 1,
+      "return_value": 1
+    },
+    "cold_2": {
+      "argument": 2,
+      "child1": null,
+      "child6_first": null,
+      "distinct_bytes": 0,
+      "first_offset": null,
+      "loads": 0,
+      "matching_bytes": 0,
+      "max_offset": null,
+      "parent_copies": 0,
+      "ready": 0,
+      "return_value": 1
+    },
+    "equal_recopy": {
+      "argument": 1,
+      "child1": [
+        219,
+        187,
+        127
+      ],
+      "child6_first": 98,
+      "distinct_bytes": 75,
+      "first_offset": 16,
+      "loads": 69,
+      "matching_bytes": 8192,
+      "max_offset": 4932,
+      "parent_copies": 3,
+      "ready": 1,
+      "return_value": 1
+    },
+    "prefix_3628": {
+      "argument": 2,
+      "child1": [
+        36,
+        68,
+        128
+      ],
+      "child6_first": 98,
+      "distinct_bytes": 75,
+      "first_offset": 16,
+      "loads": 69,
+      "matching_bytes": 3628,
+      "max_offset": 4932,
+      "parent_copies": 0,
+      "ready": 1,
+      "return_value": 1
+    },
+    "prefix_8168": {
+      "argument": 2,
+      "child1": [
+        36,
+        68,
+        128
+      ],
+      "child6_first": 157,
+      "distinct_bytes": 75,
+      "first_offset": 16,
+      "loads": 69,
+      "matching_bytes": 8168,
+      "max_offset": 4932,
+      "parent_copies": 0,
+      "ready": 1,
+      "return_value": 1
+    },
+    "recopy": {
+      "argument": 1,
+      "child1": [
+        36,
+        68,
+        128
+      ],
+      "child6_first": 157,
+      "distinct_bytes": 75,
+      "first_offset": 16,
+      "loads": 69,
+      "matching_bytes": 8192,
+      "max_offset": 4932,
+      "parent_copies": 3,
+      "ready": 1,
+      "return_value": 1
+    },
+    "retained": {
+      "argument": 2,
+      "child1": [
+        219,
+        187,
+        127
+      ],
+      "child6_first": 98,
+      "distinct_bytes": 75,
+      "first_offset": 16,
+      "loads": 69,
+      "matching_bytes": 0,
+      "max_offset": 4932,
+      "parent_copies": 0,
+      "ready": 1,
+      "return_value": 1
+    },
+    "zero_header": {
+      "argument": 1,
+      "child1": [
+        0,
+        0,
+        0
+      ],
+      "child6_first": 98,
+      "distinct_bytes": 75,
+      "first_offset": 16,
+      "loads": 69,
+      "matching_bytes": 8192,
+      "max_offset": 4932,
+      "parent_copies": 3,
+      "ready": 1,
+      "return_value": 1
+    }
+  },
+  "earlier": {
+    "argument1": "three retries at 0803eb14, zero handle",
+    "argument2": "unmapped store at 08044bc4 to e000e100"
+  },
+  "ex_sha256": "9c65cad554ed02f83d37fbc825a8eb9efe79e3f32f98894dd5dd73edee416983",
+  "observer_deltas": {
+    "last_input_read": {
+      "changed_ram_bytes": 169,
+      "child1_ram": [
+        0,
+        0,
+        0
+      ],
+      "ready": 0
+    },
+    "working_read": {
+      "changed_ram_bytes": 0,
+      "child1_ram": [
+        219,
+        187,
+        127
+      ],
+      "ready": 1
+    },
+    "working_write": {
+      "changed_ram_bytes": 1,
+      "child1_ram": [
+        219,
+        187,
+        127
+      ],
+      "ready": 1
+    }
+  }
+}

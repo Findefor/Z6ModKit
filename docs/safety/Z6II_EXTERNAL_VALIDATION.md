@@ -2,6 +2,37 @@
 
 Read-only public-source snapshot, 15 December 2026. Target is Nikon Z6 II C1.70. This review includes local digest and report checks, not an independent hardware run or execution of the four upstream projects. External `hardware-reported` results are attributed to the reporters; running a model or reading a camera file is not independent proof of camera safety, fault tolerance or complete restoration. Related methods are candidates, not code transferred into this project. The upstream projects and dates below may change.
 
+<a id="recovery-delta-17"></a>
+## Recovery delta · 17 December 2026
+
+**Decision unchanged.** Nikon's [C1.70 updater](https://downloadcenter.nikonimglib.com/en/download/fw/560.html)
+lists C1.00–1.62 sources; [menu save/load](https://onlinemanual.nikonimglib.com/z7II_z6II/en/09_menu_guide_06_36.html)
+is a same-model settings transfer. Neither documents restoring an
+unbootable C1.70 Z6 II or original body-specific calibration. A responsive
+restart is a different observation again.
+
+* **WonderLantern**: [Z5 project, main](https://github.com/WonderLantern/z5-sapp-rescue/tree/e361fcb2feb965f70ed6d2c09362358f70c1e3cd)
+  unchanged. The [Z6 II discussion](https://github.com/WonderLantern/z5-sapp-rescue/issues/2)
+  still has four comments, last update 15 December. The reported Z5
+  result and the Z6 II claim below have not acquired a matched Z6 II
+  failure and restoration record.
+* **xioi**: [Z6 II C1.70 master](https://github.com/xioi/z6iifw_patch/tree/84043eda4564424a6710afc6b3e1682a0532b112)
+  is unchanged since [the 16 December review](../experiments/mipu-y2c-order.md#y2c-external).
+  The [new discussion](https://github.com/xioi/z6iifw_patch/issues/2)
+  does not add a failure/recovery comparison. The [xtd1145 lab](https://github.com/xtd1145/z6ii-fw-lab/tree/3303c5f3a516065476c6f43a39f78e53dd8eedaa)
+  and [iampaulc](https://github.com/iampaulc/nikon-z6ii-firmware-tools)
+  default heads cited below have not moved. A public warning is not a
+  measured failure either.
+
+This targeted public check cannot rule out private or future evidence.
+To revisit NO-GO, require a matched body/build and specified failed
+domain, an independent recovery route still available in that state,
+before/after verification of affected program, settings and individual
+domains, retained-peer/reset coverage and repeatable functional checks.
+A successful boot alone misses precisely the [freshness distinction](../experiments/safety-ex-consumer.md#consumer-freshness)
+demonstrated offline; those synthetic bytes are not identified as calibration.
+No deliberate fault or physical operation is authorized.
+
 ## Stage 3 delta
 
 15 December 2026, after `5b8266f`. Read-only default-branch SHA, issue/PR,

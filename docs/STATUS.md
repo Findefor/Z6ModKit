@@ -329,7 +329,10 @@ recording remain open.
   correct W3 transfer do not by themselves establish frame identity.
   [EX post-scatter copy](experiments/safety-state-binding.md): C1.70
   can expose six valid working pointers over entirely old synthetic
-  state. This is not a camera reset or a video-buffer measurement.
+  state. The [first consumer in continuous EX groups 2–3](experiments/safety-ex-consumer.md#consumer-first)
+  actually reads retained bytes. All 69 loads can agree with the fresh
+  run while 24 working bytes still differ. Neither result measures a
+  physical reset or a video buffer.
 - [Frontend slot writes](experiments/frontend-surface-request.md#preview-writer):
   the model writes 1,146,840 new bytes per slot on each build; without
   launch it writes none. This does not raise group-5 bits 26/27.

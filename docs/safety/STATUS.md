@@ -1,6 +1,6 @@
 # Hardware safety and recovery — decision record
 
-16 December 2026 · Nikon Z6 II · C1.70 primary, C1.62 confirmation only.
+17 December 2026 · Nikon Z6 II · C1.70 primary, C1.62 confirmation only.
 [Main research status](../STATUS.md) remains the N-Log team's working
 record. This independent track changes no recording-pipeline result.
 
@@ -44,6 +44,7 @@ an admission decision, not a technical assertion that recovery is impossible.
 | Distinguish structural and content faults | PASS on host fixtures | [Seven decodable negatives and three isolated header changes](../experiments/safety-frame-chain.md#safety-av-sequence). No actual camera A/V measurement. |
 | Check EX initialization and copy coverage | PASS within scope; **FAIL** for summed lengths or a retained view as proof | [C1.70 EX scatter and host inventory](../experiments/safety-restore-inventory.md). 60 blind offsets in a named projection; no body-wide coverage claim. |
 | Attribute later W3 changes | PASS in model; last consumption **BLOCKED** | [Paired sink control](../experiments/safety-surface-lifetime.md). Holding the commanded transactions fixed separates initial copy correctness from later interference. |
+| Trace the first EX consumer | PASS for groups 2–3; full startup BLOCKED | [Continuous dispatch](../experiments/safety-ex-consumer.md#consumer-limit). A ready state neither ensures fresh data nor covers every byte. C1.62 EX still missing. |
 | Confirm Z6 II reversibility | UNVERIFIED | No controlled restoration of a specified temporary or persistent change across the affected domains. |
 | Confirm Z6 II emergency recovery | UNVERIFIED | No independent C1.70 failure-to-recovery comparison. Other bodies and normal OFF/ON do not count. |
 | Allow hardware modifications | **NO-GO** | No L3–L5 admission. A new task alone cannot supply missing technical evidence. |
@@ -58,6 +59,18 @@ bytes. Counting successful calls would overstate actual writes. Neither
 the earlier W1 trace nor a later reader is established by this count.
 The C1.62 plain controls do not reproduce the empty return. Keep
 actual transfer length and independent readback as separate checks.
+
+<a id="safety-consumer"></a>
+## Stage 7 — what the next EX caller actually consumes
+
+On C1.70 the [original group-3 reader](../experiments/safety-ex-consumer.md#consumer-first)
+uses the working copy from the same uninterrupted groups 2–3 dispatch.
+It can use old data after success. It also cannot distinguish an
+8,168-byte refresh from an 8,192-byte refresh in the tested controls.
+Working-read traces match the uninstrumented twins; [two other empty
+hooks change RAM](../experiments/safety-ex-consumer.md#consumer-observer).
+Do not transfer that Unicorn result to QEMU. The [external update](Z6II_EXTERNAL_VALIDATION.md#recovery-delta-17)
+does not close the earlier startup, per-body or emergency recovery gaps.
 
 <a id="safety-stage6"></a>
 ## Stage 6 — what does EX actually refresh?
@@ -77,13 +90,13 @@ the master was independently matched, not an extracted EX pair.
 | --- | --- | --- |
 | Release firmware | Hash-matched EG/EX modules; EG identity only here | Boot-independent restoration and independent verification of the affected domains |
 | User settings | [Nikon Save/Load](https://onlinemanual.nikonimglib.com/z7II_z6II/en/09_menu_guide_06_36.html) documents a same-model subset, including substitution of Auto for custom Picture Controls | Verify individual values after load, not just file acceptance |
-| EX working copy | This initializer covers the 60 bytes missing in the child projection, not the whole body | Identify first live reader, writer order and backing independently after the stated fault |
+| EX working copy | This initializer covers the 60 bytes missing in the child projection, not the whole body | Identify first access across reset and all tasks, writer order and backing independently after the stated fault |
 | Body-specific and factory adjustments | Possible separate domains. No assignment of these 8,192 bytes to calibration or identity | Authoritative revision map, specimen-bound baseline, guards and independent same-body readback. A generic package cannot attest to original individual values |
 
 **L0–L1 only, hardware NO-GO.** [Troubleshooting a nonresponsive
 camera](https://onlinemanual.nikonimglib.com/z7II_z6II/en/14_troubleshooting_02.html),
 ordinary OFF/ON, function after restart, restoring settings and emergency
-recovery are separate tests. On 16 December the [Z6 II report thread](https://github.com/WonderLantern/z5-sapp-rescue/issues/2)
+recovery are separate tests. On 17 December the [Z6 II report thread](https://github.com/WonderLantern/z5-sapp-rescue/issues/2)
 still ended with the 15 December referral, not a matched before/after record.
 No target recovery or complete restoration is established.
 
