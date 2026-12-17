@@ -52,6 +52,8 @@
 !/docs/experiments/safety-counter-balance.json
 !/docs/experiments/safety-restore-inventory.md
 !/docs/experiments/safety-state-binding.md
+!/docs/experiments/safety-ex-consumer.md
+!/docs/experiments/safety-ex-consumer.json
 !/docs/experiments/safety-post-roll.md
 !/docs/experiments/safety-post-roll.json
 !/docs/experiments/safety-surface-lifetime.md
@@ -185,6 +187,7 @@
 !/scripts/check_safety_recovery_scope.py
 !/scripts/check_safety_restore_inventory.py
 !/scripts/check_safety_state_binding.py
+!/scripts/check_safety_ex_consumer.py
 !/scripts/check_safety_post_roll.py
 !/scripts/check_safety_surface_lifetime.py
 !/scripts/avc_pixel_model.py
@@ -310,6 +313,7 @@
 !/tests/test_safety_recovery_scope.py
 !/tests/test_safety_restore_inventory.py
 !/tests/test_safety_state_binding.py
+!/tests/test_safety_ex_consumer.py
 !/tests/test_safety_post_roll.py
 !/tests/test_safety_surface_lifetime.py
 !/tests/test_avc_pixels.py
