@@ -12,6 +12,7 @@
 !/patches/COPYING
 !/patches/iip-663416a2-phase-y.patch
 !/patches/iip-663416a2-chroma.patch
+!/patches/iip-663416a2-w3-reads.patch
 !/patches/iip-663416a2-live-row.patch
 !/patches/iip-663416a2-w8-row.patch
 !/patches/iip-663416a2-bars.patch
@@ -62,6 +63,8 @@
 !/docs/experiments/safety-post-roll.json
 !/docs/experiments/safety-surface-lifetime.md
 !/docs/experiments/safety-surface-lifetime.json
+!/docs/experiments/safety-w3-last-read.md
+!/docs/experiments/safety-w3-last-read.json
 !/docs/experiments/safety-late-event.json
 !/docs/experiments/safety-movie-integrity.json
 !/docs/experiments/avc-pixel-trace.json
@@ -200,6 +203,7 @@
 !/scripts/check_safety_ex_consumer.py
 !/scripts/check_safety_post_roll.py
 !/scripts/check_safety_surface_lifetime.py
+!/scripts/check_safety_w3_last_read.py
 !/scripts/avc_pixel_model.py
 !/scripts/avc_pixel_probe.c
 !/scripts/avc_pixel_request.py
@@ -333,6 +337,7 @@
 !/tests/test_safety_ex_consumer.py
 !/tests/test_safety_post_roll.py
 !/tests/test_safety_surface_lifetime.py
+!/tests/test_safety_w3_last_read.py
 !/tests/test_avc_pixels.py
 !/tests/test_avc_skip_model.py
 !/tests/test_avc_producer.py
