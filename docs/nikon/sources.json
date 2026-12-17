@@ -43,9 +43,18 @@
     "tech": {
       "url": "https://onlinemanual.nikonimglib.com/technicalguide/log_raw/video_recording_editing/en/this_document_1.html",
       "sha256": "5ca51a31ac55c6855ca8dbb51fd28ac929c765bcb130b7c5794f06944d39c677"
+    },
+    "ref": {
+      "url": "https://download.nikonimglib.com/archive7/aOb7g00oZvEH07CECfB26ozTOe00/Z7IIZ6IIRM_%28En%2909.pdf",
+      "sha256": "546fae59f95849f67af4fbe4904051455d0ce55431f4143fb3788017f31f4279"
+    },
+    "supp": {
+      "url": "https://download.nikonimglib.com/archive7/b3bvv00GQrf007AKGbu20Qtn1J64/Z7IIZ6II_FU1_7_addendum_%28En%2906.pdf",
+      "sha256": "492f09bb124816445e6036b0f0dcbda27dd9a6a2011023c0cd0e371b0f3ec378"
     }
   },
   "files": [
-    "video.json"
+    "video.json",
+    "other.json"
   ]
 }

@@ -398,3 +398,10 @@ camera_*
 !/scripts/check_nikon_fhd.py
 !/scripts/nikon_behavior.py
 !/tests/test_nikon_behavior.py
+!/docs/nikon/domains.json
+!/docs/nikon/menu.json
+!/docs/nikon/other.json
+!/scripts/nikon_menu.py
+!/tests/test_nikon_menu.py
+!/tests/test_nikon_catalog.py
+!/docs/nikon/README.md

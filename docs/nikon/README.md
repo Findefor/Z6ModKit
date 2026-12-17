@@ -1,0 +1,135 @@
+# Z6 II · query Nikon's documented behavior
+
+Use [the experiment](../experiments/nikon-documented-behavior.md) for what was
+actually executed on C1.70 and C1.62. This directory is a **documentary**
+layer, not a simulator of the entire camera. No command below contacts a
+camera or downloads anything. Run at repository root; JSON goes to stdout.
+
+## Run a control
+
+```sh
+python3 scripts/nikon_behavior.py query mode=movie frame_mode=1080p30 hdmi=active depth=10 tone=off pc_request=standard
+python3 scripts/nikon_behavior.py step state=ready mode=movie exposure=auto event=movie_button target=card frame_mode=1080p30 hdmi=active depth=10 tone=off pc_request=standard
+python3 scripts/nikon_behavior.py step state=recording event=destination_time_zero
+python3 scripts/nikon_behavior.py query active_tone=nlog view_assist=on
+python3 scripts/nikon_behavior.py query state=raw_recording recorder=ninja_v
+python3 scripts/nikon_behavior.py query state=raw_recording recorder=video_assist_5_12g_hdr
+python3 scripts/nikon_behavior.py query lens=pz save_zoom=on event=power_off --build C1.62
+python3 scripts/nikon_behavior.py query lens=pz save_zoom=on event=power_off --build C1.70
+python3 scripts/nikon_behavior.py query mode=photo af_area_mode=auto_area_af_people
+```
+
+The first query predicts monitor selection, not card permission. The second
+withholds the generic recording transition: `joint_card_admission`. Change
+the frame mode to `2160p30` to see the explicit card block. The third ends
+recording, not a claim that the file was finalized successfully. The two
+RAW previews differ (Standard vs N-Log color); neither proves that look
+was applied to transmitted RAW. The earlier build has no applicable
+power-zoom overlay; absence alone is not a negative runtime test.
+
+| Command | Result |
+| --- | --- |
+| `rules` | Rule IDs, conditions, consequences, model, eligible builds, documentary evidence, URLs and locators |
+| `settings` | Localized baseline menu, linked default paths, parameter references, domains, version additions |
+| `matrix` | 60 ordinary-rate scenarios: FHD/UHD × five nominal rates × two depth requests × three tone choices; Standard is a request |
+| `capture` | All 15 Nikon rate rows × FX/DX × two qualities × two lens classes. `forced` means at least one requested setting must change |
+| `graph` | Directed triples for premises, consequences, transitions, source, settings and specific firmware comparisons |
+| `check`, `cases` | Run or export generated rule witnesses with missing-field and invalid-value controls |
+| `compare --observations FILE` | Evaluate supplied observations separately and create field-level discrepancy tasks |
+| `tasks` | Overlap witnesses, unresolved HDMI intersections, weakly bounded parameters and missing evidence |
+| `coverage` | Distinct page, setting and executable-rule counts. Not a percentage of known behavior |
+| `snapshot`, `changes`, `scan` | Local edition inventory, affected sources, heuristic passage review queue |
+
+All build-aware commands default to C1.70; pass `--build C1.62` to regress.
+Unversioned statements are projected for comparison, **not** independently
+verified on each body. A version floor is inclusive. Historical rows
+(`history=1.70`, etc.) identify reported changes or fixes, not deterministic
+failures on earlier firmware. Never use a legacy custom-menu position as a
+stable ID across revisions. In particular g6 in the old index is highlight
+display; the 1.70 supplement introduces power zoom at g6.
+
+## Interpretation and boundaries
+
+* [Source keys](sources.json) give the model, comparison targets and provenance
+  inherited by [video](video.json) and [other rules](other.json). For a manual
+  locator prepend the manual base and `en/`; for a named source use its URL
+  and section after `#` (PDF page numbers count the cover). CLI adds parallel
+  Russian HDMI anchors. [HTML inventory](manual.json) pins both editions by
+  byte hash, edition comment and anchors. Pages include contents and indexes.
+* `when` is AND; lists are alternatives for one field. Input values are
+  strings. `then` gives simultaneous effects, not assignments to the inputs.
+  Read `reasons` for rule IDs. Conflicting effects are withheld, never resolved
+  by file order. `query` and `step` evaluate one instant; pass the resulting
+  state explicitly to the next event. No reverse inference, implicit persistence
+  or transitive closure. `ready` assumes prerequisites; an incompatible alert
+  can withhold the start. A button or external trigger is not recorder readback.
+  An omitted effect, `unknown`, or `no_known_exclusion` never means allowed.
+* `depth` and `tone` are HDMI settings, `hdmi=active` a scenario premise,
+  `active_tone` a separate premise, and `pc_request` not an observation.
+  `size` is selected frame height, `fps` the nominal playback label.
+  Prefer `frame_mode` to raw coordinates; raw fields also allow artificial
+  controls. Nominal millimeters, angle of view and frame read rates do not
+  specify binning, line timing, gyro stream or storage packing.
+* [Menu](menu.json) preserves both languages separately. Join baseline rows
+  by group and row **within this revision**; null may be a heading, action,
+  glyph or unresolved value. Exclude Z7-only rows. The curated
+  [domains](domains.json) describe explicit tokens, endpoints or interaction
+  types. A range is not a continuous domain. A table token may name a
+  subparameter. English IDs are the technical keys. `input`/`mapping` bind
+  aliases; `unmodeled_parameters` are not constraints. Some menu actions
+  have no executable equivalent. No source lists all compatible tuples.
+* `compare_only` references the project's existing graph, **not** a supports
+  relation. The descriptor, saved selector, model tone-bank pixels, guest
+  admission/closure and upstream RAW slot are different witnesses. In
+  particular input RAW ownership is not RAW HDMI, and Y/C destinations
+  are not sensor slots. Query `python3 scripts/research_graph.py context
+  question.nikon-standard --build C1.70` for the evidence boundary.
+
+### Compare a local witness
+
+Supply a JSON array with explicit observations and provenance, for example
+this **synthetic counterexample**, not a firmware run:
+
+```json
+[{"id":"test","build":"C1.70","provenance":"synthetic mismatch",
+  "inputs":{"frame_mode":"2160p60"},"observed":{"fixed_area":"fx","max_mbps":"360"}}]
+```
+
+Expect FAIL for FX, PASS for bitrate, BLOCKED where one side is missing.
+No comparison promotes a host witness to hardware or native evidence.
+Generated predicate checks exercise logic and routing, not the truth of
+the source; separate public tests transcribe independent rate and default
+controls. Do not feed a descriptor pitch to a wire-depth field.
+
+## Incremental refresh
+
+1. Keep original Nikon files private. Supply local manual snapshots as
+   `work/nikon/{en,ru}/<page>.html` with each home saved as `index.html`.
+   [EN](https://onlinemanual.nikonimglib.com/z7II_z6II/en/) and
+   [RU](https://onlinemanual.nikonimglib.com/z7II_z6II/ru/) have **different**
+   filenames. Supply secondary sources as `work/secondary/<key>.pdf` or
+   `.html` from the registry. Never commit downloaded bodies.
+2. Run `python3 scripts/nikon_behavior.py changes --external work/secondary`
+   **before** replacing references. Missing linked HTML fails the snapshot;
+   secondary files report missing or changed hashes. Review even changes
+   without mapped rules. Compare manifest and menu generated to scratch
+   files with `python3 scripts/nikon_behavior.py snapshot > work/pages.json`
+   and `python3 scripts/nikon_menu.py work/nikon > work/menu.json`.
+   A content or layout change requires inspection, not automatic acceptance.
+3. After reviewing the new edition, update the index, catalog, affected
+   domains, rule locators and tests together. Run `scan` against the pinned
+   snapshot. It identifies candidate condition paragraphs by language,
+   anchor and text digest, not a translation or an automatic proof. Counts
+   include duplicates and false positives and omit unmarked conditions.
+   Existing section links do not mean every paragraph was normalized.
+4. Run both `check` profiles, `tasks`, public tests and graph validation.
+   Review the graph impact of shared script edits. Keep reports, private
+   inputs and observations outside tracked paths. No hardware decision changes.
+
+The [reference manual](https://downloadcenter.nikonimglib.com/en/products/556/Z_6II.html)
+and C1.70 supplement are used together. The early N-Log table is not an
+exhaustive modern Z6 II list: firmware 1.10 added 4K 50/60, excluding RAW
+at that rate. The generic Log/RAW editing guide does not establish internal
+RAW on this body. The [SDK FAQ](https://sdk.nikonimaging.com/information/en/)
+lists Z6 II in Remote Module 2.0.0; it does not establish specific command
+behavior. No SDK license accepted or commands sent.

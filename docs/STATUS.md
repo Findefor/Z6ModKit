@@ -9,6 +9,12 @@ C1.70 PASS, C1.62 PASS. Explicit 10-bit input with flags 00 still yields
 2880-byte FHD pitches. **Open:** negotiated output, effective Standard
 and card admission together. No change to the recording work below.
 
+[Documentary model and replay](nikon/README.md): 576 indexed EN/RU
+pages; 180 baseline menu items per locale. Host checks PASS for C1.70
+(408 rules) and C1.62 (401). This is not exhaustive semantic coverage.
+Next: reconcile UHD rate vs output-resolution notes and establish a
+same-run card gate for ordinary FHD, not just a wide descriptor.
+
 ## Current question and result
 
 **Which row was actually used?** [Six instrumented guests](experiments/avc-w8-row-selection.md)

@@ -90,6 +90,32 @@ Next: hold ordinary FHD and one named Picture Control constant, identify
 the original output-state producer and observe the card gate in the same
 offline execution. Do not equate any supplied flag with sink negotiation.
 
+<a id="nikon-coverage"></a>
+## Rule and menu regression
+
+[Offline commands and data contract](../nikon/README.md). Local review
+17 December 2026. C1.70: **PASS**, 408 applicable rules; C1.62:
+**PASS**, 401. Each profile ran 3,341 generated matching checks, including
+negative cases for version-ineligible rules. Not 3,341 distinct camera
+experiments. Both include 60 HDMI and 120 capture matrix rows. Independent
+controls use printed pp. 169–170 and 608–610 of the reference. The 1.70
+power-zoom rule fires only in that profile. A supplied FX result for
+2160p60 generates a discrepancy, not an edit to the documented DX rule.
+
+285 EN and 291 RU HTML snapshots, 11 secondary fingerprints. 380 default
+table rows per language include headings and one explicitly excluded
+Z7 II-only row. The scanner flags 1,266 EN and 1,158 RU passage occurrences
+for review. Direct executable manual rules cite 101 EN pages on C1.70,
+100 on C1.62. Coverage is not exhausted. Preserve uncertainty about
+undocumented settings, actual connection, gyro data and sensor readout.
+The documentation layer is not a firmware run. No new hardware evidence.
+
+Independent review caught false external starts, inconsistent readiness
+under alerts, and table descriptions leaking into choices. Negative tests
+cover these and a rejected 5:4 transfer from Z7 II. The
+[firmware graph](../../scripts/research_graph.py) indexes the stock
+experiment below; the host graph separately cross-references its IDs.
+
 <details>
 <summary>Evidence graph · stock descriptor and boundary</summary>
 
@@ -101,16 +127,19 @@ offline execution. Do not equate any supplied flag with sink negotiation.
     "C1.70":{"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"},
     "C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"}
   },
-  "scripts":["scripts/check_nikon_fhd.py","scripts/compare_hdmi_card.py","scripts/nikon_behavior.py"],
+  "scripts":["scripts/check_nikon_fhd.py","scripts/compare_hdmi_card.py","scripts/nikon_behavior.py","scripts/nikon_menu.py"],
   "conditions":"Synthetic geometry, supplied mode, allocation, ordinary helper result and effective flags. Original surface constructor and diagnostic field loads.",
   "limits":"Not a signal, Standard identification, menu admission, simultaneous recording, encoder depth or hardware test.",
   "nodes":[
     {"id":"object.nikon-fhd-constructor","label":"HDMI descriptor constructor","space":"runtime-code","addresses":{"C1.70":"0x10308EDA","C1.62":"0x103086A2"}},
     {"id":"condition.nikon-fhd","label":"Injected callback and snapshot inputs, no link negotiation, video data or card gate."},
     {"id":"claim.nikon-fhd","label":"A nonzero log flag is necessary for 2880-byte FHD pitches at supplied depth code 0.","evidence":["emulated"],"hypothesis":"refuted"},
+    {"id":"question.nikon-resolution","label":"At UHD 50/60 with 10-bit selected, how do the documented 1080p menu fallback and 2160p25/30 footage statement relate to actual output timing?","anchor":"nikon-coverage","evidence":["unverified"],"hypothesis":"open"},
     {"id":"question.nikon-standard","label":"1080p + HDMI 10 bit + Standard: do original controls admit concurrent card recording with the requested Picture Control effective?","anchor":"documented-hdmi","evidence":["unverified"],"hypothesis":"open"}
   ],
   "edges":[
+    ["question.nikon-resolution","limited_by","condition.nikon-fhd"],
+    ["question.nikon-standard","depends_on","question.tone-to-card-generation"],
     ["claim.nikon-fhd","limited_by","condition.nikon-fhd"],
     ["question.nikon-standard","depends_on","claim.nikon-fhd"],
     ["question.nikon-standard","depends_on","claim.avc-w8-selector-zero"],
