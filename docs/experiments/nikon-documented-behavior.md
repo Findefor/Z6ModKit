@@ -242,6 +242,8 @@ all U-bank contents, accessory menus or the physical camera.
     {"id":"question.nikon-standard","label":"1080p + HDMI 10 bit + Standard: do original controls admit concurrent card recording with the requested Picture Control effective?","anchor":"documented-hdmi","evidence":["unverified"],"hypothesis":"open"}
   ],
   "edges":[
+    ["question.nikon-standard","depends_on","question.nikon-ack"],
+    ["question.nikon-standard","depends_on","claim.nikon-pc-pixels"],
     ["question.nikon-standard","depends_on","claim.nikon-lower"],
     ["question.nikon-standard","depends_on","claim.avc-w8-full-start"],
     ["question.nikon-standard","depends_on","question.nikon-wide"],
@@ -272,6 +274,8 @@ otherwise armed mode-7 card lane cannot enqueue its actual W1 descriptor.
 If it suffices to admit a recording, withholding OPEN or phase should not
 matter. Both predictions fail in this model. **Upper START remains open.**
 The earlier constructor and notice results above describe separate probes.
+See the later [upper request](#nikon-admission) and
+[mode-7 development](#nikon-developed) tests below.
 
 [Replay](../nikon/README.md#stock-replay) · EG load base 10020000 ·
 addresses below are runtime, C1.70 / C1.62. Both pinned masters **PASS**.
@@ -425,9 +429,176 @@ recording. Trace the UI resource and follow the same frame at both taps.
     ["claim.nikon-wide-tail","depends_on","claim.nikon-wide"],
     ["claim.nikon-assist","depends_on","object.nikon-assist"],
     ["claim.nikon-assist","depends_on","claim.nikon-report"],
+    ["question.nikon-wide","depends_on","claim.nikon-mipu"],
+    ["question.nikon-wide","depends_on","claim.nikon-developed"],
     ["question.nikon-wide","depends_on","claim.nikon-wide-tail"],
     ["question.nikon-wide","depends_on","claim.avc-w8-source"],
     ["question.nikon-wide","depends_on","claim.avc-w8-crop"]
+  ]
+}
+```
+</details>
+<a id="nikon-admission"></a>
+## Earlier request: does the rejection identify an HDMI block?
+
+**No in this fixture.** On each build a fresh CPU carries the synthetic
+sink, profile and full builder through a real upper request, *not*
+through a successful START. Reuse [boot](avc-stop-pending.md#avc-w8-upper-start)
+and [slot](avc-stop-pending.md#avc-w8-media-admission) methods. Host
+schedules startup fragments, four reports, a mode change, resubmission
+of the format batch after normalization, and the property task.
+No mounted medium, capacity response, forced readiness, lower OPEN or
+hardware. This negative result and the successful lower MOV must not be
+concatenated. Run **PASS** C1.70 / C1.62; real simultaneous use **open**.
+
+The original 46-key subscriber receives 1B0C=1 and 168C=1 and writes
++18C and +35. The request (1045A618 / 10459744) sees ready=1, slot
+class 0, free bytes 0 and returns zero into a poisoned result byte.
+All seven arms visit the missing-slot branch 10459C36 / 10458D62.
+The table reports the actual pair at 1045A69E / 104597CA, not just
+a success byte.
+
+| Timing / input | Query mode/job | Pair (hex) | Additional rejection |
+|---|---|---|---|
+| Omit mode tail | 7/9 | 0,80000001 | 40000100 mask lacks 2 |
+| Run tail, 1906 queued | 7/9 | 0,1 | neither high-bit branch |
+| Deliver 1906 | 7/9 | 0,80000001 | record+A8=1 |
+| Deliver, 8 bit | 6/9 | 0,80000001 | same +A8 |
+| Deliver, no lane / lane disabled | 29/6 | 0,80000001 | same +A8 in both |
+| Deliver, 8 bit **and** no lane | 29/6 | 0,80000001 | same +A8 |
+
+Tail 103EFD5A / 103F147E sets mask 2. Original batch caller
+103D4EC0 / 103D4090 publishes 1906=1. Scheduler timing distinguishes
+a live value from snapshot +168 (1045B1E4 / 1045A310) and +A8.
+Different OR sites (10459D50 / 10458E7C versus 10459DA0 / 10458ECC)
+produce the same mask. Assign no menu or device meaning to 1906.
+Next: track who clears it with a genuinely mounted simulated slot;
+include the accepted sink and ordinary profile in the same cold guest.
+The separate [cold guest](avc-w8-full-movie.md#full-start) has storage;
+the [pin-only guest](https://github.com/Findefor/Z6ModKit/blob/b07f9469bc64d0ab92126c3760d50a9f463cfefd/docs/experiments/avc-hdmi-hpd.md#hpd-result)
+does not get a sink report. A fresh combined cold run is **BLOCKED**:
+the pinned Linux guest runner image is not installed locally and the
+pin-only model lacks a DDC responder. No download or device fallback.
+
+<a id="nikon-developed"></a>
+## Mode 7 from synthetic RAW to a closed MOV
+
+**Prediction:** a wide pitch should not be mistaken for a packed producer.
+Reuse [W8 ownership](../../scripts/avc_w8_owner.py) and the existing
+[FE/MIPU model](avc-stop-pending.md#avc-w8-source). Same pinned masters,
+ARM little-endian base 10020000. C1.70 / C1.62 **PASS**. Supplied ROM
+resource profile 2 and modeled allocation. The host chooses the bounded
+reservation window for the selected mode. Original resource 1A supplies
+two rotating W8 pairs. At raw rate 4 both modes have 2014×1130 active
+and crop (4,4). CONFIG 42190802 copies four records and returns to the
+mailbox, not the peer handshake in the older 120p case. START 42190803
+reaches 1036C108 / 1036B90C. Both show MIPU +40C=07DE0004.
+
+| Arm | Tag / format | +4C8 pitch | Model written per row | Untouched |
+|---|---|---:|---:|---:|
+| 8 bit | 2 / 0 | 2016 | 2014 | 2 |
+| 10 bit | 1 / 2 | 3024 | 2014 | 1010 |
+
+Check each bus address and all padding. The first job reads 2,260 and
+writes 1,699 times. The independent single-frame tests prepare the
+encoder directly. The **separate full mode-7 session** runs the lower
+opener, not that shortcut. One CPU per preset, supplied phase, scene A,
+linear tone and fixed gain. Disable the live peer to require IIP DRAM
+reads. One modeled development supplies **one generation**, reused in
+15 submissions via rotating W8 pairs, 3,240 ordered transfers each.
+W1 descriptor 3 supplies the only IDR. Same edit and timing checks as
+above. The same 3,281,107-byte MOV results under STANDARD and NEUTRAL:
+`b099773aad71012974cb38693f62a0653f8c7bdad8aecc6b410f5a7431db2f83`.
+Distinct converted bytes survive to submission, but the fixed model
+tone inputs are **not** populated from them. The identical movies
+demonstrate a missing coupling, not equivalent profiles on Nikon hardware.
+An independent byte mutation at column 1919 on input 3 breaks freshness;
+at column 1920 it leaves the movie unchanged. Legacy W8 controls still
+produce the pinned 120-picture digest on both builds.
+
+<a id="nikon-consequences"></a>
+## Indirect consequences and open comparisons
+
+The [replay](../nikon/README.md#stock-replay) distinguishes supplied
+preferences from forced quality/area, electronic shutter and DX lens
+effects. Rematch downstream rules against forced coordinates, including
+size and bitrate. Removal of a constraint is not proof of restored hardware
+state. Reject simultaneous incompatible active sessions instead of choosing
+which stopped. A blocked HDMI request previously masked independent photo
+constraints; a stale DX observation and a false roadmap mismatch (6048 vs
+3936) were also reproduced and corrected. Both profiles: 69 direct writes,
+10 contextual transitions, 9 relational outcomes and 9 constraint entries
+(counts of rule effects, not camera states). New unclassified next-effects
+produce work items. Temporal and combinatorial coverage remain partial. The nearly-full FAT
+result is scoped to C1.70 only. Each model witness matches rate and codec;
+the clip ceiling, audio and N-Log table are unobserved, not mismatches.
+
+<details>
+<summary>Evidence graph · admission and MIPU boundaries</summary>
+
+<!-- research-graph -->
+```json
+{
+  "id":"exp.nikon-boundaries",
+  "label":"FHD30 upper refusal and separate conditional wide MIPU scene",
+  "anchor":"nikon-admission",
+  "runs":{"C1.70":{"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"},"C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"}},
+  "scripts":[
+    "scripts/check_nikon_admission.py",
+    "scripts/check_nikon_mipu.py",
+    "scripts/avc_w8_owner.py",
+    "scripts/avc_w8_mipu.py",
+    "scripts/check_nikon_wide.py",
+    "scripts/check_nikon_joint.py",
+    "scripts/check_nikon_profile.py",
+    "scripts/check_nikon_output.py",
+    "scripts/avc_producer_config.py",
+    "scripts/avc_producer_stream.py",
+    "scripts/avc_pixel_planes.py",
+    "scripts/check_avc_pixels.py",
+    "scripts/verify_movie_file.py",
+    "scripts/nikon_behavior.py",
+    "scripts/nikon_sequence.py"
+  ],
+  "conditions":"Separate guests: upper request without media; conditional lower OPEN with fixed synthetic FE, tone, DRAM path, resource profile, lane, phase and geometry.",
+  "limits":"No joint successful upper START. No inferred 1906 menu identity, packed conversion, physical output or applied PC pixels.",
+  "nodes":[
+    {"id":"condition.nikon-empty","label":"Native property subscriber with host scheduling and no attached storage. No forced status or lower OPEN.","anchor":"nikon-admission"},
+    {"id":"condition.nikon-fixed","label":"One modeled source generation, fixed linear tone, no packed pixel producer. Host-supplied lane, phase, geometry, resources and lower OPEN.","anchor":"nikon-developed"},
+    {"id":"object.nikon-upper-request","label":"Original movie request","anchor":"nikon-admission","space":"runtime-code","addresses":{"C1.70":"0x1045A618","C1.62":"0x10459744"}},
+    {"id":"object.nikon-inhibit","label":"Admission record+A8 high-bit branch","anchor":"nikon-admission","space":"runtime-code","addresses":{"C1.70":"0x10459DA0","C1.62":"0x10458ECC"}},
+    {"id":"object.nikon-wide-start","label":"MIPU START store","anchor":"nikon-developed","space":"runtime-code","addresses":{"C1.70":"0x1036C108","C1.62":"0x1036B90C"}},
+    {"id":"claim.nikon-refusal","label":"With no media the upper request remains rejected despite ready=1, FHD30, Off and ordinary STANDARD.","anchor":"nikon-admission","evidence":["emulated"],"hypothesis":"supported"},
+    {"id":"claim.nikon-inhibit","label":"The additional +A8 rejection after delivery of 1906 requires a 10-bit request or the enabled display template.","anchor":"nikon-admission","evidence":["emulated"],"hypothesis":"refuted"},
+    {"id":"claim.nikon-mipu","label":"Native mode-7 W8 and MIPU select pitch 3024. Modeled MIPU writes 2014 bytes per row and leaves 1010 unchanged.","anchor":"nikon-developed","evidence":["emulated"],"hypothesis":"supported"},
+    {"id":"claim.nikon-developed","label":"The single developed generation feeds 15 lower submits via W8 DRAM, W1, modeled AVC and the closed 30000/1001 MOV.","anchor":"nikon-developed","evidence":["emulated"],"hypothesis":"supported"},
+    {"id":"claim.nikon-pc-pixels","label":"The two distinct ordinary preset conversions suffice to change decoded pixels in this fixed-tone model.","anchor":"nikon-developed","evidence":["emulated"],"hypothesis":"refuted"},
+    {"id":"question.nikon-ack","label":"What changes 1906, snapshot +168 and admission +A8 during a mounted cold recording with a classified sink?","anchor":"nikon-admission","evidence":["unverified"],"hypothesis":"open"}
+  ],
+  "edges":[
+    ["claim.nikon-refusal","limited_by","condition.nikon-empty"],
+    ["claim.nikon-refusal","depends_on","object.nikon-upper-request"],
+    ["claim.nikon-refusal","depends_on","claim.avc-w8-boot-ready"],
+    ["claim.nikon-refusal","depends_on","claim.avc-w8-media-ready"],
+    ["claim.nikon-refusal","depends_on","claim.nikon-ordinary"],
+    ["claim.nikon-inhibit","limited_by","condition.nikon-empty"],
+    ["claim.nikon-inhibit","depends_on","object.nikon-inhibit"],
+    ["claim.nikon-inhibit","depends_on","claim.nikon-refusal"],
+    ["claim.nikon-mipu","limited_by","condition.nikon-fixed"],
+    ["claim.nikon-mipu","depends_on","object.nikon-wide-start"],
+    ["claim.nikon-mipu","depends_on","claim.avc-w8-source"],
+    ["claim.nikon-mipu","depends_on","claim.nikon-lane"],
+    ["claim.nikon-developed","limited_by","condition.nikon-fixed"],
+    ["claim.nikon-developed","depends_on","claim.nikon-mipu"],
+    ["claim.nikon-developed","depends_on","claim.nikon-wide"],
+    ["claim.nikon-developed","depends_on","claim.nikon-lower"],
+    ["claim.nikon-pc-pixels","limited_by","condition.nikon-fixed"],
+    ["claim.nikon-pc-pixels","depends_on","claim.nikon-developed"],
+    ["claim.nikon-pc-pixels","depends_on","claim.nikon-ordinary"],
+    ["question.nikon-ack","depends_on","claim.nikon-refusal"],
+    ["question.nikon-ack","depends_on","claim.nikon-inhibit"],
+    ["question.nikon-ack","depends_on","claim.avc-w8-full-start"],
+    ["question.nikon-ack","depends_on","claim.avc-w8-full-space"]
   ]
 }
 ```

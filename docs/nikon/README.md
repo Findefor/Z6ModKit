@@ -233,7 +233,7 @@ one build alone and optional `--json`. A failing assertion is not a
 negative firmware result. Run without Python optimization.
 
 ```sh
-for probe in joint profile output wide assist; do
+for probe in joint profile output wide assist admission mipu; do
   python3 "scripts/check_nikon_${probe}.py" --master-170 "$M170" --master-162 "$M162" || break
 done
 python3 scripts/research_graph.py context claim.nikon-lower --build C1.70
@@ -246,3 +246,39 @@ missing record; `output`: original snapshot filter and lane requests;
 temporary decoded MOV. `assist` tests a candidate property separately
 from documentary predictions. See [scope and controls](../experiments/nikon-documented-behavior.md#nikon-joined).
 No output should be imported as actual card permission or real link depth.
+
+`admission` checks upper refusal reasons without a registered medium.
+`mipu` follows a modeled scene through the conditional lower path on
+separate CPUs. To regenerate the build-specific map using **only**
+the two comparable file observables (nominal rate and codec):
+
+```sh
+python3 scripts/check_nikon_mipu.py --master-170 "$M170" --witnesses > work/movie170.json
+python3 scripts/nikon_behavior.py roadmap --build C1.70 --observations work/movie170.json
+python3 scripts/check_nikon_mipu.py --master-162 "$M162" --witnesses > work/movie162.json
+python3 scripts/nikon_behavior.py roadmap --build C1.62 --observations work/movie162.json
+```
+
+The optional file uses the same schema as `compare`. A mismatch generates
+a priority-0 reconciliation task. Missing observations or predictions are
+BLOCKED, not contradictions. The evidence map includes the originating
+card, conditions, limits, dependency IDs and hypothesis separately from
+run status. Negative hypotheses are not automatic disagreements with Nikon.
+
+`query` and `step` remain single-step controls. In `sequence` and observation
+comparisons, an explicit forced area, quality, shutter type or DX lens crop
+is applied before evaluating dependent outputs. Inspect `current.forced`
+for prior coordinates and rules, `after` for retained premises, and
+`released_overrides` for constraints that no longer apply. For example:
+
+```sh
+python3 scripts/nikon_behavior.py sequence --observations /dev/stdin <<'JSON'
+{"initial":{"mode":"movie","frame_mode":"1080p30","area":"dx","quality":"normal"},
+ "steps":[{"set":{"frame_mode":"1080p120"}},{"set":{"frame_mode":"1080p30"}}]}
+JSON
+```
+
+This tests a requested DX/normal → forced FX/high → released override.
+It does not prove that the camera restores a saved setting. Next-effects
+without a handler generate explicit classification tasks; relative position
+or numbering rules are not concrete identities.

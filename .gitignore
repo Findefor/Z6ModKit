@@ -423,3 +423,7 @@ camera_*
 !/tests/test_nikon_movie.py
 !/scripts/check_nikon_assist.py
 !/tests/test_nikon_assist.py
+!/scripts/check_nikon_admission.py
+!/tests/test_nikon_admission.py
+!/scripts/check_nikon_mipu.py
+!/tests/test_nikon_mipu.py

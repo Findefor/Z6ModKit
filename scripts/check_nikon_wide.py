@@ -240,7 +240,7 @@ def check_descriptors(descriptors, wide):
     assert len({addr for desc in descriptors.values() for addr in desc['planes']}) == 6
 
 
-def check_movie(run):
+def check_movie(run, *, modeled_scene=False):
     records, inputs, info = run['results'], run['inputs'], run['file']
     assert len(records) == len(inputs) == info['decoded'] == info['ffprobe_packets'] == 15
     assert (info['timescale'], info['duration'], info['idr_count'], info['p_skip_count']) == (
@@ -251,8 +251,13 @@ def check_movie(run):
     third = inputs[2]
     assert [read['address'] for read in records[0]['reads']] == [third['y'], third['c']]
     assert [read['sha256'] for read in records[0]['reads']] == [third['y_sha256'], third['c_sha256']]
-    assert len({r['y_sha256'] for r in inputs}) == 15
-    assert info['sha256'] == '7ec1fb484ba994425ed741fa72146a6db01d53ded5c598a99a589efe12379e3b'
+    if modeled_scene:
+        assert {r['y_sha256'] for r in inputs} == {
+            'd1f1960e520e49f6b45875955df085be5c0385f8a6437a8136e6cb57b5b3feb0'}
+        assert info['sha256'] == 'b099773aad71012974cb38693f62a0653f8c7bdad8aecc6b410f5a7431db2f83'
+    else:
+        assert len({r['y_sha256'] for r in inputs}) == 15
+        assert info['sha256'] == '7ec1fb484ba994425ed741fa72146a6db01d53ded5c598a99a589efe12379e3b'
 
 
 def run_cases(build, path, lib):

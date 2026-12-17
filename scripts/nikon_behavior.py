@@ -273,7 +273,9 @@ def tasks(rules, build):
     if 'hdmi.depth' in rules and 'hdmi.fhd-vr' in rules:
         yield dict(kind='resolve_fhd_evr_scope', rules=['hdmi.depth','hdmi.fhd-vr'])
     for focus, kind in [('question.nikon-assist','trace_assist_preview_and_same_generation_sink'),
+                        ('question.nikon-ack','trace_1906_with_mounted_slot'),
                         ('question.nikon-wide','trace_packed_mipu_to_w1'),
+                        ('question.tone-to-card-generation','trace_ordinary_pc_to_active_tone_bank'),
                         ('question.nikon-trigger','trace_remote_gate_before_movie_start')]:
         yield dict(kind=kind, focus=focus)
     for focus in ['gyro_sample_provenance', 'sensor_row_readout', 'sdk_movie_commands']:
@@ -328,17 +330,23 @@ def relations(rules, build):
         'fw.hdmi-motion': ['question.nikon-resolution'],
         'fw.remote-ready': ['question.nikon-trigger'],
         'fw.gimbal': ['question.nikon-trigger'],
-        'movie.start': ['claim.nikon-lower', 'claim.avc-w8-full-start'],
+        'movie.slot': ['claim.nikon-refusal'],
+        'control.no-card-display': ['question.nikon-ack'],
+        'movie.start': ['claim.nikon-refusal','claim.nikon-inhibit','question.nikon-ack','claim.nikon-lower', 'claim.avc-w8-full-start'],
         'movie.stop': ['claim.avc-w8-full-closure'],
         'hdmi.view': ['claim.nikon-assist', 'question.nikon-assist','claim.avc-w8-display-hold'],
         'hdmi.preview': ['question.nikon-assist','claim.avc-w8-source'],
         'nlog.assist': ['claim.nikon-assist', 'question.nikon-assist','claim.mipu-tone-bank0-pixels'],
-        'movie.sync-pc': ['claim.nikon-ordinary', 'question.tone-to-card-generation'],
-        'movie.fps-30': ['claim.nikon-wide','question.nikon-wide', 'claim.avc-producer-mode','question.nikon-standard'],
+        'movie.sync-pc': ['claim.nikon-pc-pixels','claim.nikon-ordinary', 'question.tone-to-card-generation'],
+        'movie.fps-30': ['claim.nikon-mipu','claim.nikon-wide','question.nikon-wide', 'claim.avc-producer-mode','question.nikon-standard'],
         'movie.area-1080-fx': ['claim.avc-w8-crop'],
-        'movie.codec': ['claim.nikon-wide-tail', 'claim.avc-w8-source', 'claim.avc-w8-fresh'],
+        'movie.codec': ['claim.nikon-developed','claim.nikon-wide-tail', 'claim.avc-w8-source', 'claim.avc-w8-fresh'],
         'raw.output': ['question.frontend-slot-owner'],
     }
+    # The nearly-full FAT control is not a two-build result.
+    if build in knowledge.nodes['claim.avc-w8-full-space']['runs']:
+        links['movie.slot'].append('claim.avc-w8-full-space')
+        links['bounds.movie-destination-exhausted'] = ['claim.avc-w8-full-space']
     for key, peers in links.items():
         graph.require(key in rules, 'unknown rule '+key)
         for focus in peers:
@@ -373,12 +381,15 @@ def relations(rules, build):
         if page.startswith('en/'):
             for peer in peers:
                 yield [page, 'parallel_topic', peer]
-    from nikon_sequence import WRITES
-    for rid, rule in rules.items():
-        if build not in rule['targets']:
-            continue
-        for key in sorted(rule['then'].keys() & WRITES.keys()):
-            yield [rid, 'updates', WRITES[key]]
+    from nikon_sequence import consequence_types, INVALIDATED_BY
+    for rid, key, kind, field in consequence_types(rules, build):
+        if field:
+            yield [rid, 'updates' if kind == 'write' else 'constrains', field]
+        else:
+            yield [rid, kind+'_effect', key]
+    for field, upstream in INVALIDATED_BY.items():
+        for key in sorted(upstream):
+            yield [key, 'invalidates_observation', field]
     for row in passages(rules, build):
         pid = 'en.review.'+str(row['number'])
         yield [pid, 'located_at', row['source']]
@@ -432,7 +443,9 @@ def replay_cases(rules, build, rows):
         graph.require(case['build'] == build, 'wrong witness build')
         graph.require(isinstance(case['observed'], dict) and isinstance(case['inputs'], dict),
                       'invalid observation')
-        result = transition(rules, case['inputs'], build)
+        from nikon_sequence import reconcile_effective
+        graph.require(case['inputs'], 'missing observation premises')
+        result = reconcile_effective(rules, dict(case['inputs']), build)
         checks = {}
         for field in sorted(result['reasons'].keys() | case['observed'].keys()):
             expected = result['effects'].get(field)
@@ -558,7 +571,7 @@ def assist(rules, build):
                    card_movie=on.get('card_movie','unknown'), stream_identity='unknown')
 
 
-def roadmap(rules, build):
+def roadmap(rules, build, observations=None):
     """Rebuild from the evidence pilot and the current rule corpus, without firmware."""
     knowledge = graph.Graph(graph.ROOT)
     active = {k:r for k,r in rules.items() if build in r['targets']}
@@ -576,6 +589,31 @@ def roadmap(rules, build):
         top = kind == 'trace_card_admission_and_effective_pc' and task['inputs']['fps']=='30'
         rank = 0 if top or kind == 'check_overlap' else (1 if kind.startswith(('trace_', 'resolve_')) else 2)
         priorities.append(dict(priority=rank, **task))
+    from nikon_sequence import consequence_types
+    handlers = list(consequence_types(rules, build))
+    for rid, key, kind, field in handlers:
+        if kind == 'unmapped':
+            priorities.append(dict(priority=1, kind='classify_transition', effect=key, rules=[rid]))
+    comparisons = list(replay_cases(rules, build, observations)) if observations is not None else []
+    for case in comparisons:
+        for task in case['tasks']:
+            priorities.append(dict(priority=0 if task['kind']=='reconcile' else 2,
+                                   witness=case['id'], provenance=case['provenance'], **task))
+    # Keep claims at their actual scope. A refuted explanation in the pilot
+    # is not a contradiction with the manual and PASS does not close questions.
+    peers = {row['peer'] for rows in links.values() for row in rows}
+    evidence = {}
+    for peer in sorted(peers):
+        node = knowledge.nodes[peer]
+        exp = knowledge.nodes[node['experiment']]
+        evidence[peer] = dict(source=node['source'], conditions=exp['conditions'], limits=exp['limits'],
+                              run=node['runs'][build]['status'], hypothesis=node.get('hypothesis'),
+                              dependencies=[b for a, rel, b in sorted(knowledge.edges)
+                                            if a == peer and rel == 'depends_on' and
+                                            build in knowledge.nodes[b]['runs']])
+    for key, item in evidence.items():
+        if item['run'] in ('BLOCKED','FAIL'):
+            priorities.append(dict(priority=0, kind='replay_failed_evidence', focus=key))
     # Group missing firmware comparisons by cited section, not one agent per rule.
     missing = defaultdict(list)
     for rid in active.keys() - links.keys():
@@ -585,6 +623,8 @@ def roadmap(rules, build):
                                rules=sorted(missing[source])))
     return dict(coverage=coverage(rules, build), evidence_scope='comparison only; no hardware inference',
                 reviewed=Counter(row['kind'] for row in cohort),
+                firmware_evidence=evidence, witnesses=comparisons,
+                transition_coverage=Counter(kind for _, _, kind, _ in handlers),
                 parameter_review=Counter(d['review']['classification'] for d in domains if 'review' in d),
                 direct_passage_rules=sum(len(row['normalized']) for row in cohort),
                 active_passage_links=sum(bool(row['active']) for row in cohort),
@@ -814,7 +854,9 @@ def main():
     if action == 'assist':
         return list(assist(rules, build))
     if action == 'roadmap':
-        return roadmap(rules, build)
+        observations = (json.loads(args.observations.read_text(encoding='utf-8'),
+                                   object_pairs_hook=graph.unique_keys) if args.observations else None)
+        return roadmap(rules, build, observations)
     if action == 'audit':
         return audit_passages(args.root, rules, build)
     if action == 'scan':

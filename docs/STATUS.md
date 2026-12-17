@@ -26,9 +26,19 @@ request, changing only the N-Log request changes live 1688 from 1 to 0.
 This is not a measured link or a simultaneous card recording.
 [Candidate assist differential](experiments/nikon-documented-behavior.md#nikon-assist):
 126F changes local +2B/+A8 reversibly under accepted N-Log, not the
-paired HDMI command. No UI binding or recorded pixels. Next: prove the
-upper FHD gate without supplying OPEN, trace wide MIPU packing, and
-reconcile UHD rate vs output-resolution notes.
+paired HDMI command. No UI binding or recorded pixels.
+
+[Upper request](experiments/nikon-documented-behavior.md#nikon-admission):
+both builds PASS on seven refusal controls with no mounted media. The
+1906 → +A8 rejection also occurs at 8 bits and with no enabled lane.
+[Joined MIPU scene](experiments/nikon-documented-behavior.md#nikon-developed):
+both PASS on separate lower sessions. Model writes 2014 bytes at pitch
+3024, reads 1920. One source generation, identical closed MOVs with
+STANDARD and NEUTRAL under a fixed synthetic tone curve. Independent
+xHigh confirmed the boundary and rechecked corrected state transitions.
+**Open:** cold mounted START with the accepted sink, PC → active tone
+bank, real packing, and UHD rate vs output-resolution notes. Run
+`roadmap --observations` with the per-build [witnesses](nikon/README.md#stock-replay).
 
 ## Current question and result
 

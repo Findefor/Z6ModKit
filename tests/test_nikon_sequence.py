@@ -19,6 +19,63 @@ class NikonSequenceTests(unittest.TestCase):
         self.assertEqual(rows[0]['final'], rows[1]['final'])
         return rows[0]
 
+    def test_forced_area_quality_and_conditional_release(self):
+        row = self.replay(dict(mode='movie', area='dx', quality='normal', frame_mode='1080p30'),
+                          {'set': {'frame_mode': '1080p120'}}, {'set': {'frame_mode': '1080p30'}})
+        fast, back = row['steps']
+        self.assertEqual(fast['after']['area'], 'dx')
+        self.assertEqual(fast['current']['forced']['area']['value'], 'fx')
+        self.assertEqual(fast['current']['effects']['nominal_width_mm'], '35.9')
+        self.assertEqual(fast['current']['effects']['movie_midrange_sharpening_format_condition'], 'met')
+        self.assertEqual(back['released_overrides'], ['area', 'quality'])
+        self.assertEqual(back['current']['effects']['nominal_width_mm'], '23.4')
+        self.assertEqual(back['current']['effects']['max_mbps'], '14')
+        blocked = self.replay(dict(mode='movie', quality='high', frame_mode='2160p60',
+                                   depth='8', tone='nlog'))['initial']
+        self.assertEqual(blocked['effects']['fixed_quality'], 'normal')
+        self.assertNotIn('movie_frame_size_rate_icon_star', blocked['effects'])
+        self.assertNotIn('nominal_width_mm', blocked['effects'])
+
+    def test_independent_photo_overrides_survive_movie_exclusion(self):
+        for area in ('fx', 'dx'):
+            row = self.replay(dict(mode='photo', photo_lens_format='dx', photo_image_area_effect=area,
+                                   photo_image_size='large', photo_silent='on', photo_shutter_type='mechanical',
+                                   photo_release_mode='continuous_l', depth='8', tone='nlog'),
+                              {'set': {'photo_lens_format': 'fx', 'photo_silent': 'off'}})
+            effects = row['initial']['effects']
+            self.assertEqual(effects['photo_image_width'], '3936')
+            self.assertEqual(effects['photo_shutter_type'], 'electronic')
+            self.assertNotIn('photo_capture_dimming', effects)
+            released = row['steps'][0]['current']['effects']
+            self.assertNotIn('photo_image_width', released)
+            self.assertEqual(released['photo_capture_dimming'], 'no')
+            self.assertNotIn('photo_image_area_effect', row['final'])
+
+    def test_reject_concurrent_incompatible_active_sessions(self):
+        for key in ('photo_interval_timer', 'photo_multiple_exposure', 'photo_focus_shift', 'photo_time_lapse'):
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, 'incompatible active'):
+                self.replay(dict(mode='photo', photo_hdr='on', **{key: 'active'}))
+
+    def test_roadmap_evidence_is_not_a_permission_and_drift_has_a_task(self):
+        for build in behavior.BUILDS:
+            witness = dict(id='counterexample', build=build, provenance='synthetic unit control',
+                           inputs=dict(frame_mode='2160p60'), observed=dict(fixed_area='fx'))
+            crop = dict(witness, id='same_crop',
+                        inputs=dict(mode='photo', photo_lens_format='dx', photo_image_area_effect='fx',
+                                    photo_image_size='large'), observed=dict(photo_image_width='3936'))
+            report = behavior.roadmap(self.rules, build, [witness, crop])
+            self.assertEqual(report['witnesses'][1]['checks']['photo_image_width']['status'], 'PASS')
+            self.assertFalse(any(x.get('witness') == 'same_crop' and x['kind'] == 'reconcile'
+                                 for x in report['priorities']))
+            self.assertEqual(report['transition_coverage']['unmapped'], 0)
+            self.assertEqual('claim.avc-w8-full-space' in report['firmware_evidence'], build == 'C1.70')
+            self.assertEqual(report['firmware_evidence']['question.nikon-standard']['hypothesis'], 'open')
+            self.assertEqual(report['firmware_evidence']['claim.nikon-wide-tail']['hypothesis'], 'refuted')
+            self.assertTrue(any(x['kind']=='reconcile' and x['priority']==0 and x['field']=='fixed_area'
+                                for x in report['priorities']))
+            self.assertFalse(any(x.get('witness') and x.get('field')=='card_movie' and x['kind']=='reconcile'
+                                 for x in report['priorities']))
+
     def test_preview_not_recording_setting_and_timeout(self):
         row = self.replay(dict(mode='movie', hdmi='active', depth='10',
                                tone='nlog', active_tone='nlog', view_assist='on'),

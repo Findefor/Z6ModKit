@@ -78,6 +78,7 @@ DOMAINS = {
                    'orange_once', 'orange_twice', 'red_once', 'red_twice'),
 }
 INVALIDATED_BY = {
+    'photo_image_area_effect': {'photo_lens_format', 'lens_type', 'lens'},
     'active_tone': {'mode', 'hdmi', 'depth', 'tone', 'power_switch'},
     'active_evr': {'mode', 'hdmi', 'depth', 'evr', 'frame_mode', 'size', 'fps', 'slow',
                    'power_switch'},
@@ -182,12 +183,74 @@ def route(events, raw_events, name):
     return routed
 
 
+# Only reviewed, non-circular consequences can supply new premises.
+# Values here are effective constraints, not writes to saved preferences.
+FORCED = {
+    'fixed_area': 'area',
+    'fixed_quality': 'quality',
+    'photo_image_area_effect': 'photo_image_area_effect',
+    'photo_shutter_type': 'photo_shutter_type',
+}
+EXCLUSIVE = {
+    'photo_hdr': 'on', 'photo_multiple_exposure': 'active', 'photo_focus_shift': 'active',
+    'photo_interval_timer': 'active', 'photo_time_lapse': 'active',
+}
+RELATIONAL = {'photo_playback_next', 'photo_focus_point_next', 'next_file_number_source'}
+CONTEXTUAL = {'photo_exposure_compensation_next', 'camera_power_next', 'photo_memo_next',
+              'tracking_af_point_next', 'playback_zoom_next', 'camera_user_setup_next',
+              *(key for key, _, _ in RESET_EFFECTS)}
+
+
+def consequence_types(rules, build):
+    """Expose every next-field disposition; unknown additions generate tasks."""
+    for rid, rule in rules.items():
+        if build not in rule['targets']:
+            continue
+        for key in rule['then']:
+            if key in FORCED:
+                yield rid, key, 'effective', FORCED[key]
+            elif key in WRITES:
+                yield rid, key, 'write', WRITES[key]
+            elif key.startswith('next_') or key.endswith('_next'):
+                kind = 'contextual' if key in CONTEXTUAL else 'relation' if key in RELATIONAL else 'unmapped'
+                yield rid, key, kind, None
+
+
 def evaluate(rules, state, build, edge=None):
     query = {key: value for key, value in state.items() if key not in LOCAL}
     query.update(edge or {})
-    if query:
-        return behavior.transition(rules, query, build)
-    return behavior.evaluate(rules, {}, build)
+    if not query:
+        return behavior.evaluate(rules, {}, build)
+    base = behavior.transition(rules, query, build)
+    effects = base['effects']
+    # Do not silently decide which of two incompatible active modes won.
+    incompatible = {k: base['reasons'][k]['unavailable'] for k, token in EXCLUSIVE.items()
+                    if query.get(k) == token and effects.get(k) == 'unavailable'}
+    if incompatible:
+        raise ValueError('incompatible active settings: '+', '.join(sorted(incompatible)))
+    forced = {}
+    for key, field in FORCED.items():
+        if key in effects:
+            value = effects[key]
+            forced[field] = dict(value=value, previous=query.get(field),
+                                 rules=base['reasons'][key][value])
+            query[field] = value
+    # Re-match once on the constrained coordinates. The sources of FORCED
+    # do not depend on these fields; fail closed if a later rule changes that.
+    result = behavior.transition(rules, query, build) if forced else base
+    for key, field in FORCED.items():
+        graph.require(result['effects'].get(key) == effects.get(key),
+                      'non-stable forced consequence: '+key)
+    if forced:
+        result['forced'] = forced
+    if result['effects'].get('combination') == 'blocked':
+        # A movie exclusion is not a reason to skip an independent photo
+        # constraint. Only withhold dependent movie claims after rematching.
+        for key in ('nominal_width_mm', 'nominal_height_mm', 'max_mbps', 'raw_table',
+                    'movie_midrange_sharpening_format_condition', 'movie_frame_size_rate_icon_star'):
+            result['effects'].pop(key, None)
+            result['reasons'].pop(key, None)
+    return result
 
 
 def invalidate(previous, state, explicit):
@@ -319,6 +382,10 @@ def reconcile_effective(rules, state, build, edge=None):
             state.pop('remote_led', None)
     result = evaluate(rules, state, build, edge)
     effects = result['effects']
+    crop = result.get('forced', {}).get('photo_image_area_effect')
+    if crop and crop['previous'] not in (None, crop['value']):
+        # The observation is stale. Never resurrect it when the DX lens leaves.
+        state.pop('photo_image_area_effect', None)
     removed = [key for key in result.get('withdrawn', {})
                if key in ('active_tone','photo_flicker_reduction_effect')]
     if (effects.get('camera_builtin_wifi') == 'off'
@@ -426,7 +493,7 @@ def sequence(rules, build, payload):
             event_result = reconcile_effective(rules, query, build, edges)
             if cycle:
                 event_result['power_cycle'] = cycle
-            for key in ('hdmi', 'active_tone', 'active_evr', 'remote_link', 'remote_led',
+            for key in ('photo_image_area_effect', 'hdmi', 'active_tone', 'active_evr', 'remote_link', 'remote_led',
                         'remote_state', 'wifi_pc_connection', 'camera_builtin_wifi',
                         'photo_flicker_reduction_effect'):
                 if key not in query:
@@ -462,13 +529,17 @@ def sequence(rules, build, payload):
             stored_focus = update_focus(previous, state, event_result, names, stored_focus,
                                         position_at_power_off, missing)
             if names & LENS_INTERRUPTS:
-                for key in ('lens', 'lens_type'):
+                for key in ('lens', 'lens_type', 'photo_lens_format', 'photo_image_area_effect'):
                     state.pop(key, None)
             current = reconcile_effective(rules, state, build)
+            # Do not infer restored hardware settings from the removal of
+            # an override. The request remains available as a scenario input.
+            old_forced = (history[-1]['current'] if history else initial).get('forced', {})
+            released = sorted(old_forced.keys() - current.get('forced', {}).keys())
             history.append(dict(
                 step=number, before=previous, transition=event_result, current=current, after=state,
                 changed={key: value for key, value in state.items() if previous.get(key) != value},
-                removed=sorted(previous.keys() - state.keys()), unknown=missing,
+                removed=sorted(previous.keys() - state.keys()), released_overrides=released, unknown=missing,
             ))
         except (ValueError, KeyError, TypeError) as error:
             raise ValueError(f'step {number}: {error}') from error
