@@ -343,7 +343,11 @@ recording remain open.
   [tone-bank replay](experiments/mipu-tone-bank-pixels.md) changes modeled
   pixels. [Two model revisions](experiments/mipu-y2c-order.md) agree on Y
   but differ by up to 17 codes in C on the same small target on both
-  builds. Keep revision and chroma explicit. The [host color fit](experiments/host-tone-fit.md) is not
+  builds. The [C1.70 color bench](experiments/color-bench.md#color-result)
+  now measures both revisions on 51-picture charts. Equal Y masks
+  differences in 44,800 Cb and 32,000 Cr samples per selected direct
+  picture. Its lossless software MOVs are not guest profile pairs.
+  The [host color fit](experiments/host-tone-fit.md) is not
   in-camera LUT support.
 - [Capture diagnostics](experiments/frontend-owner.md) and the
   [ZRV export manifest](experiments/zrv-export-manifest.md) distinguish
