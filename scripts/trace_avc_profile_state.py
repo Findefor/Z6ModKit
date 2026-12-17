@@ -114,7 +114,7 @@ def replay(image, build, case):
     return result
 
 
-def _execute(image, build, case, watch):
+def _execute(image, build, case, watch, *, notice=None):
     """One clean CPU per case. Calls below are host-scheduled, not an RTOS boot."""
     if not __debug__ or hashlib.sha256(image).hexdigest() != MASTERS[build]:
         raise ValueError('enable assertions and supply the matching stock master')
@@ -200,8 +200,11 @@ def _execute(image, build, case, watch):
                 assert reg(0) == 28 and not queue
                 answer = MSG
             elif pc == d.send:
-                assert reg(1) == MSG and word(MSG+16) == SIGNAL
-                queue.append(MSG)
+                if notice is not None and reg(0) == notice.queue:
+                    notice.post(reg(1))
+                else:
+                    assert reg(1) == MSG and word(MSG+16) == SIGNAL
+                    queue.append(MSG)
             elif pc == END+0x104:
                 assert reg(0) == 0x42061200
                 changes.append(reg(1))
@@ -255,7 +258,10 @@ def _execute(image, build, case, watch):
     # Original display initialization, registration and monitor setup.
     run(d.init)
     assert (not watch or byte_stores == [[d.init+0x7e, 2]]) and word(obj+0x2d4, 1) == 2
-    run(d.handler+0xbe, END+0x105)
+    if notice is None:
+        run(d.handler+0xbe, END+0x105)
+    else:
+        notice.install(cpu, run, word, changes, watch)
     assert not changes
     run(controller+0x120)
     run(controller+0x15c, CTL+0x400)
@@ -295,6 +301,8 @@ def _execute(image, build, case, watch):
             run(d.dispatch, message)
         queue.clear()
         assert len(events) == len(enqueued) == len(changes)
+        if notice is not None:
+            notice.deliver()
         run(s['choice']-4, regs={4: REC, 5: 3}, stop=s['stored']+4)
         run(s['update'], REC)
         run(d.schedule, CTL+0x100)
@@ -368,9 +376,11 @@ def _execute(image, build, case, watch):
 
     row = phase(case.samples)
     if case == CASES['eligible']:
-        row['parameters'] = [narrow(288), narrow(480)]
+        if notice is None:
+            row['parameters'] = [narrow(288), narrow(480)]
         row['repeat'] = phase(case.samples)
         row['off'] = phase((0, 0, 0, 0))
-        row['off']['parameters'] = [narrow(288), narrow(480)]
+        if notice is None:
+            row['off']['parameters'] = [narrow(288), narrow(480)]
     regions = ((RAM, 0x1600000), (END, 0x10000), (PIN & ~4095, 4096))
     return row, [hashlib.sha256(cpu.mem_read(a, n)).digest() for a, n in regions]
