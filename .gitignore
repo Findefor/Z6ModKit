@@ -107,6 +107,8 @@
 !/docs/experiments/mipu-tone-bank-pixels.md
 !/docs/experiments/mipu-y2c-order.md
 !/docs/experiments/mipu-y2c-order.json
+!/docs/experiments/color-bench.md
+!/docs/experiments/color-bench.json
 !/docs/experiments/mipu-callback-order.md
 !/docs/experiments/TEMPLATE.md
 !/docs/experiments/mipu-avc-frame-identity.md
@@ -281,6 +283,9 @@
 !/scripts/check_frontend_handoff.py
 !/scripts/check_tone_bank_pixels.py
 !/scripts/check_y2c_order.py
+!/scripts/color_bench.py
+!/scripts/color_chart.py
+!/scripts/color_bench_probe.c
 !/scripts/check_mipu_callback.py
 !/scripts/mipu_callback_probe.c
 !/scripts/mipu_callback_guest.S
@@ -342,6 +347,7 @@
 !/tests/test_zrv_pcm_fix.py
 !/tests/test_tone_fit.py
 !/tests/test_y2c_order.py
+!/tests/test_color_bench.py
 !/tests/test_imu_sidecar.py
 !/tests/test_research_graph.py
 !/work/
