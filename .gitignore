@@ -39,6 +39,8 @@
 !/docs/experiments/imu-sidecar.md
 !/docs/experiments/frame-event-contract.md
 !/docs/experiments/avc-stop-pending.md
+!/docs/experiments/avc-skip-model.md
+!/docs/experiments/avc-skip-model.json
 !/docs/experiments/avc-output-trace.json
 !/docs/experiments/movie-file-trace.json
 !/docs/experiments/hardware-safety-recovery.md
@@ -169,6 +171,7 @@
 !/scripts/check_avc_stop_group.py
 !/scripts/avc_output_source.py
 !/scripts/check_avc_output.py
+!/scripts/check_avc_skip_model.py
 !/scripts/check_movie_file.py
 !/scripts/check_movie_short_write.py
 !/scripts/check_safety_model.py
@@ -313,6 +316,7 @@
 !/tests/test_safety_post_roll.py
 !/tests/test_safety_surface_lifetime.py
 !/tests/test_avc_pixels.py
+!/tests/test_avc_skip_model.py
 !/tests/test_avc_producer.py
 !/tests/test_avc_w8.py
 !/tests/test_w8_refill.py

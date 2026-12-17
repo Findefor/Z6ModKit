@@ -1,0 +1,125 @@
+{
+  "model": "2bc03759342dda93cb8a76b722826ebbc44c2b14f91f6176d3c760420db0d4d1",
+  "synthetic": {
+    "base": {
+      "register": 8204,
+      "reads": [1, 13, 25, 37, 49],
+      "idrs": [1, 13, 25, 37, 49],
+      "p_skip": 46,
+      "input_pictures": 51,
+      "output_pictures": 5,
+      "sequence": "ab57a9c008a7fc9f04b933b4ce68f20d22169d3b9b921fc6bdc5189303fcce4b",
+      "annex_b": "c2702f30a8d1d4acc55b9983358eeaa21d3a8528f53547bb45694a4f4436974b"
+    },
+    "libx264": {
+      "pictures": 51,
+      "p_frames": 46,
+      "sequence": "ab57a9c008a7fc9f04b933b4ce68f20d22169d3b9b921fc6bdc5189303fcce4b"
+    },
+    "p_only": {
+      "register": 8204,
+      "reads": [1, 13, 25, 37, 49],
+      "idrs": [1, 13, 25, 37, 49],
+      "p_skip": 46,
+      "input_pictures": 51,
+      "output_pictures": 5,
+      "sequence": "05d9f4352a4fcfd615ed2c8b654bfc9a66b0c965124b683fcc1cb66f91015b46",
+      "annex_b": "c2702f30a8d1d4acc55b9983358eeaa21d3a8528f53547bb45694a4f4436974b",
+      "changed_inputs": 46,
+      "changed_units": []
+    },
+    "idr_only": {
+      "register": 8204,
+      "reads": [1, 13, 25, 37, 49],
+      "idrs": [1, 13, 25, 37, 49],
+      "p_skip": 46,
+      "input_pictures": 51,
+      "output_pictures": 5,
+      "sequence": "ea9b5f2107cc4a1d668011ee568d9b791d8e9a2f6216272c92879ea3e0409373",
+      "annex_b": "b97527fff740e18e1193df3827ebb7a1279ffc26c7b20c383796c427ccdcd295",
+      "changed_inputs": 1,
+      "changed_units": [13]
+    },
+    "other_gop": {
+      "register": 8207,
+      "reads": [1, 16, 31, 46],
+      "idrs": [1, 16, 31, 46],
+      "p_skip": 47,
+      "input_pictures": 51,
+      "output_pictures": 4,
+      "sequence": "ab57a9c008a7fc9f04b933b4ce68f20d22169d3b9b921fc6bdc5189303fcce4b",
+      "annex_b": "f1daf27a28bf0a10af96e84e32df097de4fbb37ff2b9993d95ecaee33473d8b1"
+    },
+    "fallback": {
+      "register": 8192,
+      "reads": [1, 31],
+      "idrs": [1, 31],
+      "p_skip": 49,
+      "input_pictures": 51,
+      "output_pictures": 2,
+      "sequence": "ab57a9c008a7fc9f04b933b4ce68f20d22169d3b9b921fc6bdc5189303fcce4b",
+      "annex_b": "ed4a8f288057c05984e76fba20c9d5397d6192652c5c74681ee2d24f73031a4e"
+    },
+    "ordered_p": "a4b0bd798eff5587d45eb1dfa027e76d505bd927940848f3153c24b016f37664"
+  },
+  "C1.70": {
+    "master": "bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4",
+    "presets": [
+      {
+        "rom": "0x1091d794",
+        "preset": [1920, 1080, 25000, 1000, 0, 3, 12],
+        "config": [1, 3, 3, 0, 12],
+        "store": "0x1051f25c",
+        "e10": 8204,
+        "slots": [3, 1, 2, 6, 4, 5]
+      },
+      {
+        "rom": "0x1091d754",
+        "preset": [1920, 1080, 30000, 1001, 0, 3, 15],
+        "config": [1, 2, 3, 0, 15],
+        "store": "0x1051f25c",
+        "e10": 8207,
+        "slots": [3, 1, 2, 6, 4, 5]
+      }
+    ],
+    "movie": "af8e678f97a386a13258a33266dd681cf7c5081c05e9042f74061451a79f2831",
+    "matched_p": 46,
+    "ordered_p": "a4b0bd798eff5587d45eb1dfa027e76d505bd927940848f3153c24b016f37664",
+    "decoded": 51,
+    "presented": 50,
+    "unique": 5,
+    "edited_out": [1],
+    "ctts": 17,
+    "overhang": "1000"
+  },
+  "C1.62": {
+    "master": "cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b",
+    "presets": [
+      {
+        "rom": "0x1091ac14",
+        "preset": [1920, 1080, 25000, 1000, 0, 3, 12],
+        "config": [1, 3, 3, 0, 12],
+        "store": "0x1051b900",
+        "e10": 8204,
+        "slots": [3, 1, 2, 6, 4, 5]
+      },
+      {
+        "rom": "0x1091abd4",
+        "preset": [1920, 1080, 30000, 1001, 0, 3, 15],
+        "config": [1, 2, 3, 0, 15],
+        "store": "0x1051b900",
+        "e10": 8207,
+        "slots": [3, 1, 2, 6, 4, 5]
+      }
+    ],
+    "movie": "ad69a4b95bbacbbc1ac191b2c6814b47092f059acc0de58a0858b6f06dacc1a9",
+    "matched_p": 46,
+    "ordered_p": "a4b0bd798eff5587d45eb1dfa027e76d505bd927940848f3153c24b016f37664",
+    "decoded": 51,
+    "presented": 50,
+    "unique": 2,
+    "edited_out": [1],
+    "ctts": 17,
+    "overhang": "1000"
+  }
+}

@@ -1,6 +1,6 @@
 # Z6ModKit research status
 
-Updated 16 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
+Updated 17 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Current question and result
 
@@ -265,6 +265,18 @@ write error sets the writer error and STOP returns 1. Without the segment
 switch, STOP returns 0 but the header overwrites video bytes. Only the
 independently checked file counts as saved.
 [Traces, hashes and tables](experiments/movie-file-trace.json)
+
+## Does a skipped picture imply a stale input?
+
+**No.** The [codec control](experiments/avc-skip-model.md#skip-bench)
+changed all 46 non-IDR inputs of a 51-picture sequence. The pinned
+model did not read their pixels and emitted exactly the same stream.
+Changing IDR input 13 instead changed only AU 13. A separate lossless
+software control preserved all 51. The model's GOP-12 P samples match
+both selected guest files byte for byte. Test freshness at actual reads,
+not by interpreting the 46 skips as evidence about upstream writes.
+The separate stock driver experiment also selected GOP 15 with a
+different preset. No physical encoding behavior follows.
 
 ## Which pictures reach the file at STOP?
 
