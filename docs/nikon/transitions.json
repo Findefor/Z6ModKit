@@ -1,0 +1,15 @@
+[
+  {"id":"sequence.user-recall","source":"06_shooting_controls_01.html#user_settings_modes","when":{"event":"recall_user_settings","user_mode":["u1","u2","u3"]},"then":{"user_settings_action":"recall_saved_bank"}},
+  {"id":"sequence.user-reset-mode","source":"06_shooting_controls_01.html#reset_user_settings","when":{"camera_user_setup_action":"reset","camera_user_setup_target":["u1","u2","u3"]},"then":{"user_settings_reset_exposure_mode":"p"}},
+  {"id":"sequence.af-s-half-press","source":"06_shooting_controls_05.html#locking_focus_when_af-s","when":{"mode":"photo","photo_focus_mode":"af_s","photo_focus_result":["in_focus","acquired"],"event":"shutter_half_press"},"then":{"focus_lock_next":"active"}},
+  {"id":"sequence.af-s-half-press-release","source":"06_shooting_controls_05.html#locking_focus_when_af-s","when":{"mode":"photo","photo_focus_mode":"af_s","focus_lock_source":"shutter_half_press","event":["shutter_released","shutter_half_press_release"]},"then":{"focus_lock_next":"inactive"}},
+  {"id":"sequence.wb-standby-expiry","source":"07_the_i_menu_02.html#caution_direct_measurement_mode","when":{"mode":"photo","photo_wb_direct_measurement":"active","photo_event":"standby_expired"},"then":{"photo_wb_direct_measurement_next":"ended"}},
+  {"id":"sequence.movie-reset-known","source":"09_menu_guide_01.html#movie_shooting_menu_defaults","when":{"mode":"movie","movie_menu_event":"confirm_reset"},"then":{"movie_reset_frame_mode":"1080p60","movie_reset_evr":"off"}},
+  {"id":"sequence.custom-reset-known","source":"09_menu_guide_01.html#custom_settings_menu_defaults","when":{"camera_menu_event":"confirm_custom_reset"},"then":{"custom_reset_file_number_sequence":"on","custom_reset_af_s_priority":"focus","custom_reset_af_c_priority":"release","custom_reset_focus_point_wrap":"off","custom_reset_easy_exposure_compensation":"off"}},
+  {"id":"sequence.focus-off-drift","source":"09_menu_guide_06_15.html#save_focus_position","when":{"lens_type":"z_af","camera_save_focus_position":"on","camera_power_event":"power_on"},"then":{"focus_position_exact":"not_guaranteed"}},
+  {"id":"sequence.focus-lock-release","source":"06_shooting_controls_05.html#locking_focus_and_exposure","when":{"focus_lock_source":"subselector_center","event":"subselector_center_released"},"then":{"focus_lock_next":"inactive","exposure_lock_next":"inactive"}},
+  {"id":"sequence.evr-off","source":"07_the_i_menu_03.html#movie_electronic_vr","when":{"mode":"movie","evr":"off"},"then":{"electronic_vr":"off"}},
+  {"id":"sequence.assist-off","source":"11_connecting_to_computers_and_hdmi_devices_02.html#output_range","when":{"hdmi":"active","depth":"10","tone":["nlog","hlg"],"view_assist":"off"},"then":{"view_assist_enhancement":"off"}},
+  {"id":"sequence.photo-selector","source":"04_basic_photography_and_playback_02.html#recording_movies","when":{"event":"switch_photo"},"then":{"mode_next":"photo"}},
+  {"id":"sequence.movie-selector","source":"04_basic_photography_and_playback_02.html#recording_movies","when":{"event":"switch_movie"},"then":{"mode_next":"movie"}}
+]

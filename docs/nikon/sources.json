@@ -55,7 +55,10 @@
   },
   "files": [
     "video.json",
-    "other.json"
+    "other.json",
+    "bounds.json",
+    "transitions.json",
+    "passages.json"
   ],
   "parallel_pages": {
     "01_front_matter_01.html": ["when_your_first_photo_cant_wait_1.html"],

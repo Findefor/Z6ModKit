@@ -1,6 +1,6 @@
 """Offline Nikon Z6 II documentation queries. Never negotiate a device or infer permission."""
 import argparse
-from collections import defaultdict
+from collections import Counter, defaultdict
 import hashlib
 from itertools import product
 import json
@@ -50,14 +50,17 @@ def choices(value):
 
 
 def resolve(meta, pages, rule):
-    page, section = rule['source'].split('#', 1)
+    page, _, section = rule['source'].partition('#')
+    if not section and not _:
+        graph.require('en/'+page in pages and not pages['en/'+page]['anchors'], 'expected section')
+        return [meta['manual']+'en/'+page]
     graph.string(section)
     if page in meta['external']:
         url = meta['external'][page]['url']
         return [url + ('#' + section if section.startswith('page=') else '')]
     graph.require(section in pages['en/'+page]['anchors'], 'unknown anchor: ' + rule['source'])
     urls = [meta['manual']+'en/'+rule['source']]
-    if page == HDMI:
+    if page == HDMI and section in PARALLEL:
         anchor = '3840x2160_60p50p' if rule.get('id') == 'hdmi.high-setting' else PARALLEL[section]
         graph.require(anchor in pages['ru/'+RU]['anchors'], 'missing Russian section')
         urls.append(meta['manual']+'ru/'+RU+'#'+anchor)
@@ -222,7 +225,7 @@ def catalog():
                 if row.get('applies_to') != 'Z7 II only':
                     item['defaults'].append(row)
     for domain in read('domains.json'):
-        graph.fields(domain, ('setting', 'parameter', 'source', 'scope'), ('range','values','kind','input','mapping'))
+        graph.fields(domain, ('setting', 'parameter', 'source', 'scope'), ('range','values','kind','input','mapping','review'))
         graph.require(len(domain.keys() & {'range','values','kind'}) == 1, 'expected one domain type')
         if 'kind' in domain:
             graph.require(domain['kind'] in ('action','editor','display','selector'), 'bad parameter kind')
@@ -232,7 +235,17 @@ def catalog():
         else:
             values = graph.array(domain['values'])
             graph.require(values and len(values) == len(set(values)), 'invalid domain')
-        ids[domain['setting']]['domains'].append(dict(domain, urls=resolve(meta, pages, domain)))
+        urls = resolve(meta, pages, domain)
+        if 'review' in domain:
+            audit = domain['review']
+            graph.require(audit['classification'] in ('enum','text','composite','external',
+                                                      'contextual','undocumented'), 'bad parameter audit')
+            graph.string(audit['detail'])
+            for ref in [audit['evidence_source'], *audit.get('additional_evidence', [])]:
+                urls.extend(resolve(meta, pages, dict(source=ref)))
+            if audit['classification'] == 'enum':
+                graph.require(audit['default'] in domain['values'], 'unknown default: '+domain['parameter'])
+        ids[domain['setting']]['domains'].append(dict(domain, urls=list(dict.fromkeys(urls))))
     return ids
 
 
@@ -249,13 +262,19 @@ def tasks(rules, build):
             yield dict(kind='resolve_menu_vs_wire_resolution', inputs=scenario, rules=r['rules'])
     for ident, record in catalog().items():
         for d in record['domains']:
-            if d.get('kind') in ('selector','editor'):
-                yield dict(kind='review_unbounded_parameter', setting=ident,
+            audit = d.get('review', {})
+            kind = audit.get('classification')
+            if kind in ('undocumented', 'contextual', 'external') or (
+                    not audit and d.get('kind') in ('selector','editor')):
+                yield dict(kind='review_'+(kind or 'unbounded')+'_parameter', setting=ident,
                            parameter=d['parameter'], source=d['source'])
         if ident.startswith('en.') and not record['domains'] and not record['option_tokens']:
             yield dict(kind='classify_action_or_extract_domain', setting=ident, source=record['source'])
     if 'hdmi.depth' in rules and 'hdmi.fhd-vr' in rules:
         yield dict(kind='resolve_fhd_evr_scope', rules=['hdmi.depth','hdmi.fhd-vr'])
+    for focus, kind in [('question.nikon-assist','trace_assist_preview_and_same_generation_sink'),
+                        ('question.nikon-trigger','trace_remote_gate_before_movie_start')]:
+        yield dict(kind=kind, focus=focus)
     for focus in ['gyro_sample_provenance', 'sensor_row_readout', 'sdk_movie_commands']:
         yield dict(kind='missing_evidence', field=focus)
 
@@ -310,6 +329,12 @@ def relations(rules, build):
         'fw.gimbal': ['question.nikon-trigger'],
         'movie.start': ['claim.avc-w8-full-start'],
         'movie.stop': ['claim.avc-w8-full-closure'],
+        'hdmi.view': ['question.nikon-assist','claim.avc-w8-display-hold'],
+        'hdmi.preview': ['question.nikon-assist','claim.avc-w8-source'],
+        'nlog.assist': ['question.nikon-assist','claim.mipu-tone-bank0-pixels'],
+        'movie.sync-pc': ['question.tone-to-card-generation'],
+        'movie.fps-30': ['claim.avc-producer-mode','question.nikon-standard'],
+        'movie.area-1080-fx': ['claim.avc-w8-crop'],
         'movie.codec': ['claim.avc-w8-source', 'claim.avc-w8-fresh'],
         'raw.output': ['question.frontend-slot-owner'],
     }
@@ -347,12 +372,25 @@ def relations(rules, build):
         if page.startswith('en/'):
             for peer in peers:
                 yield [page, 'parallel_topic', peer]
+    from nikon_sequence import WRITES
+    for rid, rule in rules.items():
+        if build not in rule['targets']:
+            continue
+        for key in sorted(rule['then'].keys() & WRITES.keys()):
+            yield [rid, 'updates', WRITES[key]]
+    for row in passages(rules, build):
+        pid = 'en.review.'+str(row['number'])
+        yield [pid, 'located_at', row['source']]
+        for rid in row['active']:
+            yield [pid, 'normalized_as' if rid in row['normalized'] else 'related_to', rid]
     for ident, record in catalog().items():
         yield [ident, 'described_at', record['source']]
         for domain in record['domains']:
             param = ident+':'+domain['parameter']
             yield [ident, 'parameter', param]
             yield [param, 'defined_at', domain['source']]
+            for url in domain['urls']:
+                yield [param, 'source_url', url]
             if 'input' in domain:
                 yield [param, 'binds_to', domain['input']]
         for url in record['parameter_refs']:
@@ -461,6 +499,98 @@ def scan(root, pages, rules, build=BUILDS[0], page_filter=None):
                        **({'local_text': text} if page_filter else {}))
 
 
+def passages(rules, build):
+    """Fixed review cohort, not a moving count of unlinked sections."""
+    rows = read('review.json')
+    graph.require(len(rows) == 532, 'incomplete 1c26fda review cohort')
+    seen = set()
+    for number, row in enumerate(rows, 1):
+        graph.fields(row, ('number','kind','topic','reason','source','occurrence','digest',
+                           'related','normalized'))
+        key = (row['source'].partition('#')[0], row['occurrence'])
+        graph.require(number == row['number'] and key not in seen and row['occurrence'] > 0
+                      and re.fullmatch('[a-f0-9]{64}', row['digest']), 'bad passage identity')
+        seen.add(key)
+        for field in ('topic','reason'):
+            graph.string(row[field])
+        graph.require(row['kind'] in ('candidate','context_resolved','procedure','caution',
+                                       'external','non_behavior','existing'), 'bad passage class')
+        refs = row['related'] + row['normalized']
+        graph.require(set(refs) <= rules.keys(), 'unknown passage rule')
+        if row['kind'] in ('candidate','context_resolved','existing'):
+            graph.require(refs, 'unresolved candidate '+str(number))
+        for rid in row['normalized']:
+            graph.require(rid.startswith(f'passage.{number:03d}') and
+                          row['source'] == rules[rid]['source'], 'wrong passage attribution: '+rid)
+        yield dict(row, active=[rid for rid in refs if build in rules[rid]['targets']])
+
+
+def audit_passages(root, rules, build):
+    cohort = {(r['source'], r['occurrence'], r['digest']): r['number']
+              for r in passages(rules, build)}
+    unmatched = []
+    for hit in scan(root, read('manual.json'), rules, build):
+        if hit['locale'] != 'en':
+            continue
+        key = hit['source'], hit['occurrence'], hit['digest']
+        if not cohort.pop(key, None) and not hit['section_rules']:
+            unmatched.append(dict(source=key[0], occurrence=key[1], digest=key[2]))
+    return dict(build=build, matched=532-len(cohort), stale=sorted(cohort.values()),
+                outside_cohort_without_section_link=unmatched)
+
+
+def assist(rules, build):
+    """Paired documentary predictions, never pixel observations."""
+    for tone, depth, link in product(('nlog','hlg','off'), ('10','8'), ('active','off')):
+        state = dict(mode='movie', size='1080', fps='30', slow='off', depth=depth,
+                     tone=tone, hdmi=link, pc_request='standard')
+        pair = {}
+        for switch in ('off','on'):
+            view = transition(rules, dict(state, view_assist=switch), build)
+            pair[switch] = dict(effects=view['effects'],
+                                rules=sorted({rid for vs in view['reasons'].values()
+                                              for ids in vs.values() for rid in ids}))
+        on = pair['on']['effects']
+        yield dict(build=build, evidence='documented', inputs=state, pair=pair,
+                   preview=on.get('preview_contrast','unknown'),
+                   changes_footage=on.get('assist_changes_footage','unknown'),
+                   card_movie=on.get('card_movie','unknown'), stream_identity='unknown')
+
+
+def roadmap(rules, build):
+    """Rebuild from the evidence pilot and the current rule corpus, without firmware."""
+    knowledge = graph.Graph(graph.ROOT)
+    active = {k:r for k,r in rules.items() if build in r['targets']}
+    links = defaultdict(list)
+    for rid, kind, peer in relations(rules, build):
+        if kind == 'compare_only' and rid in active:
+            node = knowledge.nodes[peer]
+            links[rid].append(dict(peer=peer, label=node['label'], evidence=node.get('evidence', []),
+                hypothesis=node.get('hypothesis'), run=node['runs'][build]['status']))
+    cohort = list(passages(rules, build))
+    domains = [d for entry in catalog().values() for d in entry['domains']]
+    priorities = []
+    for task in tasks(rules, build):
+        kind = task['kind']
+        top = kind == 'trace_card_admission_and_effective_pc' and task['inputs']['fps']=='30'
+        rank = 0 if top or kind == 'check_overlap' else (1 if kind.startswith(('trace_', 'resolve_')) else 2)
+        priorities.append(dict(priority=rank, **task))
+    # Group missing firmware comparisons by cited section, not one agent per rule.
+    missing = defaultdict(list)
+    for rid in active.keys() - links.keys():
+        missing[active[rid]['source']].append(rid)
+    for source in sorted(missing):
+        priorities.append(dict(priority=3, kind='triage_unlinked_section', source=source,
+                               rules=sorted(missing[source])))
+    return dict(coverage=coverage(rules, build), evidence_scope='comparison only; no hardware inference',
+                reviewed=Counter(row['kind'] for row in cohort),
+                parameter_review=Counter(d['review']['classification'] for d in domains if 'review' in d),
+                direct_passage_rules=sum(len(row['normalized']) for row in cohort),
+                active_passage_links=sum(bool(row['active']) for row in cohort),
+                active_rule_comparisons=dict(links), without_firmware_comparison=len(active)-len(links),
+                priorities=sorted(priorities, key=lambda x:x['priority']))
+
+
 def review(root, rules, build):
     """Account for every page, including indexes. A shared section is not coverage."""
     pages = read('manual.json')
@@ -552,6 +682,35 @@ def transition(rules, state, build):
     state, unmodeled = bind_parameters(rules, state)
     graph.require(state.get('target') in (None, 'external', 'card'), 'unknown recording target')
     result = evaluate(rules, state, build)
+    # A caller can supply both a request and a contradicted runtime premise.
+    # Withdraw the latter before committing any of its dependent writes.
+    invalid = {}
+    if (result['effects'].get('camera_builtin_wifi') == 'off'
+            or result['effects'].get('wifi_pc_connection') == 'disabled'):
+        for field in ('wifi_pc_connection','camera_builtin_wifi'):
+            if field in state:
+                invalid[field] = 'wifi_disabled'
+        if state.get('network_event') == 'pc_pairing_complete':
+            invalid['network_event'] = 'wifi_disabled'
+    if state.get('depth') == '8' and state.get('active_tone') in ('nlog','hlg'):
+        invalid['active_tone'] = 'hdmi.invalid'
+    if result['effects'].get('photo_flicker_reduction_effect') == 'off' and state.get(
+            'photo_flicker_reduction_effect') == 'on':
+        invalid['photo_flicker_reduction_effect'] = 'forced_off'
+    for key in ('event','photo_event'):
+        if (state.get(key) in ('standby_expired','standby_timer_expiry') and
+                result['effects'].get('photo_standby_expiry') == 'blocked'):
+            invalid[key] = 'photo_standby_expiry'
+        if (state.get(key) in ('monitor_touch','touch_finger_lift','touch_lift') and
+                result['effects'].get('monitor_touch_input') == 'disabled'):
+            invalid[key] = 'monitor_touch_input'
+    if invalid:
+        state = {k:v for k,v in state.items() if k not in invalid}
+        result = evaluate(rules, state, build)
+        result['withdrawn'] = invalid
+    if result['effects'].get('destination_stop') == 'required':
+        result['effects']['next_state'] = 'idle'
+        result['reasons']['next_state'] = {'idle': result['reasons']['destination_stop']['required']}
     if unmodeled:
         result['unmodeled_parameters'] = unmodeled
     effects = result['effects']
@@ -562,6 +721,8 @@ def transition(rules, state, build):
         blocked = [k for k in ('remote_controller_use','remote_controller_simultaneous_link',
                                 'camera_mll7_options','camera_builtin_bluetooth')
                    if effects.get(k) in ('blocked','unsupported','unavailable','off')]
+        if state.get('wifi_pc_connection') == 'connected':
+            blocked.append('wifi_pc_connection')
         if state.get('remote_power') == 'off':
             blocked.append('remote_power')
         uncertain = []
@@ -607,6 +768,8 @@ def transition(rules, state, build):
         # A camera command, even when enabled, is not recorder readback.
         unresolved.append('external_recorder_confirmation')
     elif state.get('target') == 'card':
+        if state.get('movie_destination_remaining_time') == 'zero':
+            unresolved.append('destination_time_zero')
         if state.get('cards') == 'none':
             blockers.append('missing_target_card')
         if state.get('hdmi') == 'active':
@@ -625,7 +788,7 @@ def transition(rules, state, build):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=['snapshot','changes','check','query','matrix','capture',
-                                            'rules','tasks','graph','cases','compare','notice','settings','scan','review','coverage','step'])
+                                            'rules','tasks','graph','cases','compare','notice','settings','scan','review','coverage','step','sequence','roadmap','audit','assist'])
     parser.add_argument('inputs', nargs='*', metavar='field=value')
     parser.add_argument('--build', choices=BUILDS, default=BUILDS[0])
     parser.add_argument('--root', type=Path, default=Path('work/nikon'))
@@ -641,6 +804,18 @@ def main():
     if action == 'snapshot':
         return inventory(args.root)
     rules = load()
+    if action == 'sequence':
+        if not args.observations:
+            parser.error('sequence needs --observations FILE')
+        from nikon_sequence import sequence
+        return sequence(rules, build, json.loads(args.observations.read_text(encoding='utf-8'),
+                                                 object_pairs_hook=graph.unique_keys))
+    if action == 'assist':
+        return list(assist(rules, build))
+    if action == 'roadmap':
+        return roadmap(rules, build)
+    if action == 'audit':
+        return audit_passages(args.root, rules, build)
     if action == 'scan':
         return list(scan(args.root, read('manual.json'), rules, build, args.page))
     if action == 'review':

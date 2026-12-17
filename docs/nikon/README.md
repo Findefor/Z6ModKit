@@ -179,3 +179,46 @@ at that rate. The generic Log/RAW editing guide does not establish internal
 RAW on this body. The [SDK FAQ](https://sdk.nikonimaging.com/information/en/)
 lists Z6 II in Remote Module 2.0.0; it does not establish specific command
 behavior. No SDK license accepted or commands sent.
+
+## Semantic review
+
+Run from the root (no firmware or network). The last command also requires
+the pinned local EN/RU manual tree. Repeat with `--build C1.62`.
+
+```sh
+python3 scripts/nikon_behavior.py roadmap --build C1.70
+python3 scripts/nikon_behavior.py assist --build C1.70
+python3 scripts/nikon_behavior.py sequence --build C1.70 --observations /dev/stdin <<'JSON'
+{"initial":{"mode":"movie","frame_mode":"1080p30","hdmi":"active","depth":"10","tone":"off","pc_request":"standard","target":"card","state":"ready","exposure":"auto"},
+ "steps":[{"event":"movie_button"},{"set":{"tone":"nlog","view_assist":"on"}},{"event":"movie_button"},{"set":{"view_assist":"off"}},{"unset":["hdmi"]}]}
+JSON
+python3 scripts/nikon_behavior.py audit --root work/nikon
+```
+
+* `review.json` is the frozen **1c26fda, C1.70 EN** no-section-link cohort,
+  not a target percentage or a list of all manual sentences. `audit` matches
+  section, page occurrence and digest; new unmatched items stay separate.
+  C1.62 has three additional candidates in the C1.70-only PZ changes.
+  The live `review` still reports unlinked sections independently. `normalized`
+  identifies direct rule extractions; `related` is context, not equivalence.
+  Ten headings/footnotes needed neighboring lists or table markers.
+  Procedure, safety, accessory and editorial rows are classified, not
+  automatically asserted as camera transitions. Check the original local
+  context via `scan --page en/FILE.html`. Use `changes` before updating the
+  fingerprint inventory; stale identities require re-review.
+* `settings`: 46 previously unresolved editors/selectors carry structured
+  reviews and evidence URLs. A checkbox set is not a single enum. Text
+  lengths do not specify an alphabet. Unknown bounds stay unknown.
+* `sequence` applies a simultaneous set/unset and optional one-shot event.
+  Only explicit transition outputs are committed. Inspect `transition`,
+  `after`, `current` and `unknown`, not just the final state. A saved bank
+  records a scoped subset, not an entire user profile. Saved focus is opaque;
+  changing an upstream premise invalidates dependent observations. A stopped
+  camera does not become ready without a new premise. No implicit successful
+  link, recorder confirmation, PC application or recovered EVR.
+* `roadmap` recomputes coverage by build, comparative evidence tags, run
+  status and hypothesis independently. Priority 0: overlap controls and
+  1080p30 joint gate; 1: related video/remote controls; 2: evidence and
+  parameter gaps; 3: unmatched rule clusters by section. A missing comparison
+  means no reviewed mapping in this pilot, not absent firmware functionality.
+  `assist` holds each output scenario fixed and changes only View Assist.

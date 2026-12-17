@@ -405,3 +405,10 @@ camera_*
 !/tests/test_nikon_menu.py
 !/tests/test_nikon_catalog.py
 !/docs/nikon/README.md
+!/docs/nikon/bounds.json
+!/docs/nikon/review.json
+!/docs/nikon/passages.json
+!/docs/nikon/transitions.json
+!/scripts/nikon_sequence.py
+!/tests/test_nikon_sequence.py
+!/tests/test_nikon_review.py

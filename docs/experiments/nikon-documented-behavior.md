@@ -91,7 +91,7 @@ the original output-state producer and observe the card gate in the same
 offline execution. Do not equate any supplied flag with sink negotiation.
 
 <a id="nikon-coverage"></a>
-## Rule and menu regression
+## Rule and menu regression at 1c26fda
 
 [Offline commands and data contract](../nikon/README.md). Local review
 17 December 2026. C1.70: **PASS**, 710 applicable rules; C1.62:
@@ -179,6 +179,43 @@ per build (combined SHA-256 `763e7fdd5e53c53b256455162861e37ee3b9c998eabe2a00970
 The [adapter](../nikon/README.md#compare-a-local-witness) reads those
 observations only; changes require review. No new firmware harness.
 
+<a id="nikon-semantic"></a>
+## Semantic review and View Assist
+
+Can we predict a change on the camera display without inferring a second
+recording stream? **Documented**: [HDMI, Advanced](https://onlinemanual.nikonimglib.com/z7II_z6II/en/11_connecting_to_computers_and_hdmi_devices_02.html#output_range)
+and Nikon's [N-Log guide p. 11](https://download.nikonimglib.com/archive4/ukAb9004pw1h04T6YWl79NI89Y45/Z7IIZ6II_TG_N-Log_En%28Gr%2901.pdf#page=11)
+describe a viewing aid, not a change to the recorded image. In the 12
+paired host cases, only the two active 10-bit log/HLG cases predict
+enhanced contrast with unchanged footage. An Off or disconnected negative
+control yields no such prediction, **not** evidence of identical streams.
+The documented no-card limit on these two positive cases precludes using
+them as an ordinary internal recording control. The independent
+[display hold](avc-stop-pending.md) can repeat a packet; matching display
+and recorder frame numbers is insufficient. Next discriminate using a
+known assist toggle with the same source generation and profile, comparing
+preview samples and the actual external recording tap, not W1 by default.
+**Open**: assist property, tap identity, EVF versus panel and pixel behavior.
+
+The [replay commands](../nikon/README.md#semantic-review) validate a fixed
+1c26fda C1.70 cohort. All 532 passages have digest, occurrence, section and
+disposition; no source paragraphs are stored. Ten ambiguous headings/notes
+were resolved using surrounding lists and tables. All 46 previously
+unbounded controls have a review: seven enumerations, five text constraints,
+nine composite controls, eight contextual, four external and thirteen
+without documented numeric bounds. A prior "selector" label is not a range.
+The single-step matcher is separate from chronology. A failed initial review
+exposed a false start at folder 999, stale focus/AF and remote indications,
+and contradictory preview/input effects; these are regression controls.
+C1.70 PASS (1,054 active rules) and C1.62 PASS (1,045): 8,985 generated
+predicate checks per build, zero formal incompatible overlaps. Local audit:
+532/532 exact identities, zero stale; three additional C1.62 no-link hits
+are in the 1.70 update section. After corrections independent Astra xHigh
+accepted the targeted controls on both builds, not the whole state space.
+The graph comparisons are candidate joins, not transitive proof.
+This is not exhaustive semantic verification of the full RU/EN text,
+all U-bank contents, accessory menus or the physical camera.
+
 <details>
 <summary>Evidence graph · stock descriptor and boundary</summary>
 
@@ -190,7 +227,7 @@ observations only; changes require review. No new firmware harness.
     "C1.70":{"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"},
     "C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"}
   },
-  "scripts":["scripts/check_nikon_fhd.py","scripts/compare_hdmi_card.py","scripts/nikon_behavior.py","scripts/nikon_menu.py"],
+  "scripts":["scripts/check_nikon_fhd.py","scripts/compare_hdmi_card.py","scripts/nikon_behavior.py","scripts/nikon_menu.py","scripts/nikon_sequence.py"],
   "conditions":"Synthetic geometry, supplied mode, allocation, ordinary helper result and effective flags. Original surface constructor and diagnostic field loads. Separately: pinned display, EDID and host-invoked builder comparison.",
   "limits":"Not a signal, Standard identification, menu admission, simultaneous recording, encoder depth or hardware test.",
   "nodes":[
@@ -201,9 +238,13 @@ observations only; changes require review. No new firmware harness.
     {"id":"claim.nikon-depth-alone","label":"The 10-bit request alone determines live property 1688 across the connected and no_request builder controls.","anchor":"nikon-notice","evidence":["emulated"],"hypothesis":"refuted"},
     {"id":"question.nikon-trigger","label":"Where are remote record requests admitted or rejected before original movie start, separately from recorder acknowledgement?","anchor":"nikon-coverage","evidence":["unverified"],"hypothesis":"open"},
     {"id":"question.nikon-resolution","label":"At UHD 50/60 with 10-bit selected, how do the documented 1080p menu fallback and 2160p25/30 footage statement relate to actual output timing?","anchor":"nikon-coverage","evidence":["unverified"],"hypothesis":"open"},
+    {"id":"question.nikon-assist","label":"Does View Assist change only the preview on a matched generation with an unchanged recorded tap?","anchor":"nikon-semantic","evidence":["unverified"],"hypothesis":"open"},
     {"id":"question.nikon-standard","label":"1080p + HDMI 10 bit + Standard: do original controls admit concurrent card recording with the requested Picture Control effective?","anchor":"documented-hdmi","evidence":["unverified"],"hypothesis":"open"}
   ],
   "edges":[
+    ["question.nikon-assist","depends_on","claim.avc-w8-display-hold"],
+    ["question.nikon-assist","depends_on","claim.avc-w8-source"],
+    ["question.nikon-assist","limited_by","condition.nikon-fhd"],
     ["claim.nikon-depth-alone","limited_by","condition.nikon-notice"],
     ["question.nikon-standard","depends_on","claim.nikon-depth-alone"],
     ["question.nikon-trigger","limited_by","condition.nikon-fhd"],

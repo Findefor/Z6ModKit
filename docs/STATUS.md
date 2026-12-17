@@ -10,12 +10,12 @@ C1.70 PASS, C1.62 PASS. Explicit 10-bit input with flags 00 still yields
 and card admission together. No change to the recording work below.
 
 [Documentary model and replay](nikon/README.md): 576 indexed EN/RU
-pages; 180 baseline menu items per locale. Host checks PASS for C1.70
-(710 rules) and C1.62 (703), 5,686 matcher checks each. The new page
-audit separates direct section citations from 295 translation-topic links.
-ML-L7 radio exclusions cover both start and stop. A format eligible for
-mid-range sharpening does not prove Picture Control was applied.
-46 editors/selectors still lack complete domains; see `review` and `tasks`.
+pages; 180 baseline menu items per locale. The [semantic audit](experiments/nikon-documented-behavior.md#nikon-semantic)
+classifies 532/532 EN candidates and 46/46 controls. Only seven became
+enumerations. C1.70 PASS (1,054 rules), C1.62 PASS (1,045); 8,985
+predicate checks per build, no formal conflicting overlaps. Replay multi-event sequences with `sequence`, refresh the
+per-build evidence and priority map with `roadmap`. View Assist: two positive
+pairs in 12 documentary controls; no physical stream or pixel identification.
 [Independent profile comparison](experiments/nikon-documented-behavior.md#nikon-notice):
 C1.70 and C1.62 PASS on nine pinned stock slices each. At fixed 10-bit
 request, changing only the N-Log request changes live 1688 from 1 to 0.
