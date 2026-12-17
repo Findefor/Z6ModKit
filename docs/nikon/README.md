@@ -222,3 +222,27 @@ python3 scripts/nikon_behavior.py audit --root work/nikon
   parameter gaps; 3: unmatched rule clusters by section. A missing comparison
   means no reviewed mapping in this pilot, not absent firmware functionality.
   `assist` holds each output scenario fixed and changes only View Assist.
+
+## Stock replay
+
+Use the repository Python environment, both exact local masters and the
+[pinned model and local toolchain](../experiments/avc-stop-pending.md#avc-producer)
+(compiler, ffmpeg and ffprobe). Define M170 and M162 as paths to the
+corresponding masters. No device or network input. Each script accepts
+one build alone and optional `--json`. A failing assertion is not a
+negative firmware result. Run without Python optimization.
+
+```sh
+for probe in joint profile output wide assist; do
+  python3 "scripts/check_nikon_${probe}.py" --master-170 "$M170" --master-162 "$M162" || break
+done
+python3 scripts/research_graph.py context claim.nikon-lower --build C1.70
+python3 scripts/research_graph.py context question.nikon-wide --build C1.62
+```
+
+`joint`: DDC and notice controls; `profile`: ordinary saved profile vs
+missing record; `output`: original snapshot filter and lane requests;
+`wide`: same CPU, conditional lower card enqueue, byte coverage and a
+temporary decoded MOV. `assist` tests a candidate property separately
+from documentary predictions. See [scope and controls](../experiments/nikon-documented-behavior.md#nikon-joined).
+No output should be imported as actual card permission or real link depth.

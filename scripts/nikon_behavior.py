@@ -273,6 +273,7 @@ def tasks(rules, build):
     if 'hdmi.depth' in rules and 'hdmi.fhd-vr' in rules:
         yield dict(kind='resolve_fhd_evr_scope', rules=['hdmi.depth','hdmi.fhd-vr'])
     for focus, kind in [('question.nikon-assist','trace_assist_preview_and_same_generation_sink'),
+                        ('question.nikon-wide','trace_packed_mipu_to_w1'),
                         ('question.nikon-trigger','trace_remote_gate_before_movie_start')]:
         yield dict(kind=kind, focus=focus)
     for focus in ['gyro_sample_provenance', 'sensor_row_readout', 'sdk_movie_commands']:
@@ -314,11 +315,11 @@ def relations(rules, build):
     # Reuse the repository graph IDs; these joins are research questions, not evidence edges.
     knowledge = graph.Graph(graph.ROOT)
     links = {
-        'hdmi.menu': ['claim.nikon-fhd'],
-        'hdmi.depth': ['condition.nikon-fhd','claim.nikon-depth-alone'],
+        'hdmi.menu': ['claim.nikon-report', 'claim.nikon-fhd'],
+        'hdmi.depth': ['claim.nikon-lane','claim.nikon-report', 'condition.nikon-fhd','claim.nikon-depth-alone'],
         'hdmi.uhd': ['question.nikon-standard'],
         'hdmi.no-card': ['question.nikon-standard'],
-        'hdmi.log': ['question.nikon-standard', 'claim.avc-w8-selector-zero'],
+        'hdmi.log': ['claim.nikon-ordinary', 'question.nikon-standard', 'claim.avc-w8-selector-zero'],
         'nlog.record': ['question.nikon-standard', 'question.tone-to-card-generation'],
         'nlog.restrictions': ['claim.mipu-tone-bank0-pixels'],
         'hdmi.high-setting': ['question.nikon-resolution'],
@@ -327,15 +328,15 @@ def relations(rules, build):
         'fw.hdmi-motion': ['question.nikon-resolution'],
         'fw.remote-ready': ['question.nikon-trigger'],
         'fw.gimbal': ['question.nikon-trigger'],
-        'movie.start': ['claim.avc-w8-full-start'],
+        'movie.start': ['claim.nikon-lower', 'claim.avc-w8-full-start'],
         'movie.stop': ['claim.avc-w8-full-closure'],
-        'hdmi.view': ['question.nikon-assist','claim.avc-w8-display-hold'],
+        'hdmi.view': ['claim.nikon-assist', 'question.nikon-assist','claim.avc-w8-display-hold'],
         'hdmi.preview': ['question.nikon-assist','claim.avc-w8-source'],
-        'nlog.assist': ['question.nikon-assist','claim.mipu-tone-bank0-pixels'],
-        'movie.sync-pc': ['question.tone-to-card-generation'],
-        'movie.fps-30': ['claim.avc-producer-mode','question.nikon-standard'],
+        'nlog.assist': ['claim.nikon-assist', 'question.nikon-assist','claim.mipu-tone-bank0-pixels'],
+        'movie.sync-pc': ['claim.nikon-ordinary', 'question.tone-to-card-generation'],
+        'movie.fps-30': ['claim.nikon-wide','question.nikon-wide', 'claim.avc-producer-mode','question.nikon-standard'],
         'movie.area-1080-fx': ['claim.avc-w8-crop'],
-        'movie.codec': ['claim.avc-w8-source', 'claim.avc-w8-fresh'],
+        'movie.codec': ['claim.nikon-wide-tail', 'claim.avc-w8-source', 'claim.avc-w8-fresh'],
         'raw.output': ['question.frontend-slot-owner'],
     }
     for key, peers in links.items():

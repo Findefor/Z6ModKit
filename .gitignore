@@ -412,3 +412,14 @@ camera_*
 !/scripts/nikon_sequence.py
 !/tests/test_nikon_sequence.py
 !/tests/test_nikon_review.py
+!/scripts/check_nikon_joint.py
+!/tests/test_nikon_joint.py
+!/scripts/check_nikon_profile.py
+!/tests/test_nikon_profile.py
+!/scripts/check_nikon_output.py
+!/tests/test_nikon_output.py
+!/scripts/check_nikon_wide.py
+!/tests/test_nikon_wide.py
+!/tests/test_nikon_movie.py
+!/scripts/check_nikon_assist.py
+!/tests/test_nikon_assist.py

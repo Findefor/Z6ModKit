@@ -6,8 +6,12 @@ Updated 17 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 [HDMI controls and FHD constructor](experiments/nikon-documented-behavior.md):
 C1.70 PASS, C1.62 PASS. Explicit 10-bit input with flags 00 still yields
-2880-byte FHD pitches. **Open:** negotiated output, effective Standard
-and card admission together. No change to the recording work below.
+2880-byte FHD pitches. [Joined 1080p30 replay](experiments/nikon-documented-behavior.md#nikon-joined)
+on both masters: synthetic sink, 10-bit request, Off, ordinary STANDARD
+retained at each lower AVC submit. Supplied lane, phase and lower OPEN.
+Mode 7 W8 pitch 3024 → W1 1920 → 15 samples at 30000/1001. **Only**
+the third submitted pair is read for the IDR; 14 skip pictures. This
+is not an upper START, packed conversion, real HDMI or profile pixel test.
 
 [Documentary model and replay](nikon/README.md): 576 indexed EN/RU
 pages; 180 baseline menu items per locale. The [semantic audit](experiments/nikon-documented-behavior.md#nikon-semantic)
@@ -20,8 +24,11 @@ pairs in 12 documentary controls; no physical stream or pixel identification.
 C1.70 and C1.62 PASS on nine pinned stock slices each. At fixed 10-bit
 request, changing only the N-Log request changes live 1688 from 1 to 0.
 This is not a measured link or a simultaneous card recording.
-Next: reconcile UHD rate vs output-resolution notes and establish a
-same-run card gate for ordinary FHD, not just a wide descriptor.
+[Candidate assist differential](experiments/nikon-documented-behavior.md#nikon-assist):
+126F changes local +2B/+A8 reversibly under accepted N-Log, not the
+paired HDMI command. No UI binding or recorded pixels. Next: prove the
+upper FHD gate without supplying OPEN, trace wide MIPU packing, and
+reconcile UHD rate vs output-resolution notes.
 
 ## Current question and result
 

@@ -140,7 +140,8 @@ def map_avc_preset(trace, build, dimension, rate):
     return read_avc_preset(trace, build, (encoded_mode, encoded_rate, trace.cpu.reg_read(R0)))
 
 
-def prepare_fhd_pool(trace, build, *, backing=0xce000000, source=0x97000000, hdmi=0x99000000):
+def prepare_fhd_pool(trace, build, *, backing=0xce000000, source=0x97000000, hdmi=0x99000000,
+                     rate=0, from_snapshot=False):
     """Populate the native card pool at the bounded startup checkpoint.
 
     Buffer addresses are allocation fixtures, not data or live device addresses.
@@ -148,8 +149,20 @@ def prepare_fhd_pool(trace, build, *, backing=0xce000000, source=0x97000000, hdm
     """
     initialise_card_templates(trace)
     sites, surface, video = SERIES[build], SURFACES[build], VIDEO[build]
-    mode, kind = select_movie_mode(trace, build, rate=0, apply_snapshot_filter=True)
-    assert (mode, kind, word(trace, CFG + 0xac)) == (6, 9, 0)
+    assert rate in (0, 4)
+    if from_snapshot:
+        assert rate == 4 and trace.unpack(CFG + 0x4d4, '3B') == (0, 1, 4)
+        trace.run(video.mode_selector, CFG)
+        mode = trace.cpu.reg_read(R0)
+        trace.run(video.job_selector, mode)
+        kind = trace.cpu.reg_read(R0)
+    else:
+        mode, kind = select_movie_mode(trace, build, rate=rate, apply_snapshot_filter=True)
+    depth, _, log, hlg = trace.unpack(CFG + 0x46c, '4B')
+    if rate == 4:
+        assert depth in (0, 1) and not log and not hlg
+    wide = rate == 4 and depth == 0
+    assert (mode, kind, word(trace, CFG + 0xac)) == (7 if wide else 6, 9, 4 if rate else 0)
     trace.put(CTX + 0xd, 'B', mode)
     trace.put(CTX + 0x144, 'I', CFG)
     if source is not None:
@@ -192,7 +205,7 @@ def prepare_fhd_pool(trace, build, *, backing=0xce000000, source=0x97000000, hdm
         assert word(trace, pool + 0x18) == 0
         with code_hooks(trace, {branch: observe_branch}):
             trace.run(sites.mode_switch, stop=backing_lookup, regs=((R4, CTX),))
-        assert visited == [branch]
+        assert visited == ([] if wide else [branch])
         trace.run(backing_lookup, stop=sites.configured, regs=((R4, CTX),))
         assert trace.cpu.reg_read(R0) == 1
         trace.cpu.reg_write(R4, CTX)
@@ -215,9 +228,11 @@ def prepare_fhd_pool(trace, build, *, backing=0xce000000, source=0x97000000, hdm
         return card
     source_format = descriptor(trace, OBJ)
     aligned_source = (source + 511) & ~511
-    assert source_format == dict(tag=2, format=0, pitch=(2016, 2016), storage=(2012, 1130),
-                                 active=(2012, 1130), crop=(4, 4),
-                                 planes=(aligned_source, aligned_source + 0x22c2c0))
+    pitch, gap = (3024, 0x342420) if wide else (2016, 0x22c2c0)
+    extent = (2014 if rate else 2012, 1130)
+    assert source_format == dict(tag=1 if wide else 2, format=2 if wide else 0,
+                                 pitch=(pitch, pitch), storage=extent, active=extent, crop=(4, 4),
+                                 planes=(aligned_source, aligned_source + gap))
     card['source_descriptor'] = source_format
     return card
 
@@ -236,7 +251,7 @@ def acquire_fhd_slot(trace, build, frame, card):
     return slot
 
 
-def prepare_fhd_streaming(trace, build, frame, argument):
+def prepare_fhd_streaming(trace, build, frame, argument, *, mode=6):
     """Run the stock mode-dependent stream initializer until its AUX send.
 
     Caller supplies the acquired frame, startup argument (including tile
@@ -246,7 +261,7 @@ def prepare_fhd_streaming(trace, build, frame, argument):
     start, call, after, initialize, stream = STREAM[build]
     reg = REGISTRATION[build]
     input_job = CALLER[build].input_job
-    assert trace.unpack(frame + 0xd, 'B') == (6,) and word(trace, argument + 0xc) == frame
+    assert mode in (6, 7) and trace.unpack(frame + 0xd, 'B') == (mode,) and word(trace, argument + 0xc) == frame
     slot = word(trace, frame + 0xa8)
     for address in (input_job, input_job + 0x800, stream, reg.handler_context):
         ensure_page(trace, address)
@@ -275,7 +290,7 @@ def prepare_fhd_streaming(trace, build, frame, argument):
                 input=input_job, slot=slot)
 
 
-def refill_fhd_streaming(trace, build, frame):
+def refill_fhd_streaming(trace, build, frame, *, mode=6):
     """Use node 62's guarded four-slot refill without supplying its gate.
 
     This bounded tail starts after the node's per-frame update. The caller must
@@ -287,7 +302,7 @@ def refill_fhd_streaming(trace, build, frame):
     field, bank_field = context + 0x90, context + 3
     input_job = CALLER[build].input_job
     stream = STREAM[build][-1]
-    assert trace.unpack(frame + 0xd, 'B') == (6,) and word(trace, stream + 4) == 1
+    assert mode in (6, 7) and trace.unpack(frame + 0xd, 'B') == (mode,) and word(trace, stream + 4) == 1
     before_bank, = trace.unpack(bank_field, 'B')
     gate = word(trace, field)
     assert before_bank in (0, 1)

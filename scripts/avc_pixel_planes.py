@@ -42,11 +42,12 @@ def check_slice(nal, index, y):
     if not frame:
         assert ue() == idr_id  # idr_pic_id
     poc = bits(8)
-    assert poc == 2 * frame
+    assert poc == 2 * frame, 'unexpected picture order count'
     assert (bits(2), ue(), ue()) == (0, 0, 1)
     if frame:
-        assert ue() == 120 * 68 and bits(1) == 1
-        assert bits(-pos % 8) == 0 and pos == len(rbsp) * 8
+        assert ue() == 120 * 68, 'not an all-skip P slice'
+        assert bits(1) == 1
+        assert bits(-pos % 8) == 0 and pos == len(rbsp) * 8, 'invalid slice tail'
         return poc
 
     assert ue() == 25 and bits(-pos % 8) == 0  # first I_PCM macroblock
@@ -98,15 +99,18 @@ def luma(variant):
 
 
 class Planes:
+    gop = GOP
+    order = (1, 2, 3, 4, 5, 6)
+
     pair = staticmethod(addresses)
 
     def __init__(self, trace, model, build, variant):
         assert variant in ('A', 'B', 'AB', 'AA')
         self.t, self.m = trace, model
         self.y = luma(variant[0])
-        self.count = len(variant) * GOP
+        self.count = len(variant) * self.gop
         self.window = len(variant) * BANK_WINDOW
-        self.idr_y = {1: self.y}
+        self.idr_y = {self.order[0]: self.y}
         if self.count > GOP:
             self.idr_y[GOP + 1] = self.y if variant == 'AA' else luma('B')
         self.stream = SITES[build].result_ring - 0x30
@@ -139,7 +143,7 @@ class Planes:
         assert bank == 0x80000000 and bank + cap == other and other + cap2 == 0x8c000000
         assert (r(0x470) or bank) == bank and self.window <= min(limit, cap)
         assert r(0x474) == 0  # pin does not fall back to +498 for bank 1
-        assert r(0x480) == 0x40000000 | PITCH and r(0xe10) & 0xfff == GOP
+        assert r(0x480) == 0x40000000 | PITCH and r(0xe10) & 0xfff == self.gop
         self.bank, self.ring = bank, r(0x4b0)
         self.limit, self.ring_size = limit, r(0x4c4)
         assert self.ring_size == r(0x4c8) == 0x4000
@@ -148,7 +152,7 @@ class Planes:
         for start, n in ((bank, self.window), (self.ring, self.ring_size)):
             t.cpu.mem_map(start, n)
             t.cpu.mem_write(start, POISON * n)
-        order = (1, 2, 3, 4, 5, 6)
+        order = self.order
         for index, generation in zip((0, 4, 8, 32, 36, 40), order):
             assert tuple(self.m.inputs[index:index + 2]) == self.pair(generation)
         return dict(bank=bank, capacity=cap, guest_498=other, capacity2=cap2, model_474=r(0x474), raw_limit=limit,
@@ -158,7 +162,7 @@ class Planes:
     def guard(self, direction, address, size):
         assert size > 0
         if direction == 'read':
-            generation = len(self.units) + 1
+            generation = len(self.units) + self.order[0]
             assert generation in self.idr_y
             ya, ca = self.pair(generation)
             assert (address, size) in ((ya, Y_SIZE), (ca, C_SIZE))
@@ -171,13 +175,14 @@ class Planes:
         m, t = self.m, self.t
         k = len(self.units)
         assert m.armed and not m.irq and m.frames == k < self.count and not m.status
-        y = self.idr_y.get(k + 1)
+        generation = k + self.order[0]
+        y = self.idr_y.get(generation) if k % self.gop == 0 else None
         expected = []
         if y is not None:
             # The pinned core chooses the pair by absolute frame, not GOP-local POC.
             slot = 32 * (m.frames // 3 & 1) + 4 * (m.frames % 3)
             pair = tuple(m.inputs[slot:slot + 2])
-            ya, ca = self.pair(k + 1)
+            ya, ca = self.pair(generation)
             assert k < len(self.inputs) and pair == (ya, ca), (k, slot, pair, (ya, ca))
             expected = [('read', ya, y), ('read', ca, CHROMA)]
         start, at, rec = len(m.events), self.bank + m.bank_off, self.ring + m.ring_off
@@ -203,7 +208,7 @@ class Planes:
         poc = check_slice(data[descriptors[-1][2] - at + 4:], k, y)
         self.units.append(data)
         self.records.append(descriptors)
-        row = dict(index=k, poc=poc, status=status, generation=None if y is None else k + 1,
+        row = dict(index=k, poc=poc, status=status, generation=None if y is None else generation,
                    size=length, bank=at, ring=rec, nals=descriptors, sha256=digest(data),
                    reads=[v for v in dma if v['direction'] == 'read'])
         if self.count > GOP and y is not None:
