@@ -79,6 +79,8 @@
 !/docs/experiments/avc-w8-selector.md
 !/docs/experiments/avc-w8-selector-input.md
 !/docs/experiments/avc-w8-input-predicate.md
+!/docs/experiments/avc-profile-state.md
+!/docs/experiments/avc-profile-state.json
 !/docs/experiments/avc-w8-unshifted.md
 !/docs/experiments/avc-w8-selector.json
 !/docs/experiments/avc-w8-selector-input.json
@@ -235,6 +237,9 @@
 !/scripts/run_w8_selector.py
 !/scripts/run_w8_selector_input.py
 !/scripts/run_w8_input_predicate.py
+!/scripts/run_w8_profile_state.py
+!/scripts/check_avc_profile_state.py
+!/scripts/trace_avc_profile_state.py
 !/scripts/check_w8_selector.py
 !/scripts/check_w8_selector_input.py
 !/scripts/check_w8_input_predicate.py
@@ -328,6 +333,7 @@
 !/tests/test_w8_selector.py
 !/tests/test_w8_selector_input.py
 !/tests/test_w8_input_predicate.py
+!/tests/test_avc_profile_state.py
 !/tests/test_w8_unshifted.py
 !/tests/test_w8_selector_media.py
 !/tests/test_w8_slot_routes.py
