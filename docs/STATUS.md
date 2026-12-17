@@ -56,8 +56,20 @@ image planes.
 argument 2 reaches callback 20 (zero-based) and runs an initializer
 that writes a separate literal 2 to `+2D4` before the rule. Argument 3
 reaches the same callback but skips the initializer. The three later
-lookups still see 2. Next: what event reaches the other store with 1,
-and would the remaining tests admit a change?
+lookups still see 2.
+
+**Can the effective word change without forcing it?** [Connected stock
+slices on both builds](experiments/avc-profile-state.md#state-result)
+take a synthetic HDMI edge through event `4206101E`. A successful
+report changes `+2D4` from 2 to 1, but that alone is insufficient.
+Sink class, movie state, depth and the saved request matter. With the
+eligible inputs, the original dirty-key and property passes write
+`1688=1` and dispatch selector 2. Removal returns to zero. The narrow
+consumer switches ROM groups but reads identical controls. These
+are host-scheduled slices, not a continuous guest: both unmodified
+C1.70 board controls keep hot-plug detect low and the selector zero.
+Next: join the actual notification subscriber and job to the consumed
+MIPU bank before comparing pixels.
 
 **Is the 38 ms override necessary?** [No, not in every guest](experiments/avc-w8-unshifted.md).
 With the predicate probes, two direct and two inverse C1.70 captures
