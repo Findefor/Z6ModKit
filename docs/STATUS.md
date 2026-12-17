@@ -65,7 +65,15 @@ on the default model clock retain all five coded marks including sample 49.
 W1 precedes each read by 4 ms. The C1.62 control reads 37 ms too early:
 one older image, then four zero IDRs. These are separate runs from
 the earlier zero-plane captures. No change of effective profile is
-established. Next: isolate the first useful tick relative to W1.
+established.
+
+**What changes the first usable tick?** [A single watch can change it](experiments/avc-observer-phase.md).
+On C1.70 the status watch alone changes the input enables and the
+first selected W1 pair. The guest programs the model clock at +440;
+the 50 coding intervals are 40.002224 ms. The apparent 41 ms delta is
+not an exact fixed delay. On C1.62 the minimal and status-only arms
+instead match older W1 pairs seven turns behind the current IIP turn.
+Do not transfer phase or freshness between different probe sets.
 
 **Does a normal movie request work?** Yes in the [full QEMU guest](experiments/avc-w8-full-movie.md)
 on both builds. A lever change publishes key 3 → 4 → `168C` → `+35`

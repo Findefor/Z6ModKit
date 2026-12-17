@@ -1,0 +1,14 @@
+--- a/hw/arm/expeed6_iip.c
++++ b/hw/arm/expeed6_iip.c
+@@ -373,4 +373,11 @@
+     } else {
+         s->reg[off / 4] = val;
++        if (off == IIP_CH_START_REG || off == IIP_IN_MODE_REG ||
++            off == IIP_CH_START_REG + IIP_CH_START_STRIDE ||
++            off == IIP_IN_MODE_REG + IIP_IN_MODE_STRIDE) {
++            fprintf(stderr, "EN %lld %u %u\n",
++                    (long long)qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL),
++                    (unsigned)off, (unsigned)val);
++        }
+         for (int ch = 0; ch < 2; ch++) {
+             if (off == IIP_CH_START_REG + ch * IIP_CH_START_STRIDE && !(val & (1u << IIP_CH_START_SHIFT))) {
