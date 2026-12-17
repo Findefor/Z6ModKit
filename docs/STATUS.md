@@ -16,6 +16,10 @@ audit separates direct section citations from 295 translation-topic links.
 ML-L7 radio exclusions cover both start and stop. A format eligible for
 mid-range sharpening does not prove Picture Control was applied.
 46 editors/selectors still lack complete domains; see `review` and `tasks`.
+[Independent profile comparison](experiments/nikon-documented-behavior.md#nikon-notice):
+C1.70 and C1.62 PASS on nine pinned stock slices each. At fixed 10-bit
+request, changing only the N-Log request changes live 1688 from 1 to 0.
+This is not a measured link or a simultaneous card recording.
 Next: reconcile UHD rate vs output-resolution notes and establish a
 same-run card gate for ordinary FHD, not just a wide descriptor.
 

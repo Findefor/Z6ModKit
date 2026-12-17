@@ -142,6 +142,43 @@ pass also checked the radio counterexamples, both HDMI warning anchors,
 [firmware graph](../../scripts/research_graph.py) indexes the stock
 experiment below; the host graph separately cross-references its IDs.
 
+<a id="nikon-notice"></a>
+## Does the 10-bit request alone determine live N-Log?
+
+**Refuted in a separate stock slice; both builds PASS.** This is not
+the descriptor run above. Use the independent [main comparison](https://github.com/Findefor/Z6ModKit/blob/cb735a1b05850d4de58f5d4edcc0d32163ded541/docs/experiments/avc-display-notice.md#notice-contrast)
+at `cb735a1`, functions `trace_display_notice.replay` and
+`check_display_notice.validate`. Same EG masters, hashes and load base as
+above. Keep the synthetic sink, movie state and depth request fixed;
+if depth determines live property 0x1688, changing only request 0x126E
+must not change it. Read the first observation, before repeat/removal.
+
+| Case | Requested depth / N-Log bit | Isolated 3300 pass / later builder entries | Live 1688 | Profile dispatch |
+| --- | --- | --- | --- | --- |
+| connected | 10 / 1 | 0 / 19 | 1 | 2,1 |
+| no_request | 10 / 0 | 0 / 19 | 0 | none |
+| depth1 | 8 / 1 | 0 / 0 | 0 | none |
+| queued | 10 / 1 | not delivered / 19 | 1 | 2,1 |
+
+The 8-bit case is an injected request, not an available menu choice.
+In `queued` the display edge and subscriber callback still occur; delivery
+of its queued command to the controller is withheld. The builder is
+invoked separately by the host. The record byte is **not** card admission.
+There is no observed signal, HLG selection, frame geometry, Standard
+identity, processed picture or card output here. Do not join traces.
+
+**Scope correction.** The [profile card's statement about simultaneous
+recording](https://github.com/Findefor/Z6ModKit/blob/cb735a1b05850d4de58f5d4edcc0d32163ded541/docs/experiments/avc-profile-state.md#state-result)
+is too broad for its cited Nikon section: the explicit resolution-based
+exclusion applies to UHD. The separate log exclusion still stands.
+Ordinary FHD with tone Off remains unknown, not a positive counterexample.
+
+Run the pinned checkout's existing public and master checks as specified
+in the linked card. Stock JSON reproduced byte-for-byte across nine cases
+per build (combined SHA-256 `763e7fdd5e53c53b256455162861e37ee3b9c998eabe2a0097020466222ef997`).
+The [adapter](../nikon/README.md#compare-a-local-witness) reads those
+observations only; changes require review. No new firmware harness.
+
 <details>
 <summary>Evidence graph · stock descriptor and boundary</summary>
 
@@ -154,17 +191,21 @@ experiment below; the host graph separately cross-references its IDs.
     "C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"}
   },
   "scripts":["scripts/check_nikon_fhd.py","scripts/compare_hdmi_card.py","scripts/nikon_behavior.py","scripts/nikon_menu.py"],
-  "conditions":"Synthetic geometry, supplied mode, allocation, ordinary helper result and effective flags. Original surface constructor and diagnostic field loads.",
+  "conditions":"Synthetic geometry, supplied mode, allocation, ordinary helper result and effective flags. Original surface constructor and diagnostic field loads. Separately: pinned display, EDID and host-invoked builder comparison.",
   "limits":"Not a signal, Standard identification, menu admission, simultaneous recording, encoder depth or hardware test.",
   "nodes":[
     {"id":"object.nikon-fhd-constructor","label":"HDMI descriptor constructor","space":"runtime-code","addresses":{"C1.70":"0x10308EDA","C1.62":"0x103086A2"}},
     {"id":"condition.nikon-fhd","label":"Injected callback and snapshot inputs, no link negotiation, video data or card gate."},
     {"id":"claim.nikon-fhd","label":"A nonzero log flag is necessary for 2880-byte FHD pitches at supplied depth code 0.","evidence":["emulated"],"hypothesis":"refuted"},
+    {"id":"condition.nikon-notice","label":"Synthetic sink and separately invoked builder, no shared job with the FHD constructor or card gate.","anchor":"nikon-notice"},
+    {"id":"claim.nikon-depth-alone","label":"The 10-bit request alone determines live property 1688 across the connected and no_request builder controls.","anchor":"nikon-notice","evidence":["emulated"],"hypothesis":"refuted"},
     {"id":"question.nikon-trigger","label":"Where are remote record requests admitted or rejected before original movie start, separately from recorder acknowledgement?","anchor":"nikon-coverage","evidence":["unverified"],"hypothesis":"open"},
     {"id":"question.nikon-resolution","label":"At UHD 50/60 with 10-bit selected, how do the documented 1080p menu fallback and 2160p25/30 footage statement relate to actual output timing?","anchor":"nikon-coverage","evidence":["unverified"],"hypothesis":"open"},
     {"id":"question.nikon-standard","label":"1080p + HDMI 10 bit + Standard: do original controls admit concurrent card recording with the requested Picture Control effective?","anchor":"documented-hdmi","evidence":["unverified"],"hypothesis":"open"}
   ],
   "edges":[
+    ["claim.nikon-depth-alone","limited_by","condition.nikon-notice"],
+    ["question.nikon-standard","depends_on","claim.nikon-depth-alone"],
     ["question.nikon-trigger","limited_by","condition.nikon-fhd"],
     ["question.nikon-trigger","depends_on","claim.avc-w8-full-start"],
     ["question.nikon-resolution","limited_by","condition.nikon-fhd"],

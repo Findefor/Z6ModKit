@@ -225,3 +225,35 @@ class Behavior(unittest.TestCase):
                    if node.tag=='p']
         self.assertEqual(anchors,['ten','advanced','third'])
         self.assertTrue(self.rules['hdmi.high-setting']['urls'][1].endswith('#3840x2160_60p50p'))
+
+    def test_notice_adapter_pins_trace_and_does_not_read_card_from_record_byte(self):
+        import hashlib
+        import json
+        from tempfile import TemporaryDirectory
+        # Synthetic rows exercise the projection, not evidence for the card.
+        sample = {}
+        for build in nb.BUILDS:
+            sample[build] = {case:dict(result=dict(record=1,work=[[2,0],[2,19]],dispatch=[],
+                             live=[0,0,int(case=='connected' and build=='C1.70')]))
+                             for case in ('connected','no_request','depth1','queued')}
+        with TemporaryDirectory() as d:
+            path = Path(d)/'trace.json'
+            path.write_text(json.dumps(sample))
+            with self.assertRaises(ValueError):
+                nb.notice_comparison(path,'C1.70')
+            with patch.object(nb,'NOTICE_SHA',hashlib.sha256(path.read_bytes()).hexdigest()):
+                for b in nb.BUILDS:
+                    result = nb.notice_comparison(path,b)
+                    self.assertEqual(result['outcome'],'refuted' if b=='C1.70' else 'open')
+                    self.assertIn('card_movie',result['unknown'])
+                    self.assertIn('pc_applied',result['unknown'])
+                    self.assertNotIn('record',result['rows']['connected'])
+
+    def test_scoped_parameters_and_pinned_evidence_edges(self):
+        for build in nb.BUILDS:
+            edges = list(nb.relations(self.rules,build))
+            for item in ('en.09_menu_guide_03_03','en.09_menu_guide_04_02'):
+                self.assertIn([item,'parameter',item+':prefix'],edges)
+            self.assertIn(['hdmi.depth','compare_only','claim.nikon-depth-alone'],edges)
+            self.assertIn(['claim.nikon-depth-alone','compared_at',nb.NOTICE_SOURCE], edges)
+            self.assertIn(['hdmi.high-setting','source_url',self.rules['hdmi.high-setting']['urls'][1]],edges)

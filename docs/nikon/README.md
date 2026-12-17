@@ -36,6 +36,7 @@ power-zoom overlay; absence alone is not a negative runtime test.
 | `graph` | Directed triples for premises, consequences, transitions, source, settings and specific firmware comparisons |
 | `check`, `cases` | Run or export generated rule witnesses with missing-field and invalid-value controls |
 | `compare --observations FILE` | Evaluate supplied observations separately and create field-level discrepancy tasks |
+| `notice --observations FILE` | Read four pinned profile contrasts from the existing stock display-notice replay |
 | `tasks` | Overlap witnesses, unresolved HDMI intersections, weakly bounded parameters and missing evidence |
 | `coverage` | Distinct page, setting and executable-rule counts. Not a percentage of known behavior |
 | `review` | Local audit per page, including indexes, menu/default links, parallel topics and condition candidates without a direct section link |
@@ -105,7 +106,26 @@ not clip-length limits. A `*_fix=listed_*` value reports history only.
 
 ### Compare a local witness
 
-Supply a JSON array with explicit observations and provenance, for example
+For the [display comparison](../experiments/nikon-documented-behavior.md#nikon-notice)
+use the existing `main` trace, pinned to the reviewed revision. From a
+clone containing that commit, extract **only** the public observations:
+
+```sh
+git show cb735a1b05850d4de58f5d4edcc0d32163ded541:docs/experiments/avc-display-notice.json > work/notice.json
+python3 scripts/nikon_behavior.py notice --observations work/notice.json --build C1.70
+python3 scripts/nikon_behavior.py notice --observations work/notice.json --build C1.62
+```
+
+This adapter checks the combined trace hash and selects the first builder
+turn of each control. It does not execute firmware. To regenerate the
+input use the [original checker](https://github.com/Findefor/Z6ModKit/blob/cb735a1b05850d4de58f5d4edcc0d32163ded541/docs/experiments/avc-display-notice.md#notice-limits)
+with both masters and `--json`. Its `record` field is a byte in the builder,
+**not** card status. The graph always retains the pinned source URL; later
+firmware graph claims are linked by ID only where present for that build.
+Menu parameter nodes use `setting:parameter` so identical names such as
+the two file prefixes do not merge. A shared source is not an implication.
+
+For `compare`, supply a JSON array with explicit observations and provenance, for example
 this **synthetic counterexample**, not a firmware run:
 
 ```json

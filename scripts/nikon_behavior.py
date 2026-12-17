@@ -260,12 +260,43 @@ def tasks(rules, build):
         yield dict(kind='missing_evidence', field=focus)
 
 
+# Later public evidence on main, not a dependency on an evolving branch.
+NOTICE_REV = 'cb735a1b05850d4de58f5d4edcc0d32163ded541'
+NOTICE_SHA = '763e7fdd5e53c53b256455162861e37ee3b9c998eabe2a0097020466222ef997'
+NOTICE_SOURCE = ('https://github.com/Findefor/Z6ModKit/blob/' + NOTICE_REV +
+                 '/docs/experiments/avc-display-notice.md#notice-contrast')
+
+
+def notice_comparison(path, build):
+    """Project the existing check_display_notice.py result; never reinterpret REC+44 as recording."""
+    raw = path.read_bytes()
+    graph.require(hashlib.sha256(raw).hexdigest() == NOTICE_SHA, 'unreviewed display notice trace')
+    trace = json.loads(raw, object_pairs_hook=graph.unique_keys)[build]
+    # Scenario defaults and overrides are inputs from trace_display_notice.CASES,
+    # not sampled menu state. No HLG, geometry or selected PC observation here.
+    inputs = {'connected': ('10',1), 'no_request': ('10',0),
+              'depth1': ('8',1), 'queued': ('10',1)}
+    rows = {}
+    for case, (depth, request) in inputs.items():
+        first = trace[case]['result']
+        rows[case] = dict(depth_request=depth, nlog_request=request,
+                          pass_sizes=[entry[1] for entry in first['work']],
+                          live_1688=first['live'][2], dispatch=first['dispatch'])
+    pair = [rows[k]['live_1688'] for k in ('connected','no_request')]
+    return dict(build=build, evidence='emulated', scope='isolated_display_and_builder',
+                source=NOTICE_SOURCE, trace_sha256=NOTICE_SHA, rows=rows,
+                hypothesis='10-bit request alone determines live 1688 in this slice',
+                outcome='refuted' if pair[0]!=pair[1] else 'open',
+                compare_only=['hdmi.menu','hdmi.depth','hdmi.log','question.nikon-standard'],
+                unknown=['wire_depth','frame_mode','pc_applied','card_movie','processed_pixels'])
+
+
 def relations(rules, build):
     # Reuse the repository graph IDs; these joins are research questions, not evidence edges.
     knowledge = graph.Graph(graph.ROOT)
     links = {
         'hdmi.menu': ['claim.nikon-fhd'],
-        'hdmi.depth': ['condition.nikon-fhd'],
+        'hdmi.depth': ['condition.nikon-fhd','claim.nikon-depth-alone'],
         'hdmi.uhd': ['question.nikon-standard'],
         'hdmi.no-card': ['question.nikon-standard'],
         'hdmi.log': ['question.nikon-standard', 'claim.avc-w8-selector-zero'],
@@ -295,6 +326,8 @@ def relations(rules, build):
         for field, value in rule['then'].items():
             yield [rid, 'consequence', field+'='+value]
         yield [rid, 'documented_at', rule['source']]
+        for url in rule['urls']:
+            yield [rid, 'source_url', url]
         if 'next_state' in rule['then']:
             yield ['state='+rule['when']['state'], rid, 'state='+rule['then']['next_state']]
         for key, value in rule['then'].items():
@@ -304,6 +337,12 @@ def relations(rules, build):
                     yield [field+previous, rid, field+value]
         for peer in links.get(rid, []):
             yield [rid, 'compare_only', peer]
+    # The independent track predates these IDs. Never invent a local graph
+    # result in a checkout that only has the pinned public comparison.
+    yield ['claim.nikon-depth-alone', 'compared_at', NOTICE_SOURCE]
+    for peer in ('claim.avc-profile-publish','claim.avc-display-alone','claim.avc-display-fallback'):
+        if peer in knowledge.nodes and build in knowledge.nodes[peer]['runs']:
+            yield ['claim.nikon-depth-alone', 'compare_only', peer]
     for page, peers in parallels(read('sources.json'),read('manual.json')).items():
         if page.startswith('en/'):
             for peer in peers:
@@ -311,9 +350,11 @@ def relations(rules, build):
     for ident, record in catalog().items():
         yield [ident, 'described_at', record['source']]
         for domain in record['domains']:
-            yield [ident, 'parameter', domain['parameter']]
+            param = ident+':'+domain['parameter']
+            yield [ident, 'parameter', param]
+            yield [param, 'defined_at', domain['source']]
             if 'input' in domain:
-                yield [domain['parameter'], 'binds_to', domain['input']]
+                yield [param, 'binds_to', domain['input']]
         for url in record['parameter_refs']:
             yield [ident, 'manual_reference', url]
 
@@ -584,7 +625,7 @@ def transition(rules, state, build):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=['snapshot','changes','check','query','matrix','capture',
-                                            'rules','tasks','graph','cases','compare','settings','scan','review','coverage','step'])
+                                            'rules','tasks','graph','cases','compare','notice','settings','scan','review','coverage','step'])
     parser.add_argument('inputs', nargs='*', metavar='field=value')
     parser.add_argument('--build', choices=BUILDS, default=BUILDS[0])
     parser.add_argument('--root', type=Path, default=Path('work/nikon'))
@@ -622,6 +663,10 @@ def main():
     if action == 'cases':
         return [dict(rule=r['id'], inputs=state, should_match=expected,
                      expected=r['then'] if expected else {}) for r,state,expected in checks(rules,build)]
+    if action == 'notice':
+        if not args.observations:
+            parser.error('notice needs --observations FILE from '+NOTICE_REV)
+        return notice_comparison(args.observations, build)
     if action == 'compare':
         if not args.observations:
             parser.error('compare needs --observations FILE')
