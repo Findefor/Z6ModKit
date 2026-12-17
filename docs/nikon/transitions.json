@@ -1,4 +1,5 @@
 [
+  {"id":"sequence.delete-pair","source":"09_menu_guide_03_05.html#topic_deleting_copies","when":{"photo_delete_prompt":"one_or_both_copies","event":"delete_button_press","photo_delete_choice":"same_images"},"then":{"photo_delete_copy_scope":"both_cards"}},
   {"id":"sequence.user-recall","source":"06_shooting_controls_01.html#user_settings_modes","when":{"event":"recall_user_settings","user_mode":["u1","u2","u3"]},"then":{"user_settings_action":"recall_saved_bank"}},
   {"id":"sequence.user-reset-mode","source":"06_shooting_controls_01.html#reset_user_settings","when":{"camera_user_setup_action":"reset","camera_user_setup_target":["u1","u2","u3"]},"then":{"user_settings_reset_exposure_mode":"p"}},
   {"id":"sequence.af-s-half-press","source":"06_shooting_controls_05.html#locking_focus_when_af-s","when":{"mode":"photo","photo_focus_mode":"af_s","photo_focus_result":["in_focus","acquired"],"event":"shutter_half_press"},"then":{"focus_lock_next":"active"}},

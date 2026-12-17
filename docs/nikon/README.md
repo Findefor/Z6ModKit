@@ -35,6 +35,7 @@ power-zoom overlay; absence alone is not a negative runtime test.
 | `capture` | All 15 Nikon rate rows × FX/DX × two qualities × two lens classes. `forced` means at least one requested setting must change |
 | `graph` | Directed triples for premises, consequences, transitions, source, settings and specific firmware comparisons |
 | `check`, `cases` | Run or export generated rule witnesses with missing-field and invalid-value controls |
+| `sequence-cases` | Run and export three-step temporal controls. Pass a row’s `scenario` to `sequence --observations FILE` |
 | `compare --observations FILE` | Evaluate supplied observations separately and create field-level discrepancy tasks |
 | `notice --observations FILE` | Read four pinned profile contrasts from the existing stock display-notice replay |
 | `tasks` | Overlap witnesses, unresolved HDMI intersections, weakly bounded parameters and missing evidence |
@@ -216,6 +217,13 @@ python3 scripts/nikon_behavior.py audit --root work/nikon
   changing an upstream premise invalidates dependent observations. A stopped
   camera does not become ready without a new premise. No implicit successful
   link, recorder confirmation, PC application or recovered EVR.
+* `check` also executes `sequence-cases`. Each row withholds the trigger,
+  applies it, then adds a quiet step. The check names a rule, not the
+  only possible cause. Literal postconditions must survive the quiet step.
+  Contextual checks seed a prior value where needed; relational checks
+  assert the description, never an invented absolute value. A level may
+  remain asserted; a consumed edge must not repeat. Counts are by
+  rule/effect and premise combination, not distinct camera states.
 * `roadmap` recomputes coverage by build, comparative evidence tags, run
   status and hypothesis independently. Priority 0: overlap controls and
   1080p30 joint gate; 1: related video/remote controls; 2: evidence and
@@ -267,7 +275,11 @@ run status. Negative hypotheses are not automatic disagreements with Nikon.
 
 `query` and `step` remain single-step controls. In `sequence` and observation
 comparisons, an explicit forced area, quality, shutter type or DX lens crop
-is applied before evaluating dependent outputs. Inspect `current.forced`
+is applied before evaluating dependent outputs. The same bounded rematch
+handles combined AWL → group control and inhibited shutter → self-timer.
+A selection in the two-card prompt requires a second press; the result
+describes UI scope only. An expired standby timer does not demonstrate
+readiness for a fresh recording or a restored HDMI link. Inspect `current.forced`
 for prior coordinates and rules, `after` for retained premises, and
 `released_overrides` for constraints that no longer apply. For example:
 

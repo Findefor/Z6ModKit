@@ -239,9 +239,14 @@ all U-bank contents, accessory menus or the physical camera.
     {"id":"question.nikon-trigger","label":"Where are remote record requests admitted or rejected before original movie start, separately from recorder acknowledgement?","anchor":"nikon-coverage","evidence":["unverified"],"hypothesis":"open"},
     {"id":"question.nikon-resolution","label":"At UHD 50/60 with 10-bit selected, how do the documented 1080p menu fallback and 2160p25/30 footage statement relate to actual output timing?","anchor":"nikon-coverage","evidence":["unverified"],"hypothesis":"open"},
     {"id":"question.nikon-assist","label":"Does View Assist change only the preview on a matched generation with an unchanged recorded tap?","anchor":"nikon-semantic","evidence":["unverified"],"hypothesis":"open"},
+    {"id":"condition.nikon-sequences","label":"Generated documentary triggers, not observed wake, renewed link negotiation, live Picture Control or media readiness.","anchor":"nikon-consequences"},
+    {"id":"question.nikon-resume","label":"After standby closes HDMI, when do wake, link reclassification and a fresh movie request actually occur?","anchor":"nikon-consequences","evidence":["unverified"],"hypothesis":"open"},
     {"id":"question.nikon-standard","label":"1080p + HDMI 10 bit + Standard: do original controls admit concurrent card recording with the requested Picture Control effective?","anchor":"documented-hdmi","evidence":["unverified"],"hypothesis":"open"}
   ],
   "edges":[
+    ["question.nikon-resume","limited_by","condition.nikon-sequences"],
+    ["question.nikon-resume","depends_on","claim.nikon-report"],
+    ["question.nikon-resume","depends_on","question.nikon-ack"],
     ["question.nikon-standard","depends_on","question.nikon-ack"],
     ["question.nikon-standard","depends_on","claim.nikon-pc-pixels"],
     ["question.nikon-standard","depends_on","claim.nikon-lower"],
@@ -526,12 +531,37 @@ size and bitrate. Removal of a constraint is not proof of restored hardware
 state. Reject simultaneous incompatible active sessions instead of choosing
 which stopped. A blocked HDMI request previously masked independent photo
 constraints; a stale DX observation and a false roadmap mismatch (6048 vs
-3936) were also reproduced and corrected. Both profiles: 69 direct writes,
+3936) were also reproduced and corrected. Before the temporal sweep both profiles had 69 direct writes,
 10 contextual transitions, 9 relational outcomes and 9 constraint entries
 (counts of rule effects, not camera states). New unclassified next-effects
 produce work items. Temporal and combinatorial coverage remain partial. The nearly-full FAT
 result is scoped to C1.70 only. Each model witness matches rate and codec;
 the clip ceiling, audio and N-Log table are unobserved, not mismatches.
+
+### Temporal controls (host, not firmware)
+
+Would each annotated rule still fire with its trigger withheld? Would a
+one-shot edge repeat? Run `python3 scripts/nikon_behavior.py sequence-cases
+--build C1.70` and repeat for C1.62. C1.70 **PASS** (1,055 active rules),
+C1.62 **PASS** (1,046); each has 8,992 predicate controls and 164 temporal
+rows for 117 rule/effect pairs (72 literal, 10 contextual, 9 relational,
+26 effective). The 153 distinct three-step inputs cover 109 rule IDs,
+not the full state space. In 120 rows the trigger is an edge; the other
+44 add a missing premise. Check the named reason and resulting field,
+not exclusivity of cause. Retention does not demonstrate a new write;
+relative effects do not identify a file or coordinate. Removing an
+override does not promise that hardware restored a previous request.
+
+The sweep found a missing reason: both timeout spellings now yield
+`passage.125` and `sequence.wb-standby-expiry` at **one** WB anchor.
+After HDMI standby, an old ready premise alone previously allowed a
+local 8-bit start. Withhold pending wake; even an explicitly renewed
+active link leaves the joint card gate open as a question. Additional
+controls follow automatic combined AWL → group-only control (SB-500
+negative), SB-27 mount → TTL → shutter and self-timer inhibition, b-mode
+ISO defaults vs manual selection, and two distinct presses for the
+copy-selection prompt. These are replay checks of the cited rules, not
+camera operations. The linked question asks for actual wake ordering.
 
 <details>
 <summary>Evidence graph · admission and MIPU boundaries</summary>

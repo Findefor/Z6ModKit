@@ -8,6 +8,9 @@ import research_graph as graph
 # Only these results are writes. Other effects are evaluated anew, even when
 # their names also occur on the input side of the rule catalog.
 WRITES = {
+    'flash_mode': 'flash_mode',
+    'photo_auto_iso': 'photo_auto_iso',
+    'photo_delete_prompt': 'photo_delete_prompt',
     'next_state': 'state',
     'next_hdmi': 'hdmi',
     'next_display': 'display_state',
@@ -78,6 +81,10 @@ DOMAINS = {
                    'orange_once', 'orange_twice', 'red_once', 'red_twice'),
 }
 INVALIDATED_BY = {
+    'flash_mode': {'photo_shoe_flash'},
+    'photo_auto_iso': {'photo_exposure_mode'},
+    'photo_delete_prompt': {'mode', 'power_switch', 'image_protection', 'photo_card_count_at_capture',
+                            'photo_secondary_slot_function_at_capture', 'playback_state'},
     'photo_image_area_effect': {'photo_lens_format', 'lens_type', 'lens'},
     'active_tone': {'mode', 'hdmi', 'depth', 'tone', 'power_switch'},
     'active_evr': {'mode', 'hdmi', 'depth', 'evr', 'frame_mode', 'size', 'fps', 'slow',
@@ -130,6 +137,10 @@ def event_domains(rules):
         for key, value in rule['when'].items():
             if key == 'event' or key.endswith('_event') or key in EDGES:
                 domains[key].update(behavior.choices(value))
+    # Retain the former passage.125 spelling at the scenario boundary.
+    if 'standby_expired' in domains['photo_event']:
+        domains['photo_event'].update(STANDBY_EXPIRY)
+        domains['event'].update(STANDBY_EXPIRY)
     return domains
 
 
@@ -186,6 +197,10 @@ def route(events, raw_events, name):
 # Only reviewed, non-circular consequences can supply new premises.
 # Values here are effective constraints, not writes to saved preferences.
 FORCED = {
+    'photo_wireless_flash_mode': 'photo_wireless_flash_mode',
+    'photo_remote_control_option': 'photo_remote_control_option',
+    'photo_shutter_release': 'photo_shutter_release',
+    'shutter_release': 'photo_shutter_release',
     'fixed_area': 'area',
     'fixed_quality': 'quality',
     'photo_image_area_effect': 'photo_image_area_effect',
@@ -228,19 +243,29 @@ def evaluate(rules, state, build, edge=None):
                     if query.get(k) == token and effects.get(k) == 'unavailable'}
     if incompatible:
         raise ValueError('incompatible active settings: '+', '.join(sorted(incompatible)))
-    forced = {}
-    for key, field in FORCED.items():
-        if key in effects:
-            value = effects[key]
-            forced[field] = dict(value=value, previous=query.get(field),
-                                 rules=base['reasons'][key][value])
-            query[field] = value
-    # Re-match once on the constrained coordinates. The sources of FORCED
-    # do not depend on these fields; fail closed if a later rule changes that.
-    result = behavior.transition(rules, query, build) if forced else base
-    for key, field in FORCED.items():
-        graph.require(result['effects'].get(key) == effects.get(key),
-                      'non-stable forced consequence: '+key)
+    # Re-match only audited effective coordinates. In particular a controller
+    # can select combined AWL, which in turn constrains the group control.
+    # Rebuild from the original query each pass so a stale conclusion cannot
+    # become its own premise. Reject cycles and competing forced values.
+    original = dict(query)
+    result = base
+    for _ in range(len(FORCED) + 1):
+        forced = {}
+        for key, field in FORCED.items():
+            graph.require(key not in result['conflicts'], 'conflicting consequence: '+key)
+            if key not in result['effects']:
+                continue
+            value = result['effects'][key]
+            entry = forced.setdefault(field, dict(value=value, previous=original.get(field), rules=[]))
+            graph.require(value == entry['value'], 'incompatible overrides: '+field)
+            entry['rules'].extend(result['reasons'][key][value])
+        constrained = original | {field:item['value'] for field,item in forced.items()}
+        if constrained == query:
+            break
+        query = constrained
+        result = behavior.transition(rules, query, build)
+    else:
+        raise ValueError('non-stable forced consequences')
     if forced:
         result['forced'] = forced
     if result['effects'].get('combination') == 'blocked':
@@ -471,6 +496,12 @@ def sequence(rules, build, payload):
             if name == 'recall_user_settings':
                 graph.require(state.get('user_mode') in BANKS, 'recall needs a U1–U3 mode')
             invalidate(previous, state, explicit)
+            # A new prompt is not a confirmation. Never carry a selection
+            # over into another prompt or an unrelated event.
+            if names - {'delete_button_press'} or state.get('image_protection') == 'on':
+                state.pop('photo_delete_prompt', None)
+            if 'photo_delete_prompt' not in state:
+                state.pop('photo_delete_choice', None)
             position_at_power_off = state.get('focus_position')
             if names & HARD_INTERRUPTS:
                 for key in ('state', 'standby', 'hdmi', 'active_tone', 'active_evr',
@@ -498,6 +529,13 @@ def sequence(rules, build, payload):
                         'photo_flicker_reduction_effect'):
                 if key not in query:
                     state.pop(key, None)
+            if 'photo_delete_copy_scope' in event_result['effects']:
+                # The same button confirms the existing prompt, not a second
+                # opening on the same captured image. This is UI scope only.
+                for part in ('effects', 'reasons'):
+                    event_result[part].pop('photo_delete_prompt', None)
+                state.pop('photo_delete_prompt', None)
+                state.pop('photo_delete_choice', None)
             writes = apply_writes(state, event_result)
             if (names & STANDBY_EXPIRY and 'standby' not in explicit
                     and 'standby' not in writes
@@ -545,3 +583,79 @@ def sequence(rules, build, payload):
             raise ValueError(f'step {number}: {error}') from error
     return dict(build=build, evidence='documented', initial=initial, steps=history,
                 final=state, saved_user_settings=banks, saved_focus_position=stored_focus)
+
+
+# Contextual outputs describe an operation, not a value to copy. Seed distinct
+# state and check the resulting field independently of the write handlers.
+CONTEXT_CASES = {
+    ('photo_exposure_compensation_next', 'retained'):
+        ({'photo_exposure_compensation': 'prior'}, 'photo_exposure_compensation', 'prior'),
+    ('photo_exposure_compensation_next', 'zero'):
+        ({'photo_exposure_compensation': 'prior'}, 'photo_exposure_compensation', 'zero'),
+    ('tracking_af_point_next', 'pre_tracking_point'):
+        ({'pre_tracking_point': 'saved', 'tracking_af_point': 'now'}, 'tracking_af_point', 'saved'),
+    ('camera_power_next', 'off'): ({'state': 'ready'}, 'state', None),
+    ('photo_memo_next', 'deleted'): ({}, 'photo_memo_present', 'no'),
+    ('playback_zoom_next', 'retained'): ({}, 'playback_zoom', 'active'),
+    ('playback_zoom_next', 'cancelled'): ({}, 'playback_zoom', 'inactive'),
+    ('movie_shooting_settings_next', 'defaults'):
+        ({'frame_mode': '2160p60'}, 'frame_mode', '1080p60'),
+    ('camera_custom_settings_next', 'defaults'):
+        ({'file_number_sequence': 'off'}, 'file_number_sequence', 'on'),
+    ('camera_user_setup_next', 'bank_defaults'): ({}, 'photo_exposure_mode', 'p'),
+}
+
+
+def sequence_cases(rules, build):
+    """Run no-trigger → trigger → quiet controls for each annotated consequence."""
+    events = event_domains(rules)
+    handlers = defaultdict(list)
+    for rid, key, kind, field in consequence_types(rules, build):
+        graph.require(kind != 'unmapped', rid + ': unclassified transition ' + key)
+        handlers[rid].append((key, kind, field))
+    subset = {rid: rules[rid] for rid in handlers}
+    for rule, premises, positive in behavior.checks(subset, build):
+        if not positive:
+            continue
+        rid = rule['id']
+        # Withhold the entire one-shot edge (including bank target). For a
+        # level-sensitive rule, delay one required input instead.
+        trigger = premises.keys() & events.keys() or {next(iter(premises))}
+        patch = {k:v for k,v in premises.items() if k in trigger}
+        for key, kind, field in handlers[rid]:
+            value = rule['then'][key]
+            seed, expected = {}, value
+            if kind == 'contextual':
+                seed, field, expected = CONTEXT_CASES[key, value]
+            initial = seed | {k:v for k,v in premises.items() if k not in trigger}
+            payload = dict(initial=initial, steps=[{}, {'set':patch}, {}])
+            replay = sequence(rules, build, payload)
+            before, active, quiet = replay['steps']
+
+            def fired(step):
+                return rid in step['transition']['reasons'].get(key, {}).get(value, [])
+
+            label = f'{rid}:{key} {patch}'
+            graph.require(not fired(before), label + ': premature')
+            graph.require(fired(active) and active['transition']['effects'].get(key) == value,
+                          label + ': missing or conflicting effect')
+            if trigger & events.keys():
+                graph.require(not fired(quiet), label + ': repeated edge')
+            if kind == 'effective':
+                view = active['transition'] if trigger & events.keys() else active['current']
+                actual = view.get('forced', {}).get(field, {}).get('value')
+            elif key == 'camera_user_setup_next':
+                actual = replay['saved_user_settings'].get(patch['camera_user_setup_target'], {}).get(field)
+            elif kind == 'relation':
+                # No inferred absolute file number, focus coordinate or image.
+                actual = active['transition']['effects'][key]
+            else:
+                actual = active['after'].get(field)
+            graph.require(actual == expected, label + ': wrong postcondition')
+            if kind == 'write':
+                graph.require(before['after'].get(field) == initial.get(field),
+                              label + ': changed before trigger')
+                graph.require(quiet['after'].get(field) == expected, label + ': lost after trigger')
+            yield dict(build=build, rule=rid, effect=key, kind=kind, source=rule['source'],
+                       scenario=payload, outcome=value, field=field, expected=expected,
+                       actual=actual, one_shot=bool(trigger & events.keys()))

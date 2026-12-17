@@ -87,7 +87,7 @@
   {"id": "passage.117", "source": "07_the_i_menu_02.html#picture_control_settings", "when": {"mode": "photo", "photo_picture_control": "monochrome", "photo_pc_toning": "non_black_and_white", "photo_event": "multi_selector_down"}, "then": {"photo_pc_toning_saturation_options": "shown"}},
   {"id": "passage.120", "source": "07_the_i_menu_02.html#fine-tuning_white_balance", "when": {"mode": "photo", "photo_wb_fine_tuning": "nonzero"}, "then": {"photo_white_balance_icon_asterisk": "shown"}},
   {"id": "passage.122", "source": "07_the_i_menu_02.html#choosing_a_color_temperature", "when": {"mode": "photo", "photo_wb_green_magenta_adjustment": "nonzero"}, "then": {"photo_white_balance_icon_asterisk": "shown"}},
-  {"id": "passage.125", "source": "07_the_i_menu_02.html#caution_direct_measurement_mode", "when": {"mode": "photo", "photo_wb_direct_measurement": "active", "photo_event": "standby_timer_expiry"}, "then": {"photo_wb_direct_measurement_next": "ended"}},
+  {"id": "passage.125", "source": "07_the_i_menu_02.html#caution_direct_measurement_mode", "when": {"mode": "photo", "photo_wb_direct_measurement": "active", "photo_event": "standby_expired"}, "then": {"photo_wb_direct_measurement_next": "ended"}},
   {"id": "passage.127", "source": "07_the_i_menu_02.html#nef_raw", "when": {"photo_retouch_operation": "nef_processing"}, "then": {"photo_retouch_source_raw": "unchanged"}},
   {"id": "passage.128", "source": "07_the_i_menu_02.html#photo_image_size", "when": {"mode": "photo", "photo_image_quality": ["nef", "nef_jpeg"]}, "then": {"photo_nef_size_selection": "available"}},
   {"id": "passage.129", "source": "07_the_i_menu_02.html#photo_wi-fi_connection", "when": {"camera_builtin_wifi": "on"}, "then": {"camera_wifi_icon": "shown"}},

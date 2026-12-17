@@ -16,8 +16,11 @@ is not an upper START, packed conversion, real HDMI or profile pixel test.
 [Documentary model and replay](nikon/README.md): 576 indexed EN/RU
 pages; 180 baseline menu items per locale. The [semantic audit](experiments/nikon-documented-behavior.md#nikon-semantic)
 classifies 532/532 EN candidates and 46/46 controls. Only seven became
-enumerations. C1.70 PASS (1,054 rules), C1.62 PASS (1,045); 8,985
-predicate checks per build, no formal conflicting overlaps. Replay multi-event sequences with `sequence`, refresh the
+enumerations. C1.70 PASS (1,055 rules), C1.62 PASS (1,046); 8,992
+predicate checks per build, no formal conflicting overlaps. The
+[temporal sweep](experiments/nikon-documented-behavior.md#nikon-consequences)
+checks 164 rows per build (117 annotated rule/effect pairs). Standby
+expiry no longer implies wake or card admission. Replay with `sequence`, refresh the
 per-build evidence and priority map with `roadmap`. View Assist: two positive
 pairs in 12 documentary controls; no physical stream or pixel identification.
 [Independent profile comparison](experiments/nikon-documented-behavior.md#nikon-notice):

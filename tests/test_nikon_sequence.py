@@ -19,6 +19,77 @@ class NikonSequenceTests(unittest.TestCase):
         self.assertEqual(rows[0]['final'], rows[1]['final'])
         return rows[0]
 
+    def test_timeout_does_not_authorize_an_ordinary_card_start(self):
+        for depth in ('8', '10'):
+            base = dict(mode='movie', frame_mode='1080p30', target='card', pc_request='standard',
+                        hdmi='active', depth=depth, tone='off', exposure='auto', state='ready')
+            _, asleep, awake = self.replay(base, {'event':'standby_expired'}, {'event':'movie_button'},
+                {'event':'movie_button', 'set':{'standby':'active', 'hdmi':'active'}})['steps']
+            self.assertIn('wake_required', asleep['transition']['unresolved'])
+            self.assertEqual(asleep['after']['state'], 'ready')
+            self.assertIn('joint_card_admission', awake['transition']['unresolved'])
+            self.assertEqual(awake['after']['state'], 'ready')
+
+    def test_expiry_channels_keep_both_rule_ids_at_one_source(self):
+        initial = dict(mode='photo', hdmi='active', photo_wb_direct_measurement='active')
+        for spelling in ('standby_expired', 'standby_timer_expiry'):
+            for step in ({'event': spelling}, {'set': {'event': spelling}},
+                         {'set': {'photo_event': spelling}}):
+                result = self.replay(initial, step, {})
+                row, quiet = result['steps']
+                ids = row['transition']['reasons']['photo_wb_direct_measurement_next']['ended']
+                self.assertEqual(set(ids), {'sequence.wb-standby-expiry', 'passage.125'})
+                self.assertEqual(len({self.rules[r]['source'] for r in ids}), 1)
+                self.assertEqual(row['after']['hdmi'], 'off')
+                self.assertNotIn('photo_wb_direct_measurement_next', quiet['transition']['effects'])
+
+    def test_awl_recomputes_chained_constraints_and_releases_both(self):
+        initial = dict(mode='photo', photo_awl_controller='wr_r10',
+                       photo_wireless_flash_mode='radio_awl', photo_remote_control_option='remote_repeating')
+        row, released = self.replay(initial, {'set': {'photo_optical_master': 'sb910'}},
+                                    {'set': {'photo_optical_master': 'sb500'}})['steps']
+        view = row['current']
+        self.assertEqual(view['forced']['photo_wireless_flash_mode']['value'], 'optical_radio_awl')
+        self.assertEqual(view['forced']['photo_remote_control_option']['value'], 'group_flash')
+        self.assertNotIn('photo_remote_flash_pattern', view['effects'])
+        self.assertEqual(view['effects']['photo_radio_group_range'], 'd_to_f')
+        self.assertEqual(row['after']['photo_remote_control_option'], 'remote_repeating')
+        self.assertEqual(released['released_overrides'],
+                         ['photo_remote_control_option', 'photo_wireless_flash_mode'])
+
+    def test_sb27_and_focus_block_timer_without_inventing_a_start(self):
+        state = dict(mode='photo', photo_shoe_flash='sb_27', photo_release_mode='self_timer')
+        mount, first, second, third = self.replay(
+            state, {'event':'mounted'}, {'event':'shutter_full_press'},
+            {'event':'shutter_full_press', 'set':{'flash_mode':'a'}},
+            {'event':'shutter_full_press', 'set':dict(photo_focus_mode='af_s',
+                 photo_focus_result='failed', photo_af_s_priority='focus')})['steps']
+        self.assertEqual(mount['after']['flash_mode'], 'ttl')
+        self.assertEqual(first['transition']['effects']['photo_self_timer_start'], 'blocked')
+        self.assertNotIn('photo_self_timer_start', second['transition']['effects'])
+        self.assertEqual(third['transition']['effects']['photo_self_timer_start'], 'blocked')
+
+    def test_delete_prompt_is_not_its_own_confirmation(self):
+        initial = dict(image_protection='off', photo_card_count_at_capture='2',
+                       photo_secondary_slot_function_at_capture='backup')
+        for choice, scope in [('same_images','both_cards'), ('selected_image','current_card_only')]:
+            press = dict(event='delete_button_press', set={'photo_delete_choice': choice})
+            first, second, third = self.replay(initial, press, press, press)['steps']
+            self.assertNotIn('photo_delete_copy_scope', first['transition']['effects'])
+            self.assertEqual(second['transition']['effects']['photo_delete_copy_scope'], scope)
+            self.assertNotIn('photo_delete_prompt', second['after'])
+            self.assertNotIn('photo_delete_copy_scope', third['transition']['effects'])
+            protected = self.replay(initial, press, {'set': {'image_protection': 'on'}}, press)
+            self.assertNotIn('photo_delete_copy_scope', protected['steps'][-1]['transition']['effects'])
+
+    def test_iso_default_requires_an_event_and_is_not_forced(self):
+        initial = dict(mode='photo', photo_exposure_mode='b', photo_auto_iso='off')
+        preset, manual, changed = self.replay(initial, {'event':'exposure_mode_defaults'},
+                {'set': {'photo_auto_iso':'off'}}, {'set': {'photo_exposure_mode':'m'}})['steps']
+        self.assertEqual(preset['after']['photo_auto_iso'], 'on')
+        self.assertEqual(manual['after']['photo_auto_iso'], 'off')
+        self.assertNotIn('photo_auto_iso', changed['after'])
+
     def test_forced_area_quality_and_conditional_release(self):
         row = self.replay(dict(mode='movie', area='dx', quality='normal', frame_mode='1080p30'),
                           {'set': {'frame_mode': '1080p120'}}, {'set': {'frame_mode': '1080p30'}})

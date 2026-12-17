@@ -166,7 +166,9 @@ def verify(rules, build):
             for k, v in r['then'].items():
                 graph.require(r['id'] in view['reasons'][k][v], r['id'] + ': lost effect')
         count += 1
-    return dict(build=build, host_checks=count, status='PASS',
+    from nikon_sequence import sequence_cases
+    temporal = Counter(row['kind'] for row in sequence_cases(rules, build))
+    return dict(build=build, host_checks=count, sequence_cases=temporal, status='PASS',
                 rules=sum(build in rule['targets'] for rule in rules.values()))
 
 
@@ -274,6 +276,7 @@ def tasks(rules, build):
         yield dict(kind='resolve_fhd_evr_scope', rules=['hdmi.depth','hdmi.fhd-vr'])
     for focus, kind in [('question.nikon-assist','trace_assist_preview_and_same_generation_sink'),
                         ('question.nikon-ack','trace_1906_with_mounted_slot'),
+                        ('question.nikon-resume','trace_standby_wake_link_and_movie_admission'),
                         ('question.nikon-wide','trace_packed_mipu_to_w1'),
                         ('question.tone-to-card-generation','trace_ordinary_pc_to_active_tone_bank'),
                         ('question.nikon-trigger','trace_remote_gate_before_movie_start')]:
@@ -319,6 +322,7 @@ def relations(rules, build):
     links = {
         'hdmi.menu': ['claim.nikon-report', 'claim.nikon-fhd'],
         'hdmi.depth': ['claim.nikon-lane','claim.nikon-report', 'condition.nikon-fhd','claim.nikon-depth-alone'],
+        'hdmi.timeout': ['question.nikon-resume'],
         'hdmi.uhd': ['question.nikon-standard'],
         'hdmi.no-card': ['question.nikon-standard'],
         'hdmi.log': ['claim.nikon-ordinary', 'question.nikon-standard', 'claim.avc-w8-selector-zero'],
@@ -332,7 +336,7 @@ def relations(rules, build):
         'fw.gimbal': ['question.nikon-trigger'],
         'movie.slot': ['claim.nikon-refusal'],
         'control.no-card-display': ['question.nikon-ack'],
-        'movie.start': ['claim.nikon-refusal','claim.nikon-inhibit','question.nikon-ack','claim.nikon-lower', 'claim.avc-w8-full-start'],
+        'movie.start': ['question.nikon-resume','claim.nikon-refusal','claim.nikon-inhibit','question.nikon-ack','claim.nikon-lower', 'claim.avc-w8-full-start'],
         'movie.stop': ['claim.avc-w8-full-closure'],
         'hdmi.view': ['claim.nikon-assist', 'question.nikon-assist','claim.avc-w8-display-hold'],
         'hdmi.preview': ['question.nikon-assist','claim.avc-w8-source'],
@@ -721,11 +725,16 @@ def bind_parameters(rules, state):
 
 def transition(rules, state, build):
     state, unmodeled = bind_parameters(rules, state)
+    for channel in ('event', 'photo_event'):
+        if state.get(channel) == 'standby_timer_expiry':
+            state[channel] = 'standby_expired'
     graph.require(state.get('target') in (None, 'external', 'card'), 'unknown recording target')
     result = evaluate(rules, state, build)
     # A caller can supply both a request and a contradicted runtime premise.
     # Withdraw the latter before committing any of its dependent writes.
     invalid = {}
+    if state.get('image_protection') == 'on' and 'photo_delete_prompt' in state:
+        invalid['photo_delete_prompt'] = 'photo_image_delete'
     if (result['effects'].get('camera_builtin_wifi') == 'off'
             or result['effects'].get('wifi_pc_connection') == 'disabled'):
         for field in ('wifi_pc_connection','camera_builtin_wifi'):
@@ -784,6 +793,8 @@ def transition(rules, state, build):
     unresolved = []
     # Diagnostics can defeat the supplied readiness premise without establishing
     # a new camera rule (a second card or an external power source may exist).
+    if state.get('standby') == 'expired' and state.get('state') != 'recording':
+        unresolved.append('wake_required')
     if effects.get('camera_operation_before_cooling') == 'blocked':
         blockers.append('camera_operation_before_cooling')
     if effects.get('camera_controls') == 'blocked':
@@ -829,7 +840,7 @@ def transition(rules, state, build):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=['snapshot','changes','check','query','matrix','capture',
-                                            'rules','tasks','graph','cases','compare','notice','settings','scan','review','coverage','step','sequence','roadmap','audit','assist'])
+                                            'rules','tasks','graph','cases','compare','notice','settings','scan','review','coverage','step','sequence','sequence-cases','roadmap','audit','assist'])
     parser.add_argument('inputs', nargs='*', metavar='field=value')
     parser.add_argument('--build', choices=BUILDS, default=BUILDS[0])
     parser.add_argument('--root', type=Path, default=Path('work/nikon'))
@@ -845,6 +856,9 @@ def main():
     if action == 'snapshot':
         return inventory(args.root)
     rules = load()
+    if action == 'sequence-cases':
+        from nikon_sequence import sequence_cases
+        return list(sequence_cases(rules, build))
     if action == 'sequence':
         if not args.observations:
             parser.error('sequence needs --observations FILE')
