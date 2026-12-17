@@ -123,6 +123,11 @@ freshness, identify the actual destination (not always W3), then
 compare **both** active planes through a demonstrated last consumer.
 An unchanged pointer, a slate or a release bit cannot replace this check.
 
+* [W3 selected readers](../experiments/safety-w3-last-read.md#w3-reads):
+  on C1.70 and the C1.62 control, a later call can reach two W3
+  generations. On C1.70 W4 replaces T4 Y at T7 but the next observed
+  touch of C is T16. No intervening read of that split is established.
+  These model windows do not bound all readers or identify a free event.
 * [Full guest, both builds](../experiments/avc-w8-row-selection.md#row-limits):
   no W6 output in 384 monitored live turns. The bounded W6 → W3
   counterexample below stands, but these AVC reads target W1. Even

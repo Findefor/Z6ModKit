@@ -1,0 +1,69 @@
+--- a/qemu/expeed6_iip.c
++++ b/qemu/expeed6_iip.c
+@@ -18,2 +18,3 @@
+ #include "expeed6.h"
++#include "qemu/error-report.h"
+ #include "hw/qdev-properties.h"
+@@ -82,2 +83,20 @@
+ }
++/* Trace only the dynamic extent of a selected live evaluation. */
++static unsigned lab_turn, lab_win;
++static FILE *lab_stream;
++static GChecksum *lab_w3;
++static void lab_bus(uint64_t addr, size_t len, MemTxResult status, bool store)
++{
++    if (!lab_turn) {
++        return;
++    }
++    uint64_t header[2] = {cpu_to_le64(qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL)), cpu_to_le64(addr)};
++    uint32_t data[4] = {cpu_to_le32(len), cpu_to_le32(status), cpu_to_le32(lab_turn),
++                        cpu_to_le32(lab_win | (store ? 0x80000000u : 0))};
++    if (len > UINT32_MAX || fwrite(header, sizeof(header), 1, lab_stream) != 1 ||
++        fwrite(data, sizeof(data), 1, lab_stream) != 1) {
++        error_report("incomplete IIP trace");
++        exit(1);
++    }
++}
+ static void iip_mem_read(void *opaque, uint64_t addr, void *buf, size_t len)
+@@ -85,2 +104,3 @@
+     MemTxResult status = address_space_read(opaque, addr, MEMTXATTRS_UNSPECIFIED, buf, len);
++    lab_bus(addr, len, status, false);
+     if (sample.turn && len >= 64) {
+@@ -140,3 +160,29 @@
+     memset(&transfers, 0, sizeof(transfers));
++    if (!channel && !sweep && sample.turn && getenv("LAB_READS")) {
++        if (!lab_stream) {
++            lab_stream = fopen(getenv("LAB_READS"), "wbx");
++            if (!lab_stream) {
++                error_report("cannot create IIP trace");
++                exit(1);
++            }
++        }
++        lab_turn = turn;
++        lab_win = p->win;
++        if (lab_win == 3) {
++            lab_w3 = g_checksum_new(G_CHECKSUM_SHA256);
++        }
++    }
+     int rc = iip_out_run(ev, out, p);
++    if (lab_turn) {
++        if (lab_w3) {
++            fprintf(stderr, "WR3 %u %s\n", lab_turn, g_checksum_get_string(lab_w3));
++            g_checksum_free(lab_w3);
++            lab_w3 = NULL;
++        }
++        if (fflush(lab_stream) != 0) {
++            error_report("incomplete IIP trace");
++            exit(1);
++        }
++        lab_turn = 0;
++    }
+     if (getenv("LAB_ROWS")) {
+@@ -153,3 +199,7 @@
+         MemTxResult status = address_space_write(opaque, addr, MEMTXATTRS_UNSPECIFIED, buf, len);
++        lab_bus(addr, len, status, true);
+         if (status == MEMTX_OK) {
++            if (lab_w3) {
++                g_checksum_update(lab_w3, buf, len);
++            }
+             expeed6_trace_plane(addr, buf, len, sample.writer);

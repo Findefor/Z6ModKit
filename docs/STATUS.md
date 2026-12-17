@@ -96,6 +96,11 @@ value or apply an override or inhibit. The snapshot reads `168C`, not key 4,
 and validation needs `+35 == 1` and nonzero `+18C`. These isolated calls do not
 identify the live input publisher in a continuous guest.
 
+**Does W3 have one owner until reuse?** [Not established](experiments/safety-w3-last-read.md).
+In selected IIP calls on both builds, one later evaluation can read
+addresses from two earlier W3 generations. On C1.70 W4 can replace Y
+without touching the old C. Neither is proof of W6 damage or release.
+
 **What still blocks the partial guest?** On both
 C1.70 and C1.62 the [upper START replay](experiments/avc-stop-pending.md#avc-w8-upper-start)
 now runs the original settings publisher, queue and subscriber.
