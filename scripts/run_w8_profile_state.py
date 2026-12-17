@@ -17,6 +17,14 @@ SITES = {
     'dispatch': 0x104dac72, 'handler': 0x104dfb4a, 'store': 0x104dfb0a,
 }
 
+# Optional, separate observer arm. Never sample MMIO from the debugger.
+TRANSPORT = {
+    'config_return': 0x10471b38,
+    'prepare_return': 0x10471aac, 'command': 0x1048188c,
+    'irq_status': 0x1048189e, 'completion': 0x10471ce2,
+    'wait_return': 0x10471ac8, 'base_return': 0x10471b46, 'setup_return': 0x10471cac,
+}
+
 
 def probes(sites, cells):
     """Injected by run_w8_full_movie into GDB Python. All probes are read-only."""
@@ -48,6 +56,16 @@ def probes(sites, cells):
             seen.add(pair)
         elif tag == 'classify':
             emit(tag, reg(0))
+        elif tag in ('config_return', 'prepare_return', 'base_return', 'setup_return'):
+            emit(tag, reg(0))
+        elif tag == 'command':
+            emit(tag, reg(0), reg(1) & 255, mem(0xc18012a1, 1), mem(0xc1801298))
+        elif tag == 'irq_status':
+            emit(tag, reg(4))
+        elif tag == 'completion':
+            emit(tag, reg(0), reg(1))
+        elif tag == 'wait_return':
+            emit(tag, reg(0), mem(0xc1808034), mem(reg(13)))
         elif tag == 'publish':
             emit(tag, reg(2), reg(0), mem(reg(1)), mem(reg(1)+12))
         elif tag in ('dispatch', 'handler'):
@@ -97,7 +115,7 @@ def probes(sites, cells):
         hook.tag = tag
 
 
-def capture(master, upstream, output, depth):
+def capture(master, upstream, output, depth, transport=False):
     prepare = selector.full.prepare
 
     def saved(tools, index, image):
@@ -107,7 +125,8 @@ def capture(master, upstream, output, depth):
             raise ValueError('unexpected C1.70 depth descriptor or duplicate input')
         return drive, st, layout, settings+[(0x126d, depth)], frames
 
-    with patch.multiple(selector, SITES=SITES, probes=probes), \
+    sites = {**SITES, **TRANSPORT} if transport else SITES
+    with patch.multiple(selector, SITES=sites, probes=probes), \
             patch.object(selector.full, 'prepare', saved):
         selector.capture('C1.70', master, upstream, output, 'nlog_requested')
 
@@ -117,5 +136,7 @@ if __name__ == '__main__':
     for name in ('master', 'upstream', 'output'):
         parser.add_argument(name, type=lambda s: Path(s).resolve())
     parser.add_argument('--depth', type=int, choices=(0, 1), required=True)
+    parser.add_argument('--transport', action='store_true',
+                        help='add read-only block transport probes (separate timing arm)')
     args = parser.parse_args()
-    capture(args.master, args.upstream, args.output, args.depth)
+    capture(args.master, args.upstream, args.output, args.depth, args.transport)

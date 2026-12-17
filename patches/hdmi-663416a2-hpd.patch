@@ -1,0 +1,27 @@
+--- a/qemu/expeed6_hdmi.c
++++ b/qemu/expeed6_hdmi.c
+@@ -12,0 +13,1 @@
++#include "qemu/timer.h"
+@@ -28,6 +29,11 @@
+ {
+-    if (off == HDMI_HPD) {
+-        return 0;
++    bool asserted = getenv("Z6II_XQD") && g_strcmp0(getenv("LAB_HPD"), "1") == 0;
++    uint64_t value = off == HDMI_HPD ? (asserted ? HDMI_HPD_BIT : 0)
++                   : allones_read((void *)(uintptr_t)HDMI_BASE, off, size);
++    if (getenv("LAB_HPD")) {
++        fprintf(stderr, "HP %lld %llu %u 0 %llu\n",
++                (long long)qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL),
++                (unsigned long long)off, size, (unsigned long long)value);
+     }
+-    return allones_read((void *)(uintptr_t)HDMI_BASE, off, size);
++    return value;
+ }
+@@ -36,2 +42,7 @@
+ {
++    if (getenv("LAB_HPD")) {
++        fprintf(stderr, "HP %lld %llu %u 1 %llu\n",
++                (long long)qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL),
++                (unsigned long long)off, size, (unsigned long long)val);
++    }
+     allones_write((void *)(uintptr_t)HDMI_BASE, off, val, size);

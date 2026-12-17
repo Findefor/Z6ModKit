@@ -43,6 +43,13 @@ The later worklists omit this rule. Both requested runs record; two
 instrumented C1.70 ordinary runs do not reach admission. This is not
 a matched tone comparison.
 
+**Does hot-plug detection alone help?** [C1.70 full guest](experiments/avc-hdmi-hpd.md).
+A constantly high model pin starts setup repeatedly. In a separate
+transport trace, the first block request reaches the command
+instruction but the wait returns zero. There is no successful sink
+report or change to the effective profile. This bounds the offline
+fixture, not the capabilities of a physical recorder.
+
 **Why does the later input +44 stay at 1?** [Both stock masters](experiments/avc-w8-selector-input.md)
 take an early exit with `168C=0`, then another exit after `168C=1`:
 the lookup reads 2 at object +`2D4` where it requires 1. Removing

@@ -1,0 +1,538 @@
+{
+  "low": {
+    "profile": {
+      "depth": 0,
+      "live": [
+        0,
+        1,
+        0,
+        1
+      ],
+      "packet": [
+        0,
+        1,
+        0,
+        1,
+        0,
+        0
+      ],
+      "collector": [
+        1,
+        512,
+        31,
+        [
+          5768,
+          0
+        ]
+      ],
+      "worklists": 18,
+      "records": 4,
+      "source_reads": 21,
+      "depth_reads": 18,
+      "dispatch": [
+        [
+          1107693589,
+          null
+        ],
+        [
+          1107693585,
+          null
+        ],
+        [
+          1107693569,
+          null
+        ],
+        [
+          1107693569,
+          null
+        ]
+      ],
+      "profile": 0,
+      "start": [
+        1,
+        [
+          0,
+          1,
+          0,
+          1
+        ],
+        2
+      ],
+      "stop": [
+        0,
+        [
+          0,
+          1,
+          0,
+          1
+        ],
+        2
+      ],
+      "first_pair": [
+        0,
+        0
+      ]
+    },
+    "setup_by_window": [
+      0,
+      0,
+      0
+    ],
+    "path": null,
+    "exit": 1,
+    "host": "FAIL: post-end QMP reset",
+    "hpd": {
+      "defaults": {
+        "reads": 1027,
+        "level": 0,
+        "first_ns": 134875848,
+        "last_ns": 21991175288,
+        "gap_ns": [
+          19270464,
+          181869472
+        ]
+      },
+      "nlog_requested": {
+        "reads": 1525,
+        "level": 0,
+        "first_ns": 121628104,
+        "last_ns": 33987090216,
+        "gap_ns": [
+          19241424,
+          208379984
+        ]
+      }
+    },
+    "movie": {
+      "bytes": 16235601,
+      "sha256": "9536d7bd73c328564cd60571b9a56a6c7ebc8f453ba9a6275bbb05041aed0b00",
+      "samples": 51,
+      "audio": 97920,
+      "played": 50,
+      "decoded": 51,
+      "edited_out": [
+        1
+      ],
+      "overhang": "1000",
+      "ctts": 17,
+      "skips": 46,
+      "idrs": [
+        [
+          1,
+          "311b9c81bd0ec5be3f8046fe176b189d944a56c3a2a7bb48fb14e7b5b686baf1"
+        ],
+        [
+          13,
+          "2f214d8eb2ea00f3283e355bc309f36b766bcdd41194c05e832d53d916d605ea"
+        ],
+        [
+          25,
+          "dcc2b6c88b898a1e3702c726c8a8c308a028fab017c24c14e2da0519c77cc748"
+        ],
+        [
+          37,
+          "1b4ff583856c600140badd538693f66baaf5738d7e66506c5e001c0a2e8ffb42"
+        ],
+        [
+          49,
+          "e68855d511e9ba9ddfafb28531f221745ccd4fe51c2aa7b7abb84e202402f4a7"
+        ]
+      ],
+      "last": "e68855d511e9ba9ddfafb28531f221745ccd4fe51c2aa7b7abb84e202402f4a7"
+    },
+    "events_sha256": "942fa5868d0df4eb12037032fde2604ee08ae57e131c0361ea7e0336059d856d",
+    "scene_sha256": "6be9a2c779b0598794ea661b47e2eabbd503da74bd46c111f2755893886c0d81",
+    "defaults_sha256": "2e498da711f95f02792886a07b760fa06ba472a0b5f6d1d542b1ba18b255998e"
+  },
+  "high": {
+    "profile": {
+      "depth": 0,
+      "live": [
+        0,
+        1,
+        0,
+        1
+      ],
+      "packet": [
+        0,
+        1,
+        0,
+        1,
+        0,
+        0
+      ],
+      "collector": [
+        1,
+        512,
+        31,
+        [
+          5768,
+          0
+        ]
+      ],
+      "worklists": 18,
+      "records": 4,
+      "source_reads": 20,
+      "depth_reads": 17,
+      "dispatch": [
+        [
+          1107693589,
+          null
+        ],
+        [
+          1107693585,
+          null
+        ],
+        [
+          1107693569,
+          null
+        ],
+        [
+          1107693569,
+          null
+        ]
+      ],
+      "profile": 0,
+      "start": [
+        1,
+        [
+          0,
+          1,
+          0,
+          1
+        ],
+        2
+      ],
+      "stop": [
+        0,
+        [
+          0,
+          1,
+          0,
+          1
+        ],
+        2
+      ],
+      "first_pair": [
+        0,
+        0
+      ]
+    },
+    "setup_by_window": [
+      23,
+      2,
+      5
+    ],
+    "path": {
+      "observed": [
+        [
+          "edge",
+          1,
+          0
+        ],
+        [
+          "read",
+          273095853,
+          2
+        ]
+      ],
+      "repeats": 30,
+      "suffix": []
+    },
+    "exit": 0,
+    "host": "PASS",
+    "hpd": {
+      "defaults": {
+        "reads": 1027,
+        "level": 0,
+        "first_ns": 134875848,
+        "last_ns": 21991175288,
+        "gap_ns": [
+          19270464,
+          181869472
+        ]
+      },
+      "nlog_requested": {
+        "reads": 120,
+        "level": 2,
+        "first_ns": 121628104,
+        "last_ns": 33746435208,
+        "gap_ns": [
+          19406368,
+          1196860720
+        ],
+        "within_four_ns": [
+          19406368,
+          73975192
+        ],
+        "after_four_ns": [
+          1078511192,
+          1196860720
+        ]
+      }
+    },
+    "movie": {
+      "bytes": 16235601,
+      "sha256": "9536d7bd73c328564cd60571b9a56a6c7ebc8f453ba9a6275bbb05041aed0b00",
+      "samples": 51,
+      "audio": 97920,
+      "played": 50,
+      "decoded": 51,
+      "edited_out": [
+        1
+      ],
+      "overhang": "1000",
+      "ctts": 17,
+      "skips": 46,
+      "idrs": [
+        [
+          1,
+          "311b9c81bd0ec5be3f8046fe176b189d944a56c3a2a7bb48fb14e7b5b686baf1"
+        ],
+        [
+          13,
+          "2f214d8eb2ea00f3283e355bc309f36b766bcdd41194c05e832d53d916d605ea"
+        ],
+        [
+          25,
+          "dcc2b6c88b898a1e3702c726c8a8c308a028fab017c24c14e2da0519c77cc748"
+        ],
+        [
+          37,
+          "1b4ff583856c600140badd538693f66baaf5738d7e66506c5e001c0a2e8ffb42"
+        ],
+        [
+          49,
+          "e68855d511e9ba9ddfafb28531f221745ccd4fe51c2aa7b7abb84e202402f4a7"
+        ]
+      ],
+      "last": "e68855d511e9ba9ddfafb28531f221745ccd4fe51c2aa7b7abb84e202402f4a7"
+    },
+    "events_sha256": "73a986b09b2b5e72f3ce17df6a63e1ce5082bd3b1a41c9939eef3b516e825cf2",
+    "scene_sha256": "6be9a2c779b0598794ea661b47e2eabbd503da74bd46c111f2755893886c0d81",
+    "defaults_sha256": "2e498da711f95f02792886a07b760fa06ba472a0b5f6d1d542b1ba18b255998e"
+  },
+  "high-detail": {
+    "profile": {
+      "depth": 0,
+      "live": [
+        0,
+        1,
+        0,
+        1
+      ],
+      "packet": [
+        0,
+        1,
+        0,
+        1,
+        0,
+        0
+      ],
+      "collector": [
+        1,
+        512,
+        31,
+        [
+          5768,
+          0
+        ]
+      ],
+      "worklists": 18,
+      "records": 4,
+      "source_reads": 20,
+      "depth_reads": 17,
+      "dispatch": [
+        [
+          1107693589,
+          null
+        ],
+        [
+          1107693585,
+          null
+        ],
+        [
+          1107693569,
+          null
+        ],
+        [
+          1107693569,
+          null
+        ]
+      ],
+      "profile": 0,
+      "start": [
+        1,
+        [
+          0,
+          1,
+          0,
+          1
+        ],
+        2
+      ],
+      "stop": [
+        0,
+        [
+          0,
+          1,
+          0,
+          1
+        ],
+        2
+      ],
+      "first_pair": [
+        0,
+        0
+      ]
+    },
+    "setup_by_window": [
+      23,
+      2,
+      5
+    ],
+    "path": {
+      "observed": [
+        [
+          "edge",
+          1,
+          0
+        ],
+        [
+          "read",
+          273095853,
+          2
+        ],
+        [
+          "config_return",
+          0
+        ],
+        [
+          "prepare_return",
+          0
+        ],
+        [
+          "command",
+          538441744,
+          4,
+          80,
+          0
+        ],
+        [
+          "wait_return",
+          0,
+          0,
+          0
+        ],
+        [
+          "base_return",
+          0
+        ],
+        [
+          "setup_return",
+          0
+        ]
+      ],
+      "repeats": 29,
+      "suffix": [
+        [
+          "edge",
+          1,
+          0
+        ],
+        [
+          "read",
+          273095853,
+          2
+        ],
+        [
+          "config_return",
+          0
+        ],
+        [
+          "prepare_return",
+          0
+        ],
+        [
+          "command",
+          538441744,
+          4,
+          80,
+          0
+        ]
+      ]
+    },
+    "exit": 0,
+    "host": "PASS",
+    "hpd": {
+      "defaults": {
+        "reads": 1027,
+        "level": 0,
+        "first_ns": 134875848,
+        "last_ns": 21991175288,
+        "gap_ns": [
+          19270464,
+          181869472
+        ]
+      },
+      "nlog_requested": {
+        "reads": 120,
+        "level": 2,
+        "first_ns": 121628104,
+        "last_ns": 33750714440,
+        "gap_ns": [
+          19406120,
+          1273594624
+        ],
+        "within_four_ns": [
+          19406120,
+          73975192
+        ],
+        "after_four_ns": [
+          1078523072,
+          1273594624
+        ]
+      }
+    },
+    "movie": {
+      "bytes": 20935759,
+      "sha256": "b3ffdf70d42b26d95046b5d98cda4e955533c4344ef5c68c12aaa5f4cf6e01e1",
+      "samples": 51,
+      "audio": 97920,
+      "played": 50,
+      "decoded": 51,
+      "edited_out": [
+        1
+      ],
+      "overhang": "1000",
+      "ctts": 17,
+      "skips": 46,
+      "idrs": [
+        [
+          1,
+          "595dcf4033bf35967ba00f5d97178fa3c94bba7a488c0e639b590e7f8f5910f3"
+        ],
+        [
+          13,
+          "0f41e6389208cd2597532340d4d5732c5e25ad76897908e16c7b31ee191abe9f"
+        ],
+        [
+          25,
+          "0f41e6389208cd2597532340d4d5732c5e25ad76897908e16c7b31ee191abe9f"
+        ],
+        [
+          37,
+          "0f41e6389208cd2597532340d4d5732c5e25ad76897908e16c7b31ee191abe9f"
+        ],
+        [
+          49,
+          "e5fa7d7b5612934fb4df3177b0e5b1ec77337e2939b8057bb373525517d2b2b9"
+        ]
+      ],
+      "last": "e5fa7d7b5612934fb4df3177b0e5b1ec77337e2939b8057bb373525517d2b2b9"
+    },
+    "events_sha256": "e99df80f5fafe7bf4a43a9ceadd588352559101756971f80c6a0d03257f87321",
+    "scene_sha256": "6be9a2c779b0598794ea661b47e2eabbd503da74bd46c111f2755893886c0d81",
+    "defaults_sha256": "2e498da711f95f02792886a07b760fa06ba472a0b5f6d1d542b1ba18b255998e"
+  }
+}
