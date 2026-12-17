@@ -94,9 +94,9 @@ offline execution. Do not equate any supplied flag with sink negotiation.
 ## Rule and menu regression
 
 [Offline commands and data contract](../nikon/README.md). Local review
-17 December 2026. C1.70: **PASS**, 408 applicable rules; C1.62:
-**PASS**, 401. Each profile ran 3,341 generated matching checks, including
-negative cases for version-ineligible rules. Not 3,341 distinct camera
+17 December 2026. C1.70: **PASS**, 710 applicable rules; C1.62:
+**PASS**, 703. Each profile ran 5,686 generated matching checks, including
+negative cases for version-ineligible rules. Not 5,686 distinct camera
 experiments. Both include 60 HDMI and 120 capture matrix rows. Independent
 controls use printed pp. 169–170 and 608–610 of the reference. The 1.70
 power-zoom rule fires only in that profile. A supplied FX result for
@@ -105,14 +105,40 @@ power-zoom rule fires only in that profile. A supplied FX result for
 285 EN and 291 RU HTML snapshots, 11 secondary fingerprints. 380 default
 table rows per language include headings and one explicitly excluded
 Z7 II-only row. The scanner flags 1,266 EN and 1,158 RU passage occurrences
-for review. Direct executable manual rules cite 101 EN pages on C1.70,
-100 on C1.62. Coverage is not exhausted. Preserve uncertainty about
+for review. Direct executable manual rules cite 228 EN pages on C1.70,
+227 on C1.62. Coverage is not exhausted. Preserve uncertainty about
 undocumented settings, actual connection, gyro data and sensor readout.
 The documentation layer is not a firmware run. No new hardware evidence.
 
+The page audit joins 295 topic pairs without treating translations as
+separate witnesses. On C1.70, 532 EN candidate occurrences lack a direct
+section link. This is a review count, not a count of missing rules.
+All 180 baseline EN items have either an option token or a typed domain
+record; 46 parameters are still selectors or editors with incomplete
+domains. Both builds: zero pairwise contradictory effects in the current
+predicate vocabulary. This cannot exclude aliases or prose contradictions.
+
+**Request vs admission.** The [ML-L7 troubleshooting section](https://onlinemanual.nikonimglib.com/z7II_z6II/en/17_changes_made_via_firmware_updates_03.html#troubleshooting)
+excludes simultaneous links. A supplied connected flag must not bypass
+airplane mode, iPhone USB mode or competing USB/wireless connections.
+Both start and stop were withheld in negative controls, while a local
+button still works in the host model with airplane mode. The [C1.40
+history](https://downloadcenter.nikonimglib.com/en/download/fw/560.html)
+separates a 10-bit UHD 24/25/30 gimbal-button fix from UHD 50/60 jitter.
+Neither is evidence of a current defect, a successful trigger or a wire rate.
+Next: identify original request admission separately from recorder state.
+
+**Tone control.** The [mid-range sharpening condition](https://onlinemanual.nikonimglib.com/z7II_z6II/en/07_the_i_menu_02.html#mid-range_sharpening)
+is necessary, not sufficient. In the 1080p30 high-quality control the
+format qualifies but active N-Log excludes Picture Control. Neither the
+format nor a Standard RAW monitor preview establishes processed RAW.
+A rejected Normal request at 1080p120 cannot prove sharpening was off.
+
 Independent review caught false external starts, inconsistent readiness
 under alerts, and table descriptions leaking into choices. Negative tests
-cover these and a rejected 5:4 transfer from Z7 II. The
+cover these and a rejected 5:4 transfer from Z7 II. The final independent
+pass also checked the radio counterexamples, both HDMI warning anchors,
+17 reference capacity rows and the sharpening controls. The
 [firmware graph](../../scripts/research_graph.py) indexes the stock
 experiment below; the host graph separately cross-references its IDs.
 
@@ -134,10 +160,13 @@ experiment below; the host graph separately cross-references its IDs.
     {"id":"object.nikon-fhd-constructor","label":"HDMI descriptor constructor","space":"runtime-code","addresses":{"C1.70":"0x10308EDA","C1.62":"0x103086A2"}},
     {"id":"condition.nikon-fhd","label":"Injected callback and snapshot inputs, no link negotiation, video data or card gate."},
     {"id":"claim.nikon-fhd","label":"A nonzero log flag is necessary for 2880-byte FHD pitches at supplied depth code 0.","evidence":["emulated"],"hypothesis":"refuted"},
+    {"id":"question.nikon-trigger","label":"Where are remote record requests admitted or rejected before original movie start, separately from recorder acknowledgement?","anchor":"nikon-coverage","evidence":["unverified"],"hypothesis":"open"},
     {"id":"question.nikon-resolution","label":"At UHD 50/60 with 10-bit selected, how do the documented 1080p menu fallback and 2160p25/30 footage statement relate to actual output timing?","anchor":"nikon-coverage","evidence":["unverified"],"hypothesis":"open"},
     {"id":"question.nikon-standard","label":"1080p + HDMI 10 bit + Standard: do original controls admit concurrent card recording with the requested Picture Control effective?","anchor":"documented-hdmi","evidence":["unverified"],"hypothesis":"open"}
   ],
   "edges":[
+    ["question.nikon-trigger","limited_by","condition.nikon-fhd"],
+    ["question.nikon-trigger","depends_on","claim.avc-w8-full-start"],
     ["question.nikon-resolution","limited_by","condition.nikon-fhd"],
     ["question.nikon-standard","depends_on","question.tone-to-card-generation"],
     ["claim.nikon-fhd","limited_by","condition.nikon-fhd"],

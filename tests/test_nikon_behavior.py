@@ -113,3 +113,115 @@ class Behavior(unittest.TestCase):
         b = dict(a,id='counter',then={'log_menu':'available'})
         collision, = nb.collisions({'a':a,'b':b},'C1.70')
         self.assertEqual(collision['inputs'],{'depth':'8'})
+
+    def test_remote_and_trigger_guards(self):
+        for build in nb.BUILDS:
+            for current, expected in [('ready','recording'), ('recording','idle')]:
+                remote = dict(mode='movie', remote_controller='mll7', remote_link='connected',
+                              event='remote_movie_button', state=current)
+                self.assertEqual(nb.transition(self.rules,remote,build)['effects']['next_state'], expected)
+                for exclusion in [dict(usb_data_target='computer'), dict(network_peer_connected='smart_device'),
+                                  dict(remote_power='off'), dict(airplane_mode='enable'),
+                                  dict(mll7_wireless_connection='disable'), dict(usb_mode='iphone')]:
+                    result = nb.transition(self.rules,dict(remote,**exclusion),build)
+                    self.assertNotIn('next_state', result['effects'])
+                    self.assertTrue(result['blocked_by'])
+                for doubt in [dict(standby='expired'),dict(remote_led='green_1hz'),dict(remote_led='green_2hz')]:
+                    result = nb.transition(self.rules,dict(remote,**doubt),build)
+                    self.assertNotIn('next_state',result['effects'])
+                    self.assertTrue(result['unresolved'])
+            local = dict(mode='movie', state='ready', exposure='auto', event='movie_button')
+            self.assertEqual(nb.transition(self.rules,dict(local,airplane_mode='enable'),build)
+                             ['effects']['next_state'],'recording')
+            for invalid in [dict(camera_sensor_cleaning='active'),
+                            dict(battery_message='shutter_release_disabled_recharge_battery')]:
+                self.assertNotIn('next_state', nb.transition(self.rules,dict(local,**invalid),build)['effects'])
+            fix = dict(frame_mode='2160p30', depth='10', hdmi='active', state='external_recording',
+                       accessory='affected_gimbal')
+            self.assertEqual(nb.transition(self.rules,fix,build)['effects']['external_record_button_fix'],
+                             'listed_1_40')
+            self.assertNotIn('external_record_button_fix',
+                             nb.transition(self.rules,dict(fix,depth='8'),build)['effects'])
+
+    def test_scoped_reference_tables_and_controls(self):
+        for build in nb.BUILDS:
+            def effects(**kw):
+                return nb.transition(self.rules,kw,build)['effects']
+            reference = dict(mode='photo', reference_test='nikon_ceb_g128_iso100',
+                             image_area='fx_36x24', capacity_size='large', capacity_format='lossless_12')
+            self.assertEqual(effects(**reference)['reference_buffer_frames'],'124')
+            self.assertNotIn('reference_buffer_frames', effects(**dict(reference,image_area='dx_24x16')))
+            self.assertEqual(effects(**dict(reference,capacity_format='uncompressed_14'))['approx_file_mb'],'42.0')
+            self.assertEqual(effects(photo_shoe_flash='sb_27',flash_mode='ttl',
+                                     battery_message='shutter_release_disabled_recharge_battery')['shutter_release'],
+                             'blocked')
+            self.assertEqual(effects(mode='photo',photo_exposure_mode='m',
+                                     d_extended_shutter_speeds_m='on'),
+                             effects(mode='photo',photo_exposure_mode='m',photo_extended_shutter_speeds='on'))
+            self.assertEqual(effects(lens='nikkor_z_70_200_f2_8_vr_s',focus_distance_m='under_2')
+                             ['af_assist_illumination'],'unavailable_for_autofocus')
+            self.assertEqual(effects(playback_type='movie', playback_state='playing',
+                                     event='down_press')['playback_state_next'],'paused')
+            self.assertFalse(list(nb.collisions(self.rules,build)))
+
+    def test_review_occurrences_are_local_and_pinned(self):
+        import hashlib
+        from tempfile import TemporaryDirectory
+        rel = 'en/'+nb.HDMI
+        html = b'<h1 id="output_range">test</h1><p>Only here</p><p>Only here</p>'
+        pages = {rel:dict(anchors=['output_range'],sha256=hashlib.sha256(html).hexdigest())}
+        with TemporaryDirectory() as d:
+            root = Path(d)
+            (root/'en').mkdir()
+            (root/rel).write_bytes(html)
+            rows = list(nb.scan(root,pages,self.rules))
+            self.assertEqual([x['occurrence'] for x in rows],[1,2])
+            self.assertEqual(rows[0]['digest'],rows[1]['digest'])
+            self.assertNotIn('local_text',rows[0])
+            self.assertIn('hdmi.menu',rows[0]['section_rules'])
+            self.assertEqual(next(nb.scan(root,pages,self.rules,page_filter=rel))['local_text'],'Only here')
+            with self.assertRaises(ValueError):
+                list(nb.scan(root,pages,self.rules,page_filter='../unindexed'))
+            (root/rel).write_bytes(html+b' ')
+            with self.assertRaises(ValueError):
+                list(nb.scan(root,pages,self.rules))
+
+    def test_parallel_topic_is_not_an_anchor_or_a_new_witness(self):
+        meta, pages, menu = nb.read('sources.json'),nb.read('manual.json'),nb.read('menu.json')
+        links = nb.parallels(meta,pages)
+        self.assertEqual(set(pages)-set(links),{'ru/01_introduction_0.html','en/index-digitutor.html',
+                                               'en/01_front_matter_04.html'})
+        catalog = nb.catalog()
+        defaults = {l:{(x['group'],x['row']):x['setting'] for x in menu['defaults'][l]}
+                    for l in ['en','ru']}
+        for key, ident in defaults['en'].items():
+            def topic(item):
+                return catalog[item]['source'].removeprefix(meta['manual']).split('#')[0]
+            self.assertIn(topic(defaults['ru'][key]),links[topic(ident)])
+        path = 'ru/shooting_movies_auto_mode_18.html'
+        updated = dict(pages,**{path:dict(sha256='changed')})
+        with patch.object(nb,'inventory',return_value=updated):
+            delta, = nb.changes(None,self.rules)
+        self.assertIn('movie.start',delta['parallel_rules'])
+        self.assertNotIn('movie.start',delta['rules'])
+
+    def test_quality_gate_does_not_apply_picture_control(self):
+        for build in nb.BUILDS:
+            state = dict(mode='movie',frame_mode='1080p30',quality='high')
+            for extra in [dict(active_tone='nlog'),dict(state='raw_recording',recorder='ninja_v')]:
+                effects = nb.transition(self.rules,dict(state,**extra),build)['effects']
+                self.assertEqual(effects['movie_midrange_sharpening_format_condition'],'met')
+                self.assertNotIn('movie_midrange_sharpening_effect',effects)
+            for mode in ['1080p120','1080p30_x4']:
+                effects = nb.transition(self.rules,dict(state,frame_mode=mode,quality='normal'),build)['effects']
+                self.assertEqual(effects['fixed_quality'],'high')
+                self.assertNotIn('movie_midrange_sharpening_format_condition',effects)
+
+    def test_adjacent_warning_does_not_inherit_the_previous_warning(self):
+        html = ('<h3 id="advanced">A</h3><div><div><div id="ten" class="e__title">B</div>'
+                '<p>First</p></div><div><div class="e__title">C</div><p>Second</p></div></div>'
+                '<h3><a id="third"></a>D</h3><p>Third</p>')
+        anchors = [key for node,key in nb.section_nodes(nb.parse(html),{'advanced','ten','third'})
+                   if node.tag=='p']
+        self.assertEqual(anchors,['ten','advanced','third'])
+        self.assertTrue(self.rules['hdmi.high-setting']['urls'][1].endswith('#3840x2160_60p50p'))

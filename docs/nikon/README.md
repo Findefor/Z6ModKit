@@ -38,6 +38,7 @@ power-zoom overlay; absence alone is not a negative runtime test.
 | `compare --observations FILE` | Evaluate supplied observations separately and create field-level discrepancy tasks |
 | `tasks` | Overlap witnesses, unresolved HDMI intersections, weakly bounded parameters and missing evidence |
 | `coverage` | Distinct page, setting and executable-rule counts. Not a percentage of known behavior |
+| `review` | Local audit per page, including indexes, menu/default links, parallel topics and condition candidates without a direct section link |
 | `snapshot`, `changes`, `scan` | Local edition inventory, affected sources, heuristic passage review queue |
 
 All build-aware commands default to C1.70; pass `--build C1.62` to regress.
@@ -54,7 +55,9 @@ display; the 1.70 supplement introduces power zoom at g6.
   inherited by [video](video.json) and [other rules](other.json). For a manual
   locator prepend the manual base and `en/`; for a named source use its URL
   and section after `#` (PDF page numbers count the cover). CLI adds parallel
-  Russian HDMI anchors. [HTML inventory](manual.json) pins both editions by
+  Russian HDMI anchors. `parallel_topics` links a translated **topic**;
+  only `urls` are rule citations. One English page can map to multiple
+  Russian pages. Do not equate topic order with translation identity. [HTML inventory](manual.json) pins both editions by
   byte hash, edition comment and anchors. Pages include contents and indexes.
 * `when` is AND; lists are alternatives for one field. Input values are
   strings. `then` gives simultaneous effects, not assignments to the inputs.
@@ -84,6 +87,21 @@ display; the 1.70 supplement introduces power zoom at g6.
   particular input RAW ownership is not RAW HDMI, and Y/C destinations
   are not sensor slots. Query `python3 scripts/research_graph.py context
   question.nikon-standard --build C1.70` for the evidence boundary.
+
+### Test a command or a table value
+
+```sh
+python3 scripts/nikon_behavior.py step mode=movie remote_controller=mll7 remote_link=connected state=ready event=remote_movie_button airplane_mode=enable
+python3 scripts/nikon_behavior.py query mode=movie frame_mode=1080p30 quality=high active_tone=nlog
+python3 scripts/nikon_behavior.py query mode=photo reference_test=nikon_ceb_g128_iso100 image_area=fx_36x24 capacity_format=lossless_12 capacity_size=large
+```
+
+The first withholds recording despite the supplied link. The second meets
+a format condition but excludes Picture Control. The third returns the
+Z6 II reference values (20.6 MB, 3,000 frames, 124 in the buffer), not
+a guarantee for another scene or card. JPEG rows require `jpeg_priority=size`.
+The CIPA battery rows likewise require a named reference test and are
+not clip-length limits. A `*_fix=listed_*` value reports history only.
 
 ### Compare a local witness
 
@@ -122,6 +140,14 @@ controls. Do not feed a descriptor pitch to a wire-depth field.
    anchor and text digest, not a translation or an automatic proof. Counts
    include duplicates and false positives and omit unmarked conditions.
    Existing section links do not mean every paragraph was normalized.
+   `changes` reports `parallel_rules` separately. Review the explicit
+   `parallel_pages` map when a topic moves, splits or is renamed. Do not
+   silently realign the two editions by sorted filename.
+   Run `python3 scripts/nikon_behavior.py review` for one row per page.
+   Use `python3 scripts/nikon_behavior.py scan --page ru/connecting_to_hdmi_devices_244.html`
+   to inspect matching local passages by occurrence. This opt-in output
+   includes source text: keep it local. Without `--page`, only candidate
+   metadata and digests are emitted. Both commands reject unreviewed hashes.
 4. Run both `check` profiles, `tasks`, public tests and graph validation.
    Review the graph impact of shared script edits. Keep reports, private
    inputs and observations outside tracked paths. No hardware decision changes.

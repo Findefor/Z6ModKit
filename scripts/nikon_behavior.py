@@ -9,6 +9,7 @@ import re
 import sys
 
 import research_graph as graph
+from nikon_menu import HEAD, Node, parse
 
 DATA = graph.ROOT / 'docs/nikon'
 BUILDS = ('C1.70', 'C1.62')
@@ -57,16 +58,31 @@ def resolve(meta, pages, rule):
     graph.require(section in pages['en/'+page]['anchors'], 'unknown anchor: ' + rule['source'])
     urls = [meta['manual']+'en/'+rule['source']]
     if page == HDMI:
-        anchor = PARALLEL[section]
+        anchor = '3840x2160_60p50p' if rule.get('id') == 'hdmi.high-setting' else PARALLEL[section]
         graph.require(anchor in pages['ru/'+RU]['anchors'], 'missing Russian section')
         urls.append(meta['manual']+'ru/'+RU+'#'+anchor)
     return urls
+
+
+def parallels(meta, pages):
+    """Reviewed topic links, not a claim of sentence-level equivalence."""
+    links = defaultdict(list)
+    for name, peers in meta['parallel_pages'].items():
+        en = 'en/'+name
+        graph.require(en in pages and peers, 'missing English topic '+en)
+        for peer in peers:
+            ru = 'ru/'+peer
+            graph.require(ru in pages and ru not in links[en], 'bad Russian topic '+ru)
+            links[en].append(ru)
+            links[ru].append(en)
+    return links
 
 
 def load():
     meta, pages = read('sources.json'), read('manual.json')
     graph.require(meta['model'] == 'Z6 II' and meta['targets'] == list(BUILDS)
                   and meta['evidence'] == 'documented', 'invalid scope')
+    topics = parallels(meta, pages)
     rules = {}
     for name in meta['files']:
         for rule in graph.array(read(name)):
@@ -89,6 +105,9 @@ def load():
             graph.require(targets, rid + ': out of scope')
             rules[rid] = dict(rule, model=meta['model'], targets=targets,
                               evidence=meta['evidence'], urls=resolve(meta, pages, rule))
+            topic = 'en/'+rule['source'].split('#')[0]
+            if topic in topics:
+                rules[rid]['parallel_topics'] = [meta['manual']+peer for peer in topics[topic]]
     return rules
 
 
@@ -252,6 +271,12 @@ def relations(rules, build):
         'hdmi.log': ['question.nikon-standard', 'claim.avc-w8-selector-zero'],
         'nlog.record': ['question.nikon-standard', 'question.tone-to-card-generation'],
         'nlog.restrictions': ['claim.mipu-tone-bank0-pixels'],
+        'hdmi.high-setting': ['question.nikon-resolution'],
+        'hdmi.ten-50': ['question.nikon-resolution'],
+        'hdmi.ten-60': ['question.nikon-resolution'],
+        'fw.hdmi-motion': ['question.nikon-resolution'],
+        'fw.remote-ready': ['question.nikon-trigger'],
+        'fw.gimbal': ['question.nikon-trigger'],
         'movie.start': ['claim.avc-w8-full-start'],
         'movie.stop': ['claim.avc-w8-full-closure'],
         'movie.codec': ['claim.avc-w8-source', 'claim.avc-w8-fresh'],
@@ -272,8 +297,17 @@ def relations(rules, build):
         yield [rid, 'documented_at', rule['source']]
         if 'next_state' in rule['then']:
             yield ['state='+rule['when']['state'], rid, 'state='+rule['then']['next_state']]
+        for key, value in rule['then'].items():
+            if key.endswith('_next') and key[:-5] in rule['when']:
+                field = key[:-5] + '='
+                for previous in choices(rule['when'][key[:-5]]):
+                    yield [field+previous, rid, field+value]
         for peer in links.get(rid, []):
             yield [rid, 'compare_only', peer]
+    for page, peers in parallels(read('sources.json'),read('manual.json')).items():
+        if page.startswith('en/'):
+            for peer in peers:
+                yield [page, 'parallel_topic', peer]
     for ident, record in catalog().items():
         yield [ident, 'described_at', record['source']]
         for domain in record['domains']:
@@ -302,7 +336,9 @@ def changes(root, rules):
             continue
         impacted = [k for k, r in rules.items() if any(
             url.split('#')[0].endswith('/'+path) for url in r['urls'])]
-        yield dict(kind='review_document_change', page=path, rules=impacted,
+        related = [k for k, r in rules.items() if k not in impacted and any(
+            url.endswith('/'+path) for url in r.get('parallel_topics', []))]
+        yield dict(kind='review_document_change', page=path, rules=impacted, parallel_rules=related,
                    before=before.get(path, {}).get('sha256'), after=after.get(path, {}).get('sha256'),
                    regenerate='nikon_menu.py' if any(s in path for s in ('menu','msm_','psm_','csm','sum_','pbm_','rtm_','firmware')) else None)
 
@@ -330,9 +366,36 @@ def replay_cases(rules, build, rows):
                                field=k, inputs=case['inputs']) for k,v in checks.items() if v['status']!='PASS'])
 
 
-def scan(root, pages, rules):
+def section_nodes(parent, anchors, inherited=''):
+    """Headings govern siblings in their own container, never the next warning box."""
+    current = inherited
+    for node in parent.children:
+        if not isinstance(node, Node):
+            continue
+        heading = node.tag in HEAD or node.has('e__title') or node.has('accordion_title')
+        anchor = node.attrs.get('id')
+        if heading:
+            if not anchor:
+                anchor = next((a.attrs['id'] for a in node.nodes('a')
+                               if a.attrs.get('id') in anchors), None)
+            current = anchor if anchor in anchors else inherited
+        local = anchor if anchor in anchors else current
+        yield node, local
+        yield from section_nodes(node, anchors, local)
+
+
+def scan(root, pages, rules, build=BUILDS[0], page_filter=None):
     """Local-only review queue, not evidence. Keep whole sections available to reviewers."""
-    from nikon_menu import parse
+    base = read('sources.json')['manual']
+    by_section = defaultdict(list)
+    for rule in rules.values():
+        if build in rule['targets']:
+            for url in rule['urls']:
+                if url.startswith(base):
+                    by_section[url[len(base):]].append(rule['id'])
+    if page_filter is not None:
+        graph.require(page_filter in pages, 'unknown manual page')
+        pages = {page_filter: pages[page_filter]}
     markers = {'en': r'\b(if|when|only|except|unless|cannot|disabled|unavailable|automatically|not available|not supported|not apply|will end|fixed at|limited to)\b',
                'ru': r'\b(если|когда|только|кроме|нельзя|автоматически|будет завершена|недоступ\w*|отключ\w*|не поддерж\w*)\b'}
     for rel, page in pages.items():
@@ -341,20 +404,47 @@ def scan(root, pages, rules):
         graph.require(hashlib.sha256(raw).hexdigest() == page['sha256'], 'review changes first: '+rel)
         lang, name = rel.split('/')
         body = re.split(r'id="questionnaire"|</main>|<footer', raw.decode('utf-8-sig').split('<h1', 1)[1])[0]
-        anchor = ''
         terms = re.compile(markers[lang], re.I)
-        for node in parse('<h1'+body).nodes():
-            if node.attrs.get('id') in page['anchors']:
-                anchor = node.attrs['id']
+        ordinal = 0
+        for node, anchor in section_nodes(parse('<h1'+body), set(page['anchors'])):
             if node.tag not in ('p','li','td') or next(node.nodes('p','li','td'), None):
                 continue
             text = node.text()
             if not terms.search(text):
                 continue
             source = name + ('#'+anchor if anchor else '')
-            yield dict(kind='review_candidate', locale=lang, source=source,
-                       section_rules=[r['id'] for r in rules.values() if lang=='en' and r['source']==source],
-                       digest=hashlib.sha256(text.encode()).hexdigest())
+            ordinal += 1
+            yield dict(kind='review_candidate', locale=lang, source=source, occurrence=ordinal,
+                       url=base+lang+'/'+source, section_rules=by_section[lang+'/'+source],
+                       digest=hashlib.sha256(text.encode()).hexdigest(),
+                       **({'local_text': text} if page_filter else {}))
+
+
+def review(root, rules, build):
+    """Account for every page, including indexes. A shared section is not coverage."""
+    pages = read('manual.json')
+    base = read('sources.json')['manual']
+    topics = parallels(read('sources.json'), pages)
+    audit = {rel: dict(build=build, url=base+rel, sha256=p['sha256'], edition=p['edition'],
+                       parallel_topics=topics[rel], rules=[], settings=[], default_rows=0,
+                       candidates=0, no_section_link=0)
+             for rel,p in pages.items()}
+    for rule in rules.values():
+        if build in rule['targets']:
+            for url in rule['urls']:
+                if url.startswith(base):
+                    audit[url[len(base):].split('#')[0]]['rules'].append(rule['id'])
+    for ident, entry in catalog().items():
+        audit[entry['source'][len(base):].split('#')[0]]['settings'].append(ident)
+    for rows in read('menu.json')['defaults'].values():
+        for row in rows:
+            audit[row['source'][len(base):].split('#')[0]]['default_rows'] += 1
+    for hit in scan(root, pages, rules, build):
+        page = audit[hit['locale']+'/'+hit['source'].split('#')[0]]
+        page['candidates'] += 1
+        if not hit['section_rules']:
+            page['no_section_link'] += 1
+    return audit
 
 
 def coverage(rules, build):
@@ -425,6 +515,26 @@ def transition(rules, state, build):
         result['unmodeled_parameters'] = unmodeled
     effects = result['effects']
     # Ready is a caller premise, not a conclusion about media or HDMI negotiation.
+    # A supplied remote link must not override a documented exclusion. This
+    # applies to stop as well as start, but not to a local button or timeout.
+    if state.get('event') in ('remote_movie_button','remote_shutter') and state.get('remote_controller') == 'mll7':
+        blocked = [k for k in ('remote_controller_use','remote_controller_simultaneous_link',
+                                'camera_mll7_options','camera_builtin_bluetooth')
+                   if effects.get(k) in ('blocked','unsupported','unavailable','off')]
+        if state.get('remote_power') == 'off':
+            blocked.append('remote_power')
+        uncertain = []
+        if effects.get('remote_indication') in ('searching','pairing') or effects.get('remote_next') == 'pairing':
+            uncertain.append('remote_link')
+        if state.get('standby') == 'expired':
+            uncertain.append('wake_required')
+        if state.get('power_switch') == 'off':
+            uncertain.append('operating_power')
+        for field in ('next_state','remote_shutter_behavior'):
+            if field in effects and (blocked or uncertain):
+                result['blocked_by' if blocked else 'unresolved'] = blocked or uncertain
+                result['withheld'] = result['reasons'].pop(field)
+                del effects[field]
     if effects.get('next_state') != 'recording':
         return result
     blockers = [k for k in ('start_recording','combination') if effects.get(k)=='blocked']
@@ -433,7 +543,10 @@ def transition(rules, state, build):
     # a new camera rule (a second card or an external power source may exist).
     if effects.get('camera_operation_before_cooling') == 'blocked':
         blockers.append('camera_operation_before_cooling')
-    if effects.get('camera_recharge_error') == 'shown' or state.get('power_switch') == 'off':
+    if effects.get('camera_controls') == 'blocked':
+        blockers.append('camera_controls')
+    if (effects.get('camera_recharge_error') == 'shown' or state.get('power_switch') == 'off'
+            or state.get('battery_message') == 'shutter_release_disabled_recharge_battery'):
         unresolved.append('operating_power')
     if state.get('target') != 'external' and state.get('state') != 'recording':
         for field in ('camera_no_card_error','camera_card_format_error','camera_card_locked_error'):
@@ -471,21 +584,26 @@ def transition(rules, state, build):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=['snapshot','changes','check','query','matrix','capture',
-                                            'rules','tasks','graph','cases','compare','settings','scan','coverage','step'])
+                                            'rules','tasks','graph','cases','compare','settings','scan','review','coverage','step'])
     parser.add_argument('inputs', nargs='*', metavar='field=value')
     parser.add_argument('--build', choices=BUILDS, default=BUILDS[0])
     parser.add_argument('--root', type=Path, default=Path('work/nikon'))
+    parser.add_argument('--page', help='scan only: indexed locale/filename, include local passages')
     parser.add_argument('--observations', type=Path)
     parser.add_argument('--external', type=Path, help='optional local secondary snapshot directory')
     args = parser.parse_intermixed_args()
     if args.inputs and args.action not in ('query','step'):
         parser.error('field=value arguments only apply to query or step')
     action, build = args.action, args.build
+    if args.page is not None and action != 'scan':
+        parser.error('--page only applies to scan')
     if action == 'snapshot':
         return inventory(args.root)
     rules = load()
     if action == 'scan':
-        return list(scan(args.root, read('manual.json'), rules))
+        return list(scan(args.root, read('manual.json'), rules, build, args.page))
+    if action == 'review':
+        return review(args.root, rules, build)
     if action == 'coverage':
         return coverage(rules, build)
     if action == 'changes':

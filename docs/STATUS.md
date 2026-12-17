@@ -11,7 +11,11 @@ and card admission together. No change to the recording work below.
 
 [Documentary model and replay](nikon/README.md): 576 indexed EN/RU
 pages; 180 baseline menu items per locale. Host checks PASS for C1.70
-(408 rules) and C1.62 (401). This is not exhaustive semantic coverage.
+(710 rules) and C1.62 (703), 5,686 matcher checks each. The new page
+audit separates direct section citations from 295 translation-topic links.
+ML-L7 radio exclusions cover both start and stop. A format eligible for
+mid-range sharpening does not prove Picture Control was applied.
+46 editors/selectors still lack complete domains; see `review` and `tasks`.
 Next: reconcile UHD rate vs output-resolution notes and establish a
 same-run card gate for ordinary FHD, not just a wide descriptor.
 
