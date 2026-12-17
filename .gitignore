@@ -15,6 +15,7 @@
 !/patches/iip-663416a2-w3-reads.patch
 !/patches/iip-663416a2-live-row.patch
 !/patches/iip-663416a2-w8-row.patch
+!/patches/hdmi-663416a2-hpd.patch
 !/patches/iip-663416a2-bars.patch
 !/patches/iip-663416a2-input.patch
 !/patches/iip-663416a2-selection.patch
@@ -88,6 +89,8 @@
 !/docs/experiments/avc-w8-key4-origin.md
 !/docs/experiments/avc-w8-key4-origin.json
 !/docs/experiments/avc-w8-selector.md
+!/docs/experiments/avc-hdmi-hpd.md
+!/docs/experiments/avc-hdmi-hpd.json
 !/docs/experiments/avc-w8-selector-input.md
 !/docs/experiments/avc-w8-input-predicate.md
 !/docs/experiments/avc-profile-state.md
@@ -264,6 +267,7 @@
 !/scripts/check_display_notice.py
 !/scripts/trace_display_notice.py
 !/scripts/check_w8_selector.py
+!/scripts/check_hdmi_hpd.py
 !/scripts/check_w8_selector_input.py
 !/scripts/check_w8_input_predicate.py
 !/scripts/check_w8_unshifted.py
@@ -363,6 +367,7 @@
 !/tests/test_w8_media.py
 !/tests/test_w8_key4.py
 !/tests/test_w8_selector.py
+!/tests/test_hdmi_hpd.py
 !/tests/test_w8_selector_input.py
 !/tests/test_w8_input_predicate.py
 !/tests/test_avc_profile_state.py
