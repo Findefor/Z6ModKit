@@ -1,0 +1,334 @@
+{
+  "geometry": {
+    "block": 20409344,
+    "eof": 6320220,
+    "fat2_end": 5270960,
+    "clusters": 3964
+  },
+  "states": {
+    "direct": {
+      "image": "4ee04092c7091f2681f69f59e1959505e6bd77ac3f1f7050182603cc67da2725",
+      "fat": [
+        "1fd66eb17b0c29fcb1108d0d6e10b8c140be9994b3967e9d136a5c32ab9fc05d",
+        "1fd66eb17b0c29fcb1108d0d6e10b8c140be9994b3967e9d136a5c32ab9fc05d"
+      ],
+      "bytes": 16235601,
+      "chain": "af8e678f97a386a13258a33266dd681cf7c5081c05e9042f74061451a79f2831",
+      "mcopy": "af8e678f97a386a13258a33266dd681cf7c5081c05e9042f74061451a79f2831",
+      "sector_delta": [
+        16,
+        16
+      ],
+      "video_sha256": "f735f920b97dce30d4690ab595a5f11b8cf77965eb861109acc2080048868f43",
+      "idr49": "e68855d511e9ba9ddfafb28531f221745ccd4fe51c2aa7b7abb84e202402f4a7",
+      "decoded": 51,
+      "pcm_bytes": 391680,
+      "pcm_sha256": "3e8106a6e51de0b94d80ad24ca02e8abff9a427cc040c3a5ea347141cf80d43f",
+      "idr49_changed_yuv": [
+        348980,
+        86602,
+        86602
+      ],
+      "changed_pictures": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51
+      ]
+    },
+    "inverse": {
+      "image": "abcf8f146afbc99acbfdb921dbc15cb9f5b830eb0f188b5c57b0c103488b1289",
+      "fat": [
+        "1fd66eb17b0c29fcb1108d0d6e10b8c140be9994b3967e9d136a5c32ab9fc05d",
+        "1fd66eb17b0c29fcb1108d0d6e10b8c140be9994b3967e9d136a5c32ab9fc05d"
+      ],
+      "bytes": 16235601,
+      "chain": "559fde0ed7f7d5c2143c8e1c79a3a6b124a6c8bab9d13b0a068a88120541b93c",
+      "mcopy": "559fde0ed7f7d5c2143c8e1c79a3a6b124a6c8bab9d13b0a068a88120541b93c",
+      "sector_delta": [
+        0,
+        0
+      ],
+      "video_sha256": "3f916b22d8d8c29c43609400bed4b131b91dc436d2ef58b94e88be4c7d59d09e",
+      "idr49": "6d4c0e0d365bf82c083ec2c854745c81d3008f09bf65ce8db3d8fe77d04c2d9c",
+      "decoded": 51,
+      "pcm_bytes": 391680,
+      "pcm_sha256": "3e8106a6e51de0b94d80ad24ca02e8abff9a427cc040c3a5ea347141cf80d43f",
+      "idr49_changed_yuv": [
+        0,
+        0,
+        0
+      ],
+      "changed_pictures": []
+    },
+    "stale": {
+      "image": "4ff04de446438ad73a1d74df1af6c9ab2ef93987570f6690b31ccf14056b4f03",
+      "fat": [
+        "1fd66eb17b0c29fcb1108d0d6e10b8c140be9994b3967e9d136a5c32ab9fc05d",
+        "1fd66eb17b0c29fcb1108d0d6e10b8c140be9994b3967e9d136a5c32ab9fc05d"
+      ],
+      "bytes": 16235601,
+      "chain": "265fdf4c5115c8588be2af3fee950cad6932aa4418e67d1207dae376e94edde8",
+      "mcopy": "265fdf4c5115c8588be2af3fee950cad6932aa4418e67d1207dae376e94edde8",
+      "sector_delta": [
+        16,
+        16
+      ],
+      "video_sha256": "0b38c447d35ae9cc23e4801b144d1b0fcbe76cb8156a446db3f760376105d9e3",
+      "idr49": "717a2eba8d07bfbdba5da7ba9a8b72159e786ad055facfcb20beeca13ca3a980",
+      "decoded": 51,
+      "pcm_bytes": 391680,
+      "pcm_sha256": "3e8106a6e51de0b94d80ad24ca02e8abff9a427cc040c3a5ea347141cf80d43f",
+      "idr49_changed_yuv": [
+        32,
+        0,
+        0
+      ],
+      "changed_pictures": [
+        49,
+        50,
+        51
+      ]
+    },
+    "mixed": {
+      "image": "c861467244818988704bc035158a93ac22760df6073640c96c9242c992e08f7f",
+      "fat": [
+        "1fd66eb17b0c29fcb1108d0d6e10b8c140be9994b3967e9d136a5c32ab9fc05d",
+        "1fd66eb17b0c29fcb1108d0d6e10b8c140be9994b3967e9d136a5c32ab9fc05d"
+      ],
+      "bytes": 16235601,
+      "chain": "c899e17652c0cacae312785dbd29cb22d2a4a1be15a8ffa2c8d9572aadf02e86",
+      "mcopy": "c899e17652c0cacae312785dbd29cb22d2a4a1be15a8ffa2c8d9572aadf02e86",
+      "sector_delta": [
+        0,
+        16
+      ],
+      "video_sha256": "b0cffa6eaba1b8e2cbfe2c1db32bab524586b671a2cc3a2f7ec5ef516b954202",
+      "idr49": "59df09b34b035425d42be40941a9b88c2756d060c40bbdc149d8ca7f370c2883",
+      "decoded": 51,
+      "pcm_bytes": 391680,
+      "pcm_sha256": "3e8106a6e51de0b94d80ad24ca02e8abff9a427cc040c3a5ea347141cf80d43f",
+      "idr49_changed_yuv": [
+        16,
+        0,
+        0
+      ],
+      "changed_pictures": [
+        49,
+        50,
+        51
+      ]
+    },
+    "short_eof": {
+      "image": "a53228e8db8acf6f9346eac71d23f78a3d5a4690edd006e68d6b76c081959619",
+      "fat": [
+        "1fd66eb17b0c29fcb1108d0d6e10b8c140be9994b3967e9d136a5c32ab9fc05d",
+        "1fd66eb17b0c29fcb1108d0d6e10b8c140be9994b3967e9d136a5c32ab9fc05d"
+      ],
+      "bytes": 16234577,
+      "chain": "559fde0ed7f7d5c2143c8e1c79a3a6b124a6c8bab9d13b0a068a88120541b93c",
+      "mcopy": "5f2ce48d4568fbe675cb61b93005980230b9d613fa7fbfca466554f635a63dda",
+      "sector_delta": [
+        0,
+        0
+      ],
+      "video_sha256": "3f916b22d8d8c29c43609400bed4b131b91dc436d2ef58b94e88be4c7d59d09e",
+      "idr49": "6d4c0e0d365bf82c083ec2c854745c81d3008f09bf65ce8db3d8fe77d04c2d9c",
+      "decoded": 51,
+      "pcm_bytes": 390656,
+      "pcm_sha256": "bae4485bb04b62b7ed2d7cb18e3fa25fa839c160eeddc45a13fffae3d7e72248",
+      "idr49_changed_yuv": [
+        0,
+        0,
+        0
+      ],
+      "changed_pictures": []
+    },
+    "split_fat": {
+      "image": "b05e832f69b2e7fb30797e06550e48f88ca1260331fc3ff76ee7e66e0f8aa4c3",
+      "fat": [
+        "1fd66eb17b0c29fcb1108d0d6e10b8c140be9994b3967e9d136a5c32ab9fc05d",
+        "deff8e8351526909f067b56cbba2d60d3d5614d7eae9ba68fc8883207d07f485"
+      ],
+      "bytes": 16235601,
+      "chain": "559fde0ed7f7d5c2143c8e1c79a3a6b124a6c8bab9d13b0a068a88120541b93c",
+      "mcopy": "559fde0ed7f7d5c2143c8e1c79a3a6b124a6c8bab9d13b0a068a88120541b93c",
+      "sector_delta": [
+        0,
+        0
+      ],
+      "video_sha256": "3f916b22d8d8c29c43609400bed4b131b91dc436d2ef58b94e88be4c7d59d09e",
+      "idr49": "6d4c0e0d365bf82c083ec2c854745c81d3008f09bf65ce8db3d8fe77d04c2d9c",
+      "decoded": 51,
+      "pcm_bytes": 391680,
+      "pcm_sha256": "3e8106a6e51de0b94d80ad24ca02e8abff9a427cc040c3a5ea347141cf80d43f",
+      "idr49_changed_yuv": [
+        0,
+        0,
+        0
+      ],
+      "changed_pictures": []
+    }
+  },
+  "trials": [
+    {
+      "name": "retain_file",
+      "start": "direct",
+      "reported": 1024,
+      "transfer": 0,
+      "close": 0,
+      "observed": "direct"
+    },
+    {
+      "name": "refused",
+      "start": "seed",
+      "reported": -1,
+      "transfer": 0,
+      "close": 0,
+      "observed": "stale"
+    },
+    {
+      "name": "false_success",
+      "start": "seed",
+      "reported": 1024,
+      "transfer": 0,
+      "close": 0,
+      "observed": "stale"
+    },
+    {
+      "name": "short",
+      "start": "seed",
+      "reported": 512,
+      "transfer": 512,
+      "close": 0,
+      "observed": "mixed"
+    },
+    {
+      "name": "short_success",
+      "start": "seed",
+      "reported": 1024,
+      "transfer": 512,
+      "close": 0,
+      "observed": "mixed"
+    },
+    {
+      "name": "commit",
+      "start": "seed",
+      "reported": 1024,
+      "transfer": 1024,
+      "close": 0,
+      "observed": "inverse"
+    },
+    {
+      "name": "close_before_flush",
+      "start": "seed",
+      "reported": 1024,
+      "transfer": 0,
+      "close": -1,
+      "observed": "stale"
+    },
+    {
+      "name": "retry_no_transfer",
+      "start": "reopen",
+      "reported": 1024,
+      "transfer": 0,
+      "close": 0,
+      "observed": "stale"
+    },
+    {
+      "name": "close_mid_flush",
+      "start": "seed",
+      "reported": 1024,
+      "transfer": 512,
+      "close": -1,
+      "observed": "mixed"
+    },
+    {
+      "name": "retry_full",
+      "start": "reopen",
+      "reported": 1024,
+      "transfer": 1024,
+      "close": 0,
+      "observed": "inverse"
+    },
+    {
+      "name": "close_after_flush",
+      "start": "seed",
+      "reported": 1024,
+      "transfer": 1024,
+      "close": -1,
+      "observed": "inverse"
+    },
+    {
+      "name": "repeat_full",
+      "start": "reopen",
+      "reported": 1024,
+      "transfer": 1024,
+      "close": 0,
+      "observed": "inverse"
+    },
+    {
+      "name": "directory_cut",
+      "start": "seed",
+      "reported": 1024,
+      "transfer": 1024,
+      "close": 0,
+      "observed": "short_eof"
+    },
+    {
+      "name": "fat2_end",
+      "start": "seed",
+      "reported": 1024,
+      "transfer": 1024,
+      "close": 0,
+      "observed": "split_fat"
+    }
+  ]
+}

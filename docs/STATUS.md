@@ -309,6 +309,9 @@ recording remain open.
   old IRQ at F13 expiry from a reset, and shows why even 15 decoded
   pictures are insufficient. [External claims](safety/Z6II_EXTERNAL_VALIDATION.md)
   are not reproduced camera results.
+  [Media faults](experiments/safety-media-faults.md): an older or torn
+  1024-byte block can survive 51 decoded frames; a short directory
+  length can cut audio without changing any video hash. Host model only.
   [Stage 3](experiments/safety-frame-chain.md) follows IIP and IPCU
   separately through F22. A resumed wait cadence need not restore +90;
   [physical recovery](safety/STATE_PERSISTENCE.md) remains unverified.

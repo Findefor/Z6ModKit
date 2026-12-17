@@ -46,6 +46,8 @@
 !/docs/experiments/safety-recovery-validation.md
 !/docs/experiments/safety-frame-chain.md
 !/docs/experiments/safety-frame-chain.json
+!/docs/experiments/safety-media-faults.md
+!/docs/experiments/safety-media-faults.json
 !/docs/experiments/safety-ring.md
 !/docs/experiments/safety-ring.json
 !/docs/experiments/safety-counter-balance.md
@@ -178,6 +180,7 @@
 !/scripts/check_safety_external.py
 !/scripts/check_safety_av_sequence.py
 !/scripts/check_safety_frame_chain.py
+!/scripts/check_safety_media_faults.py
 !/scripts/safety_frame_chain.py
 !/scripts/safety_ring.py
 !/scripts/check_safety_ring.py
@@ -305,6 +308,7 @@
 !/tests/test_safety_validation.py
 !/tests/test_safety_av_sequence.py
 !/tests/test_safety_frame_chain.py
+!/tests/test_safety_media_faults.py
 !/tests/test_safety_ring.py
 !/tests/test_safety_counter_balance.py
 !/tests/test_safety_recovery_scope.py
