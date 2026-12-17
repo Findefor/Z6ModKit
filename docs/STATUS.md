@@ -2,6 +2,13 @@
 
 Updated 17 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
+## Separate Nikon documentation track
+
+[HDMI controls and FHD constructor](experiments/nikon-documented-behavior.md):
+C1.70 PASS, C1.62 PASS. Explicit 10-bit input with flags 00 still yields
+2880-byte FHD pitches. **Open:** negotiated output, effective Standard
+and card admission together. No change to the recording work below.
+
 ## Current question and result
 
 **Which row was actually used?** [Six instrumented guests](experiments/avc-w8-row-selection.md)

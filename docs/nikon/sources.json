@@ -1,0 +1,51 @@
+{
+  "model": "Z6 II",
+  "targets": [
+    "C1.70",
+    "C1.62"
+  ],
+  "evidence": "documented",
+  "version_scope": "Unversioned unless explicitly narrowed. Targets are comparison builds, not verified firmware applicability.",
+  "manual": "https://onlinemanual.nikonimglib.com/z7II_z6II/",
+  "external": {
+    "log": {
+      "url": "https://download.nikonimglib.com/archive4/ukAb9004pw1h04T6YWl79NI89Y45/Z7IIZ6II_TG_N-Log_En%28Gr%2901.pdf",
+      "sha256": "ad2a75b08f6e2bca04535e7c9deee6bb478b284b282173e6212e9b7ffe3c4798"
+    },
+    "raw": {
+      "url": "https://download.nikonimglib.com/archive4/Ez0QF00d9k9I04Dc0LK85G0SVe55/Z7IIZ6II_TG_RAW_En%28Ua%2904.pdf",
+      "sha256": "eab58e276d3366f8b1f64b74bbac98ef601b09189d50a9e6cdfa9c657e6956de"
+    },
+    "spec": {
+      "url": "https://download.nikonimglib.com/archive4/WWuOR00CGNjC04dNyIW74y9tBN58/N-Log_Specification_%28En%2901.pdf",
+      "sha256": "037f4dbd8bce2e63b17e3400588131e4b3a17c12fe058320b30de17a907715b4"
+    },
+    "fw": {
+      "url": "https://downloadcenter.nikonimglib.com/en/download/fw/560.html",
+      "sha256": "4eaf7e531dd50abfdb7284f1411e905eaa13ce2f90c609760e8ebabe90f2e115"
+    },
+    "ccp": {
+      "url": "https://nikonimglib.com/ccp2/onlinehelp/en/05_recording_movies_01.html",
+      "sha256": "97334622f43fde011e4bed14c6251a7f58326aeeab1b369063074e659d8cc7b2"
+    },
+    "ccp2": {
+      "url": "https://nikonimglib.com/ccp2/onlinehelp/en/08_camera_controls_07.html",
+      "sha256": "51c28ec6e2a2ee81b5c42711a3b44e9e5d7508ad220e12f562d7be510a79549a"
+    },
+    "ccph": {
+      "url": "https://nikonimglib.com/ccp2/onlinehelp/en/13_hdmi_01.html",
+      "sha256": "cdee55f0ab40a870f282c6103bae0fb84047d68a2dd26f950d79c9ee74739db9"
+    },
+    "sdk": {
+      "url": "https://sdk.nikonimaging.com/information/en/",
+      "sha256": "c4dc09ded7978a3c3333aab96c1381f151b58912ff9c5b3d0f2ce6680d1c509c"
+    },
+    "tech": {
+      "url": "https://onlinemanual.nikonimglib.com/technicalguide/log_raw/video_recording_editing/en/this_document_1.html",
+      "sha256": "5ca51a31ac55c6855ca8dbb51fd28ac929c765bcb130b7c5794f06944d39c677"
+    }
+  },
+  "files": [
+    "video.json"
+  ]
+}

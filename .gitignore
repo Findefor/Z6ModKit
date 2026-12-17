@@ -387,3 +387,14 @@ key.json
 camera_*
 .DS_Store
 .env*
+
+# Reviewed documentation evidence only; local Nikon documents stay under work/.
+!/docs/experiments/nikon-documented-behavior.md
+!/docs/nikon/
+/docs/nikon/*
+!/docs/nikon/manual.json
+!/docs/nikon/sources.json
+!/docs/nikon/video.json
+!/scripts/check_nikon_fhd.py
+!/scripts/nikon_behavior.py
+!/tests/test_nikon_behavior.py

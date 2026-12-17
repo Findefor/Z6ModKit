@@ -1,0 +1,5027 @@
+{
+  "en/01_front_matter_01.html": {
+    "sha256": "ea82289e93389594d110f611193a26decaa64647261a06381f55ba6bcab16abd",
+    "edition": "6MOA7311-09_H0101-09",
+    "anchors": [
+      "topic_getting_ready",
+      "topic_take_and_view_pictures",
+      "workflow_taking_your_first_photo"
+    ]
+  },
+  "en/01_front_matter_02.html": {
+    "sha256": "0d2d6661456e62d3da7b14819b535d8bf249e355fdd646a70ad47f957696920c",
+    "edition": "6MOA7311-09_H0102-09",
+    "anchors": [
+      "package_contents",
+      "the_nikon_download_center"
+    ]
+  },
+  "en/01_front_matter_03.html": {
+    "sha256": "e35ca97c02292a4c4a19da28d0938d6a798849b308e202cf9765c95c17418a4d",
+    "edition": "6MOA7311-09_H0103-09",
+    "anchors": [
+      "about_this_manual",
+      "conventions",
+      "symbols"
+    ]
+  },
+  "en/01_front_matter_04.html": {
+    "sha256": "db288ad85058c99941d32c968853d9e351a873608251c61b9b3ea2e833291b54",
+    "edition": "6MOA7311-09_H0104-09",
+    "anchors": [
+      "menu_list"
+    ]
+  },
+  "en/01_front_matter_05.html": {
+    "sha256": "04220de87617742d8f2b35a1b7b6e35df20c500dbbfcdb1a5369fab8175a51eb",
+    "edition": "6MOA7311-09_H0105-09",
+    "anchors": [
+      "caution",
+      "danger_batteries",
+      "for_your_safety",
+      "warning",
+      "warning_batteries"
+    ]
+  },
+  "en/01_front_matter_06.html": {
+    "sha256": "643eec1256744d837cb626ddde77c6d32ce06e3641bd827934c52f7f2e062077",
+    "edition": "6MOA7311-12_H0106-12",
+    "anchors": [
+      "caution_before_taking_important_pictures",
+      "caution_life-long_learning",
+      "notices"
+    ]
+  },
+  "en/02_getting_to_know_the_camera_00.html": {
+    "sha256": "3bd504d7b94187609e7d0eb48774a9e86bd25973c0a02cc6b4b196155851e9cc",
+    "edition": "6MOA7311-09_H0200-09",
+    "anchors": [
+      "getting_to_know_the_camera"
+    ]
+  },
+  "en/02_getting_to_know_the_camera_01.html": {
+    "sha256": "55de74c3415992b43e1690fe7d325c9ea98ad54bc832bd9f2c9ae17a3fe7def1",
+    "edition": "6MOA7311-09_H0201-09",
+    "anchors": [
+      "camera_body",
+      "do_not_touch_the_image_sensor",
+      "parts_of_monitor",
+      "parts_of_monitor_movie_mode",
+      "parts_of_monitor_photo_mode",
+      "parts_of_the_camera",
+      "parts_of_viewfinder",
+      "parts_of_viewfinder_movie_mode",
+      "parts_of_viewfinder_photo_mode",
+      "product_serial_number",
+      "the_control_panel",
+      "the_monitor"
+    ]
+  },
+  "en/02_getting_to_know_the_camera_02.html": {
+    "sha256": "02d498b0d7a4d2c5e4b0a42268c5ca834defc5f941083785c9dde46be82a4acf",
+    "edition": "6MOA7311-09_H0202-09",
+    "anchors": [
+      "adjusting_settings",
+      "camera_controls",
+      "customizing_the_function_buttons",
+      "customizing_the_i_menu",
+      "enabling_or_disabling_touch_controls",
+      "extended_use",
+      "focusing_and_releasing_the_shutter",
+      "hiding_the_information_display",
+      "iso_movie_mode",
+      "iso_photo_mode",
+      "monitor_mode",
+      "movie_mode_disp",
+      "movie_playback",
+      "navigating_the_menus",
+      "photo_mode_disp",
+      "playback",
+      "select_a_menu",
+      "sub_zoom_button_playback",
+      "sub_zoom_button_shooting",
+      "text_entry",
+      "the_af-on_button",
+      "the_command_dials",
+      "the_diopter_adjustment_control",
+      "the_disp_button",
+      "the_exposure_compensation_button",
+      "the_function_buttons_fn1_and_fn2",
+      "the_help_icon",
+      "the_i_button_i_icon",
+      "the_i_menu",
+      "the_iso_sensitivity_button",
+      "the_menu_button",
+      "the_mode_dial",
+      "the_monitor_mode_button",
+      "the_playback_i_menu",
+      "the_playback_zoom_and_thumbnail_help_buttons",
+      "the_sub-selector",
+      "the_touch_screen",
+      "the_touch_screen_setting",
+      "the_viewfinder",
+      "tilting_the_monitor",
+      "tips_the_viewfinder",
+      "touch_controls",
+      "using_the_menus"
+    ]
+  },
+  "en/03_first_step_00.html": {
+    "sha256": "decfefec07c96a074166b0eaa31de8882cfe0940632cb227b6692cddf922bb96",
+    "edition": "6MOA7311-09_H0300-09",
+    "anchors": [
+      "first_steps"
+    ]
+  },
+  "en/03_first_step_01.html": {
+    "sha256": "cd173f4612deba6a3987cb011508fa15d67b5863dce41f3971b8877a8921d509",
+    "edition": "6MOA7311-09_H0301-09",
+    "anchors": [
+      "attach_the_camera_strap"
+    ]
+  },
+  "en/03_first_step_02.html": {
+    "sha256": "7580b8ec6c28ea53838fccf4d1a30233447877b54e8ad228815246ec63b2c576",
+    "edition": "6MOA7311-09_H0302-09",
+    "anchors": [
+      "caution_the_charging_ac_adapter",
+      "charge_the_battery",
+      "charging_ac_adapters",
+      "the_battery_and_charger",
+      "the_battery_charger",
+      "the_charge_lamp",
+      "tips_computer_usb_power_delivery_and_battery_charging"
+    ]
+  },
+  "en/03_first_step_03.html": {
+    "sha256": "a16164ba07b0a0da06cfd99d96a7373a9354b3ef3c05bba24440a90e1b40891a",
+    "edition": "6MOA7311-09_H0303-09",
+    "anchors": [
+      "battery_level",
+      "insert_the_battery",
+      "removing_the_battery"
+    ]
+  },
+  "en/03_first_step_04.html": {
+    "sha256": "0a0c943bf68910ee75481dc0791ff4994ca41ac730256d117204a6b234687e5b",
+    "edition": "6MOA7311-09_H0304-09",
+    "anchors": [
+      "first_step_memory_card_high-temperature_warning",
+      "inserting_memory_cards",
+      "memory_cards",
+      "no_memory_card_inserted",
+      "number_of_exposures_remaining",
+      "removing_memory_cards",
+      "the_write_protect_switch"
+    ]
+  },
+  "en/03_first_step_05.html": {
+    "sha256": "c2370b3d6ae10b82afd62ff4f6f14d16bfb511ad6aaaf1efe5504b1fa1d12516",
+    "edition": "6MOA7311-09_H0305-09",
+    "anchors": [
+      "attaching_a_lens",
+      "detaching_lenses",
+      "f_mount_lenses"
+    ]
+  },
+  "en/03_first_step_06.html": {
+    "sha256": "c229d1357445838b984f3aac42585e5cd9b81c4af8f9b665df30ef9b410d4750",
+    "edition": "6MOA7311-09_H0306-09",
+    "anchors": [
+      "camera_setup",
+      "the_clock_not_set_icon",
+      "tips_snapbridge"
+    ]
+  },
+  "en/04_basic_photography_and_playback_00.html": {
+    "sha256": "f26dbf2e06d5a0cf5003ee12e0f55bdad035001af3254d0cd4f807c80e681dbb",
+    "edition": "6MOA7311-09_H0400-09",
+    "anchors": [
+      "basic_photography_and_playback"
+    ]
+  },
+  "en/04_basic_photography_and_playback_01.html": {
+    "sha256": "4c192b6842e079d5030cf9f0dd0a005d8313a4b5efe5e7d932abacc8d19b0198",
+    "edition": "6MOA7311-09_H0401-09",
+    "anchors": [
+      "caution_photo_memory_card_access_lamp",
+      "lenses_with_retractable_barrels",
+      "taking_photographs_auto_mode",
+      "the_af-assist_illuminator",
+      "the_standby_timer",
+      "using_zoom_in_photo_mode"
+    ]
+  },
+  "en/04_basic_photography_and_playback_02.html": {
+    "sha256": "fb18271c2c5c51f29d0ce2b14856ae35994b6379e6fe9fa9d6f0c3a31fdaa18c",
+    "edition": "6MOA7311-09_H0402-09",
+    "anchors": [
+      "caution_movie_memory_card_access_lamp",
+      "during_shooting",
+      "memory_card_high-temperature_warning",
+      "recording_movies",
+      "shooting_movies_auto_mode",
+      "taking_photos_in_movie_mode",
+      "taking_photos_in_movie_mode_caution",
+      "the_cannot_rec_icon",
+      "using_zoom_in_movie_mode"
+    ]
+  },
+  "en/04_basic_photography_and_playback_03.html": {
+    "sha256": "15cbdb4bb622750d8124904ce24083bb9a67df682d9b9c4e7da64f2cc06a9feb",
+    "edition": "6MOA7311-09_H0403-09",
+    "anchors": [
+      "basic_playback",
+      "delete",
+      "deleting_unwanted_pictures",
+      "movie_playback_operations",
+      "viewing_movies",
+      "viewing_photos"
+    ]
+  },
+  "en/05_basic_settings_00.html": {
+    "sha256": "fab6a0860d2d6e755d1f927a2dcec1be250e68a78726ed64958604e252e27e53",
+    "edition": "6MOA7311-09_H0500-09",
+    "anchors": [
+      "basic_settings"
+    ]
+  },
+  "en/05_basic_settings_01.html": {
+    "sha256": "e6d5616b116b3e30282a9ce376c52ce2917fdddec7748f29f57d99f70255f713",
+    "edition": "6MOA7311-09_H0501-09",
+    "anchors": [
+      "af-area_mode",
+      "af-area_mode_sub",
+      "animal_detection_af",
+      "animal_face_eye-detection_af",
+      "autofocus",
+      "choosing_a_focus_mode",
+      "choosing_a_focus_mode_sub",
+      "face_eye-detection_af",
+      "face_eye-detection_af_caution",
+      "focal_plane_position",
+      "focus",
+      "focus_peaking",
+      "lenses_with_focus-mode_selection",
+      "low-light_af",
+      "manual_focus",
+      "quick_focus-point_selection",
+      "storing_the_focus_position",
+      "subject_tracking",
+      "subject_tracking_caution",
+      "taking_pictures_using_touch_shooting_options",
+      "the_center_focus_point",
+      "the_touch_shutter"
+    ]
+  },
+  "en/05_basic_settings_02.html": {
+    "sha256": "03bfdb5b9c1218e4ceacd4a1fc6e500b6a8f3c1201eb7e349e3cba5d262cba9b",
+    "edition": "6MOA7311-09_H0502-09",
+    "anchors": [
+      "choose_color_temperature",
+      "choosing_a_white_balance_option",
+      "color_temperature",
+      "natural_light_auto",
+      "studio_flash_lighting",
+      "wb_auto",
+      "white_balance",
+      "white_balance_fine-tuning"
+    ]
+  },
+  "en/05_basic_settings_03.html": {
+    "sha256": "1054db72ad763cc9908b7849167da7c01fa48125a89f4a869d7683a97c69c532",
+    "edition": "6MOA7311-09_H0503-09",
+    "anchors": [
+      "silent_photography",
+      "silent_photography_caution"
+    ]
+  },
+  "en/05_basic_settings_04.html": {
+    "sha256": "6c9de8dcb83f5dbfc62a1c93ad729e27dcdfe3a5a23bd6a8a5abaf942a700f42",
+    "edition": "6MOA7311-09_H0504-09",
+    "anchors": [
+      "rating_pictures"
+    ]
+  },
+  "en/05_basic_settings_05.html": {
+    "sha256": "bf7d309af036eee55bed48e3c2fe11f1fd7fae64aec857b174f1d67a086b6b6e",
+    "edition": "6MOA7311-09_H0505-09",
+    "anchors": [
+      "protecting_pictures_from_deletion",
+      "removing_protection_from_all_pictures"
+    ]
+  },
+  "en/06_shooting_controls_00.html": {
+    "sha256": "c57721c7c2810d81b4376fd1becf66aedbfe96e913709a9127f8061f3b4b15d6",
+    "edition": "6MOA7311-09_H0600-09",
+    "anchors": [
+      "shooting_controls"
+    ]
+  },
+  "en/06_shooting_controls_01.html": {
+    "sha256": "674f241743487f228cbeb9f082e318c2b8f2e65b17b6fb2019ede2a43b402b5d",
+    "edition": "6MOA7311-09_H0601-09",
+    "anchors": [
+      "aperture-priority_auto",
+      "auto_iso_sensitivity_control_mode_m",
+      "exposure_indicators",
+      "exposure_warning",
+      "extended_shutter_speeds",
+      "long_time-exposures",
+      "long_time-exposures_caution",
+      "manual",
+      "movie_mode_exposure_settings",
+      "programmed_auto",
+      "reset_user_settings",
+      "saving_user_settings",
+      "sc_the_mode_dial",
+      "shutter-priority_auto",
+      "user_settings",
+      "user_settings_modes",
+      "using_the_mode_dial"
+    ]
+  },
+  "en/06_shooting_controls_02.html": {
+    "sha256": "3e17cface4732edf7ef3320829e97b13541d7b4e4ace52890b56db8c54e87579",
+    "edition": "6MOA7311-09_H0602-09",
+    "anchors": [
+      "auto_iso_sensitivity_control",
+      "auto_iso_sensitivity_control_caution",
+      "hi_03-hi_2",
+      "iso_sensitivity",
+      "iso_sensitivity_settings",
+      "lo_03-lo_2",
+      "sc_the_iso_sensitivity_button"
+    ]
+  },
+  "en/06_shooting_controls_03.html": {
+    "sha256": "1ecfe22a70873ebd75eff1ae1add7681de5334b8b12821e3e04184eedca9c687",
+    "edition": "6MOA7311-09_H0603-09",
+    "anchors": [
+      "exposure_compensation_settings",
+      "flash_photography",
+      "mode_m",
+      "sc_the_exposure_compensation_button"
+    ]
+  },
+  "en/06_shooting_controls_04.html": {
+    "sha256": "f7412482e2efb202fc1b778517afbecbf4de3e8d242eb787b0ddc5d5cedebeb4",
+    "edition": "6MOA7311-09_H0604-09",
+    "anchors": [
+      "continuous",
+      "continuous_h_extended",
+      "frame_advance_rate",
+      "release_mode_movie",
+      "release_mode_photo",
+      "release_mode_settings",
+      "taking_multiple_shots",
+      "the_memory_buffer",
+      "the_release_mode_self-timer_button",
+      "the_self-timer",
+      "the_shooting_display"
+    ]
+  },
+  "en/06_shooting_controls_05.html": {
+    "sha256": "6f1643c6cf17506def76c6e6e9c2308e2750faf06c62ee692e6efc76b9381186",
+    "edition": "6MOA7311-09_H0605-09",
+    "anchors": [
+      "ae_lock",
+      "focus-point_selection",
+      "focus_lock",
+      "locking_focus_and_exposure",
+      "locking_focus_when_af-s",
+      "sc_the_sub-selector",
+      "taking_multiple_shots_at_the_same_focus",
+      "using_the_shutter-release_button_ae-l"
+    ]
+  },
+  "en/07_the_i_menu_00.html": {
+    "sha256": "2d5038ced917403c9bc1933e48a342d202b6d35735cdce6baadf9b9af18a1fd4",
+    "edition": "6MOA7311-09_H0700-09",
+    "anchors": [
+      "chaper_the_i_menu"
+    ]
+  },
+  "en/07_the_i_menu_01.html": {
+    "sha256": "a3fa69df1661e1e8aa036bd6c02df3e01569e4147c111f887304a622b3cd31c5",
+    "edition": "6MOA7311-09_H0701-09",
+    "anchors": [
+      "tips_the_command_dials",
+      "using_the_i_menu"
+    ]
+  },
+  "en/07_the_i_menu_02.html": {
+    "sha256": "05161a49e94c4cf350c38008c880ba0d81475137536fb2cdd9501ef0e5aaf210",
+    "edition": "6MOA7311-09_H0702-09",
+    "anchors": [
+      "a_auto",
+      "caution_color-temperature_selection",
+      "caution_direct_measurement_mode",
+      "caution_measuring_white_balance",
+      "caution_preset_manual_selecting_preset",
+      "caution_protected_presets",
+      "caution_the_preset_manual_white_balance_menu",
+      "choosing_a_color_temperature",
+      "filter_effects",
+      "fine-tuning_white_balance",
+      "mid-range_sharpening",
+      "modifying_picture_controls",
+      "nef_raw",
+      "photo_af-area_mode",
+      "photo_flash_mode",
+      "photo_focus_mode",
+      "photo_image_quality",
+      "photo_image_size",
+      "photo_metering",
+      "photo_release_mode",
+      "photo_set_picture_control",
+      "photo_vibration_reduction",
+      "photo_vibration_reduction_caution",
+      "photo_view_memory_card_info",
+      "photo_white_balance",
+      "photo_wi-fi_connection",
+      "picture_control_settings",
+      "pixels",
+      "preset_manual",
+      "previous_settings",
+      "raw_jpeg",
+      "the_auto_picture_control",
+      "the_photo-mode_i_menu"
+    ]
+  },
+  "en/07_the_i_menu_03.html": {
+    "sha256": "19952fd77b2e1d0bceb7b15bddfdceb35d4e794d0c425d690627e6a5033eefe1",
+    "edition": "6MOA7311-09_H0703-09",
+    "anchors": [
+      "caution_movie_metering",
+      "caution_slow-motion_movies",
+      "frame_size_rate",
+      "movie_af-area_mode",
+      "movie_choose_image_area",
+      "movie_destination",
+      "movie_electronic_vr",
+      "movie_focus_mode",
+      "movie_frame_size_and_rate_image_quality",
+      "movie_metering",
+      "movie_microphone_sensitivity",
+      "movie_quality",
+      "movie_set_picture_control",
+      "movie_vibration_reduction",
+      "movie_white_balance",
+      "movie_wi-fi_connection",
+      "same_as_photo_settings",
+      "slow-motion_movies",
+      "the_microphone_off_icon",
+      "the_movie-mode_i_menu"
+    ]
+  },
+  "en/08_playback_00.html": {
+    "sha256": "02cc7c8c42bddb092ecf13cde5b7dbc5b7150a5d07b82aa07d9fcaac68b2591c",
+    "edition": "6MOA7311-09_H0800-09",
+    "anchors": [
+      "more_about_playback"
+    ]
+  },
+  "en/08_playback_01.html": {
+    "sha256": "458f2bf265fddd8296e5cd50405095bb24d26e30cf677c3de730724a2076aea3",
+    "edition": "6MOA7311-09_H0801-09",
+    "anchors": [
+      "caution_image_review",
+      "caution_rotate_tall",
+      "caution_touch_controls",
+      "full-frame_playback",
+      "thumbnail_playback",
+      "viewing_pictures"
+    ]
+  },
+  "en/08_playback_02.html": {
+    "sha256": "8f08d62dd25c5dbdff9ea86d9d9635932be0bae63c3b578743180d6b80fb7667",
+    "edition": "6MOA7311-09_H0802-09",
+    "anchors": [
+      "basic_shooting_data",
+      "caution_histograms",
+      "caution_playback_zoom",
+      "caution_the_histogram_display",
+      "copyright_info",
+      "exposure_data",
+      "file_information",
+      "flash_data",
+      "highlights",
+      "location_data",
+      "other_shooting_data",
+      "overview_data",
+      "photo_information",
+      "picture_control_data",
+      "rgb_histogram",
+      "shooting_data"
+    ]
+  },
+  "en/08_playback_03.html": {
+    "sha256": "be336df3a34990a5e0b58d790ce1fcf215bea740dfa7979d88950bd822f0d305",
+    "edition": "6MOA7311-09_H0803-09",
+    "anchors": [
+      "caution_deselect",
+      "caution_re_trim_movie",
+      "caution_removing_opening_or_closing_footage",
+      "caution_save_current_frame",
+      "caution_trimming_movies",
+      "choose_start_end_point",
+      "save_current_frame",
+      "select_to_send_deselect",
+      "the_i_button_playback",
+      "the_i_button_playback_movies",
+      "the_i_button_playback_movies_playback_paused",
+      "the_i_button_playback_photos",
+      "tips_side-by-side_comparison"
+    ]
+  },
+  "en/08_playback_04.html": {
+    "sha256": "e36498e933327600f07cc68b073dd258d038af0545803a392244fecb005ac4f9",
+    "edition": "6MOA7311-09_H0804-09",
+    "anchors": [
+      "section_playback_zoom",
+      "topic_using_playback_zoom"
+    ]
+  },
+  "en/08_playback_05.html": {
+    "sha256": "302c880527db1cdd4f9bdd5468abf70506f609dc218dbc6c9b4cf9195c349105",
+    "edition": "6MOA7311-09_H0805-09",
+    "anchors": [
+      "deleting_pictures",
+      "sub_deleting_all_pictures",
+      "sub_deleting_selected_pictures",
+      "sub_images_shot_on_selected_dates",
+      "tips_deleting_copies",
+      "topic_deleting_multiple_pictures",
+      "topic_using_the_delete_button"
+    ]
+  },
+  "en/09_menu_guide_00.html": {
+    "sha256": "a097e3f208b63b1a34fc04ef678fb389252058d719d0c5635ae503e3c47e412c",
+    "edition": "6MOA7311-09_H0900-09",
+    "anchors": [
+      "menu_guide"
+    ]
+  },
+  "en/09_menu_guide_01.html": {
+    "sha256": "f1cb56b33d82feec5d93221b9ad4a9cbdac0d7abde61a02dca3a3a027eaab2ae",
+    "edition": "6MOA7311-09_H0901-09",
+    "anchors": [
+      "custom_settings_menu_defaults",
+      "defaults",
+      "movie_shooting_menu_defaults",
+      "photo_shooting_menu_defaults",
+      "playback_menu_defaults",
+      "setup_menu_defaults"
+    ]
+  },
+  "en/09_menu_guide_02.html": {
+    "sha256": "a3af5cd35475ed28128e28f6fb390e61ab3cd71c4827fe30093a052c0071bfd6",
+    "edition": "6MOA7311-09_H0902-09",
+    "anchors": [
+      "CACEHHHFF7",
+      "caution_playback_menu_defaults",
+      "the_playback_menu"
+    ]
+  },
+  "en/09_menu_guide_02_01.html": {
+    "sha256": "0101266df63a2e9b7c729713ac8f31af88385b74749e5872f2a6ee8d1e119d88",
+    "edition": "6MOA7311-09_H090201-09",
+    "anchors": [
+      "pb_delete"
+    ]
+  },
+  "en/09_menu_guide_02_02.html": {
+    "sha256": "c2a20319699e76d6b124cd65ce25dcb3042656d5db95a95e39b71be87b1637ab",
+    "edition": "6MOA7311-09_H090202-09",
+    "anchors": [
+      "playback_folder"
+    ]
+  },
+  "en/09_menu_guide_02_03.html": {
+    "sha256": "532f03c1aabb3e92b8c65655631ea6b3723dce005c4cd0e0d6a35a236e379aef",
+    "edition": "6MOA7311-09_H090203-09",
+    "anchors": [
+      "playback_display_options"
+    ]
+  },
+  "en/09_menu_guide_02_04.html": {
+    "sha256": "119710e1e4fd0d11442c5fc5f917ae39063b0f1f9c0740816c0fdce8e275283c",
+    "edition": "6MOA7311-09_H090204-09",
+    "anchors": [
+      "dual-format_recording_pb_slot"
+    ]
+  },
+  "en/09_menu_guide_02_05.html": {
+    "sha256": "62ebafd0e46813102d5cfcd8515520165465fdb7965b0aadb923f79a2601f463",
+    "edition": "6MOA7311-09_H090205-09",
+    "anchors": [
+      "image_review"
+    ]
+  },
+  "en/09_menu_guide_02_06.html": {
+    "sha256": "0f4a492df77afcdf19c08b359a53f39ef3648a4947abdd83a480e203999250af",
+    "edition": "6MOA7311-09_H090206-09",
+    "anchors": [
+      "after_delete"
+    ]
+  },
+  "en/09_menu_guide_02_07.html": {
+    "sha256": "e1f047f2b8e830dc81f59fd58bb32b5e17896a6ab6280a077fb3f86d3009778e",
+    "edition": "6MOA7311-09_H090207-09",
+    "anchors": [
+      "after_burst_show"
+    ]
+  },
+  "en/09_menu_guide_02_08.html": {
+    "sha256": "7ec4fb514d0539f7b3ce40d7b79b24c3ab9c7a3b749c191a84d4654fceba17f4",
+    "edition": "6MOA7311-09_H090208-09",
+    "anchors": [
+      "caution_rotate_tall_pb",
+      "rotate_tall"
+    ]
+  },
+  "en/09_menu_guide_02_09.html": {
+    "sha256": "632102c4fe6b7d220e0871a5b6c0d14642be8e0ce778c431a2adddf171c8c398",
+    "edition": "6MOA7311-09_H090209-09",
+    "anchors": [
+      "caution_copy_image",
+      "copy_image",
+      "topic_copying_pictures"
+    ]
+  },
+  "en/09_menu_guide_02_10.html": {
+    "sha256": "680eab4495e70243589648ef1c8419bb401671255391130b1040bff7204b3058",
+    "edition": "6MOA7311-09_H090210-09",
+    "anchors": [
+      "slide_show",
+      "topic_viewing_slide_shows"
+    ]
+  },
+  "en/09_menu_guide_02_11.html": {
+    "sha256": "e227033a73e7c2ba20ce7ab76e044f7e1f07ca80c93f93505c8d739667f9160a",
+    "edition": "6MOA7311-09_H090211-09",
+    "anchors": [
+      "rating"
+    ]
+  },
+  "en/09_menu_guide_03.html": {
+    "sha256": "6b01ac942bb1a4bc4ee0680effde5556a03c595b9e67e36c045cc13fa58f4327",
+    "edition": "6MOA7311-09_H0903-09",
+    "anchors": [
+      "caution_photo_shooting_menu_defaults",
+      "the_photo_shooting_menu"
+    ]
+  },
+  "en/09_menu_guide_03_01.html": {
+    "sha256": "1a4469975b98d4e1acdf4cd63912e47dece4dbf10a7b2a00632a6bcdd45130d8",
+    "edition": "6MOA7311-09_H090301-09",
+    "anchors": [
+      "reset_photo_shooting_menu"
+    ]
+  },
+  "en/09_menu_guide_03_02.html": {
+    "sha256": "728a56edb1b1bea05ddc744244f2902297e04a418a00330370d420e76a701148",
+    "edition": "6MOA7311-09_H090302-09",
+    "anchors": [
+      "caution_folder_and_file_numbers",
+      "caution_folder_icon",
+      "caution_startup_time",
+      "caution_text_entry",
+      "storage_folder",
+      "topic_renaming_folders",
+      "topic_select_folder_by_number",
+      "topic_select_folder_from_list"
+    ]
+  },
+  "en/09_menu_guide_03_03.html": {
+    "sha256": "a0d1082827682375832f7ee4838dd7cd251cdc69caa55ebc3613e62c8ec2b47e",
+    "edition": "6MOA7311-09_H090303-09",
+    "anchors": [
+      "caution_extensions",
+      "file_naming"
+    ]
+  },
+  "en/09_menu_guide_03_04.html": {
+    "sha256": "5b3fc7699f8678261a0b18b041d00742da077e7beb5602aabf40256d136015ff",
+    "edition": "6MOA7311-09_H090304-09",
+    "anchors": [
+      "movie_destination_sm",
+      "primary_slot_selection"
+    ]
+  },
+  "en/09_menu_guide_03_05.html": {
+    "sha256": "3dce3eb0227933ddd07bd8165357ffaa4d0f4b83c4e3da831e124b0dc212482b",
+    "edition": "6MOA7311-09_H090305-09",
+    "anchors": [
+      "caution_raw_slot_1-jpeg_slot_2",
+      "secondary_slot_function",
+      "tips__backup_raw_slot_1-jpeg_slot_2",
+      "tips_viewing_dual-format_photos",
+      "topic_deleting_copies"
+    ]
+  },
+  "en/09_menu_guide_03_06.html": {
+    "sha256": "cfb335d2239e9c13ba7880451568dffb81b2b848393f5c23da47a7c6514c4f10",
+    "edition": "6MOA7311-09_H090306-09",
+    "anchors": [
+      "choose_image_area"
+    ]
+  },
+  "en/09_menu_guide_03_07.html": {
+    "sha256": "5c267869f05194019caf6419d252427d44cb7536bf579975cbebea6da6a34fbd",
+    "edition": "6MOA7311-09_H090307-09",
+    "anchors": [
+      "image_quality"
+    ]
+  },
+  "en/09_menu_guide_03_08.html": {
+    "sha256": "68cba16f82bf88d5a275a25813e13303be4b8256cd3a5003204b99ba18bf779c",
+    "edition": "6MOA7311-09_H090308-09",
+    "anchors": [
+      "image_size"
+    ]
+  },
+  "en/09_menu_guide_03_09.html": {
+    "sha256": "8c96315b8c3b460b72faee3e697a98b7a0993b7552b5df69bba4706f5f8194b0",
+    "edition": "6MOA7311-09_H090309-09",
+    "anchors": [
+      "nef_raw_recording",
+      "topic_nef_raw_bit_depth",
+      "topic_nef_raw_compression"
+    ]
+  },
+  "en/09_menu_guide_03_10.html": {
+    "sha256": "789ea1f6105c8ce576fe32f14335ada1473df91957c94710c8a7942cbd80bcde",
+    "edition": "6MOA7311-09_H090310-09",
+    "anchors": [
+      "sm_iso_sensitivity_settings"
+    ]
+  },
+  "en/09_menu_guide_03_11.html": {
+    "sha256": "35255d06d2dac45d17bd6745d9ff97a9f762f6f7b7a337f7220878843c40e1cd",
+    "edition": "6MOA7311-09_H090311-09",
+    "anchors": [
+      "caution_color-temperature_selection_sm",
+      "caution_edit_comment",
+      "caution_fine-tuning_preset_white_balance",
+      "caution_mired",
+      "caution_protect",
+      "caution_white_balance_fine-tuning",
+      "sm_white_balance",
+      "the_white_balance_menu_fine-tuning",
+      "topic_choose_color_temperature",
+      "topic_preset_manual"
+    ]
+  },
+  "en/09_menu_guide_03_12.html": {
+    "sha256": "901d366fb76c6f9db2afea315ef93e749351579dad1c1a4afe6758cb1657e6d1",
+    "edition": "6MOA7311-09_H090312-09",
+    "anchors": [
+      "caution_custom_picture_controls",
+      "caution_the_i_menu",
+      "set_picture_control",
+      "topic_modifying_picture_controls"
+    ]
+  },
+  "en/09_menu_guide_03_13.html": {
+    "sha256": "07e64a2861914c360dce86e16e6f22f68f914908e82257b7a6c7427639a1769d",
+    "edition": "6MOA7311-09_H090313-09",
+    "anchors": [
+      "caution_custom_picture_control_options",
+      "caution_load_save",
+      "caution_the_original_picture_control_icon",
+      "manage_picture_control",
+      "topic_creating_custom_picture_controls"
+    ]
+  },
+  "en/09_menu_guide_03_14.html": {
+    "sha256": "9a3eedcbab0ca4afecbaf7107a21d21585037ed9843dcbc9bc22359434267e8e",
+    "edition": "6MOA7311-09_H090314-09",
+    "anchors": [
+      "caution_adobe_rgb",
+      "caution_color_space",
+      "color_space"
+    ]
+  },
+  "en/09_menu_guide_03_15.html": {
+    "sha256": "79fd335ed778ae3db8b8120269da2786d86c46c8012b3c4f5e6e850a31e9818b",
+    "edition": "6MOA7311-09_H090315-09",
+    "anchors": [
+      "active_d-lighting",
+      "caution_active_d-lighting"
+    ]
+  },
+  "en/09_menu_guide_03_16.html": {
+    "sha256": "6d1def0374cc096cc7d8d55a95f0f157ca1134dd91a1230510772ad4cc701b03",
+    "edition": "6MOA7311-09_H090316-09",
+    "anchors": [
+      "caution_long_exposure_nr",
+      "long_exposure_nr"
+    ]
+  },
+  "en/09_menu_guide_03_17.html": {
+    "sha256": "db98a9e1adedebad900240f133440dff06825074e57fbd4dce89b0fe4b167ffa",
+    "edition": "6MOA7311-09_H090317-09",
+    "anchors": [
+      "high_iso_nr"
+    ]
+  },
+  "en/09_menu_guide_03_18.html": {
+    "sha256": "90f3a8501920aad1a55b240d5bd258fcfafff3346ca22667cf8599622bc865a4",
+    "edition": "6MOA7311-09_H090318-09",
+    "anchors": [
+      "caution_vignette_control",
+      "vignette_control"
+    ]
+  },
+  "en/09_menu_guide_03_19.html": {
+    "sha256": "645400f53ad8cdd39acb91933448d5772590fdd37bdf490c1dc0538a0cafd484",
+    "edition": "6MOA7311-09_H090319-09",
+    "anchors": [
+      "diffraction_compensation"
+    ]
+  },
+  "en/09_menu_guide_03_20.html": {
+    "sha256": "6a6894fcf418d8e3e30c63f5563d201cd35982a6b3bcd9f0f70588536eaa6c52",
+    "edition": "6MOA7311-09_H090320-09",
+    "anchors": [
+      "auto_distortion_control"
+    ]
+  },
+  "en/09_menu_guide_03_21.html": {
+    "sha256": "5f7bbce54540f16d479821ba4e3e002f4262430c8faa8e4650c378757c34fd45",
+    "edition": "6MOA7311-09_H090321-09",
+    "anchors": [
+      "caution_flicker_reduction_restrictions",
+      "caution_flicker_reduction_shooting",
+      "flicker_reduction_shooting"
+    ]
+  },
+  "en/09_menu_guide_03_22.html": {
+    "sha256": "70813803641308589e5edab120792a88f1e519bfa4b90270185ffed9efec6804",
+    "edition": "6MOA7311-09_H090322-09",
+    "anchors": [
+      "metering"
+    ]
+  },
+  "en/09_menu_guide_03_23.html": {
+    "sha256": "55ab482c16cad1fe560acc081eed3641149e5e65e8373c074e2bfa2c7d38499b",
+    "edition": "6MOA7311-09_H090323-09",
+    "anchors": [
+      "flash_control",
+      "topic_flash_control_mode",
+      "topic_radio_remote_flash_info",
+      "topic_remote_flash_control",
+      "topic_wireless_flash_options"
+    ]
+  },
+  "en/09_menu_guide_03_24.html": {
+    "sha256": "2d3f235da90d8b334a79fca55b20495460e76199c04e354999610448ca541657",
+    "edition": "6MOA7311-09_H090324-09",
+    "anchors": [
+      "flash_mode"
+    ]
+  },
+  "en/09_menu_guide_03_25.html": {
+    "sha256": "dfee3c05361d962184bdf3f942108735896db9e1fd5c9c3d0981fd3d6cd0eb67",
+    "edition": "6MOA7311-09_H090325-09",
+    "anchors": [
+      "flash_compensation"
+    ]
+  },
+  "en/09_menu_guide_03_26.html": {
+    "sha256": "1517048c0f2130a9c75eb3c6aeda95b10c7660e79b89fa6b01e234f730276731",
+    "edition": "6MOA7311-09_H090326-09",
+    "anchors": [
+      "focus_mode"
+    ]
+  },
+  "en/09_menu_guide_03_27.html": {
+    "sha256": "6dfbe1ab6448e1caf2196b18e27816100eeff0f52b1d31a0f40e2e59bf1cbc23",
+    "edition": "6MOA7311-09_H090327-09",
+    "anchors": [
+      "sm_af-area_mode"
+    ]
+  },
+  "en/09_menu_guide_03_28.html": {
+    "sha256": "f78c48299c38dad6a0597fecf47d47722d8d0b50cac382999c6b0f3460cd3da4",
+    "edition": "6MOA7311-09_H090328-09",
+    "anchors": [
+      "vibration_reduction"
+    ]
+  },
+  "en/09_menu_guide_03_29.html": {
+    "sha256": "98dd42a7f7cfc9d15a1140ebdbf382a538919b190b6c613910ad9d1051c07e2a",
+    "edition": "6MOA7311-09_H090329-09",
+    "anchors": [
+      "adl_bracketing",
+      "adl_canceling_bracketing",
+      "ae_canceling_bracketing",
+      "auto_bracketing",
+      "caution_adl_bracketing",
+      "caution_exposure_and_flash_bracketing_1",
+      "caution_exposure_and_flash_bracketing_2",
+      "caution_exposure_bracketing",
+      "caution_white_balance_bracketing",
+      "caution_white_balance_bracketing_restrictions",
+      "exposure_and_flash_bracketing",
+      "wb_canceling_bracketing",
+      "white_balance_bracketing"
+    ]
+  },
+  "en/09_menu_guide_03_30.html": {
+    "sha256": "409d6ec1073e469a09a4555ed97255649be8fafd55057eda76795d970d99277c",
+    "edition": "6MOA7311-09_H090330-09",
+    "anchors": [
+      "caution_multiple_exposure",
+      "caution_multiple_exposure_restrictions",
+      "creating_a_multiple_exposure",
+      "multiple_exposure",
+      "sub_ending_multiple_exposures",
+      "sub_using_the_i_button"
+    ]
+  },
+  "en/09_menu_guide_03_31.html": {
+    "sha256": "b941643b0cfb6b011cc5e8b969533c655788ad517b99d70dbb7fc7e8f236836f",
+    "edition": "6MOA7311-09_H090331-09",
+    "anchors": [
+      "caution_hdr",
+      "caution_hdr_restrictions",
+      "hdr_high_dynamic_range",
+      "taking_hdr_photographs"
+    ]
+  },
+  "en/09_menu_guide_03_32.html": {
+    "sha256": "6f3904cf85e6c0c3fd2d165602cdfbcffc02b3517c5fa064b9f94f6621dda152",
+    "edition": "6MOA7311-09_H090332-09",
+    "anchors": [
+      "caution_adjusting_settings_between_shots",
+      "caution_before_shooting_interval-timer",
+      "caution_during_shooting_interval-timer",
+      "caution_interval-timer_photography",
+      "caution_interval-timer_photography_restrictions",
+      "caution_interval_timer_settings",
+      "caution_on_for_silent_photography_interval-timer",
+      "caution_release_mode",
+      "interval_timer_shooting",
+      "sub_ending_interval_timer_shooting",
+      "sub_pausing_interval-timer_photography",
+      "sub_resuming_interval_timer_shooting",
+      "topic_interval-timer_photography"
+    ]
+  },
+  "en/09_menu_guide_03_33.html": {
+    "sha256": "05e651525a8eb44c922cd246145c4688646405ad1f236dd6333d72e8ad36e7bd",
+    "edition": "6MOA7311-09_H090333-09",
+    "anchors": [
+      "caution_adjusting_settings_between_shots_time-lapse",
+      "caution_before_shooting_time-lapse",
+      "caution_calculating_the_length_of_the_final_movie",
+      "caution_during_shooting_time-lapse",
+      "caution_image_review_sm",
+      "caution_on_for_silent_photography_time-lapse",
+      "caution_time-lapse_movies",
+      "caution_time-lapse_movies_restrictions",
+      "sub_ending_time-lapse",
+      "time-lapse_movie",
+      "topic_recording_time-lapse_movies"
+    ]
+  },
+  "en/09_menu_guide_03_34.html": {
+    "sha256": "622f507dfcc6d4aa1bb979227235c5c42add6ada3c1e4ecc268a7ecf43265540",
+    "edition": "6MOA7311-09_H090334-09",
+    "anchors": [
+      "caution_aperture",
+      "caution_before_shooting_focus-shift",
+      "caution_during_shooting_focus-shift",
+      "caution_focus-shift_photography",
+      "caution_focus-shift_photography_restrictions",
+      "caution_on_for_silent_photography_focus-shift",
+      "focus_shift_shooting",
+      "sub_ending_focus-shift",
+      "tips_close-ups",
+      "topic_focus-shift_photography"
+    ]
+  },
+  "en/09_menu_guide_03_35.html": {
+    "sha256": "ecb1d139d8a909a6a5dc0c30a0f054a072faa9a44798fa1496e010cfaca84c52",
+    "edition": "6MOA7311-09_H090335-09",
+    "anchors": [
+      "sm_silent_photography"
+    ]
+  },
+  "en/09_menu_guide_04.html": {
+    "sha256": "903bc3ae003df08bc540026d66017a0fad58082a3a58b757ba39f6dbfc1e6c61",
+    "edition": "6MOA7311-09_H0904-09",
+    "anchors": [
+      "caution_movie_shooting_menu_defaults",
+      "the_movie_shooting_menu"
+    ]
+  },
+  "en/09_menu_guide_04_01.html": {
+    "sha256": "6ca9ef54ab762954fcfcdcf03aa89d75cdc06794120a3a691cb91101f719ceda",
+    "edition": "6MOA7311-09_H090401-09",
+    "anchors": [
+      "reset_movie_shooting_menu"
+    ]
+  },
+  "en/09_menu_guide_04_02.html": {
+    "sha256": "3cd6381ee664159a54ea1e0796b1acf4d333832744d31e668d97fb4e639d6ed4",
+    "edition": "6MOA7311-09_H090402-09",
+    "anchors": [
+      "mv_file_naming"
+    ]
+  },
+  "en/09_menu_guide_04_03.html": {
+    "sha256": "ee36fbb4f34e85988816b4fa391e41bc862e321051080d098baac0828f8416f5",
+    "edition": "6MOA7311-09_H090403-09",
+    "anchors": [
+      "destination"
+    ]
+  },
+  "en/09_menu_guide_04_04.html": {
+    "sha256": "99a7e6c762e9578f101a9191089b722209f1bd06544d79ac94a2112606c3711e",
+    "edition": "6MOA7311-09_H090404-09",
+    "anchors": [
+      "mv_choose_image_area"
+    ]
+  },
+  "en/09_menu_guide_04_05.html": {
+    "sha256": "db5ab0856650c50689b72ab494fc69fea2d21225efee6287eff599c335c64460",
+    "edition": "6MOA7311-09_H090405-09",
+    "anchors": [
+      "frame_size_frame_rate"
+    ]
+  },
+  "en/09_menu_guide_04_06.html": {
+    "sha256": "94d75549a73cbf5642be1372692dc583dc6ac4a8942768e336ebd27b048ee657",
+    "edition": "6MOA7311-09_H090406-09",
+    "anchors": [
+      "mv_movie_quality"
+    ]
+  },
+  "en/09_menu_guide_04_07.html": {
+    "sha256": "29cd2f8dc9f80957b0f753e452fbf6c485044f0ab5db6af7b61595ec3a4abc7e",
+    "edition": "6MOA7311-09_H090407-09",
+    "anchors": [
+      "movie_file_type"
+    ]
+  },
+  "en/09_menu_guide_04_08.html": {
+    "sha256": "9d3669bc51aeffaa7b13dd1a19c5965e756d3e7eecaa4d078cede637c37ee118",
+    "edition": "6MOA7311-09_H090408-09",
+    "anchors": [
+      "caution_auto_iso_sensitivity_control",
+      "mv_iso_sensitivity_settings"
+    ]
+  },
+  "en/09_menu_guide_04_09.html": {
+    "sha256": "1e1746328fba6e8517dc732adfc9b7402b87db1e6edffa2c45ca8eb908e0cd5d",
+    "edition": "6MOA7311-09_H090409-09",
+    "anchors": [
+      "mv_white_balance"
+    ]
+  },
+  "en/09_menu_guide_04_10.html": {
+    "sha256": "08ff8243502f8ea15973bf871ad5a730d1acecd0428fa999681239a139a0f1a0",
+    "edition": "6MOA7311-09_H090410-09",
+    "anchors": [
+      "mv_set_picture_control"
+    ]
+  },
+  "en/09_menu_guide_04_11.html": {
+    "sha256": "bf9e5f85724390ad79b1d13d68a17157e075510f4f964c5926a11421452a040f",
+    "edition": "6MOA7311-09_H090411-09",
+    "anchors": [
+      "mv_manage_picture_control"
+    ]
+  },
+  "en/09_menu_guide_04_12.html": {
+    "sha256": "afcf291e8f7047c1bcb13bc571351fb4b916c3b3ab0700e0794ade60c845b666",
+    "edition": "6MOA7311-09_H090412-09",
+    "anchors": [
+      "caution_same_as_photo_settings",
+      "mv_active_d-lighting"
+    ]
+  },
+  "en/09_menu_guide_04_13.html": {
+    "sha256": "ff96854b47b2402597b272419a165e970a900bea2de0817c64bb16dd29d5c448",
+    "edition": "6MOA7311-09_H090413-09",
+    "anchors": [
+      "mv_high_iso_nr"
+    ]
+  },
+  "en/09_menu_guide_04_14.html": {
+    "sha256": "4a7f49fc98997df314b45d63964b2af82b0456bde22079b23956cc19b0f774e7",
+    "edition": "6MOA7311-09_H090414-09",
+    "anchors": [
+      "mv_vignette_control"
+    ]
+  },
+  "en/09_menu_guide_04_15.html": {
+    "sha256": "db07965c74f0ab58dabb38c0ae21b87138f9b8f8ffa2f92aebf2c4dbf0019375",
+    "edition": "6MOA7311-09_H090415-09",
+    "anchors": [
+      "mv_diffraction_compensation"
+    ]
+  },
+  "en/09_menu_guide_04_16.html": {
+    "sha256": "77184cfbe2b871354a8d5eab7cead4180fc34b94417c1cfbf26b44c300e3e1b8",
+    "edition": "6MOA7311-09_H090416-09",
+    "anchors": [
+      "mv_auto_distortion_control"
+    ]
+  },
+  "en/09_menu_guide_04_17.html": {
+    "sha256": "c3bcc477944e4301f1988d9b20b386d0bf8c4e4d525ba30d771f464cc9ee9e6a",
+    "edition": "6MOA7311-09_H090417-09",
+    "anchors": [
+      "caution_flicker_reduction",
+      "flicker_reduction"
+    ]
+  },
+  "en/09_menu_guide_04_18.html": {
+    "sha256": "080589e97eabba04f143ee95beb59095d3c774b34261ca2bbad4301d979b04f5",
+    "edition": "6MOA7311-09_H090418-09",
+    "anchors": [
+      "mv_metering"
+    ]
+  },
+  "en/09_menu_guide_04_19.html": {
+    "sha256": "25148c7d3b66ae4c82126684e889c3096ce13b33e3c9f81d18dff778ffa29914",
+    "edition": "6MOA7311-09_H090419-09",
+    "anchors": [
+      "mv_focus_mode"
+    ]
+  },
+  "en/09_menu_guide_04_20.html": {
+    "sha256": "7934ae8b07bd213fad261fc7abd241aebdbb230ff9e989f30d618f2352dc0893",
+    "edition": "6MOA7311-09_H090420-09",
+    "anchors": [
+      "mv_af-area_mode"
+    ]
+  },
+  "en/09_menu_guide_04_21.html": {
+    "sha256": "e0ac61dbd4ab54f366aa20fbcc7d0877f7195b7525871ec8930face4bb4b4213",
+    "edition": "6MOA7311-09_H090421-09",
+    "anchors": [
+      "mv_vibration_reduction"
+    ]
+  },
+  "en/09_menu_guide_04_22.html": {
+    "sha256": "8447853d8529b1970af18631381f206ee8c47456af235c1874d53e81211f83b4",
+    "edition": "6MOA7311-09_H090422-09",
+    "anchors": [
+      "electronic_vr"
+    ]
+  },
+  "en/09_menu_guide_04_23.html": {
+    "sha256": "5876d522f41401b3ae8d6d55d3e6aae0ba212ec0cced495ae486b6742e64aa90",
+    "edition": "6MOA7311-09_H090423-09",
+    "anchors": [
+      "caution_movies_without_sound",
+      "microphone_sensitivity"
+    ]
+  },
+  "en/09_menu_guide_04_24.html": {
+    "sha256": "a3167b72093708b857b826a47881dea02d51852aabdcb5cfe34ca805bb17c95f",
+    "edition": "6MOA7311-09_H090424-09",
+    "anchors": [
+      "attenuator"
+    ]
+  },
+  "en/09_menu_guide_04_25.html": {
+    "sha256": "bd541709b57ed72ac154da0619472195d500bd5f478cb14953687364f6bacb4f",
+    "edition": "6MOA7311-09_H090425-09",
+    "anchors": [
+      "frequency_response"
+    ]
+  },
+  "en/09_menu_guide_04_26.html": {
+    "sha256": "00f7150a1c72e8311bf5b065af7eb68c32dcb54b988d672fd8885cf063840c86",
+    "edition": "6MOA7311-09_H090426-09",
+    "anchors": [
+      "wind_noise_reduction"
+    ]
+  },
+  "en/09_menu_guide_04_27.html": {
+    "sha256": "1c1e680edaea32ef022309f5e9dbe5db5c183d2d6de131b65cd9ee1ffafa2cae",
+    "edition": "6MOA7311-09_H090427-09",
+    "anchors": [
+      "headphone_volume"
+    ]
+  },
+  "en/09_menu_guide_04_28.html": {
+    "sha256": "49480681c374fdb0e8e5bed9647959cc8d0956153923694a91351c963f0402e6",
+    "edition": "6MOA7311-09_H090428-09",
+    "anchors": [
+      "caution_hdmi_devices",
+      "timecode"
+    ]
+  },
+  "en/09_menu_guide_05.html": {
+    "sha256": "b150337c8ac78ad2c85202e230baccadb16890a7f6ea979996552aca8585d03a",
+    "edition": "6MOA7311-09_H0905-09",
+    "anchors": [
+      "caution_custom_settings_defaults",
+      "custom_settings"
+    ]
+  },
+  "en/09_menu_guide_05_01.html": {
+    "sha256": "d61b41fb003315a032d403c973767e8942fca98fcbe1d7a32e3ede1892053ec9",
+    "edition": "6MOA7311-09_H090501-09",
+    "anchors": [
+      "reset_custom_settings"
+    ]
+  },
+  "en/09_menu_guide_05_a01.html": {
+    "sha256": "b9478bdc230efe493d8e1f5fed168fdc55a0f96b16afe1122d44e37fdcd551c3",
+    "edition": "6MOA7311-09_H0905a01-09",
+    "anchors": [
+      "a_af-c_priority_selection"
+    ]
+  },
+  "en/09_menu_guide_05_a02.html": {
+    "sha256": "ce8644c3460d869fc8dc8f7109bba90b05f548f1cb280ebe01a6ddc6fe21047d",
+    "edition": "6MOA7311-09_H0905a02-09",
+    "anchors": [
+      "a_af-s_priority_selection"
+    ]
+  },
+  "en/09_menu_guide_05_a03.html": {
+    "sha256": "11d3091f0dd31e57c45e9bed3406b44f0d4cf2329cf69466f51cd2a2e5ae0d05",
+    "edition": "6MOA7311-09_H0905a03-09",
+    "anchors": [
+      "a_focus_tracking_with_lock-on"
+    ]
+  },
+  "en/09_menu_guide_05_a04.html": {
+    "sha256": "c464078cce08f136b9eb1f8aa7a2e63f055d151bc82f453f87345e323b1d68ee",
+    "edition": "6MOA7311-09_H0905a04-09",
+    "anchors": [
+      "a_focus_points_used"
+    ]
+  },
+  "en/09_menu_guide_05_a05.html": {
+    "sha256": "c347907867a89b23e8e13ec81d3d4adca845c75756991e02fe7238de342b5511",
+    "edition": "6MOA7311-09_H0905a05-09",
+    "anchors": [
+      "a_store_points_by_orientation"
+    ]
+  },
+  "en/09_menu_guide_05_a06.html": {
+    "sha256": "66384c85b731d53c3abeeff4d791c7a5271fac36a346fdf8458b3c8130c3ea20",
+    "edition": "6MOA7311-09_H0905a06-09",
+    "anchors": [
+      "a_af_activation",
+      "topic_out-of-focus_release"
+    ]
+  },
+  "en/09_menu_guide_05_a07.html": {
+    "sha256": "ba26058016cee30c47fcbf017766d91974775721525462c966bc66019f75e1e1",
+    "edition": "6MOA7311-09_H0905a07-09",
+    "anchors": [
+      "a_limit_af-area_mode_selection"
+    ]
+  },
+  "en/09_menu_guide_05_a08.html": {
+    "sha256": "9eac60b51e9d732fddbdf0855545acd9b5855b2bbb72f06e847f15f99d53cf7d",
+    "edition": "6MOA7311-09_H0905a08-09",
+    "anchors": [
+      "a_focus_point_wrap-around"
+    ]
+  },
+  "en/09_menu_guide_05_a09.html": {
+    "sha256": "fb5e755279fe8886debc53cce66972e39e8273e4d1869dc60bd026524508fc1d",
+    "edition": "6MOA7311-09_H0905a09-09",
+    "anchors": [
+      "a_focus_point_options",
+      "topic_dynamic-area_af_assist",
+      "topic_manual_focus_mode"
+    ]
+  },
+  "en/09_menu_guide_05_a10.html": {
+    "sha256": "6e405bcbe7975d2272970e95b260daa07260571c0c7b2dfb435377dfc5df8cdf",
+    "edition": "6MOA7311-09_H0905a10-09",
+    "anchors": [
+      "a_low-light_af"
+    ]
+  },
+  "en/09_menu_guide_05_a11.html": {
+    "sha256": "18a8be970a332d5a2a54d466f5ddf069d23b439d5bb268f82c8381bb5a216571",
+    "edition": "6MOA7311-09_H0905a11-09",
+    "anchors": [
+      "a_built-in_af-assist_illuminator",
+      "caution_the_af-assist_illuminator"
+    ]
+  },
+  "en/09_menu_guide_05_a12.html": {
+    "sha256": "4dd4e47f19f48ca6f9cf3828a246f3ee1be379a500e32c1582a90db208dca57f",
+    "edition": "6MOA7311-09_H0905a12-09",
+    "anchors": [
+      "a_manual_focus_ring_in_af_mode"
+    ]
+  },
+  "en/09_menu_guide_05_b01.html": {
+    "sha256": "912c7756484ed32ff1677022c1a7b73a9e850be881598499e0be417e53016e72",
+    "edition": "6MOA7311-09_H0905b01-09",
+    "anchors": [
+      "b_ev_steps_for_exposure_cntrl"
+    ]
+  },
+  "en/09_menu_guide_05_b02.html": {
+    "sha256": "e8a0a18bb04a4581620e93c8b994c715618b0085e076ac92ba6f3d5706992442",
+    "edition": "6MOA7311-09_H0905b02-09",
+    "anchors": [
+      "b_easy_exposure_compensation"
+    ]
+  },
+  "en/09_menu_guide_05_b03.html": {
+    "sha256": "7cc7bde15ebb680b5fcd37a83dd299945e4b5cc779135c99908196673280f11f",
+    "edition": "6MOA7311-09_H0905b03-09",
+    "anchors": [
+      "b_center-weighted_area"
+    ]
+  },
+  "en/09_menu_guide_05_b04.html": {
+    "sha256": "e9cceeee9ef2d1b30a489e06293cb79732891cf918477122f3bb8b4e409e5bc2",
+    "edition": "6MOA7311-09_H0905b04-09",
+    "anchors": [
+      "b_fine-tune_optimal_exposure",
+      "caution_fine-tuning_exposure"
+    ]
+  },
+  "en/09_menu_guide_05_c01.html": {
+    "sha256": "8a6d59703d8a1fd79adddc231ee597c029ab8ed95e62dd1f648131e631386f49",
+    "edition": "6MOA7311-09_H0905c01-09",
+    "anchors": [
+      "c_shutter-release_button_ae-l"
+    ]
+  },
+  "en/09_menu_guide_05_c02.html": {
+    "sha256": "9bd286b4843152f945efecef6e453882bfe84f44d0cf73a155e532045e423f4d",
+    "edition": "6MOA7311-09_H0905c02-09",
+    "anchors": [
+      "c_self-timer"
+    ]
+  },
+  "en/09_menu_guide_05_c03.html": {
+    "sha256": "99a128ffc53b47fb83189feb6df47f393b8af356ec15ddfade7001cc2e11aea2",
+    "edition": "6MOA7311-09_H0905c03-09",
+    "anchors": [
+      "c_power_off_delay"
+    ]
+  },
+  "en/09_menu_guide_05_d01.html": {
+    "sha256": "66d957a3c1d60e7df1efa58b4fd9201da6cf0bf7d6716e925275a79a495bcd1b",
+    "edition": "6MOA7311-09_H0905d01-09",
+    "anchors": [
+      "d_cl_mode_shooting_speed"
+    ]
+  },
+  "en/09_menu_guide_05_d02.html": {
+    "sha256": "e748546b7917cf46dcc2098d4893b7e4eeb37b142cd4c26fda359839a24bca00",
+    "edition": "6MOA7311-09_H0905d02-09",
+    "anchors": [
+      "caution_the_memory_buffer",
+      "d_max_continuous_release"
+    ]
+  },
+  "en/09_menu_guide_05_d03.html": {
+    "sha256": "31d18402f0efcc08945e5624ebe2c01f76964dfc850a90e420a067fcfa54d609",
+    "edition": "6MOA7311-09_H0905d03-09",
+    "anchors": [
+      "d_sync_release_mode_options"
+    ]
+  },
+  "en/09_menu_guide_05_d04.html": {
+    "sha256": "fba6b6a38a34faf4ffabb296740a1d9a7138882725e9b0ecc7fcf1ac9c1e8111",
+    "edition": "6MOA7311-09_H0905d04-09",
+    "anchors": [
+      "d_exposure_delay_mode"
+    ]
+  },
+  "en/09_menu_guide_05_d05.html": {
+    "sha256": "0e9cd6f519124c4dd130d7785f9742a6248ee4e543b0c24348b98c10a0f48762",
+    "edition": "6MOA7311-09_H0905d05-09",
+    "anchors": [
+      "caution_electronic_front-curtain_shutter",
+      "caution_mechanical_shutter",
+      "d_shutter_type"
+    ]
+  },
+  "en/09_menu_guide_05_d06.html": {
+    "sha256": "fb67ae5aa7deb8b1aa6ecd08d86c111e6e807057d5aaf3248e9c0b1ef4276ef4",
+    "edition": "6MOA7311-09_H0905d06-09",
+    "anchors": [
+      "d_extended_shutter_speeds_m"
+    ]
+  },
+  "en/09_menu_guide_05_d07.html": {
+    "sha256": "678fe81e50ee888c6e662b057748075cdfcabf0330ac78c85796e2f4bc5a23e2",
+    "edition": "6MOA7311-09_H0905d07-09",
+    "anchors": [
+      "d_limit_selectable_image_area"
+    ]
+  },
+  "en/09_menu_guide_05_d08.html": {
+    "sha256": "a11c9ac1dabb7c55ecb78aa24b7f1fb6720d323b06cbc5f591a13542bb601203",
+    "edition": "6MOA7311-09_H0905d08-09",
+    "anchors": [
+      "caution_file_number_sequence",
+      "caution_folder_numbering",
+      "d_file_number_sequence"
+    ]
+  },
+  "en/09_menu_guide_05_d09.html": {
+    "sha256": "473eccf473492c98dddc237056c918bab82b52ada203ae47a501947e5b77be65",
+    "edition": "6MOA7311-09_H0905d09-09",
+    "anchors": [
+      "d_apply_settings_to_live_view"
+    ]
+  },
+  "en/09_menu_guide_05_d10.html": {
+    "sha256": "03b877d8c3dab4ff2ffe51b2e252ed3f407fe7c96b5dc36d699ff5d0ed81549d",
+    "edition": "6MOA7311-09_H0905d10-09",
+    "anchors": [
+      "d_framing_grid_display"
+    ]
+  },
+  "en/09_menu_guide_05_d11.html": {
+    "sha256": "c11dc93c99a7be7cbd1a1d995ceb971febe17ab3d0d21d003276457e2977c73e",
+    "edition": "6MOA7311-09_H0905d11-09",
+    "anchors": [
+      "d_focus_peaking",
+      "topic_peaking_highlight_color",
+      "topic_peaking_level"
+    ]
+  },
+  "en/09_menu_guide_05_d12.html": {
+    "sha256": "8d0a04ac1af2a7f784fe0c822fa71b83aeee36fb7af0fb6493c72335556a1d56",
+    "edition": "6MOA7311-09_H0905d12-09",
+    "anchors": [
+      "d_view_all_in_continuous_mode"
+    ]
+  },
+  "en/09_menu_guide_05_e01.html": {
+    "sha256": "875b8ba410ddfa893b5b9897597fd8551a8170b551ed5762203f72d0f3493c1f",
+    "edition": "6MOA7311-09_H0905e01-09",
+    "anchors": [
+      "caution_auto_fp_high-speed_sync",
+      "caution_fixing_shutter_speed",
+      "e_flash_sync_speed"
+    ]
+  },
+  "en/09_menu_guide_05_e02.html": {
+    "sha256": "5f84962b09a5723c0ce34c474eccbab9d7217b4571bf4d208db7080e9e4b9176",
+    "edition": "6MOA7311-09_H0905e02-09",
+    "anchors": [
+      "e_flash_shutter_speed"
+    ]
+  },
+  "en/09_menu_guide_05_e03.html": {
+    "sha256": "bcb031af228882b26ab1bb02a92b5f40ff749fad5d9ac1799823181fb9212b64",
+    "edition": "6MOA7311-09_H0905e03-09",
+    "anchors": [
+      "e_exposure_comp_for_flash"
+    ]
+  },
+  "en/09_menu_guide_05_e04.html": {
+    "sha256": "dc9aaf27f489fc21b6e7894d2c63aac310900898115db98e67b241ec913903b4",
+    "edition": "6MOA7311-09_H0905e04-09",
+    "anchors": [
+      "e_auto_flash_iso_sensitivity_control"
+    ]
+  },
+  "en/09_menu_guide_05_e05.html": {
+    "sha256": "ed32c391d874bf33654957539fa86e5b2b1c654adced4b73ed06c17268e6bf8f",
+    "edition": "6MOA7311-09_H0905e05-09",
+    "anchors": [
+      "e_modeling_flash"
+    ]
+  },
+  "en/09_menu_guide_05_e06.html": {
+    "sha256": "b42c82895aaba9bd516973f220d4c6e653df2706f7e37e4230dea9c59d6d6c69",
+    "edition": "6MOA7311-09_H0905e06-09",
+    "anchors": [
+      "caution_flash_bracketing",
+      "e_auto_bracketing_mode_m"
+    ]
+  },
+  "en/09_menu_guide_05_e07.html": {
+    "sha256": "a5c4fd37b486da41a45e578e09acf8075b02488ba9c75958c58963356ea622c3",
+    "edition": "6MOA7311-09_H0905e07-09",
+    "anchors": [
+      "e_bracketing_order"
+    ]
+  },
+  "en/09_menu_guide_05_f01.html": {
+    "sha256": "53341273b56382c71fcee30ae96d976de74064e052e875f4fad55fb6fa1a6443",
+    "edition": "6MOA7311-09_H0905f01-09",
+    "anchors": [
+      "f_customize_i_menu",
+      "split-screen_display_zoom",
+      "topic_batterypack_info",
+      "topic_bluetooth_connection",
+      "topic_view_memory_card_info"
+    ]
+  },
+  "en/09_menu_guide_05_f02.html": {
+    "sha256": "d1743c9c707d2af9719fc72285ba3bde06e238a53187e9b217cf5678c04d286c",
+    "edition": "6MOA7311-09_H0905f02-09",
+    "anchors": [
+      "f_custom_controls"
+    ]
+  },
+  "en/09_menu_guide_05_f03.html": {
+    "sha256": "7bae6bdb05b5706d16ccf1b02a22536b3e0e61b4ca951f8be6b05f7c805297c5",
+    "edition": "6MOA7311-09_H0905f03-09",
+    "anchors": [
+      "f_ok_button",
+      "topic_ok_button_playback",
+      "topic_ok_button_shooting"
+    ]
+  },
+  "en/09_menu_guide_05_f04.html": {
+    "sha256": "4455372d0866cae5afa3862a7cd53d068657e561d34e63656f7a202effd89a49",
+    "edition": "6MOA7311-09_H0905f04-09",
+    "anchors": [
+      "f_shutter_spd_and_aperture_lock"
+    ]
+  },
+  "en/09_menu_guide_05_f05.html": {
+    "sha256": "e9957d8beda2ade027b155b182ab97e40868e187164b309a26d5d644b0fc061c",
+    "edition": "6MOA7311-09_H0905f05-09",
+    "anchors": [
+      "f_customize_command_dials",
+      "topic_command_dials_change_main_sub",
+      "topic_command_dials_menus_and_playback",
+      "topic_command_dials_reverse_rotation",
+      "topic_command_dials_sub-dial_frame_advance"
+    ]
+  },
+  "en/09_menu_guide_05_f06.html": {
+    "sha256": "832ba33a2fdd20ee3fe0646e46bb715f327cba03ded93efd02b45f6da6bc05a6",
+    "edition": "6MOA7311-09_H0905f06-09",
+    "anchors": [
+      "f_release_button_to_use_dial"
+    ]
+  },
+  "en/09_menu_guide_05_f07.html": {
+    "sha256": "39b3cf9c470a5eacd19f45ca4062f0ae27ab056751e40f4b511473b052c090bf",
+    "edition": "6MOA7311-09_H0905f07-09",
+    "anchors": [
+      "f_reverse_indicators"
+    ]
+  },
+  "en/09_menu_guide_05_f08.html": {
+    "sha256": "cfacbd854de37487e53a8c11c68b24aab61bc6e9f14c70a34d155f2a55780c1c",
+    "edition": "6MOA7311-09_H0905f08-09",
+    "anchors": [
+      "f_reverse_ring_for_focus"
+    ]
+  },
+  "en/09_menu_guide_05_f09.html": {
+    "sha256": "e35fa0b7dd8812855f3596d6d6b64c5705f4cfeba4cf71f3e9a00039e488ee76",
+    "edition": "6MOA7311-09_H0905f09-09",
+    "anchors": [
+      "f_assign_batterypack_buttons",
+      "f_same_as_camera_af-on_button",
+      "f_same_as_camera_multi_selector"
+    ]
+  },
+  "en/09_menu_guide_05_g01.html": {
+    "sha256": "a5c16924ca31a6c1188eaf6c9c7ffd7bf47a4cc75655544de7d496d63f968b2d",
+    "edition": "6MOA7311-09_H0905g01-09",
+    "anchors": [
+      "g_customize_i_menu"
+    ]
+  },
+  "en/09_menu_guide_05_g02.html": {
+    "sha256": "cc0741dc20d946c0c850411da2388e40bb9cbe2532c6a359c21e2ce3834a6971",
+    "edition": "6MOA7311-09_H0905g02-09",
+    "anchors": [
+      "caution_power_aperture",
+      "g_custom_controls"
+    ]
+  },
+  "en/09_menu_guide_05_g03.html": {
+    "sha256": "7dc1525d723a8f2d8b9345a95c3d3d7606a695947ace8fcccb6630b0b901e4b8",
+    "edition": "6MOA7311-09_H0905g03-09",
+    "anchors": [
+      "g_ok_button"
+    ]
+  },
+  "en/09_menu_guide_05_g04.html": {
+    "sha256": "d0a7a4f42efe240e5b351969ce6d203f6009cc58d3d2a6abbcbf19b8b0cde983",
+    "edition": "6MOA7311-09_H0905g04-09",
+    "anchors": [
+      "g_af_speed"
+    ]
+  },
+  "en/09_menu_guide_05_g05.html": {
+    "sha256": "cd82764472c2e51fea34ad9c329020365a3dd1a12b70a8bdd9e34d88967801dd",
+    "edition": "6MOA7311-09_H0905g05-09",
+    "anchors": [
+      "g_af_tracking_sensitivity"
+    ]
+  },
+  "en/09_menu_guide_05_g06.html": {
+    "sha256": "fcd3493e70ccefd5d6cc4ce332350fc304fc2dfc0babe85e88363f2192851156",
+    "edition": "6MOA7311-09_H0905g06-09",
+    "anchors": [
+      "caution_highlight_display",
+      "g_highlight_display",
+      "topic_display_pattern",
+      "topic_highlight_display_threshold"
+    ]
+  },
+  "en/09_menu_guide_05_g07.html": {
+    "sha256": "0d22d2e22a46f9e5d2e45b15466ee2094fb4fe86df4155676bc2d807c5cd4da0",
+    "edition": "6MOA7311-09_H0905g07-09",
+    "anchors": [
+      "g_assign_batterypack_buttons",
+      "g_same_as_camera_af-on_button"
+    ]
+  },
+  "en/09_menu_guide_06.html": {
+    "sha256": "c52544faab5c7ecc022c325518812678ccf36b81566906f118eb0f83231afbfa",
+    "edition": "6MOA7311-09_H0906-09",
+    "anchors": [
+      "caution_setup_menu_defaults",
+      "the_setup_menu"
+    ]
+  },
+  "en/09_menu_guide_06_01.html": {
+    "sha256": "b7d0488ee7acd9bfa4011b4e0a67fda9fef7f8781b3de317c97c2bd7e2b04616",
+    "edition": "6MOA7311-09_H090601-09",
+    "anchors": [
+      "caution_format_memory_card",
+      "format_memory_card"
+    ]
+  },
+  "en/09_menu_guide_06_02.html": {
+    "sha256": "6c60e05bcf3629023a23f96f67291555de12d0429cb7c0f0fe52d7015dca396d",
+    "edition": "6MOA7311-09_H090602-09",
+    "anchors": [
+      "save_user_settings"
+    ]
+  },
+  "en/09_menu_guide_06_03.html": {
+    "sha256": "5eb8ab722853f4c02c5ac41d3fcefe8d2402109df4bc8b8ba24cb8a931b05a75",
+    "edition": "6MOA7311-09_H090603-09",
+    "anchors": [
+      "su_reset_user_settings"
+    ]
+  },
+  "en/09_menu_guide_06_04.html": {
+    "sha256": "33ddd534cd8593a0e9cdd9c0941e7a49265d25e04c9fb569abc79b50ff2170b6",
+    "edition": "6MOA7311-09_H090604-09",
+    "anchors": [
+      "language"
+    ]
+  },
+  "en/09_menu_guide_06_05.html": {
+    "sha256": "fca7a6868dd230ac581f01bf021289d49f4b1364319853171218bd1099317850",
+    "edition": "6MOA7311-09_H090605-09",
+    "anchors": [
+      "time_zone_and_date"
+    ]
+  },
+  "en/09_menu_guide_06_06.html": {
+    "sha256": "3cd984765ff2addf65d6181161a8cbd9a579f03484333b4fe601ad5e9d8f5404",
+    "edition": "6MOA7311-09_H090606-09",
+    "anchors": [
+      "monitor_brightness"
+    ]
+  },
+  "en/09_menu_guide_06_07.html": {
+    "sha256": "668308e32df7751278f3aa2875ed86b7ca1c5d94c8464ffcafed338d897687ad",
+    "edition": "6MOA7311-09_H090607-09",
+    "anchors": [
+      "monitor_color_balance"
+    ]
+  },
+  "en/09_menu_guide_06_08.html": {
+    "sha256": "4ab02b37e817099de03efc73c3ddbb98f6ac4304cac4147772a5c8fba27de1f4",
+    "edition": "6MOA7311-09_H090608-09",
+    "anchors": [
+      "viewfinder_brightness"
+    ]
+  },
+  "en/09_menu_guide_06_09.html": {
+    "sha256": "2f2262c9caa5994773f7b987a227ef9fca6c4cc66e4b736a9183d81a76347272",
+    "edition": "6MOA7311-09_H090609-09",
+    "anchors": [
+      "viewfinder_color_balance"
+    ]
+  },
+  "en/09_menu_guide_06_10.html": {
+    "sha256": "d1c75fbbeeb40248e39dace428939478b2702dfcf101d912e8d45db783cc72e5",
+    "edition": "6MOA7311-09_H090610-09",
+    "anchors": [
+      "control_panel_brightness"
+    ]
+  },
+  "en/09_menu_guide_06_11.html": {
+    "sha256": "ac9fa7475d9b98eb4ee3a95f6fc59fa7856ebcffd6318a0ea6e3eca49b733c22",
+    "edition": "6MOA7311-09_H090611-09",
+    "anchors": [
+      "limit_monitor_mode_selection"
+    ]
+  },
+  "en/09_menu_guide_06_12.html": {
+    "sha256": "d112a797573c160a3de764a2088418fac53cb825418869eed3a8991ce9528cbc",
+    "edition": "6MOA7311-09_H090612-09",
+    "anchors": [
+      "information_display"
+    ]
+  },
+  "en/09_menu_guide_06_13.html": {
+    "sha256": "c7612fc8de63501d31125263a365d8331ac4f861c9f271cad369a19463458d5d",
+    "edition": "6MOA7311-09_H090613-09",
+    "anchors": [
+      "af_fine-tuning_options",
+      "caution_deleting_saved_values",
+      "topic_default_fine-tuning_value",
+      "topic_fine-tune_and_save_lens"
+    ]
+  },
+  "en/09_menu_guide_06_14.html": {
+    "sha256": "069116c5a50262f4168e5f767bfa6f40fb7a4f8eff961940bf66cae81b65179b",
+    "edition": "6MOA7311-09_H090614-09",
+    "anchors": [
+      "non-cpu_lens_data"
+    ]
+  },
+  "en/09_menu_guide_06_15.html": {
+    "sha256": "54421c81d4f5cc045e8d121c67b4307b2ad80be178d0c24ffffad631a870a73d",
+    "edition": "6MOA7311-09_H090615-09",
+    "anchors": [
+      "save_focus_position"
+    ]
+  },
+  "en/09_menu_guide_06_16.html": {
+    "sha256": "34fd8ac89c971d868bf7d4a6ad0fa879a18571ebcfa5371539545b14d683e13f",
+    "edition": "6MOA7311-09_H090616-09",
+    "anchors": [
+      "clean_image_sensor"
+    ]
+  },
+  "en/09_menu_guide_06_17.html": {
+    "sha256": "2e7a7b660e08a4584076295ff5627c2f7cea3d6f66445cc85c2ade6cfb1ae931",
+    "edition": "6MOA7311-09_H090617-09",
+    "anchors": [
+      "caution_acquiring_image_dust_off",
+      "caution_image_sensor_cleaning",
+      "image_dust_off_ref_photo",
+      "topic_acquiring_image_dust_off"
+    ]
+  },
+  "en/09_menu_guide_06_18.html": {
+    "sha256": "153c6df7ffdddc37d27d26faa5d19deacaef47e32f3a865b23de4f817d8151f2",
+    "edition": "6MOA7311-09_H090618-09",
+    "anchors": [
+      "caution_pixel_mapping",
+      "pixel_mapping"
+    ]
+  },
+  "en/09_menu_guide_06_19.html": {
+    "sha256": "c44ede43ce315050b3a76a8d54a58f00aa8b72bd9be0be994a115e48d5635917",
+    "edition": "6MOA7311-09_H090619-09",
+    "anchors": [
+      "caution_photo_info_comment",
+      "image_comment",
+      "topic_attach_comment",
+      "topic_input_comment"
+    ]
+  },
+  "en/09_menu_guide_06_20.html": {
+    "sha256": "b1a360fb27ea19623f2a8bba6f75ba00dcbb92b5c7e79c94d06f5b41afc62929",
+    "edition": "6MOA7311-09_H090620-09",
+    "anchors": [
+      "caution_copyright_information",
+      "caution_photo_info_copyright",
+      "copyright_information",
+      "topic_artist_copyright",
+      "topic_attach_copyright_information"
+    ]
+  },
+  "en/09_menu_guide_06_21.html": {
+    "sha256": "a50d0b4fbca33e765a9f0c66df5ca60ddb8cb0f6ca2ca60b5606fdaea041b014",
+    "edition": "6MOA7311-09_H090621-09",
+    "anchors": [
+      "beep_options",
+      "topic_beep_on_off",
+      "topic_pitch",
+      "topic_volume"
+    ]
+  },
+  "en/09_menu_guide_06_22.html": {
+    "sha256": "1961ef5cccba670785a9eb037f46baf67e61386f009e799e878e140473be2db4",
+    "edition": "6MOA7311-09_H090622-09",
+    "anchors": [
+      "su_touch_controls",
+      "topic_enable_disable_touch_controls",
+      "topic_full-frame_playback_flicks"
+    ]
+  },
+  "en/09_menu_guide_06_23.html": {
+    "sha256": "c6fee185e8e401995a2acea0cbb7174fad814e411a71c7009a46cd0292d13cc3",
+    "edition": "6MOA7311-09_H090623-09",
+    "anchors": [
+      "hdmi"
+    ]
+  },
+  "en/09_menu_guide_06_24.html": {
+    "sha256": "77c0116f1082cdbb4b734fcf305dcec06f1b6357bd93f7a56e5aa12773751c7a",
+    "edition": "6MOA7311-09_H090624-09",
+    "anchors": [
+      "su_location_data"
+    ]
+  },
+  "en/09_menu_guide_06_25.html": {
+    "sha256": "1870443d30eb3b3eedb4db5f684fb2154c5cb085ac7a997f838d2df11ec64652",
+    "edition": "6MOA7311-09_H090625-09",
+    "anchors": [
+      "caution_wireless_remote_controller",
+      "topic_led_lamp",
+      "topic_link_mode",
+      "wireless_remote_wr_options"
+    ]
+  },
+  "en/09_menu_guide_06_26.html": {
+    "sha256": "ededca179c9e64a34e7e106d8cdd1ed75ab1049799b33167313f27afd45e2214",
+    "edition": "6MOA7311-09_H090626-09",
+    "anchors": [
+      "assign_remote_wr_fn_button"
+    ]
+  },
+  "en/09_menu_guide_06_27.html": {
+    "sha256": "4377a4406f7975db8263595170f1bac47ab38c181769d25cf9f8ac1b0a29ecfd",
+    "edition": "6MOA7311-09_H090627-09",
+    "anchors": [
+      "airplane_mode"
+    ]
+  },
+  "en/09_menu_guide_06_28.html": {
+    "sha256": "c33cc4d364ee0da20c7d2d2b1bbf2c9c1fc1028296e28b8788c05f24f64fa49d",
+    "edition": "6MOA7311-09_H090628-09",
+    "anchors": [
+      "connect_to_smart_device",
+      "sub_establish_wi-fi_connection",
+      "sub_wi-fi_connection_settings",
+      "topic_location_data_smart_device",
+      "topic_pairing_bluetooth",
+      "topic_select_to_send_bluetooth",
+      "topic_send_while_off",
+      "topic_wi-fi_connection_smart_device"
+    ]
+  },
+  "en/09_menu_guide_06_29.html": {
+    "sha256": "c8eb1d647bacd549a87803e1974cdc6fa31f41abdd71f28965302a85cad4c0b8",
+    "edition": "6MOA7311-09_H090629-09",
+    "anchors": [
+      "connect_to_pc",
+      "sub_auto_send",
+      "sub_delete_after_send",
+      "sub_deselect_all",
+      "sub_send_file_as",
+      "topic_mac_address",
+      "topic_network_settings",
+      "topic_options",
+      "topic_wi-fi_connection_pc"
+    ]
+  },
+  "en/09_menu_guide_06_30.html": {
+    "sha256": "70864024f22b4676c0cf8bfcaee6bcccf7d81c59b6c51603fb6411aa3e14bf8a",
+    "edition": "6MOA7311-09_H090630-09",
+    "anchors": [
+      "wireless_transmitter",
+      "wireless_transmitter_wt-7"
+    ]
+  },
+  "en/09_menu_guide_06_31.html": {
+    "sha256": "df8354ee87aadbde5b660c5103ca828277d05643bd92e329fb8c262d842ceb61",
+    "edition": "6MOA7311-09_H090631-09",
+    "anchors": [
+      "conformity_marking"
+    ]
+  },
+  "en/09_menu_guide_06_32.html": {
+    "sha256": "548d5dea3035d2d301a0cf9d0830bd68f9d9d2b9e90eb354c805b6b15bbde0b5",
+    "edition": "6MOA7311-09_H090632-09",
+    "anchors": [
+      "battery_info",
+      "caution_low_temperatures",
+      "caution_number_of_shots"
+    ]
+  },
+  "en/09_menu_guide_06_33.html": {
+    "sha256": "16a1cc015c150789b50703dc467930c98ccd1339e43d9f20aeb9b51b6bee9f19",
+    "edition": "6MOA7311-09_H090633-09",
+    "anchors": [
+      "caution_computer_usb_power_delivery",
+      "caution_delivery_charge",
+      "usb_power_delivery"
+    ]
+  },
+  "en/09_menu_guide_06_34.html": {
+    "sha256": "88dd0f5309631c62d28e02e814c5ccffa04a11caf5a9a73ba9647e0ec4191c95",
+    "edition": "6MOA7311-09_H090634-09",
+    "anchors": [
+      "caution_energy_saving",
+      "energy_saving"
+    ]
+  },
+  "en/09_menu_guide_06_35.html": {
+    "sha256": "b4558d1dced97b1515106c6dfb62341bd1d9aa05beb277fe008beeee11cfaa4c",
+    "edition": "6MOA7311-09_H090635-09",
+    "anchors": [
+      "slot_empty_release_lock"
+    ]
+  },
+  "en/09_menu_guide_06_36.html": {
+    "sha256": "7eff3450a9955421376a3f760a729a17a57502c7ca530345ac4b654534b05f32",
+    "edition": "6MOA7311-09_H090636-09",
+    "anchors": [
+      "caution_saved_settings",
+      "save_load_menu_settings",
+      "topic_load_menu_settings",
+      "topic_save_menu_settings"
+    ]
+  },
+  "en/09_menu_guide_06_37.html": {
+    "sha256": "55966d353a8a14dcf1bf2d78b940fdf7b4a96b5e964f3e26dd95e95df829b1ae",
+    "edition": "6MOA7311-09_H090637-09",
+    "anchors": [
+      "reset_all_settings"
+    ]
+  },
+  "en/09_menu_guide_06_38.html": {
+    "sha256": "ba700fea18a3beb3e3b81d887721df1d479db17985e3cbb03f1d049625daade0",
+    "edition": "6MOA7311-09_H090638-09",
+    "anchors": [
+      "firmware_version"
+    ]
+  },
+  "en/09_menu_guide_07.html": {
+    "sha256": "c99369bc5b36a4ca2d7836f847784f02b112996e68fea191bda115ea4eff1c13",
+    "edition": "6MOA7311-09_H0907-09",
+    "anchors": [
+      "caution_image_quality",
+      "caution_image_size",
+      "caution_retouch",
+      "caution_retouching_copies",
+      "caution_retouching_the_current_image",
+      "creating_retouched_copies",
+      "the_retouch_menu"
+    ]
+  },
+  "en/09_menu_guide_07_01.html": {
+    "sha256": "c4af494e8e735ec624094a063e135c29dde409d69907bf89b4e7bd09fd59ceed",
+    "edition": "6MOA7311-09_H090701-09",
+    "anchors": [
+      "caution_nef_raw_processing",
+      "nef_raw_processing"
+    ]
+  },
+  "en/09_menu_guide_07_02.html": {
+    "sha256": "c0727e48035efac3d9c8c58d544572077cba3fc9ac406ae745786c2ee18aa0e5",
+    "edition": "6MOA7311-09_H090702-09",
+    "anchors": [
+      "caution_cropped_images",
+      "trim"
+    ]
+  },
+  "en/09_menu_guide_07_03.html": {
+    "sha256": "077054c848d0bf8f7feacf971836a03aa28530ad33e74bcc5327c671dac3a908",
+    "edition": "6MOA7311-09_H090703-09",
+    "anchors": [
+      "caution_resize",
+      "resize",
+      "topic_resizing_multiple_images"
+    ]
+  },
+  "en/09_menu_guide_07_04.html": {
+    "sha256": "c38de75f5470284488bdb39c240a22f02eba28843d4ab1c4f937f1740505f143",
+    "edition": "6MOA7311-09_H090704-09",
+    "anchors": [
+      "d-lighting"
+    ]
+  },
+  "en/09_menu_guide_07_05.html": {
+    "sha256": "2bb379b8e27a2281e12752fffcd917b46c77ff71040ead70d3f2e6dab595e913",
+    "edition": "6MOA7311-09_H090705-09",
+    "anchors": [
+      "caution_red-eye_correction",
+      "red-eye_correction"
+    ]
+  },
+  "en/09_menu_guide_07_06.html": {
+    "sha256": "a090f1f4486c5638876d9a08ee6078e97d53d5d751118e724dac65031ca3d751",
+    "edition": "6MOA7311-09_H090706-09",
+    "anchors": [
+      "straighten"
+    ]
+  },
+  "en/09_menu_guide_07_07.html": {
+    "sha256": "ebf85f46ab7d57eafcf745e04fa9f4cc0d3f142c2dfebb3f63f1e0b54f9454e9",
+    "edition": "6MOA7311-09_H090707-09",
+    "anchors": [
+      "caution_distortion_control",
+      "distortion_control"
+    ]
+  },
+  "en/09_menu_guide_07_08.html": {
+    "sha256": "970b26dfa290065ffd6f84899fabf5d7c427627545b2ed3f0ee610c288fbfc1a",
+    "edition": "6MOA7311-09_H090708-09",
+    "anchors": [
+      "perspective_control"
+    ]
+  },
+  "en/09_menu_guide_07_09.html": {
+    "sha256": "fc4e86c8a6dffa73c8f822e1f0f0db77658079d722bca0b2e455f4251243a258",
+    "edition": "6MOA7311-09_H090709-09",
+    "anchors": [
+      "monochrome"
+    ]
+  },
+  "en/09_menu_guide_07_10.html": {
+    "sha256": "0d47346f216a74b25909220b62c2972ba0e561e69dda09f1cb6addd71710499e",
+    "edition": "6MOA7311-09_H090710-09",
+    "anchors": [
+      "caution_add",
+      "caution_lighten_and_darken",
+      "image_overlay",
+      "topic_add",
+      "topic_lighten_and_darken"
+    ]
+  },
+  "en/09_menu_guide_07_11.html": {
+    "sha256": "a0f52ffa284dba0b3aac47b7ee2164f064776d74cd5d5b654e08cda3b370e026",
+    "edition": "6MOA7311-09_H090711-09",
+    "anchors": [
+      "trim_movie"
+    ]
+  },
+  "en/09_menu_guide_08.html": {
+    "sha256": "2430a8f8d9a61b35c6ab63453a4d3d9974c1b9f7b63c83511d7b4d5b3418ed30",
+    "edition": "6MOA7311-09_H0908-09",
+    "anchors": [
+      "adding_items_to_my_menu",
+      "caution_displaying_my_menu",
+      "caution_removing_items_from_the_recent_settings_menu",
+      "caution_removing_items_while_in_my_menu",
+      "displaying_recent_settings",
+      "how_items_are_added_to_recent_settings",
+      "my_menu",
+      "my_menu_recent_settings",
+      "recent_settings",
+      "removing_items_from_my_menu",
+      "reordering_items_in_my_menu"
+    ]
+  },
+  "en/10_establishing_wireless_connections_00.html": {
+    "sha256": "868c67f90606fdb9660cf5f5ba42b20b0e002a5d4683f641cf33ad78002b9ce7",
+    "edition": "6MOA7311-09_H1000-09",
+    "anchors": [
+      "establishing_wireless_connections"
+    ]
+  },
+  "en/10_establishing_wireless_connections_01.html": {
+    "sha256": "f1a2dfd58fd6c0e0d23d134297098f727007913724737278e130c4c2b3b35884",
+    "edition": "6MOA7311-09_H1001-09",
+    "anchors": [
+      "camera_and_network_system"
+    ]
+  },
+  "en/10_establishing_wireless_connections_02.html": {
+    "sha256": "e2b3ed2b8c51b74fc7717a9270cfb1052acd3c273981daeb3fd2657b0cfd41db",
+    "edition": "6MOA7311-09_H1002-09",
+    "anchors": [
+      "access-point_mode",
+      "caution_access-point_mode_disconnecting",
+      "caution_access-point_mode_reconnecting",
+      "caution_access_point_mode",
+      "caution_deselecting_pictures",
+      "caution_destination_folders",
+      "caution_easy_connect",
+      "caution_hidden_ssids",
+      "caution_infrastructure_mode",
+      "caution_loss_of_signal",
+      "caution_multiple_network_profiles",
+      "connecting_in_access-point_mode",
+      "connecting_in_infrastructure_mode",
+      "connecting_to_computers_via_wi-fi",
+      "disconnecting",
+      "disconnecting_and_reconnecting",
+      "infrastructure_and_access-point_modes",
+      "infrastructure_mode",
+      "reconnecting",
+      "selecting_pictures_for_upload",
+      "the_connect_to_pc_status_display",
+      "the_transfer_icon",
+      "the_wireless_transmitter_utility",
+      "uploading_photos_as_they_are_taken",
+      "uploading_pictures",
+      "what_wi-fi_can_do_for_you"
+    ]
+  },
+  "en/10_establishing_wireless_connections_03.html": {
+    "sha256": "77113af6b741390ece92369f1eb6c51c2ee3358bc85fd1566b65a234e105d388",
+    "edition": "6MOA7311-09_H1003-09",
+    "anchors": [
+      "caution_before_connecting",
+      "caution_before_pairing",
+      "caution_disabling_bluetooth_android",
+      "caution_disabling_bluetooth_ios",
+      "caution_establish_wi-fi",
+      "caution_pairing_error_android",
+      "caution_pairing_error_ios",
+      "caution_pairing_for_the_first_time_android",
+      "caution_pairing_for_the_first_time_ios",
+      "caution_terminating_wi-fi_mode",
+      "connecting_to_smart_devices",
+      "connecting_via_bluetooth",
+      "connecting_via_wi-fi_wi-fi_mode",
+      "control_the_camera_remotely_remote_photography",
+      "download_pictures_from_the_camera",
+      "sub_android_connecting_for_the_first_time_pairing",
+      "sub_connecting_to_a_paired_device",
+      "sub_ios_connecting_for_the_first_time_pairing",
+      "the_snapbridge_app",
+      "what_snapbridge_can_do_for_you",
+      "wireless_connections"
+    ]
+  },
+  "en/10_establishing_wireless_connections_04.html": {
+    "sha256": "2502408bf802b16bd3e86e52c4e0376c1a30902ce7e84164143b510562f30469",
+    "edition": "6MOA7311-09_H1004-09",
+    "anchors": [
+      "before_connecting_the_wt-7",
+      "connecting_to_networks_using_the_wt-7",
+      "connecting_using_the_wt-7",
+      "control_the_camera_and_take_pictures_remotely_from_a_computer",
+      "control_the_camera_and_take_pictures_remotely_from_a_web_browser",
+      "menu_options_for_the_wt-7",
+      "the_wt-7",
+      "upload_existing_photos_and_movies_to_an_ftp_server_or_computer",
+      "what_the_wt-7_can_do_for_you"
+    ]
+  },
+  "en/10_establishing_wireless_connections_05.html": {
+    "sha256": "62af7a07d85789ec8a528cb9c8eedb5376148c85efece69eb4c31fbd70e33a6d",
+    "edition": "6MOA7311-09_H1005-09",
+    "anchors": [
+      "network_troubleshooting"
+    ]
+  },
+  "en/11_connecting_to_computers_and_hdmi_devices_00.html": {
+    "sha256": "8e119d6ee1f8acdeec6951016aaf042972c89a6e39cae963b3a7f419f86284a6",
+    "edition": "6MOA7311-09_H1100-09",
+    "anchors": [
+      "connecting_to_other_devices"
+    ]
+  },
+  "en/11_connecting_to_computers_and_hdmi_devices_01.html": {
+    "sha256": "b47a4d7407406df0d3ce33ab78a24d0cfc426afabc8e2315df7997e16ab40dbb",
+    "edition": "6MOA7311-09_H1101-09",
+    "anchors": [
+      "caution_connecting_to_computers",
+      "caution_macos",
+      "caution_transferring_movies",
+      "caution_usb_hubs",
+      "caution_windows_10_and_windows_81",
+      "connecting_to_computers_via_usb",
+      "copying_pictures_to_the_computer",
+      "installing_nx_studio",
+      "tips_use_card_reader"
+    ]
+  },
+  "en/11_connecting_to_computers_and_hdmi_devices_02.html": {
+    "sha256": "a3917928ee2d86956362dd1f60480aa1cb4a5c56f5ba3b7c8c1e64ec96037c34",
+    "edition": "6MOA7311-09_H1102-09",
+    "anchors": [
+      "caution_10_bit_selected_for_output_data_depth",
+      "caution_hdmi_output",
+      "caution_zoom",
+      "connecting_to_hdmi_devices",
+      "connecting_to_hdmi_tvs",
+      "connecting_to_other_hdmi_devices",
+      "hlg_output",
+      "output_range",
+      "output_resolution"
+    ]
+  },
+  "en/12_on-camera_flash_photography_00.html": {
+    "sha256": "cc024d1aa4a32984ff64faf846f70781a1fea9dba227feed278ec94090aa639c",
+    "edition": "6MOA7311-09_H1200-09",
+    "anchors": [
+      "on-camera_flash_photography"
+    ]
+  },
+  "en/12_on-camera_flash_photography_01.html": {
+    "sha256": "b02c062c5b8f524474a761b67200da50ceac51dc29a45be53da7b34c3070d745",
+    "edition": "6MOA7311-09_H1201-09",
+    "anchors": [
+      "camera-mounted_flash_units",
+      "on-camera_versus_remote",
+      "remote_flash_photography"
+    ]
+  },
+  "en/12_on-camera_flash_photography_02.html": {
+    "sha256": "d40097183812bc0a7bcf179817dc1e857752090cea7a17abe45f47de896fb6be",
+    "edition": "6MOA7311-09_H1202-09",
+    "anchors": [
+      "caution_i-ttl_flash_control",
+      "caution_shutter_speed",
+      "caution_use_only_nikon_flash_accessories",
+      "using_an_on-camera_flash"
+    ]
+  },
+  "en/12_on-camera_flash_photography_03.html": {
+    "sha256": "c0482c5efc48cdf2977318693860039d11b72badd48265bbe0216e9fa181087f",
+    "edition": "6MOA7311-09_H1203-09",
+    "anchors": [
+      "caution_unified_flash_control",
+      "flash_control_mode"
+    ]
+  },
+  "en/12_on-camera_flash_photography_04.html": {
+    "sha256": "6b99ab240d63303f5e1867b53edfa267e5d4ec656af1cdebfb61a3e16122f5a0",
+    "edition": "6MOA7311-09_H1204-09",
+    "anchors": [
+      "caution_studio_strobe_lighting",
+      "flash_modes"
+    ]
+  },
+  "en/12_on-camera_flash_photography_05.html": {
+    "sha256": "acaebf0043c6e7deb40eef759769dcc88122d87cd852e2d7e7c81f7d883b45e7",
+    "edition": "6MOA7311-09_H1205-09",
+    "anchors": [
+      "chapter_flash_compensation"
+    ]
+  },
+  "en/12_on-camera_flash_photography_06.html": {
+    "sha256": "8d294cd18e5b1f1a0a28d74fd3f798ed976136b4d69121a1f75c5db9cdacd296",
+    "edition": "6MOA7311-09_H1206-09",
+    "anchors": [
+      "fv_lock"
+    ]
+  },
+  "en/12_on-camera_flash_photography_07.html": {
+    "sha256": "b1b26c9c52e798e9f5bb035fb870046f92e6c714c079cbbc501ba75f370626ba",
+    "edition": "6MOA7311-09_H1207-09",
+    "anchors": [
+      "caution_changing_flash_settings",
+      "caution_flash_info_and_camera_settings",
+      "flash_info_for_on-camera_units",
+      "info_auto_external_flash",
+      "info_distance-priority_manual",
+      "info_manual",
+      "info_repeating_flash",
+      "info_ttl",
+      "the_information_display"
+    ]
+  },
+  "en/13_remote_flash_photography_00.html": {
+    "sha256": "e3a516165e5b8bb921a1b956ec9be811a6920da6286db8e559e788d0d335eecf",
+    "edition": "6MOA7311-09_H1300-09",
+    "anchors": [
+      "section_remote_flash_photography"
+    ]
+  },
+  "en/13_remote_flash_photography_01.html": {
+    "sha256": "c76e2a871777a32ec4831f4eca1b3b8a856afa1a623209c3b66ae1218fa8fdf1",
+    "edition": "6MOA7311-09_H1301-09",
+    "anchors": [
+      "using_remote_flash_units",
+      "what_is_remote_flash"
+    ]
+  },
+  "en/13_remote_flash_photography_02.html": {
+    "sha256": "b63d80b9931875d7f28dbbb214c21a410c23fd3202837d80d75a11805aa473f4",
+    "edition": "6MOA7311-09_H1302-09",
+    "anchors": [
+      "adding_a_shoe-mounted_flash_unit",
+      "adjusting_flash_settings",
+      "caution_listing_remote_flash_units",
+      "caution_reconnecting",
+      "caution_the_wr-r10_wireless_remote_controller",
+      "establishing_a_wireless_connection",
+      "radio_awl",
+      "radio_group_flash",
+      "radio_quick_wireless_control",
+      "radio_remote_repeating"
+    ]
+  },
+  "en/13_remote_flash_photography_03.html": {
+    "sha256": "9953e8ded7a5124117caf449c6dbb373307ea8c69a922cb7de508f6a7bab68c0",
+    "edition": "6MOA7311-09_H1303-09",
+    "anchors": [
+      "caution_optical_awl",
+      "caution_the_sb-5000",
+      "optical_awl",
+      "optical_group_flash",
+      "optical_quick_wireless_control",
+      "optical_remote_repeating",
+      "using_optical_awl_with_the_sb-5000_or_sb-500"
+    ]
+  },
+  "en/13_remote_flash_photography_04.html": {
+    "sha256": "d11e19ab8032d8b0a181e1ebdca069704dc0bfe2d6b184811e16920c9a757672",
+    "edition": "6MOA7311-09_H1304-09",
+    "anchors": [
+      "optical_radio_awl"
+    ]
+  },
+  "en/13_remote_flash_photography_05.html": {
+    "sha256": "05e4dff8ec0f014319d24139b37d1d92876b3e338f3ed9b95263589424cb3740",
+    "edition": "6MOA7311-09_H1305-09",
+    "anchors": [
+      "caution_flash_info_and_camera_settings_rf",
+      "caution_the_i_button",
+      "flash_info_for_remote_units",
+      "info_group_flash",
+      "info_quick_wireless_control",
+      "info_remote_repeating",
+      "topic_the_information_display"
+    ]
+  },
+  "en/14_troubleshooting_00.html": {
+    "sha256": "c5a0b92dfc6b81c3a4ccc0f7791668cbd810fba80f20e14dbad9ab888f330395",
+    "edition": "6MOA7311-09_H1400-09",
+    "anchors": [
+      "troubleshooting"
+    ]
+  },
+  "en/14_troubleshooting_01.html": {
+    "sha256": "e2ba9989f095f7aa05b1d510bffca95ba6e1e9fdc0faed10cfa48f43ff4713c0",
+    "edition": "6MOA7311-09_H1401-09",
+    "anchors": [
+      "before_contacting_customer_support",
+      "restoring_default_settings"
+    ]
+  },
+  "en/14_troubleshooting_02.html": {
+    "sha256": "72acf87671eb7977b9c59ea689e9a8bf2418582cd5ae5d1cf64bbff6bf31572a",
+    "edition": "6MOA7311-09_H1402-09",
+    "anchors": [
+      "battery_display",
+      "bluetooth_and_wi-fi_wireless_networks",
+      "miscellaneous",
+      "problems_and_solutions",
+      "shooting",
+      "ts_playback"
+    ]
+  },
+  "en/14_troubleshooting_03.html": {
+    "sha256": "9d1537084c2d15bb77c6eaae937179671d8791df7519a2e55787a7604e7168e2",
+    "edition": "6MOA7311-09_H1403-09",
+    "anchors": [
+      "error_messages",
+      "indicators",
+      "indicators_and_error_messages"
+    ]
+  },
+  "en/15_technical_notes_00.html": {
+    "sha256": "c3200dbc9f9c24eab8028adbb7bafe9b7ee69b7ca832d5d747ed3d2563dfec98",
+    "edition": "6MOA7311-09_H1500-09",
+    "anchors": [
+      "technical_notes"
+    ]
+  },
+  "en/15_technical_notes_01.html": {
+    "sha256": "6b3ee4408640bbe54f10d0fcccbbbb38ef1ee3d6926b3151d17b02f8196d5a8f",
+    "edition": "6MOA7311-09_H1501-09",
+    "anchors": [
+      "compatible_f_mount_lenses",
+      "compatible_lenses"
+    ]
+  },
+  "en/15_technical_notes_02.html": {
+    "sha256": "073e4b7e0ddd5f03bb6848d297ba7599c491f5eb474f465d290d204d23c0a705",
+    "edition": "6MOA7311-09_H1502-09",
+    "anchors": [
+      "technical_notes_memory_card_high-temperature_warning",
+      "temperature_warnings",
+      "the_camera_display_and_control_panel",
+      "the_monitor_movie_mode",
+      "the_monitor_photo_mode",
+      "the_viewfinder_movie_mode",
+      "the_viewfinder_photo_mode",
+      "tn_the_control_panel",
+      "tn_the_monitor",
+      "tn_the_viewfinder"
+    ]
+  },
+  "en/15_technical_notes_03.html": {
+    "sha256": "5b95f9bc676ab8ae72f03bf7755404747f95ac5feaa4d7d54b11d2effbaaa5b7",
+    "edition": "6MOA7311-09_H1503-09",
+    "anchors": [
+      "compatible_flash_units",
+      "features_available_with_cls-compatible_flash",
+      "metering_areas_for_fv_lock",
+      "modeling_illumination",
+      "notes_on_optional_flash_units",
+      "other_flash_units",
+      "studio_strobe_lighting",
+      "the_nikon_creative_lighting_system",
+      "the_su-800_wireless_speedlight_commander",
+      "tn_caution_flash_compensation",
+      "tn_caution_flash_photography",
+      "using_fv_lock_with_optional_flash_units"
+    ]
+  },
+  "en/15_technical_notes_04.html": {
+    "sha256": "6b8337105f0a7980803880aa825c3d7aa9b92614b85a6cbaed9d5178953c4360",
+    "edition": "6MOA7311-09_H1504-09",
+    "anchors": [
+      "accessory_shoe_covers",
+      "attaching_a_power_connector_and_ac_adapter",
+      "attaching_and_removing_the_accessory_shoe_cover",
+      "attaching_the_mb",
+      "battery_endurance_with_a_battery_pack",
+      "battery_order",
+      "body_caps",
+      "camera_warning_messages",
+      "charging_batteries",
+      "charging_batteries_or_supplying_power_while_the_mb_is_connected",
+      "checking_the_level_of_the_batteries_in_the_mb",
+      "compatible_accessories",
+      "exchanging_batteries_while_shooting",
+      "exchanging_the_battery_in_chamber_a",
+      "filters",
+      "flash_units",
+      "hdmi_cables",
+      "hot_shoe_adapters",
+      "if_the_holder-chamber_cover_detaches",
+      "inserting_batteries_in_the_mb",
+      "low_ambient_temperatures",
+      "mb_specifications",
+      "microphones",
+      "mount_adapters",
+      "optional_mb_battery_packs",
+      "other_compatible_accessories",
+      "parts_of_the_mb",
+      "power_sources",
+      "power_supply",
+      "precautions_for_use",
+      "remote_cords",
+      "removing_the_mb",
+      "the_hdmi-usb_cable_clip",
+      "tn_tips_removing_the_battery",
+      "usb_cables",
+      "using_a_charging_ac_adapter_as_a_power_source",
+      "using_an_optional_ac_adapter_and_power_connector",
+      "viewfinder_eyepiece_accessories",
+      "wireless_remote_controllers",
+      "wireless_transmitters"
+    ]
+  },
+  "en/15_technical_notes_05.html": {
+    "sha256": "93dfa0caf3c95b1f281d0ea8b4b8bc9838edd2f88ba16129f6124d130c3b5a57",
+    "edition": "6MOA7311-12_H1505-12",
+    "anchors": [
+      "computer_software",
+      "smartphone_tablet_apps",
+      "software"
+    ]
+  },
+  "en/15_technical_notes_06.html": {
+    "sha256": "bf8f2cae329c8941b9d976bb109996e54523330e3b411f328f2a880c7d368cef",
+    "edition": "6MOA7311-09_H1506-09",
+    "anchors": [
+      "automatic_cleaning",
+      "caring_for_the_camera",
+      "clean_now",
+      "cleaning",
+      "cleaning_camera_body",
+      "cleaning_lenses_viewfinder",
+      "cleaning_monitor",
+      "foreign_matter_on_the_image_sensor",
+      "image_sensor_cleaning",
+      "manual_cleaning",
+      "servicing_the_camera_and_accessories",
+      "storage",
+      "tn_caution_image_sensor_cleaning"
+    ]
+  },
+  "en/15_technical_notes_07.html": {
+    "sha256": "208ea92153ffdc1194a25663455a04f3b1d8f77f7b44024d5183e6f96c0b2cc8",
+    "edition": "6MOA7311-09_H1507-09",
+    "anchors": [
+      "battery_care",
+      "camera_care",
+      "caring_for_the_camera_and_battery_cautions",
+      "using_the_charger",
+      "using_the_charging_ac_adapter"
+    ]
+  },
+  "en/15_technical_notes_08.html": {
+    "sha256": "0b9d97b04ea83f3c645de7d0cf81f9e8c667e6cddce636cb583d36ce97d32738",
+    "edition": "6MOA7311-09_H1508-09",
+    "anchors": [
+      "battery_charger",
+      "caution_disposing_of_data_storage_devices",
+      "caution_supported_standards",
+      "charging_ac_adapter",
+      "nikon_digital_camera",
+      "rechargeable_li-ion_battery",
+      "specifications"
+    ]
+  },
+  "en/15_technical_notes_09.html": {
+    "sha256": "a624980ed75487a2e938c635a60218ff19f752b5ef4ec760ed3ae73155cb8b99",
+    "edition": "6MOA7311-09_H1509-09",
+    "anchors": [
+      "approved_memory_cards"
+    ]
+  },
+  "en/15_technical_notes_10.html": {
+    "sha256": "555b5b78e6ad3755ca58da47bd029469271a5ebbafff72210b4817250e9e44bc",
+    "edition": "6MOA7311-09_H1510-09",
+    "anchors": [
+      "approved_portable_chargers"
+    ]
+  },
+  "en/15_technical_notes_11.html": {
+    "sha256": "b1c4c66971f20e05f161fbc1d3cc2a95a565efb2042e3ed32ceb2341acc30f3d",
+    "edition": "6MOA7311-09_H1511-09",
+    "anchors": [
+      "memory_card_capacity"
+    ]
+  },
+  "en/15_technical_notes_12.html": {
+    "sha256": "e85bc582167ac7af8c63f1bf6dcf4aadbed555e0e2e1d731ac34a6a25db17eba",
+    "edition": "6MOA7311-09_H1512-09",
+    "anchors": [
+      "battery_endurance"
+    ]
+  },
+  "en/15_technical_notes_13.html": {
+    "sha256": "254bd51be1c53d1f2e16bd48c8ea7fd3741566ce9e26d9886116b59ca51e355e",
+    "edition": "6MOA7311-09_H1513-09",
+    "anchors": [
+      "af-assist_illumination"
+    ]
+  },
+  "en/15_technical_notes_14.html": {
+    "sha256": "12db44b878b31e75d7ec7fc9d36e109f8269831e2f542d7c52b7509142be9923",
+    "edition": "6MOA7311-09_H1514-09",
+    "anchors": [
+      "avc_patent_portfolio_license",
+      "bsd_license",
+      "freetype_license_freetype2",
+      "mit_license_harfbuzz",
+      "trademarks_and_licenses",
+      "unicode_character_database_license"
+    ]
+  },
+  "en/15_technical_notes_15.html": {
+    "sha256": "3babbdb1c9a274b64374692fac20cade46629ffc4bf2e587758d1da5e4d9bcca",
+    "edition": "6MOA7311-12_H1515-12",
+    "anchors": []
+  },
+  "en/15_technical_notes_16.html": {
+    "sha256": "185df0d369de0e7cd752257a290e11b8ad3c43c0ad6ad988935212e6c36ec186",
+    "edition": "6MOA7311-12_H1516-12",
+    "anchors": []
+  },
+  "en/16_kit_lens_manual_00.html": {
+    "sha256": "a82456913292da9294cad698832471a8639a77a2951b5a631617bfdf8938565d",
+    "edition": "6MOA7311-09_H1600-09",
+    "anchors": [
+      "kit_lens_manual"
+    ]
+  },
+  "en/16_kit_lens_manual_01.html": {
+    "sha256": "1d3d8e384ca4d782f9d12d84f33946f9a50098a4e8c5852e23e8f7d94945f1e5",
+    "edition": "6MOA7311-09_H1601-09",
+    "anchors": [
+      "kit_lens_01"
+    ]
+  },
+  "en/17_changes_made_via_firmware_updates_00.html": {
+    "sha256": "b92ef336a1ccf84c57f46d46448245fcf430e19e940cceb5a4fe0bda32d381dd",
+    "edition": "6MOA7311-12_H1700-12",
+    "anchors": [
+      "kit_lens_manual"
+    ]
+  },
+  "en/17_changes_made_via_firmware_updates_01.html": {
+    "sha256": "b57f8a876522597420e6d82074056e0aa1863bb5dc7787be90ccf49d38dba785",
+    "edition": "6MOA7311-09_H1701-09",
+    "anchors": [
+      "firmware_version_info"
+    ]
+  },
+  "en/17_changes_made_via_firmware_updates_02.html": {
+    "sha256": "bad45c4c6255a7a87b1dde73c75f1a3508a93b98d5f70c7ef2ee2c0d48b5b02e",
+    "edition": "6MOA7311-09_H1702-09",
+    "anchors": [
+      "creating_portrait_impression_balance_modes",
+      "deleting_voice_memos",
+      "features_available_with_c_firmware_version_130",
+      "hue_and_brightness_settings_for_portraits",
+      "playing_voice_memos",
+      "recording_voice_memos",
+      "restrictions_adjusting_complexions",
+      "voice_memo_options",
+      "voice_memos_z6ii_only"
+    ]
+  },
+  "en/17_changes_made_via_firmware_updates_03.html": {
+    "sha256": "a332c156e2b6222ca095fc42b0ed2beeb165fafd1ceef75d788486e9bfc360da",
+    "edition": "6MOA7311-10_H1703-10",
+    "anchors": [
+      "adjusting_focus_from_the_camera",
+      "beep",
+      "cautions_memory_recall",
+      "establishing_a_connection",
+      "features_available_with_c_firmware_version_140",
+      "memory_recall",
+      "new_custom_setting_f10_switch_focus_control_ring_roles",
+      "new_custom_setting_f9_focus_ring_rotation_range",
+      "new_options_for_custom_settings_f2_custom_controls_save_focus_position_and_recall_focus_position",
+      "parts_of_the_ml-l7_remote_control_names_and_functions",
+      "remote_control_ml-l7_options",
+      "the_remote_control_status_led_z7ii_z6ii",
+      "the_setup_menu_wireless_remote_ml-l7_options_item",
+      "the_standby_timer",
+      "troubleshooting"
+    ]
+  },
+  "en/17_changes_made_via_firmware_updates_04.html": {
+    "sha256": "faa0996b7b9a8269ef53c5f6ddb26b2044ec14101bc3d78dd626f61ba8134559",
+    "edition": "6MOA7311-10_H1704-10",
+    "anchors": [
+      "features_available_with_c_firmware_version_150",
+      "new_optional_remote_grip",
+      "new_usb_option"
+    ]
+  },
+  "en/17_changes_made_via_firmware_updates_05.html": {
+    "sha256": "092b92a3af1b8c4dca6d2828125c57e07d262f92c502bcb8c2daf9b2f14f0cab",
+    "edition": "6MOA7311-12_H1705-12",
+    "anchors": [
+      "features_available_with_c_firmware_version_160",
+      "new_custom_setting_d10_warm_display_colors",
+      "new_custom_setting_d11_image_frame",
+      "new_custom_setting_g7_red_rec_frame_indicator",
+      "new_option_for_the_setup_menu_finder_display_size_photo_lv",
+      "new_preview_settings_for_flash_photography",
+      "prioritize_viewfinder_monitor_modes"
+    ]
+  },
+  "en/17_changes_made_via_firmware_updates_06.html": {
+    "sha256": "21737e3d74a44d82025267f7f0b2118baf94bde28976d1a4fa3490dc873e7254",
+    "edition": "6MOA7311-12_H1706-12",
+    "anchors": [
+      "features_available_with_c_firmware_version_170",
+      "new_custom_setting_f11_power_zoom_pz_button_options",
+      "new_custom_setting_g6_power_zoom_pz_button_options",
+      "new_options_for_custom_settings_f2_and_g2_custom_controls",
+      "new_setup_menu_item_save_zoom_position_pz_lenses",
+      "support_for_power_zoom",
+      "the_focal_length_display"
+    ]
+  },
+  "en/index-digitutor.html": {
+    "sha256": "9ffdc258939d35f11b7f7e23f87d28ab2354eb6e78e3c9e31128d4a7bc6d3c4b",
+    "edition": "6MOA7311-09_H0000-09",
+    "anchors": [
+      "5jAxU_HFOUY",
+      "9eDMOIV3P3U",
+      "BHdQkwN-Vj4",
+      "CxdMgVO9d7s",
+      "GZPShTLf3y0",
+      "PNBN87Osie4",
+      "Pe8D_XWfBHg",
+      "SzgOb1urMYo",
+      "auBqCn9RdLo",
+      "camera_functions",
+      "ekgkT7SU6d0",
+      "i7u2ap-mei8",
+      "iVkrJiIkg1Y",
+      "j4TwAKqSncY",
+      "tips_and_tricks",
+      "wguja37ZsF0",
+      "xujekkY7b5U"
+    ]
+  },
+  "en/index-scene.html": {
+    "sha256": "cf598ea96f2c140a99b4718961bd5682bb710f1327515a456e001dd520a84e77",
+    "edition": "6MOA7311-09_H0000-09",
+    "anchors": []
+  },
+  "en/index.html": {
+    "sha256": "d91f14ec56583b47b53f189612eda1fc8a5ae4deb7448b3453de4a9053de0566",
+    "edition": "6MOA7311-12_H0000-12",
+    "anchors": [
+      "commonSearch",
+      "mokuji"
+    ]
+  },
+  "ru/01_introduction_0.html": {
+    "sha256": "8a074a924882fcf8106d84ff2aab1897759c8350192e7f81df8d01d92254439f",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/02_getting_to_know_the_camera_6.html": {
+    "sha256": "18af34b3fc641fce72b42d70a073522bcfb9d3120f8dfea99770c785a08341e8",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/03_first_steps_9.html": {
+    "sha256": "01c29fb78a50254dd065081d18651b98ec7fb5c9eca4d1d872a4cc8c26573c58",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/04_basic_photography_and_playback_16.html": {
+    "sha256": "5d3084cc7e2dfbea916570e295e3442a8f3ea83bb7442f355251d29bd0e68ced",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/05_basic_settings_20.html": {
+    "sha256": "7f7ac19c94d6f1af327c246f2be27799afc65bf8c9bb322baa19af2087a75530",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/06_shooting_controls_26.html": {
+    "sha256": "d267fc226703a639b03cf2fb7a4a8a42a93a155d784cb29ea9e525088fc1fda1",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/07_the_i_menu_32.html": {
+    "sha256": "4d1894987c3ac1db0f5a17d5f762e6c9792dbaef70786aade6404c3d6790ed4a",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/08_playback_36.html": {
+    "sha256": "26b8a204d2d4abf0554f396c4bf183671aac3cd3deb5cedb239353c4b211bdcd",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/09_the_playback_menu_42.html": {
+    "sha256": "3f45c636642374de7241fb1df09b40e269ca2b4296501476a9301e8728ea5a9b",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/10_photo_shooting_menu_55.html": {
+    "sha256": "0adeb788595054231755ccebd6c800f283bae60b4864fc055f7f02ec6eadbe8c",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/11_movie_shooting_menu_92.html": {
+    "sha256": "22a546e5e87f2308a68b5da3bfcc2ae1b5a0477d05a9d7d2f89c194109c7feca",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/12_custom_settings_menu_122.html": {
+    "sha256": "0f94b697a10a25ec72cb82a356d5ae97b71f531fd55cb441df96008dbd89cd5d",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/13_setup_menu_179.html": {
+    "sha256": "58fdff744e88ba418d950f6b6e55bb34b46d3a74cad5653ec4f3011f7d04b514",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/14_retouch_menu_219.html": {
+    "sha256": "6c99174e460676020e7b1564d33f63bebd4e9081ad93955269ed05c742161525",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/15_my_menu_recent_settings_232.html": {
+    "sha256": "c6a4fdedd2ec9f3df44706f1109604e9b5e945422c2181834decd29dfe0b2e33",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/16_establishing_wireless_connections_236.html": {
+    "sha256": "ab0f3d2f372323bed51e2d295edf3fb397c123aa9b3ebc4cbc649fd5c85efd99",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/17_cabled_connections_242.html": {
+    "sha256": "9287b754388ccc7a2ef01b1294f7746693b3a04b47507fb41c51ce760122bed5",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/18_on-camera_flash_photography_245.html": {
+    "sha256": "c2eafd8506f8736da641f4c82a5beb7da187814d865944f031147317858633b0",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/19_remote_flash_photography_253.html": {
+    "sha256": "a57368fbfe200c2cb4979bd491a24cab0b211152c1e5835a1eb71e6abd6a8778",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/20_troubleshooting_259.html": {
+    "sha256": "8805bf242d99ff26d78da1df22b7614c5b4c96b65c55cf55727fbcfb3a44262c",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/21_technical_notes_263.html": {
+    "sha256": "152164e076782f5499a0fa972c14976e6f95f50edb8d7948ae30c07cd8ba5057",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/22_kit_lens_manuals_280.html": {
+    "sha256": "2e33f10cb2146247b2e964184a1833a9dd97efa79ca633a0543710318cc1ce21",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/23_changes_made_via_firmware_updates_282.html": {
+    "sha256": "0f62feacc74a5e71c4e0e5346c1757c33f2fd8289896783c860a183e196d111e",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/about_this_manual_3.html": {
+    "sha256": "6e852093330a8553059694759744beec4ceba24bca325c0a5eca2b659aded06a",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "conventions",
+      "symbols"
+    ]
+  },
+  "ru/af-assist_illumination_276.html": {
+    "sha256": "acf48d9d793ea62ba9116312178bd84e92f79b8324d184c9bf7214fb2244fba6",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/alerts_and_error_messages_262.html": {
+    "sha256": "b65d7b1de507e3d19a09ff1696d0e4ccfd5e576d4a7e47a3928f805c5715f125",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "alerts",
+      "error_messages"
+    ]
+  },
+  "ru/approved_memory_cards_272.html": {
+    "sha256": "19fccbea2761928c3c6ef6fb8968c734c9699db58c3df6b3f838208ff9914b61",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/attaching_a_lens_14.html": {
+    "sha256": "430a51b455e52288c85b678096ae868ecd9ffdfaf49fbe87f01c8a249288b67a",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "detaching_lenses",
+      "f_mount_lenses"
+    ]
+  },
+  "ru/attaching_the_strap_10.html": {
+    "sha256": "2cc35a40558b7732f5764147d641130f4ef95b80ec47e5409f082eeeeb6efc42",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/battery_endurance_275.html": {
+    "sha256": "85025eb3ffe744a13d9b442e6800df1bfaa582d82156e521882553624dff07b4",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/before_contacting_customer_support_260.html": {
+    "sha256": "fa2d5aad5824a236668d537062a90acfbc7eccfbf94587467e5afd0fffedf271",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "restoring_default_settings"
+    ]
+  },
+  "ru/bluetooth_and_wi-fi_wireless_lan_279.html": {
+    "sha256": "f7944c48e1db69924bd009b9c76652c0d4cdd0cc98e4ed4fccad47a42e2c6dbf",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "certificates",
+      "conformity_marking"
+    ]
+  },
+  "ru/camera_and_network_system_chart_237.html": {
+    "sha256": "ada07eb39ff31751483ea47d4e6b0cba5188f67170b571b01d3cb790ef16bd5c",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/camera_controls_8.html": {
+    "sha256": "2d6e4e89f6397d31681b8229f62ab4c93e185754b5835c0f2adb86b34820d01f",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "adjusting_settings",
+      "choosing_roles_for_the_fn1_and_fn2_buttons",
+      "customizing_the_i_menu",
+      "enabling_or_disabling_touch_controls",
+      "extended_use",
+      "focusing_and_releasing_the_shutter",
+      "grayed-out_items",
+      "hiding_the_information_display",
+      "movie_mode_disp",
+      "movie_mode_iso",
+      "navigating_the_menus",
+      "photo_mode_disp",
+      "photo_mode_iso",
+      "playback_tc",
+      "playback_zoom",
+      "shooting_zoom",
+      "text_entry",
+      "the_af-on_button",
+      "the_command_dials",
+      "the_diopter_adjustment_control",
+      "the_disp_button",
+      "the_exposure_compensation_button",
+      "the_fn1_and_fn2_buttons",
+      "the_help_icon",
+      "the_i_button",
+      "the_i_menu",
+      "the_iso_sensitivity_button",
+      "the_menu_button",
+      "the_mode_dial",
+      "the_monitor_mode_button",
+      "the_playback_i_menu",
+      "the_playback_zoom_and_thumbnail_help_buttons",
+      "the_sub-selector",
+      "the_touch_screen",
+      "the_viewfinder",
+      "tilting_the_monitor",
+      "touch_controls",
+      "touch_controls_note",
+      "using_the_menus",
+      "viewfinder",
+      "viewing_movies"
+    ]
+  },
+  "ru/caring_for_the_camera_269.html": {
+    "sha256": "516f8b56791660564a2e15a5a4ff4b618eb28f5e8214188cfe53fbbf47dcb61a",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "automatic_cleaning",
+      "cleaning",
+      "cleaning_camera_body",
+      "cleaning_lenses_viewfinder",
+      "cleaning_monitor",
+      "foreign_matter_on_the_image_sensor",
+      "image_sensor_cleaning",
+      "manual_cleaning",
+      "servicing_the_camera_and_accessories",
+      "storage",
+      "tn_caution_image_sensor_cleaning",
+      "using_the_menus"
+    ]
+  },
+  "ru/caring_for_the_camera_and_battery_cautions_270.html": {
+    "sha256": "7171701b27bae69bf2a9a1b824aacc9a718899382298d03a4398b7704f029638",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "battery_care",
+      "camera_care",
+      "using_the_charger",
+      "using_the_charging_ac_adapter"
+    ]
+  },
+  "ru/charging_the_battery_11.html": {
+    "sha256": "93d70e2da11c8743f94db373dd02eeb9781199f0f165e3bafb7dde7e1217bad1",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "charging_ac_adapters",
+      "computer_usb_power_delivery_and_battery_charging",
+      "if_the_charge_lamp_flashes_rapidly",
+      "the_battery_and_charger",
+      "the_battery_charger",
+      "the_charging_ac_adapter"
+    ]
+  },
+  "ru/choose_a_language_and_set_the_clock_15.html": {
+    "sha256": "552e04b0f50fd1085e8665371d35a3d19b732a7646839da5be68e0e7fca00399",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "snapbridge",
+      "the_clock_not_set_icon"
+    ]
+  },
+  "ru/compatible_flash_units_266.html": {
+    "sha256": "bedb1dde56760704c5c746d55a53ba935a719a39526e2437f0c1c8a88c56409e",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "caution_other_flash_units",
+      "features_available_with_cls-compatible_flash",
+      "flash_compensation_optional_flash",
+      "flash_photography",
+      "metering_areas_for_fv_lock",
+      "modeling_illumination",
+      "notes_on_optional_flash_units",
+      "studio_strobe_lighting",
+      "the_nikon_creative_lighting_system",
+      "the_sb-300",
+      "the_sb-400",
+      "the_sb-500",
+      "the_sb-5000",
+      "the_sb-600",
+      "the_sb-700",
+      "the_sb-910_sb-900_sb-800",
+      "the_sb-r200",
+      "the_su-800_wireless_speedlight_commander",
+      "using_fv_lock_with_optional_flash_units"
+    ]
+  },
+  "ru/compatible_lenses_and_accessories_264.html": {
+    "sha256": "f2490dff538f6e6fcb438383fc94c4d46d7c40c3ce6a3ed039f13f5d69c91309",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "compatible_f_mount_lenses"
+    ]
+  },
+  "ru/connecting_to_computers_via_usb_243.html": {
+    "sha256": "b792c184762d6be668e4c405f621d084cd4c1b035b7b729e9f07ee3c03d5114f",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "connecting_to_computers",
+      "copying_pictures_to_the_computer",
+      "installing_nx_studio",
+      "macos",
+      "transferring_videos",
+      "usb_hubs",
+      "using_a_card_reader",
+      "windows_10_and_windows_81"
+    ]
+  },
+  "ru/connecting_to_computers_via_wi-fi_238.html": {
+    "sha256": "36690c5adc4c6e8b906063b13c269d26d9d0f2b34f23172c57ea15514de58a29",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "access_point_mode",
+      "caution_infrastructure_mode",
+      "connecting_in_access-point_mode",
+      "connecting_in_infrastructure_mode",
+      "destination_folders",
+      "direct_wireless_connection_access-point_mode",
+      "disconnecting",
+      "disconnecting_access-point_mode",
+      "disconnecting_and_reconnecting",
+      "easy_connect",
+      "hidden_ssids",
+      "infrastructure_and_access-point_modes",
+      "infrastructure_mode",
+      "loss_of_signal",
+      "multiple_network_profiles",
+      "reconnecting",
+      "reconnecting_access-point_mode",
+      "removing_upload_marking",
+      "selecting_pictures_for_upload",
+      "the_status_display",
+      "the_transfer_icon",
+      "the_wireless_transmitter_utility",
+      "uploading_photos_as_they_are_taken",
+      "uploading_pictures",
+      "what_wi-fi_can_do_for_you"
+    ]
+  },
+  "ru/connecting_to_hdmi_devices_244.html": {
+    "sha256": "9e61fce9ec66ada89d45501629b7d3b2ca2d85e7b8bc77a9d48fc615c334eeb9",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "10_bit_selected_for_output_data_depth",
+      "3840x2160_60p50p",
+      "advanced",
+      "hlg_output",
+      "no_hdmi_output",
+      "output_resolution",
+      "recorders",
+      "tvs",
+      "zoom"
+    ]
+  },
+  "ru/connecting_to_networks_using_the_wt-7_240.html": {
+    "sha256": "c1034e1058bb47887adbb3459d3d1b223a524cd45dcaebe9e7cd3c865d9903d3",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "before_connecting_the_wt",
+      "connecting_using_the_wt",
+      "control_the_camera_and_take_pictures_remotely_from_a_computer",
+      "control_the_camera_and_take_pictures_remotely_from_a_web_browser",
+      "menu_options_for_the_wt",
+      "the_wt",
+      "upload_existing_photos_and_movies_to_an_ftp_server_or_computer",
+      "what_the_wt_can_do_for_you"
+    ]
+  },
+  "ru/connecting_to_smart_devices_239.html": {
+    "sha256": "c9862fd1fccbfd76bb36709ee0b4a53e0eb2466fd54a1df8a2f8525d9c315391",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "before_connecting",
+      "before_pairing",
+      "connecting_to_a_paired_device",
+      "connecting_to_an_android_device_for_the_first_time_pairing",
+      "connecting_to_an_ios_device_for_the_first_time_pairing",
+      "connecting_via_bluetooth",
+      "connecting_via_wi-fi_wi-fi_mode",
+      "disabling_bluetooth_android",
+      "disabling_bluetooth_ios",
+      "download_pictures_from_the_camera",
+      "enabling_wi-fi-fi_mode",
+      "pairing_error_android",
+      "pairing_for_the_first_time_android",
+      "pairing_for_the_first_time_ios",
+      "remote_photography",
+      "terminating_wi-fi_mode",
+      "the_snapbridge_app",
+      "what_snapbridge_can_do_for_you",
+      "wireless_connections"
+    ]
+  },
+  "ru/csm_about_123.html": {
+    "sha256": "f513d2fc42ec423af8229f1e92bbaef0a38d6300957343d01dc6b1ef78bc55f4",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/csm_reset_custom_settings_124.html": {
+    "sha256": "131628033f656ba3287da2947e31a7a48260c0340f8004534da4e1d40bf21a89",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/csma_af-c_priority_selection_125.html": {
+    "sha256": "1c872a29dfa23f9cd1074173841fa26981ccc7c1a022700d6ce704fc5bc37f08",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/csma_af-s_priority_selection_126.html": {
+    "sha256": "87864503095ade709dd2bfc7743401b9d88e495be84aac1842174132a5aea4bf",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/csma_af_activation_130.html": {
+    "sha256": "4f2ab77636996df463ad194521e01bfae33e082893fe63eaf80dff9a72430ae0",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "out-of-focus_release"
+    ]
+  },
+  "ru/csma_built-in_af-assist_illuminator_135.html": {
+    "sha256": "68885c83b868dfbc00dc392099ce80a6ae546dfedcc803a08adf1627862b0324",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "the_af-assist_illuminator"
+    ]
+  },
+  "ru/csma_focus_point_options_133.html": {
+    "sha256": "f34eaa9132bde0cd5b884060be44191ee39aa7472a0c7b31e46bbc4a9f8cbb9b",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "dynamic-area_af_assist",
+      "manual_focus_mode"
+    ]
+  },
+  "ru/csma_focus_point_wrap-around_132.html": {
+    "sha256": "ee25c005fd9e1494c7995bf5a961abfe9c407606661485d36be5a87cd9c391a2",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/csma_focus_points_used_128.html": {
+    "sha256": "a57309d10da6318c1d93ed195d156f166dcc93e76efe858e6998c92c4be7b5c5",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/csma_focus_tracking_with_lock-on_127.html": {
+    "sha256": "222a6f746f6056f3a46dca270e12160c43729501976b06206a6d558a23329bdf",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/csma_limit_af-area_mode_selection_131.html": {
+    "sha256": "752c4a1c46bb1ed9709278e1b8cedc4e40806c742682063b474c259edd7f1cbc",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/csma_low-light_af_134.html": {
+    "sha256": "7c1976ab4e2f47a78075623249c100623d03a1d12a9e4d99d9f6021567e87eaf",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/csma_manual_focus_ring_in_af_mode_136.html": {
+    "sha256": "2721b3cb8cb3499915d453ccf613c541630a672341f427d26f4761f50d94438c",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/csma_store_points_by_orientation_129.html": {
+    "sha256": "e5fcd33e145d50bda94b91e76d5f8ed94da318e85bce0fcc5fadec98be8f1422",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/csmb_center-weighted_area_139.html": {
+    "sha256": "f029932258460e946647935eefc0803ed8a70361d4ebab2ae7ca09cde7e2770c",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/csmb_easy_exposure_compensation_138.html": {
+    "sha256": "31e97098ac099a62f02b49d0dff2ddbb7efd7f388fd65e233edbacf0bac510ba",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/csmb_ev_steps_for_exposure_cntrl_137.html": {
+    "sha256": "48a151564ff5a6064ebd071311c1d7b23ea17d74bd9a3725c4efa278272d879f",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/csmb_fine-tune_optimal_exposure_140.html": {
+    "sha256": "47e9874284a2722fa1afe911aa110724fbbccd1552d5da2195cf16d1288dd927",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "fine-tuning_exposure"
+    ]
+  },
+  "ru/csmc_power_off_delay_143.html": {
+    "sha256": "874e0a697e0f47ac877b54a30791c1ff553c1180f31f18de106e7fec3d6f50c1",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/csmc_self-timer_142.html": {
+    "sha256": "840944089e42fc4f79eba2e148002c2e33346658e0630d496d20135d7de5579c",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/csmc_shutter_release_button_ae-l_141.html": {
+    "sha256": "00f4c4496d665bc2a510063239d49c512c6acb1981f029c604f6d34f20237a02",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/csmd_apply_settings_to_live_view_152.html": {
+    "sha256": "3f12d35ab61cd28543ecc0a7e41720586a4eb8a82126cd82aba57df7061bb569",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/csmd_cl_mode_shooting_speed_144.html": {
+    "sha256": "1501341cb9975d5d33292ba0f2ec1d614461eb1b7888e7aa15d2b38f2e2cfb50",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/csmd_exposure_delay_mode_147.html": {
+    "sha256": "8f19906f7c9ae036ea30d0965a35e64afcdb642fa8e05fba3aa3b98a0fbdd647",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/csmd_extended_shutter_speeds_m_149.html": {
+    "sha256": "99b6c11538041218d8b207ec9cee7e7ef91a960986c7777c476d96cb46ace3af",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/csmd_file_number_sequence_151.html": {
+    "sha256": "8513962087056ddf4459ebba7e28b77d500b53dbf657276740267111be97acd3",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "file_number_sequence",
+      "folder_numbering"
+    ]
+  },
+  "ru/csmd_focus_peaking_154.html": {
+    "sha256": "1cf466823d263d62d834cd1e88bcd9388d2f3aae07fa2879beb520cdd4d2892c",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "peaking_highlight_color",
+      "peaking_level"
+    ]
+  },
+  "ru/csmd_framing_grid_display_153.html": {
+    "sha256": "f45d672b82315cc6d5fcca4994c448707d8630569de562721ca25dd032b876c4",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/csmd_limit_selectable_image_area_150.html": {
+    "sha256": "707cefebc2701968572e6393e75da5c56041447c88bc37ed65a4b0feb2159184",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/csmd_max_continuous_release_145.html": {
+    "sha256": "4872070c036fb27e44b0aa03ff67859d3dae28d0750d78641d1fe80feaa851a6",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "the_memory_buffer"
+    ]
+  },
+  "ru/csmd_shutter_type_148.html": {
+    "sha256": "0fd976fb424d614a089ae820e7f2ffbad88cd6d56261c1326f5f9fa2f44db4cc",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "mechanical_shutter",
+      "the_electronic_front-curtain_shutter"
+    ]
+  },
+  "ru/csmd_sync_release_mode_options_146.html": {
+    "sha256": "2a664f95b44b4db1350dd6e567efdd4e992d19124216eabe0ee7839047f2b9ca",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/csmd_view_all_in_continuous_mode_155.html": {
+    "sha256": "3ddb366b60c272c8878a5f3243631dab22f5552a98fe4e6130d1ba273942b881",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/csme_auto_bracketing_mode_m_161.html": {
+    "sha256": "ad06faa49809cda008f9f60294233c348cb4dc687c2277597f89125e9073169f",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "flash_bracketing"
+    ]
+  },
+  "ru/csme_auto_flash_iso_sensitivity_control_159.html": {
+    "sha256": "601309459b952606ccb1d39f022cb3350f078f65853df7521af7fb1055c6d928",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/csme_bracketing_order_162.html": {
+    "sha256": "06dd53328521820b775da59cd13b746dba3f5d9654be091cca1174c701f488eb",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/csme_exposure_comp_for_flash_158.html": {
+    "sha256": "7d46282aa57d877f2b38bc55fc7bbcf153c8f599fdab22d871161b3ca7709c19",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/csme_flash_shutter_speed_157.html": {
+    "sha256": "d22c58105a0bb299489f719d47aff9080fb7097074d11c1cc67ea3deacd0ea3a",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/csme_flash_sync_speed_156.html": {
+    "sha256": "e61504766d206957489226ecf7785da03536ce397f62ac0bd61d8d00b0719b1c",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "auto_fp_high-speed_sync",
+      "fixing_shutter_speed_at_the_flash_sync_speed_limit"
+    ]
+  },
+  "ru/csme_modeling_flash_160.html": {
+    "sha256": "08b4e92efd8d72b7bd875ae14943ba15d130b968dfd7cce0437b1dfcd272cf27",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/csmf_assign_mb-n11_buttons_171.html": {
+    "sha256": "a6121e112b5e42eba6a5f47d98128b5bae716792c42afac32a16a853777b4e89",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "same_as_camera_af-on_button",
+      "same_as_camera_multi_selector"
+    ]
+  },
+  "ru/csmf_custom_controls_164.html": {
+    "sha256": "5efbc3d53d954347349fdbdfc728f5344a777fe5d3234d383e01d9fa338ca5fe",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/csmf_customize_command_dials_167.html": {
+    "sha256": "758d5354524230a2779a020d52a85ebb216b60f197667ee7dd5a30c566dd172b",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "change_main_sub",
+      "menus_and_playback",
+      "reverse_rotation",
+      "sub-dial_frame_advance"
+    ]
+  },
+  "ru/csmf_customize_i_menu_163.html": {
+    "sha256": "b4564b79b547451e2a5b38bb0dae2ff708160f26356dab6cd99f503943fbffc8",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "bluetooth_connection",
+      "mb-n11_info",
+      "split-screen_display_zoom",
+      "view_memory_card_info"
+    ]
+  },
+  "ru/csmf_ok_button_165.html": {
+    "sha256": "b3cb9f73134393c8a519d3f8fbb3847e395772088cf31eed8e30c726e12e4287",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "playback_mode",
+      "shooting_mode"
+    ]
+  },
+  "ru/csmf_release_button_to_use_dial_168.html": {
+    "sha256": "e9234ae991b0d91eb7077b61d61a10b429165ede9202ccec40371afe2cb15e03",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/csmf_reverse_indicators_169.html": {
+    "sha256": "eb773aa80346d804b7ff1bba3560bfffbc825ecd5603003f52b1eeebabd25db9",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/csmf_reverse_ring_for_focus_170.html": {
+    "sha256": "88ad3a3078db40a0a6c94b0fc3cec1658f143e4f8c8d205f29a57c4859c5b007",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/csmf_shutter_spd_and_aperture_lock_166.html": {
+    "sha256": "2538b5c131f8c6b6cd488988fba29ef10e5754665ac0b6c18e3c26aafe85f735",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/csmg_af_speed_175.html": {
+    "sha256": "1a792af6ec95e98302f9930e50c31fe2c0cbd3543bff8181d8633e579da129ed",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/csmg_af_tracking_sensitivity_176.html": {
+    "sha256": "6eb1d5980391213debd05795e57cb3bd0d9fa924d87901658670ba65ee811f06",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/csmg_assign_mb-n11_buttons_178.html": {
+    "sha256": "7f2250971c452db953896074dbc3d37afece17cad7b3f942586028b81d9bb93b",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "same_as_camera_af-on_button"
+    ]
+  },
+  "ru/csmg_custom_controls_173.html": {
+    "sha256": "7b93be878555db12006caaadded6fc3c6221b6bd0f246efd937b5f9c2856a11e",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "power_aperture"
+    ]
+  },
+  "ru/csmg_customize_i_menu_172.html": {
+    "sha256": "75f3fcf6dd37e37c6d0bb9cdd90adcc88a3327a9a29ed1c38cd41a2a16a8fe7d",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/csmg_highlight_display_177.html": {
+    "sha256": "7f550a2ae94bf23972161fc35ccfd9ae9965add9ed9c9f5e100f4729c2ce2f8e",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "display_pattern",
+      "highlight_display",
+      "highlight_display_threshold"
+    ]
+  },
+  "ru/csmg_ok_button_174.html": {
+    "sha256": "b074a4a31c40ed5a4c0f77e00a9c050338eda9face7b5023b55a7986c1c4f860",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/deleting_pictures_41.html": {
+    "sha256": "182a3ddeef38dae724a86b93bad6b30863bb6163075c0b1a3482fe7ecc1b6249",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "deleting_all_pictures",
+      "deleting_copies",
+      "deleting_multiple_pictures",
+      "deleting_selected_pictures",
+      "images_shot_on_selected_dates",
+      "sub_images_shot_on_selected_dates",
+      "using_the_delete_button"
+    ]
+  },
+  "ru/features_available_with_version_130_284.html": {
+    "sha256": "1c9dd088a5b59ac32f3d7431eef5bcdadfb9ad19b3bcdae097078735b7f167bb",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "cautions_portrait_impression_balance",
+      "cautions_voice_memo_playback",
+      "cautions_voice_memo_recording",
+      "creating_portrait_impression_balance_modes",
+      "deleting_voice_memos",
+      "hue_and_brightness_settings_for_portraits",
+      "playing_voice_memos",
+      "recording_voice_memos",
+      "voice_memo_file_names",
+      "voice_memo_options",
+      "voice_memo_storage_location",
+      "voice_memos_z6ii_only"
+    ]
+  },
+  "ru/features_available_with_version_140_285.html": {
+    "sha256": "52719cb029f01523887af6f9919ddfe47843b3c53c895c1040ec11142c597a12",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "adjusting_focus_from_the_camera",
+      "beep",
+      "cautions_memory_recall",
+      "establishing_a_connection",
+      "focus_ring_rotation_range",
+      "memory_recall",
+      "names_and_functions",
+      "remote_control_ml-l7_options",
+      "save_focus_position_and_recall_focus_position",
+      "switch_focus_control_ring_roles",
+      "the_remote_control_status_led",
+      "the_standby_timer",
+      "troubleshooting",
+      "wireless_remote_ml-l7_options_item"
+    ]
+  },
+  "ru/features_available_with_version_150_286.html": {
+    "sha256": "6dc34ba63089f5823eca57fe9ccf62acf676c42c5d0391878a10a6ab6efb7609",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "optional_remote_grip",
+      "usb_option"
+    ]
+  },
+  "ru/features_available_with_version_160_287.html": {
+    "sha256": "d02de987b72775ed9d30d58116d0b87461c5e1d084d7e940ca9e0a21647a2d98",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "custom_setting_renumbered",
+      "custom_settings_renumbered",
+      "finder_display_size_photo_lv",
+      "image_frame",
+      "preview_settings_for_flash_photography",
+      "prioritize_viewfinder_monitor_modes",
+      "red_rec_frame_indicator",
+      "warm_display_colors"
+    ]
+  },
+  "ru/features_available_with_version_170_288.html": {
+    "sha256": "e06f16dc801f6cf2a880399049bab5581285cecb0b29e20e51e19610d1d57675",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "custom_controls",
+      "f11_pz_button_options",
+      "g6_pz_button_options",
+      "save_zoom_position",
+      "support_for_power_zoom",
+      "the_focal_length_display"
+    ]
+  },
+  "ru/firmware_version_info_283.html": {
+    "sha256": "7d7e2eea15ce0f2ef835e583453da1ee2a02f3f01a01227d29bba0d91da4551b",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/flash_compensation_250.html": {
+    "sha256": "70f7798d9b39b883aa893b975c37ddb0eb96814df5b8fc682b89c298a4cd6e89",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/flash_control_mode_248.html": {
+    "sha256": "cfff1def6d073a88d1af4f1fb759b80ef228dedcbaa7642578714226d56a7dd9",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "unified_flash_control"
+    ]
+  },
+  "ru/flash_info_for_on-camera_units_252.html": {
+    "sha256": "e31a00d64582aa2f6cd5f42f1a04f2a431ae88f127f3407152a4b61daa88c861",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "auto_external_flash",
+      "distance-priority_manual",
+      "flash_control_mode_displays",
+      "flash_info_and_camera_settings",
+      "manual",
+      "repeating_flash",
+      "the_i_button",
+      "ttl"
+    ]
+  },
+  "ru/flash_info_for_remote_units_258.html": {
+    "sha256": "88e0844463c87058e0533ea39ca6851975b90388ac0a5ff7fa8d188510e61a43",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "flash_control_mode_displays",
+      "flash_info_and_camera_settings",
+      "group_flash",
+      "quick_wireless_control",
+      "remote_repeating",
+      "the_i_button"
+    ]
+  },
+  "ru/flash_modes_249.html": {
+    "sha256": "a8eb4ce242a24c0be7af52b93f13cc131733e4f070e3fbe8c4ffb72f4486710e",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "studio_strobe_lighting"
+    ]
+  },
+  "ru/focus_21.html": {
+    "sha256": "9568e91db52a6f849cc27659eb0b9e2b6bc3dd02da933fa83028ac1863364b81",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "af-area_mode",
+      "animal-detection_af",
+      "animal-detection_af_caution",
+      "autofocus",
+      "choosing_a_focus_mode",
+      "choosing_an_af-area_mode",
+      "face_eye-detection_af",
+      "face_eye-detection_af_caution",
+      "focus_mode",
+      "focus_peaking",
+      "lenses_with_focus-mode_selection",
+      "low-light_af",
+      "manual_focus",
+      "quick_focus-point_selection",
+      "storing_the_focus_position",
+      "subject-tracking_af",
+      "subject_tracking_af_caution",
+      "taking_pictures_using_touch_shooting_options",
+      "the_center_focus_point",
+      "the_focal_plane_mark_and_flange-back_distance",
+      "the_touch_shutter"
+    ]
+  },
+  "ru/for_your_safety_4.html": {
+    "sha256": "f195e28ea89b80348cca61392a2dab600f1e18ecbaf15ab5ebf90a4161b00b30",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/fv_lock_251.html": {
+    "sha256": "ce14cb0d4c0ed312a7f1e11b1bf2a90f07c65337765e4ce077f2e96cea279978",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/index-scene.html": {
+    "sha256": "f5826e2398bae41ba1d7f52955187d27fed92c9a3b2f3715964ca5aadc4885dc",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/index.html": {
+    "sha256": "3d803c391d5e74538553f3c3be165ba4979f821ffcca33db25e04c508701a666",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "commonSearch"
+    ]
+  },
+  "ru/inserting_memory_cards_13.html": {
+    "sha256": "7af913bfe070db419d5a7f5abdac95f1c27cd8c4cfb8d761ecce43ff8fd04c04",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "memory_card_high-temperature_warning",
+      "memory_cards",
+      "no_memory_card_inserted",
+      "number_of_exposures_remaining",
+      "removing_memory_cards",
+      "the_write_protect_switch"
+    ]
+  },
+  "ru/inserting_the_battery_12.html": {
+    "sha256": "433384e0099124924898151f5ad016f0438070009e9ccace379235f6a14237fc",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "battery_level",
+      "removing_the_battery"
+    ]
+  },
+  "ru/kit_lens_manuals_281.html": {
+    "sha256": "b100ed92bac2d0becac5aa28da365474d67d4223074d7cd206db53ea2affc7b5",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/memory_card_capacity_274.html": {
+    "sha256": "c57b94bde0999829aadd93137a8a6ad60bb4eb15a9f7c5170d4d48a4e55f1a4c",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/movies_35.html": {
+    "sha256": "d966747b63f9528eb1af1ae3acab6acc80aabbab2de4e8d0f6374d2cc41b82ea",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "af-area_mode",
+      "caution_3840_2160_60p_and_3840_2160_50p",
+      "choose_image_area",
+      "destination",
+      "electronic_vr",
+      "focus_mode",
+      "frame_size_and_rate_image_quality",
+      "frame_size_frame_rate",
+      "metering",
+      "metering_caution",
+      "microphone_sensitivity",
+      "movie_quality",
+      "movies_without_sound",
+      "same_as_photo_settings",
+      "set_picture_control",
+      "slow-motion_movies",
+      "slow-motion_movies_caution",
+      "vibration_reduction",
+      "white_balance",
+      "wi-fi_connection"
+    ]
+  },
+  "ru/msm_about_93.html": {
+    "sha256": "fc0a122770b1e622a76f1ab7bd31bb8141318d4fe947ab64c3472c667afdfc6d",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/msm_active_d-lighting_105.html": {
+    "sha256": "8cea71c6314ccc06498b9c39f373140d8c93fcb3662338cb490b71bd47ac9bd6",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "same_as_photo_settings"
+    ]
+  },
+  "ru/msm_af-area_mode_113.html": {
+    "sha256": "c55e3d95a11029e2f35a067c479b7226cb2683d4c50c77456d5fb38b41a7bc23",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/msm_attenuator_117.html": {
+    "sha256": "3f252f46e653860720f95633802a13225fb493e4e96852132e6d8d8451f2a99f",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/msm_auto_distortion_control_109.html": {
+    "sha256": "01c08d30899f7bf497ee6297a8286761bda0e155e342624ffb38ef26ce3ecc58",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/msm_choose_image_area_97.html": {
+    "sha256": "5ce707c5b47c9594b53ad4edeeb1db66e4ed40e1f05b44004eaab5adb207de61",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/msm_destination_96.html": {
+    "sha256": "fad667c50bb17e8312d84ff6b906478ede81eaee388911b71a5c9fd9646dc4cf",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/msm_diffraction_compensation_108.html": {
+    "sha256": "cfa7a2bf3939bb0412570182a7b95c8dd6e6fe7419b6f382cefd1f7f79afce3b",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/msm_electronic_vr_115.html": {
+    "sha256": "5be0fbad222aef4abdf53ecf42efb5ac28b18cf476494615dd2193077d4bdbf5",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/msm_file_naming_95.html": {
+    "sha256": "4965cf9b530d97e11ffd2e6f1fb7975525bed21fae0a3a72af5a1dfd91679f2a",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/msm_flicker_reduction_110.html": {
+    "sha256": "27a8655bfdffb9fbb2b2f8aa3842f93588e550f072835afb4e761224faecadee",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "flicker_reduction_in_the_movie_shooting_menu"
+    ]
+  },
+  "ru/msm_focus_mode_112.html": {
+    "sha256": "15c92f92f2989dbe468e5360e81840e5c9f800e33bec8c9bf5f869de1bb62083",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/msm_frame_size_frame_rate_98.html": {
+    "sha256": "8a75561fb1030e25e1f4dc0dc93eb0db2586a3e99d0ab1b01a096705845661b4",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/msm_frequency_response_118.html": {
+    "sha256": "415ca8d20127a61f74393e57413eadd803fb7209a57729c748d2c6b014a343b8",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/msm_headphone_volume_120.html": {
+    "sha256": "8c82a11bc2648c7309346123c7b6f4924910fb81bcba71869dc1a19230f8bc77",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/msm_high_iso_nr_106.html": {
+    "sha256": "5c1ab241030dc703ca44815692d5bfd2138f6b4fddb5bb38ca87847af940577c",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/msm_iso_sensitivity_settings_101.html": {
+    "sha256": "dfd67870b1366729a5b333dee6b2857902024f95cc285ecf67f87490ce9af6bc",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "auto_iso_sensitivity_control"
+    ]
+  },
+  "ru/msm_manage_picture_control_104.html": {
+    "sha256": "c61ea29688d9fcfcbd7a9c4de716531f7e12b11b2f87889020eb9dfa166cb6c4",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/msm_metering_111.html": {
+    "sha256": "fa380c1ddd77c78318881f7e2edad1f88824bd5c323d7ed56de612bfa5959ca9",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/msm_microphone_sensitivity_116.html": {
+    "sha256": "83ee0b3d504eaa6c88dfee65775b311d6358205e7baabac305eb372fd2ba8114",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "movies_without_sound"
+    ]
+  },
+  "ru/msm_movie_file_type_100.html": {
+    "sha256": "713036a8baf368724a890d9283a4123d88d34a2be1c74741063f65983075a7fe",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/msm_movie_quality_99.html": {
+    "sha256": "4d0ec9928c3134b46e34048afb5534a2b3cc30ba6a5debeb8f4b5c1f8ac12114",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/msm_reset_movie_shooting_menu_94.html": {
+    "sha256": "1c8dcf26124f8da6d8536b2bf8af96ab351786b7edcbbac31c97eae1e2a0da5e",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/msm_set_picture_control_103.html": {
+    "sha256": "ff5c14f986082f7d5fbb2df246d95d672e081c1dd9698a03d70ea80cb3dc3590",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/msm_timecode_121.html": {
+    "sha256": "d849b20639fd257c3ede9eb6f8cc84da23608dca288d2250c12f4cedf6b2524c",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "hdmi_devices"
+    ]
+  },
+  "ru/msm_vibration_reduction_114.html": {
+    "sha256": "f35948ba99c4815863f0fdfa4b8cfa1b606e51ffba67bb91f474038cf56f0c57",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/msm_vignette_control_107.html": {
+    "sha256": "43f4b2d0327598ba6326c82d78087a8a8f2d8fe62ff45f30a3a562607202a7f3",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/msm_white_balance_102.html": {
+    "sha256": "ddd21a41c6f9831eef2266d76941ce2168460dba90052b7869cdf5f477b764dd",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/msm_wind_noise_reduction_119.html": {
+    "sha256": "3c2710b87cb7002377fa91a2eaf4f930002cb9f1a9728eea1a8c19bcd4238828",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/mym_about_233.html": {
+    "sha256": "6cb53beaa15357078c4896f9abfb2ac0c4fc1248262bc768453a5891592b8cff",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/mym_my_menu_234.html": {
+    "sha256": "c794f1e56c44380db5525a516af7ac78f2c4d139ddb2797533866ec5ede3634f",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "adding_items_to_my_menu",
+      "displaying_recent_settings",
+      "removing_items_from_my_menu",
+      "removing_items_while_in_my_menu",
+      "reordering_items_in_my_menu"
+    ]
+  },
+  "ru/mym_recent_settings_235.html": {
+    "sha256": "6ca3271e090aa0e5aee63823d1279821aa63b664face96f7756274cf33503a62",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "displaying_my_menu",
+      "how_items_are_added_to_recent_settings",
+      "removing_items_from_the_recent_settings_menu"
+    ]
+  },
+  "ru/notices_introduction_5.html": {
+    "sha256": "4fca63b4ed520dce141e449848c6bad9896f5653e1754adbd2ad5d6f47cb217b",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "before_taking_important_pictures",
+      "life‑long_learning"
+    ]
+  },
+  "ru/notices_technical_notes_278.html": {
+    "sha256": "25a36c8ade5cdfc37619250a21677289bb4fc370ae6610ff26a251ce8e94a520",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/on-camera_versus_remote_246.html": {
+    "sha256": "f6dd1d87ce25277cbe205d75e161ecd18dd6d26d5fa4fe213ccc64de2baa315b",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "camera-mounted_flash_units",
+      "remote_flash_photography"
+    ]
+  },
+  "ru/optical_awl_256.html": {
+    "sha256": "ac33a0ea427ca4b39768386a2078ab00d30dc5d16a84034156c8b9354a04227c",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "group_flash",
+      "optical_awl",
+      "quick_wireless_control",
+      "remote_repeating",
+      "the_sb-5000",
+      "using_optical_awl_with_the_sb-5000_or_sb-500"
+    ]
+  },
+  "ru/optical_radio_awl_257.html": {
+    "sha256": "05fc879cf997dae7ec52e3f18e0b70934c81e6b5381629edb14d0f3aa085f47c",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/other_compatible_accessories_267.html": {
+    "sha256": "fce99a2f3f980402ec5c5fbc4d661a3569ffd2318c5349277bb6479aa38cf482",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "attaching_a_power_connector_and_ac_adapter",
+      "attaching_and_removing_the_accessory_shoe_cover",
+      "attaching_the_mb",
+      "battery_endurance_with_a_battery_pack",
+      "battery_order",
+      "camera_warning_messages",
+      "charging_batteries",
+      "charging_batteries_using_a_charging_ac_adapter",
+      "checking_the_level_of_the_batteries_in_the_mb",
+      "compatible_accessories",
+      "exchanging_batteries_while_shooting",
+      "exchanging_the_battery_in_chamber_a",
+      "hdmi_cables",
+      "if_the_holder-chamber_cover_detaches",
+      "inserting_batteries_in_the_mb",
+      "low_ambient_temperatures",
+      "mb_specifications",
+      "microphones",
+      "mount_adapters",
+      "optional_mb-n11_power_battery_packs",
+      "parts_of_the_mb",
+      "power_supply",
+      "precautions_for_use",
+      "removing_the_battery",
+      "removing_the_mb",
+      "the_hdmi-usb_cable_clip",
+      "usb_cables",
+      "using_a_charging_ac_adapter_as_a_power_source",
+      "using_an_optional_ac_adapter_and_power_connector",
+      "viewfinder_eyepiece_accessories"
+    ]
+  },
+  "ru/package_contents_2.html": {
+    "sha256": "3609852a17a5ac1bb3158880fa4d9d3c43c57a4c50ad0b103385d12a7e64d92e",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "the_nikon_download_center"
+    ]
+  },
+  "ru/parts_of_the_camera_7.html": {
+    "sha256": "62f7a7c61f3424b037c816986d3ea7dad9ca2cebc4fae32679aad06bebe2a37f",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "camera_body",
+      "do_not_touch_the_image_sensor",
+      "notes_on_the_monitor",
+      "parts_of_monitor",
+      "parts_of_monitor_movie_mode",
+      "parts_of_monitor_photo_mode",
+      "parts_of_viewfinder",
+      "parts_of_viewfinder_movie_mode",
+      "parts_of_viewfinder_photo_mode",
+      "product_serial_number",
+      "the_control_panel"
+    ]
+  },
+  "ru/pbm_about_43.html": {
+    "sha256": "453a6b4384868608957a4bf0cf6aeb69ff3900f820b1c3d478de3a6e6a91ba18",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/pbm_after_burst_show_50.html": {
+    "sha256": "340d134f4b560ec959cdbae4d25b02bff0cb01fa6af1647346177235cee9bff7",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/pbm_after_delete_49.html": {
+    "sha256": "685db4c4e3568b0fddf389d96beb56baaf49431a45137875917ff35c100e9719",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/pbm_copy_images_52.html": {
+    "sha256": "a4ab2a48233d5c2ee8e6e40b307510534eeb1e5ca49cb4d3079c07f34faa8b4f",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "copying_pictures",
+      "copying_pictures_caution"
+    ]
+  },
+  "ru/pbm_delete_44.html": {
+    "sha256": "e16e0ea750ae8e199e11e01ae12ea2f0db249a38050fbd31fd5162a0b50173b6",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/pbm_dual-format_recording_pb_slot_47.html": {
+    "sha256": "1959b94f435b24c7e3739f2bfc221e4c97d3e0f9d38bff18f2ab29a4b48729a6",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/pbm_image_review_48.html": {
+    "sha256": "220b4c2bffebf7e3a17ac6e22051d5f09d9282fe9293bd3653857f9fc5fddad2",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/pbm_playback_display_options_46.html": {
+    "sha256": "d3a5c3de6f4739391ed49a52b4decf76db905b339e47e4df1cfc24e377f6c728",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/pbm_playback_folder_45.html": {
+    "sha256": "cc551dc9a46fcd533178136b0b447a6b9cbe3416a45049a6c36f411a4fd88903",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/pbm_rating_54.html": {
+    "sha256": "a4570303dc59e2f4f5c277c06bc558ec101a3db2c72171a714c96864483f2d4e",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/pbm_rotate_tall_51.html": {
+    "sha256": "06c1b26e900a7384cd99edca79b178a9a2eea4b72ae7dfc8185ab3f82b2d993c",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "rotate_tall"
+    ]
+  },
+  "ru/pbm_slide_show_53.html": {
+    "sha256": "dd22f039e15c0edef8032f49d7eb432830b535032bc63c7364e0f131ff22cf32",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "viewing_slide_shows"
+    ]
+  },
+  "ru/photo_information_38.html": {
+    "sha256": "19a1c210b5cea04664b7202ceefe1e2ee724d107db53ab4e16dbc1ac41f8ede5",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "basic_shooting_data",
+      "copyright_information",
+      "exposure_data",
+      "file_information",
+      "flash_data",
+      "highlight_display",
+      "histograms",
+      "location_data",
+      "other_shooting_data",
+      "overview",
+      "picture_control_data",
+      "playback_zoom",
+      "rgb_histogram",
+      "shooting_data",
+      "the_histogram_display"
+    ]
+  },
+  "ru/playback_19.html": {
+    "sha256": "84f7e86a1e9608d902abca8e448416036d28269117531c6e6a57508b11da308c",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "deleting_unwanted_pictures",
+      "movie_playback_operations",
+      "the_playback_menu_delete_item",
+      "viewing_movies",
+      "viewing_photos"
+    ]
+  },
+  "ru/playback_zoom_40.html": {
+    "sha256": "f3b5e7397a3b0fad131465c559fa701a6070489297e4fe358943c7b743e8ccaa",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "using_playback_zoom"
+    ]
+  },
+  "ru/portable_chargers_power_banks_273.html": {
+    "sha256": "873bcd5170128d58039832d9aa30c6d8b1803ea2b189fc225435cde77c715f0e",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/problems_and_solutions_261.html": {
+    "sha256": "19d3c5980a3ad96fa0ff700576c127044521bba31de2f45dbcb6ad0c0ee3f3bd",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "battery_display",
+      "bluetooth_and_wi-fi_wireless_networks",
+      "miscellaneous",
+      "playback",
+      "shooting"
+    ]
+  },
+  "ru/protecting_pictures_from_deletion_25.html": {
+    "sha256": "594830c3468c9f65e6eba00a82f327cfa13b2a9d6829cfacc3dc2bd3ee03f510",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "removing_protection_from_all_pictures"
+    ]
+  },
+  "ru/psm_about_56.html": {
+    "sha256": "af49985d8368cd604ad6d8c1ba7bbca22a205f971899ec207f79f3ef7baf7401",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/psm_active_d-lighting_71.html": {
+    "sha256": "f87bbecc6398179e92a014fd80abdac70735f5b369d5f4d234437600baca433c",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "active_d-lighting"
+    ]
+  },
+  "ru/psm_af-area_mode_83.html": {
+    "sha256": "9e895a0a8dccba88eec86e10f40002efb9b5b732fc9b34c77ff5fa12aebd7d31",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/psm_auto_bracketing_85.html": {
+    "sha256": "578df8ca30806ae167505ef1fe82b41c077080cbc050a047ff02bf11a212c32c",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "adl_bracketing",
+      "adl_bracketing_caution",
+      "bracketing_options",
+      "cancelling_adl_bracketing",
+      "cancelling_exposure_and_flash_bracketing",
+      "cancelling_white_balance_bracketing",
+      "exposure_and_flash_bracketing",
+      "exposure_and_flash_bracketing_caution",
+      "exposure_bracketing",
+      "white_balance_bracketing",
+      "white_balance_bracketing_caution",
+      "white_balance_bracketing_restrictions"
+    ]
+  },
+  "ru/psm_auto_distortion_control_76.html": {
+    "sha256": "5bc339a4dd02a6b52b571b4bbc4edc634864a85230978735a997bda8f3152164",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/psm_choose_image_area_62.html": {
+    "sha256": "6550237bf5021ea1f39c80eeac3471460caf1f6ac6606cef78cdd529e421977a",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/psm_color_space_70.html": {
+    "sha256": "1f49e76881c46075ec0804def240078bec043777d63d8cc4c00fe954d4d997cc",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "adobe_rgb",
+      "color_space"
+    ]
+  },
+  "ru/psm_diffraction_compensation_75.html": {
+    "sha256": "207d10d692fd88d46355e8e190f44b09cdaa3dbb18eff0957b3b9e4ade16f4a0",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/psm_file_naming_59.html": {
+    "sha256": "c6fda3ee59085bc7252c823ad14f6f2721f27eae72750f34765bec0a493e34ab",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "file_names"
+    ]
+  },
+  "ru/psm_flash_compensation_81.html": {
+    "sha256": "1f5ab5683c12cb1a7a26c500ec0393d8c2d653a02d9ad8157be4e04f07097a21",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/psm_flash_control_79.html": {
+    "sha256": "c02abd6ca4217874f26dc662895d25c668c054fd5d289b7db2ebf9dfae07e596",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "flash_control_mode",
+      "radio_remote_flash_info",
+      "remote_flash_control",
+      "wireless_flash_options"
+    ]
+  },
+  "ru/psm_flash_mode_80.html": {
+    "sha256": "332df89195fe12fef30f4467e8dff5e3069e3af053b2766987be98af4d18172e",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/psm_flicker_reduction_shooting_77.html": {
+    "sha256": "af64d40bede44399f085d0ae98b3a293c4c00c4bd298894f621657d2b8408394",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "flicker_reduction_shooting",
+      "restrictions"
+    ]
+  },
+  "ru/psm_focus_mode_82.html": {
+    "sha256": "7cbf71ce0d968f9961499f2eea41c3c1fbdecd01ec2f64378c9f8144ef18d484",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/psm_focus_shift_shooting_90.html": {
+    "sha256": "ad556f8cba837296cd654ccbde5d650644e96d3086cf1e5111ab8bf0111e45c4",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "aperture",
+      "before_shooting",
+      "close-ups",
+      "during_shooting",
+      "ending_focus_shift_photography",
+      "focus_shift_photography",
+      "focus_shift_photography_caution",
+      "focus_shift_photography_restrictions",
+      "when_on_is_selected_for_silent_photography"
+    ]
+  },
+  "ru/psm_hdr_high_dynamic_range_87.html": {
+    "sha256": "d18900d9044029717393e360fc34666dace383110d381aca5ab5ffc31c0c60c8",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "hdr_photography",
+      "hdr_restrictions",
+      "taking_hdr_photographs"
+    ]
+  },
+  "ru/psm_high_iso_nr_73.html": {
+    "sha256": "525862e2a50327cce5e7ccd94626c022e2279870d612ce4903b15faa7c5cd7e1",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/psm_image_quality_63.html": {
+    "sha256": "05950a8c6d6b6b5778960efbb6a962b4217bd8a524b1ada7ab3ed0fd939d620f",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/psm_image_size_64.html": {
+    "sha256": "419297f0a230c9b28df0b5afa83474fb4e02554d16b0354f90a8f65c00ad1e1b",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/psm_interval_timer_shooting_88.html": {
+    "sha256": "b4af0b1aa4557345bc25237f26aac7c5f690eaf5b04f7670d8190c4ae7af94b7",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "adjusting_settings_between_shots",
+      "before_shooting",
+      "during_shooting",
+      "ending_interval_timer_shooting",
+      "interval-timer_photography",
+      "interval-timer_photography_caution",
+      "interval-timer_photography_restrictions",
+      "interval_timer_settings",
+      "pausing_interval_timer_photography",
+      "release_mode",
+      "resuming_interval_timer_shooting",
+      "when_on_is_selected_for_silent_photography"
+    ]
+  },
+  "ru/psm_iso_sensitivity_settings_66.html": {
+    "sha256": "72849c3caeff7e02934928f9a838966dac0851bba7c156266750ddab2e42b180",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/psm_long_exposure_nr_72.html": {
+    "sha256": "c6bebda8e42dc05275bce04e9a0aae3dbe0bfd803da2b88e15360eb61a0e3fed",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "long-exposure_noise_reduction"
+    ]
+  },
+  "ru/psm_manage_picture_control_69.html": {
+    "sha256": "d5868929ce00f6f6e5bf3bea7bcec965f6c22d11c22fe354873c84ce3ba70bac",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "creating_custom_picture_controls",
+      "custom_picture_control_options",
+      "load_save",
+      "the_original_picture_control_icon"
+    ]
+  },
+  "ru/psm_metering_78.html": {
+    "sha256": "e5dadbf48738804f455931d655a49a236641204e1587a18f8266bdd21f6eb545",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/psm_multiple_exposure_86.html": {
+    "sha256": "d4af386d9ad1883553abb50f99e7de8779e358630719cfaed788ea62faafa225",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "creating_a_multiple_exposure",
+      "ending_multiple_exposures",
+      "multiple_exposure",
+      "multiple_exposure_restrictions",
+      "the_i_menu"
+    ]
+  },
+  "ru/psm_nef_raw_recording_65.html": {
+    "sha256": "b03ae0b828832bee953ad36c405deaf803b13754ac6b68174129def0017cad46",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "nef_raw_bit_depth",
+      "nef_raw_compression"
+    ]
+  },
+  "ru/psm_primary_slot_selection_60.html": {
+    "sha256": "1939ec795eeb67069448c23c82f7227a17cf7f27dea60665a96316f3ba2e038b",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "movie_destination"
+    ]
+  },
+  "ru/psm_reset_photo_shooting_menu_57.html": {
+    "sha256": "b85f78c247e3f44943eb54694464bfac640644ec5a6fa79aed4706b1312d2512",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/psm_secondary_slot_function_61.html": {
+    "sha256": "c335761983bf9f4f98779755dbbd07b83ef1deb607398dee00a43aacec9e9b71",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "backup_and_raw_primary-jpeg_secondary",
+      "deleting_copies",
+      "raw_primary-jpeg_secondary",
+      "viewing_dual-format_photos"
+    ]
+  },
+  "ru/psm_set_picture_control_68.html": {
+    "sha256": "43f568457eb9092ede60ee1c943be5697b13fd2f81af559b11cf4cef1c8fe9f6",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "manage_picture_control",
+      "modifying_picture_controls_from_the_menus",
+      "the_i_menu"
+    ]
+  },
+  "ru/psm_silent_photography_91.html": {
+    "sha256": "84bf3f1daafba4ada1436bd87bc009a08b170bdca9d49d16ccb018bc54ad24d0",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/psm_storage_folder_58.html": {
+    "sha256": "87a9357dc39ee178d7cddc7cf8a033724c44c1b348cadace875d240c8ec4414f",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "folder_and_file_numbers",
+      "folder_icons",
+      "renaming_folders",
+      "select_folder_by_number",
+      "select_folder_from_list",
+      "startup_time",
+      "text_entry"
+    ]
+  },
+  "ru/psm_time-lapse_movie_89.html": {
+    "sha256": "743db7d041431bc305a9c0736874d829c9ad50c16db45bb6025f6c46594a5d42",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "adjusting_settings_between_shots",
+      "before_shooting",
+      "calculating_the_length_of_the_final_movie",
+      "during_shooting",
+      "ending_shooting",
+      "image_review",
+      "recording_time-lapse_movies",
+      "time-lapse_movies",
+      "time-lapse_movies_restrictions",
+      "when_on_is_selected_for_silent_photography"
+    ]
+  },
+  "ru/psm_vibration_reduction_84.html": {
+    "sha256": "e01d218ad1776a7d92ee3f0a7ed95901912509d03f9d66da463b351b0b5848af",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/psm_vignette_control_74.html": {
+    "sha256": "8f43ce8dd6e107479e09161ad2ab98adfa971579745e114574a57f3622618354",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "vignette_control"
+    ]
+  },
+  "ru/psm_white_balance_67.html": {
+    "sha256": "4459711481f58586fd107168db3e47499ed941354ed6009361f17dac65fc204f",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "choosing_a_color_temperature",
+      "color-temperature_selection",
+      "copying_white_balance_from_a_photograph",
+      "edit_comment",
+      "fine-tuning",
+      "fine-tuning_preset_manual_white_balance",
+      "mired",
+      "protect",
+      "white_balance_fine-tuning"
+    ]
+  },
+  "ru/radio_awl_255.html": {
+    "sha256": "05b8abf2b0583f431b115193f765a126ba1945a50ac7d27163560d1e465cb2a3",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "adding_a_shoe-mounted_flash_unit",
+      "establishing_a_wireless_connection",
+      "group_flash",
+      "listing_remote_flash_units",
+      "quick_wireless_control",
+      "reconnecting",
+      "remote_flash_photography",
+      "remote_repeating",
+      "the_wr-r10_wireless_remote_controller"
+    ]
+  },
+  "ru/rating_pictures_24.html": {
+    "sha256": "d80e9cdb198fd5a965b1283051ea9cfcb7da26017aa5d9526ef16bc582375b2b",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/rtm_about_220.html": {
+    "sha256": "640e76445a64302b8368c326177d97f8cf9a5147476d5eddfa5d7c663d228af3",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "creating_retouched_copies",
+      "image_quality",
+      "image_size",
+      "retouch",
+      "retouching_copies",
+      "retouching_the_current_picture"
+    ]
+  },
+  "ru/rtm_d-lighting_224.html": {
+    "sha256": "440f2ecb62aca89ee4f4a7792be8b9501328e099873a225660f25324b11c1ace",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/rtm_distortion_control_227.html": {
+    "sha256": "d9b2c96e64d48a9afba11e6e9629ef78f7435e3d4193a7a7a4bacf4eb872e87a",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "distortion_control"
+    ]
+  },
+  "ru/rtm_image_overlay_230.html": {
+    "sha256": "de48d0253609805359cbed26c087ea346e4a08adef7334dfdb9c7a31697cb5c8",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "add",
+      "add_caution",
+      "lighten_and_darken",
+      "lighten_darken_caution"
+    ]
+  },
+  "ru/rtm_monochrome_229.html": {
+    "sha256": "5750a03d9d88998ab9911fee45abafb7650d0db869a464fdeac5fddbcb17480e",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/rtm_nef_raw_processing_221.html": {
+    "sha256": "152fa1f72ee61078dc8bfc8e1e203325a2ce77d47c653b97017800c64c527984",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "nef_raw_processing"
+    ]
+  },
+  "ru/rtm_perspective_control_228.html": {
+    "sha256": "683a007ee555dd88a3fa2d59ddd518a6b29bfeb3e1facd56e3e23413b72bf691",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/rtm_red-eye_correction_225.html": {
+    "sha256": "75332e68c27796e51e1d7e7796af0f0d269a429f1950b1fd3fb3d8bb775576c1",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "red-eye_correction"
+    ]
+  },
+  "ru/rtm_resize_223.html": {
+    "sha256": "0307ce2af406e340d54c3fa34ad3e745da2922f5245871400cfd8f5576ecdb2a",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "resize",
+      "resizing_multiple_images"
+    ]
+  },
+  "ru/rtm_straighten_226.html": {
+    "sha256": "607b6ee538e923f9b31f7f16843dd9aade15740bc609555c80608142577883cc",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/rtm_trim_222.html": {
+    "sha256": "8f01b2fb74b82e1a6cdf31492835e4287ae81c6f98870d9766b5b8f4eea9b9dc",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "cropped_pictures"
+    ]
+  },
+  "ru/rtm_trim_movie_231.html": {
+    "sha256": "cb2f5b79b5446247f771db18abadc9c74b8d6130bce012888ed09801faef64c6",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/shooting_movies_auto_mode_18.html": {
+    "sha256": "a35dcc98e4910b98f50e73bc89f47ea3f4ea465aebd808cc8f7510827de62c12",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "memory_card_high-temperature_warning",
+      "photography_and_movie_recording",
+      "recording_movies",
+      "taking_photos_in_movie_mode",
+      "taking_photos_in_movie_mode_caution",
+      "the_cannot_rec_icon",
+      "the_memory_card_access_lamp",
+      "using_zoom_in_movie_mode"
+    ]
+  },
+  "ru/silent_photography_23.html": {
+    "sha256": "d5afdae7561ac55c3f2d835d8bf42f516b091f2b7a623fd32f7cc6fd5dca40e7",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "silent_photography"
+    ]
+  },
+  "ru/software_268.html": {
+    "sha256": "812c6f74235a6dab702bfd1125471a1237907111e1eeac2a7d3104c9bdda1fcb",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/specifications_271.html": {
+    "sha256": "3c610bfeb02748dfe8fd6925a7072878a696baef5cf7cde96e464f02f349595f",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "battery_charger",
+      "charging_ac_adapter",
+      "disposing_of_data_storage_devices",
+      "nikon_digital_camera",
+      "notice_for_customers_in_europe",
+      "rechargeable_li-ion_battery",
+      "supported_standards"
+    ]
+  },
+  "ru/still_images_34.html": {
+    "sha256": "4ea103619c18b406c50270140d4ed643236910e11ff9c5116a0cb5a537d06efd",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "a_auto",
+      "af-area_mode",
+      "choosing_a_color_temperature",
+      "color-temperature_selection",
+      "direct_measurement_mode",
+      "filter_effects",
+      "fine-tuning_white_balance",
+      "flash_mode",
+      "focus_mode",
+      "image_quality",
+      "image_size",
+      "image_size_versus_number_of_pixels",
+      "measuring_white_balance",
+      "metering",
+      "mid-range_sharpening",
+      "modifying_picture_controls",
+      "nef_raw",
+      "nef_raw_jpeg",
+      "picture_control_settings",
+      "preset_manual",
+      "preset_manual_selecting_a_preset",
+      "protected_presets",
+      "release_mode",
+      "set_picture_control",
+      "the_auto_picture_control",
+      "the_preset_manual_white_balance_menu",
+      "the_triangle_indicator",
+      "using_vibration_reduction_notes",
+      "vibration_reduction",
+      "view_memory_card_info",
+      "white_balance",
+      "wi-fi_connection"
+    ]
+  },
+  "ru/sum_about_180.html": {
+    "sha256": "c23eb84c990985f697032c993bfda4d8d10bf27cfb90e79df6aa6c3bd02a07e6",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/sum_af_fine-tuning_options_193.html": {
+    "sha256": "597a5b29eefa8fadfc54ca3d0abd5f39aaa32177a25eb32f78beca6a59b7b1f0",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "choosing_a_default_fine-tuning_value",
+      "creating_and_saving_fine-tuning_values"
+    ]
+  },
+  "ru/sum_airplane_mode_207.html": {
+    "sha256": "51e043afdb8e6d34fb3b0b8e59012b051ebf178e63c647e6959ffa754e33db8d",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/sum_assign_remote_wr_fn_button_206.html": {
+    "sha256": "2a7071061e774ef72da78c0ee4a7caf1bc0d74027ebee761aab021fba929cb5d",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/sum_battery_info_212.html": {
+    "sha256": "d5a8ba7441b660c023017f8a26dc870b21e1d8b1c7f99e9563e797c777d4b774",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "charging_batteries_at_low_temperatures",
+      "number_of_shots"
+    ]
+  },
+  "ru/sum_beep_options_201.html": {
+    "sha256": "891cc4996d0c8ea691c8435a4c4eb8eb89537a7e6cd2e8512e7db24db4339667",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "beep_on_off",
+      "pitch",
+      "volume"
+    ]
+  },
+  "ru/sum_clean_image_sensor_196.html": {
+    "sha256": "c914cde590772a2ceb2811b65b8f067d124f9019c24525085d5828b53b48e09b",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/sum_conformity_marking_211.html": {
+    "sha256": "b021ecf7fa246ccfa4aad25ef143e94cbaa72af1a62ecd1e0dbe94baa711235a",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/sum_connect_to_pc_209.html": {
+    "sha256": "8181c0859898195d88140cd5ff31661e4ef4f1ff26b18db32bb60205a688840e",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "auto_send",
+      "delete_after_send",
+      "deselect_all",
+      "mac_address",
+      "network_settings",
+      "options",
+      "send_file_as",
+      "wi-fi_connection"
+    ]
+  },
+  "ru/sum_connect_to_smart_device_208.html": {
+    "sha256": "c8964a6921b255747dc2e1109d0ef9ec6bc317f54fa84177d04393a5a3593277",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "establish_wi-fi_connection",
+      "location_data_smart_device",
+      "pairing_bluetooth",
+      "select_to_send_bluetooth",
+      "send_while_off",
+      "wi-fi_connection",
+      "wi-fi_connection_settings"
+    ]
+  },
+  "ru/sum_control_panel_brightness_190.html": {
+    "sha256": "8ba95e7e4c54d79422586af4cc96dabfabb2e6407a7a5c7be4291e0c4ee76d36",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/sum_copyright_information_200.html": {
+    "sha256": "80e5828009fc450feaf00f9c8701db1e803e7a2b1357864c9cd25e8a40a465e3",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "artist_copyright",
+      "attach_copyright_information",
+      "copyright_information",
+      "photo_info"
+    ]
+  },
+  "ru/sum_energy_saving_photo_mode_214.html": {
+    "sha256": "cfba4dad5297c1394a4d83b441f23caad39904f68ff860105d9fbed35e818085",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "energy_saving_photo_mode"
+    ]
+  },
+  "ru/sum_firmware_version_218.html": {
+    "sha256": "2bff89ed7267b97260a72c9bdb0c12dadcc73b65d92b1ac8f0ce8749b3529546",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "firmware_updates"
+    ]
+  },
+  "ru/sum_format_memory_card_181.html": {
+    "sha256": "47946efc23250e262da1cee1a51ca0862ca865634be65a7a0b62317399e93498",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "during_formatting"
+    ]
+  },
+  "ru/sum_hdmi_203.html": {
+    "sha256": "9b71a8c73e67e4f4ea40740304b50acf552579d9cc5eec960d9a9e26c92bc474",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/sum_image_comment_199.html": {
+    "sha256": "39ff903039309aa2fe7c8478a5b5b1f2c4f68cd73e0b4e413e7b64d0d139a686",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "attach_comment",
+      "input_comment",
+      "photo_info"
+    ]
+  },
+  "ru/sum_image_dust_off_ref_photo_197.html": {
+    "sha256": "07c2afa591740aaf0e5ccf2d34c1fe10a3e524aa23325468c12717cda1560d9d",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "acquiring_image_dust_off_reference_data",
+      "acquiring_image_dust_off_reference_data_caution",
+      "image_sensor_cleaning"
+    ]
+  },
+  "ru/sum_information_display_192.html": {
+    "sha256": "50ae8e6b47dec76dabdb30377b026f6ff6abe185a7389781289009570ee58d7e",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/sum_language_184.html": {
+    "sha256": "c6bf6e55b9aca781e82581f4fece0e90bd724bbb9236d188f4a2479f8fa78cd4",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/sum_limit_monitor_mode_selection_191.html": {
+    "sha256": "db46af43b6cc68c160eb5e30dc30b25662526544c7f77acb999f7feaef83e189",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/sum_location_data_204.html": {
+    "sha256": "2be0de559a8058c175deb1d35216becbdcebdd6ec7a9d1b3893d5d8801e480d8",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/sum_monitor_brightness_186.html": {
+    "sha256": "fdfe9e63fcf987727734938a8e4a9cb68ff54f6a8194af76cf53d0be302052ac",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/sum_monitor_color_balance_187.html": {
+    "sha256": "191d31e7a37548342de7f4e4701b4b96645b885808d3af07cdaaba7da6421748",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/sum_non-cpu_lens_data_194.html": {
+    "sha256": "1ea341ea765fb9cd5129537d4e3dbf350b4148473b179c582fe39e3116b7ae88",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/sum_pixel_mapping_198.html": {
+    "sha256": "a7c819642754fe10e21760bbe25db7f1d5f0eac084efba57eb5aca9d3af4cd7f",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "pixel_mapping"
+    ]
+  },
+  "ru/sum_reset_all_settings_217.html": {
+    "sha256": "b640fd8a964155e1594e9c27a60e1798ac7c4cb19d15e1fcbc4b3fc1e8a9617d",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/sum_reset_user_settings_183.html": {
+    "sha256": "9223da7b02a7db7f7fa7eb63c608992df3a7cc875693e3b5dc0d1df6bef688e5",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/sum_save_focus_position_195.html": {
+    "sha256": "9bbd2cc77562c706176bbc7354a02aa2d958b72df05fd7c4e2cfbcf1df6c59f9",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/sum_save_load_menu_settings_216.html": {
+    "sha256": "937e77ed83e02ecfd456834867c2854581950e04e038a2faa89c9433ce5677c3",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "load_menu_settings",
+      "save_menu_settings",
+      "saved_settings"
+    ]
+  },
+  "ru/sum_save_user_settings_182.html": {
+    "sha256": "da38bffb6b2ce42b2555e96743c1fcc66cac75a6f6e7f6952cea89c0801cbaf8",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/sum_slot_empty_release_lock_215.html": {
+    "sha256": "8bea5e9e6310774652a814c3280b584dc9d30224e20cda1513e5b24a62913a79",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/sum_time_zone_and_date_185.html": {
+    "sha256": "8306b28c36859873d9b00ce8a70da3834d77c9672642ad7b5b3fa3fd9f9cf039",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/sum_touch_controls_202.html": {
+    "sha256": "156bca83998c18f27e16bcfbe13b95caae098a9119bedf4e97f0889d1eba7b60",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "enable_disable_touch_controls",
+      "full-frame_playback_flicks"
+    ]
+  },
+  "ru/sum_usb_power_delivery_213.html": {
+    "sha256": "df905bb516d1be9918fc5a327221e62739258f524b2dbd6f9d5f84b300b71f8b",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "computer_usb_power_delivery",
+      "power_delivery_versus_charging"
+    ]
+  },
+  "ru/sum_viewfinder_brightness_188.html": {
+    "sha256": "4cb9c6e431cfe14e75f82006e8e0dd15b55dc65a4d070c450b4dd784c47e3b91",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/sum_viewfinder_color_balance_189.html": {
+    "sha256": "374f087b1e0d9f2e49f7c32ef5759e519e8cffb1c5d336425aed74d3dfc5e11f",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/sum_wireless_remote_wr_options_205.html": {
+    "sha256": "d07f843a7e0f3ceeb56c06112f8864a26f073df6aa58882aabf4b06aec0576d1",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "led_lamp",
+      "link_mode",
+      "the_wr-r10_wireless_remote_controller"
+    ]
+  },
+  "ru/sum_wireless_transmitter_wt-7_210.html": {
+    "sha256": "dc88c06abeeea322b6defbbd73aa488c36a4862708e5def69e44048d09e8a573",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "wireless_transmitter"
+    ]
+  },
+  "ru/taking_photographs_auto_mode_17.html": {
+    "sha256": "831169f99c2466fc5391469042a6f351baa092f4333de53f188836c64e91c2ce",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "lenses_with_retractable_barrels",
+      "the_af-assist_illuminator",
+      "the_memory_card_access_lamp",
+      "the_standby_timer",
+      "using_zoom_in_photo_mode"
+    ]
+  },
+  "ru/the_camera_display_and_control_panel_265.html": {
+    "sha256": "792f008ca1f3640ea9b4712520fa6d419c3084a0e0722ac33f30af00747de8b3",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "memory_card_high-temperature_warning",
+      "monitor_movie_mode",
+      "monitor_photo_mode",
+      "temperature_warnings",
+      "the_control_panel",
+      "the_monitor",
+      "the_viewfinder",
+      "viewfinder_movie_mode",
+      "viewfinder_photo_mode"
+    ]
+  },
+  "ru/the_exposure_compensation_button_29.html": {
+    "sha256": "f40c0d2b3c643390ba513a8a64071aa3340f351361427d4c88123dc5aef622c7",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "adjusting_exposure_compensation",
+      "mode_m",
+      "using_a_flash"
+    ]
+  },
+  "ru/the_i_button_playback_mode_39.html": {
+    "sha256": "8a6859cedca7b9357e3ce9b44a1823abafe8c139c34c2983b6d0a7fb058dfe8d",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "choose_start_end_point",
+      "movies",
+      "movies_playback_paused",
+      "photos",
+      "removing_opening_or_closing_footage",
+      "removing_upload_marking",
+      "save_current_frame",
+      "save_current_frame_caution",
+      "select_to_send",
+      "side-by-side_comparison",
+      "the_trim_movie_option_retouch_menu",
+      "trimming_movies"
+    ]
+  },
+  "ru/the_i_menu_33.html": {
+    "sha256": "acf6f441cbc8aa282e80f42667feedc5cc97fba53b198f2a2a45de175097f2ba",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/the_iso_button_28.html": {
+    "sha256": "ded81d4e14474e74eaa0b0072dc6db0ec74fe1e86e2caee19da5a973a71ef7bb",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "adjusting_iso_sensitivity",
+      "auto_iso_sensitivity_control",
+      "auto_iso_sensitivity_control_caution",
+      "hi_03–hi_20",
+      "high_iso_sensitivities",
+      "lo_03–lo_10"
+    ]
+  },
+  "ru/the_mode_dial_27.html": {
+    "sha256": "840e514d41486203589ff2433f61874282744f09b931c94a47488b8d4110be45",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "a_aperture-priority_auto",
+      "auto_iso_sensitivity_control_mode_m",
+      "exposure_indicators",
+      "exposure_warning",
+      "extended_shutter_speeds",
+      "long_time-exposures",
+      "long_time-exposures_caution",
+      "m_manual",
+      "movie_mode_exposure_settings",
+      "p_programmed_auto",
+      "resetting_user_settings",
+      "s_shutter-priority_auto",
+      "save_user_settings",
+      "u1_u2_and_u3_user_settings_modes",
+      "user_settings_u1_u2_and_u3",
+      "using_the_mode_dial"
+    ]
+  },
+  "ru/the_release_mode_self-timer_button_30.html": {
+    "sha256": "41a9842a5e578ee5eaf77907b2d7bc7a68291a70da23a3abcc99da19066742a7",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "burst_photography",
+      "choosing_a_release_mode",
+      "continuous_h_extended",
+      "frame_advance_rate",
+      "movies",
+      "photo_mode",
+      "taking_multiple_shots",
+      "the_memory_buffer",
+      "the_self-timer",
+      "the_shooting_display"
+    ]
+  },
+  "ru/the_sub-selector_31.html": {
+    "sha256": "00d21486e88fda49e40b0d3647b58aed67aad78a60282866348b45821a7bcd92",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "exposure_lock",
+      "focus-point_selection",
+      "focus_lock",
+      "locking_exposure_with_the_shutter-release_button",
+      "locking_focus_and_exposure",
+      "locking_focus_when_af-s_is_selected_for_focus_mode",
+      "taking_multiple_shots_at_the_same_focus_distance"
+    ]
+  },
+  "ru/trademarks_and_licenses_277.html": {
+    "sha256": "d6a25e5b74ff627d6c19ea5c27efae326082bef4b5d6b0b8285844091b2c8604",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "avc_patent_portfolio_license",
+      "bsd_license",
+      "freetype_license_freetype2",
+      "mit_license_harfbuzz",
+      "unicode_character_database_license"
+    ]
+  },
+  "ru/troubleshooting_wireless_connections_241.html": {
+    "sha256": "ec18459394b09fed326319cad7600db3c5a65149522ebc715a2c3e9d8e378b09",
+    "edition": "6MOA891D-05",
+    "anchors": []
+  },
+  "ru/using_an_on-camera_flash_247.html": {
+    "sha256": "e110389dfd141881ec54b925420313ba3fdd68dbf6d088a1a58c04c04f88a8f0",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "i-ttl_flash_control",
+      "shutter_speed",
+      "third-party_flash_units"
+    ]
+  },
+  "ru/viewing_pictures_37.html": {
+    "sha256": "9b670cea0c9f1938e60e366418ae97904bbf4f1c5316f885f601e0cf4d8565ba",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "full-frame_playback",
+      "image_review",
+      "rotate_tall",
+      "thumbnail_playback",
+      "touch_controls",
+      "two_memory_cards"
+    ]
+  },
+  "ru/what_is_remote_flash_photography_254.html": {
+    "sha256": "3db95d543a5512b035886b58003b4308361ffb15795679e4e2f3a59cb0cb17f8",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "using_remote_flash_units"
+    ]
+  },
+  "ru/when_your_first_photo_cant_wait_1.html": {
+    "sha256": "9d6321a036e5920c81cf99b5bc99c952975facd188be97f130b9bb9af19dea05",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "getting_ready",
+      "take_and_view_pictures"
+    ]
+  },
+  "ru/white_balance_22.html": {
+    "sha256": "c8dd540b7d96076d3822fd57fa698ab60a724097fb3c6d8a25e873dc00e5957f",
+    "edition": "6MOA891D-05",
+    "anchors": [
+      "adjusting_white_balance",
+      "auto",
+      "choosing_a_color_temperature",
+      "color_temperature",
+      "natural_light_auto",
+      "studio_flash_lighting",
+      "white_balance_fine-tuning"
+    ]
+  }
+}

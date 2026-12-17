@@ -14,3 +14,108 @@ a physical HDMI observation.
 [English reference](https://onlinemanual.nikonimglib.com/z7II_z6II/en/).
 C1.70 primary, C1.62 regression. Silence is unknown. Host rules are not
 stock execution or hardware evidence. No camera access or modification.
+
+<a id="documented-hdmi"></a>
+## Documented controls
+
+[HDMI recorder settings](https://onlinemanual.nikonimglib.com/z7II_z6II/en/11_connecting_to_computers_and_hdmi_devices_02.html#output_range)
+and the [Russian counterpart](https://onlinemanual.nikonimglib.com/z7II_z6II/ru/connecting_to_hdmi_devices_244.html#advanced)
+separate depth, Off/N-Log/HLG and View Assist. Nikon designates English
+as authoritative; the Russian machine translation is a cross-check, not
+independent evidence. See [normalized rules](../nikon/video.json),
+[source keys](../nikon/sources.json) and [edition fingerprints](../nikon/manual.json).
+These are documentation facts (project tag: static, **documentary** basis),
+not a claim that both firmware versions implement each sentence.
+
+| Movie selection, HDMI in use | What the documentation establishes |
+| --- | --- |
+| 8 bit + N-Log or HLG | Menu combination excluded. |
+| 10 bit + N-Log or HLG | External only. View Assist changes preview, not recording. |
+| UHD + 10 bit, tone Off | No card movie, even without the log restriction. |
+| FHD 24/25/30/50/60p + 10 bit, Off, Standard requested | Card admission, effective Picture Control and actual link depth **unknown**. |
+| FHD 100/120p or slow motion | No HDMI output. Not a control for ordinary FHD. |
+
+Off is not a named Standard Picture Control. A compatible sink is necessary,
+not a measurement. The [10-bit warning](https://onlinemanual.nikonimglib.com/z7II_z6II/en/11_connecting_to_computers_and_hdmi_devices_02.html#caution_10_bit_selected_for_output_data_depth)
+nests the card restriction under UHD, not under every 10-bit selection.
+The N-Log guide pp. 6–9 excludes Picture Controls during N-Log recording.
+The RAW guide p. 18 describes Standard on the camera **monitor**, not
+the RAW file. Neither positive availability nor a general FHD prohibition
+follows. HDMI and internal encoding depth are not interchangeable.
+
+Two scope warnings: the general UHD 50/60 passage selects 1080p output
+resolution while the 10-bit warning describes 2160p25/30 footage. Preserve
+both statements without predicting wire timing. The movie i-menu mentions
+UHD for HDMI electronic VR suppression; the broader 10-bit warning is
+not negated by that narrower list. Neither is evidence about IBIS or gyro data.
+
+<a id="fhd-constructor"></a>
+## Can the descriptor change depth without log flags?
+
+Prediction: if a log flag is necessary for the wide descriptor, flags
+00 at depth code 0 must fail to produce it. **Refuted** in this constructor.
+Base 91ba58f, [stock extraction](mipu-avc-frame-identity.md#inputs-and-method),
+ARM Thumb EG masters at runtime base 0x10020000. See hashes below.
+The [checker](../../scripts/check_nikon_fhd.py) uses the existing
+[depth callback, constructor and named formatter reads](../../scripts/compare_hdmi_card.py).
+Both builds PASS: 36 rows each and identical cross-build results;
+opposite master rejected. C1.70 constructor 0x10308EDA, C1.62
+0x103086A2 (runtime, not offsets). Independent replay matched.
+
+| Active / supplied mode bytes at CFG+4D4 | Stored | Pitch Y and C, 10 / 8 | C minus Y |
+| --- | --- | --- | --- |
+| 1920×1080 / 0,1,0 | 1920×1088 | 2880 / 1920 | 0x33B900 |
+| 3840×2160 / 2,2,4 | 3840×2176 | 5760 / 3840 | 0xC70E00 |
+| 1920×1080 / 2,2,4 | 1920×1088 | 2880 / 1920 | 0xC70E00 |
+
+Both unaligned allocations round up to 512 bytes. At fixed depth the
+format pair stays (1,2) for code 0 and (2,0) for code 1 with injected
+flags 00/10/01. The crossed geometry isolates a mode-dependent plane
+gap. The helper return is supplied as zero, property persistence is
+substituted, flags and mode are inputs, not negotiated values. Nonzero
+flags with 8-bit requests are synthetic negative controls, not menu states.
+No pixels, encoder depth, physical outputs or card admission tested.
+The [collector witness](avc-w8-selector.md#selector-rule) separately
+refutes equating a saved request with an effective flag.
+
+```sh
+python3 scripts/nikon_behavior.py check --build C1.70
+python3 scripts/nikon_behavior.py check --build C1.62
+python3 scripts/nikon_behavior.py matrix
+python3 scripts/nikon_behavior.py query mode=movie size=1080 fps=30 depth=10 tone=off hdmi=active pc_request=standard
+python3 scripts/check_nikon_fhd.py --master-162 work/analysis/Z6_2_0162/eg1850_mas_0162a.bin --master-170 work/analysis/Z6_2_0170/eg1850_mas_01700.bin
+```
+
+Next: hold ordinary FHD and one named Picture Control constant, identify
+the original output-state producer and observe the card gate in the same
+offline execution. Do not equate any supplied flag with sink negotiation.
+
+<details>
+<summary>Evidence graph · stock descriptor and boundary</summary>
+
+<!-- research-graph -->
+```json
+{
+  "id":"exp.nikon-fhd","label":"Z6 II HDMI depth and tone control: FHD vs UHD descriptor","anchor":"fhd-constructor",
+  "runs":{
+    "C1.70":{"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"},
+    "C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"}
+  },
+  "scripts":["scripts/check_nikon_fhd.py","scripts/compare_hdmi_card.py","scripts/nikon_behavior.py"],
+  "conditions":"Synthetic geometry, supplied mode, allocation, ordinary helper result and effective flags. Original surface constructor and diagnostic field loads.",
+  "limits":"Not a signal, Standard identification, menu admission, simultaneous recording, encoder depth or hardware test.",
+  "nodes":[
+    {"id":"object.nikon-fhd-constructor","label":"HDMI descriptor constructor","space":"runtime-code","addresses":{"C1.70":"0x10308EDA","C1.62":"0x103086A2"}},
+    {"id":"condition.nikon-fhd","label":"Injected callback and snapshot inputs, no link negotiation, video data or card gate."},
+    {"id":"claim.nikon-fhd","label":"A nonzero log flag is necessary for 2880-byte FHD pitches at supplied depth code 0.","evidence":["emulated"],"hypothesis":"refuted"},
+    {"id":"question.nikon-standard","label":"1080p + HDMI 10 bit + Standard: do original controls admit concurrent card recording with the requested Picture Control effective?","anchor":"documented-hdmi","evidence":["unverified"],"hypothesis":"open"}
+  ],
+  "edges":[
+    ["claim.nikon-fhd","limited_by","condition.nikon-fhd"],
+    ["question.nikon-standard","depends_on","claim.nikon-fhd"],
+    ["question.nikon-standard","depends_on","claim.avc-w8-selector-zero"],
+    ["question.nikon-standard","limited_by","condition.nikon-fhd"]
+  ]
+}
+```
+</details>
