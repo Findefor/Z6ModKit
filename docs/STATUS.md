@@ -68,8 +68,12 @@ eligible inputs, the original dirty-key and property passes write
 consumer switches ROM groups but reads identical controls. These
 are host-scheduled slices, not a continuous guest: both unmodified
 C1.70 board controls keep hot-plug detect low and the selector zero.
-Next: join the actual notification subscriber and job to the consumed
-MIPU bank before comparing pixels.
+[The original subscriber](experiments/avc-display-notice.md) can publish
+`3300=1` on connect and zero on removal in the offline slices. Forwarding
+the resulting packet alone adds no work in this fixture. A later builder
+invocation still takes the fallback; its launch is not established by
+the notification. Trace the second status input and the actual job
+before attributing any MIPU bank or pixel change to that event.
 
 **Is the 38 ms override necessary?** [No, not in every guest](experiments/avc-w8-unshifted.md).
 With the predicate probes, two direct and two inverse C1.70 captures
