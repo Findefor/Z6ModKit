@@ -1,0 +1,95 @@
+--- a/accel/tcg/tcg-accel-ops-rr.c
++++ b/accel/tcg/tcg-accel-ops-rr.c
+@@ -302,3 +302,6 @@
+                 if (r == EXCP_DEBUG) {
++                    fprintf(stderr, "TP %lld stop %lld %lld %lld\n",
++                            (long long)qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL),
++                            (long long)cpu->cpu_index, (long long)CPU_GET_CLASS(cpu)->get_pc(cpu), (long long)cpu->singlestep_enabled);
+                     cpu_handle_guest_debug(cpu);
+                     break;
+--- a/hw/arm/expeed6_sif.c
++++ b/hw/arm/expeed6_sif.c
+@@ -422,4 +422,7 @@
+ {
+     Expeed6SifState *s = opaque;
++    fprintf(stderr, "TP %lld sif %lld %lld %lld\n",
++            (long long)qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL),
++            (long long)s->reg[SIF_TG0_HTOTAL / 4], (long long)s->reg[SIF_TG0_VTOTAL / 4], (long long)expeed6_sif_fe_period(s));
+     if (s->stats_model) {
+         expeed6_ppc_stats_tick(s);
+@@ -573,4 +576,9 @@
+ {
+     Expeed6SifState *s = opaque;
++    if (off == SIF_TG0_HTOTAL || off == SIF_TG0_VTOTAL) {
++        fprintf(stderr, "TP %lld tg %lld %lld\n",
++            (long long)qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL),
++            (long long)off, (long long)val);
++    }
+     for (int g = 0; g < 8; g++) {
+         if (expeed6_ppc_w1c(g) && off == PPC_STATUS(g)) {
+--- a/hw/arm/expeed6_h264.c
++++ b/hw/arm/expeed6_h264.c
+@@ -366,4 +366,7 @@
+ {
+     Expeed6H264State *s = opaque;
++    fprintf(stderr, "TP %lld sync %lld %lld %lld %lld\n",
++            (long long)qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL),
++            (long long)s->frames, (long long)s->ending, (long long)s->in_addr[0], (long long)s->reg[0xe10 / 4]);
+     s->status |= H264_ST_SYNC;
+     if (s->ending) {
+@@ -397,4 +400,9 @@
+     if (off / 4 < H264_SIZE / 4) {
+         s->reg[off / 4] = (uint32_t)val;
++    }
++    if (off == 0x43c || off == 0xe10) {
++        fprintf(stderr, "TP %lld slot %lld %lld %lld\n",
++            (long long)qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL),
++            (long long)off, (long long)(s->reg[0x438 / 4] & 63), (long long)val);
+     }
+     if (off == 0x43c) {
+@@ -435,4 +443,9 @@
+             timer_mod(s->sync, qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL) + SCALE_MS);
+         }
++        if (off == 0x440 || off == H264_ENABLE || off == H264_CMD) {
++            fprintf(stderr, "TP %lld arm %lld %lld %lld\n",
++            (long long)qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL),
++            (long long)off, (long long)val, (long long)timer_expire_time_ns(s->sync));
++        }
+     }
+ }
+--- a/hw/arm/expeed6_mipu.c
++++ b/hw/arm/expeed6_mipu.c
+@@ -154,4 +154,7 @@
+     if (generation) {
+         g_autofree char *hash = g_compute_checksum_for_data(G_CHECKSUM_SHA256, buf, n);
++        fprintf(stderr, "TP %lld raw %lld\n",
++                (long long)qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL),
++                (long long)generation);
+         fprintf(stderr, "PX %lld raw %u %zu %s\n",
+                 (long long)qemu_clock_get_ms(QEMU_CLOCK_VIRTUAL), generation, n, hash);
+@@ -265,4 +268,7 @@
+                 }
+                 g_autofree char *hash = g_compute_checksum_for_data(G_CHECKSUM_SHA256, h.y, h.ylen);
++                fprintf(stderr, "TP %lld dev %lld %lld\n",
++                        (long long)qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL),
++                        (long long)s->lv_gen, (long long)k.in_addr);
+                 fprintf(stderr, "PX %lld dev %u %x %s\n",
+                         (long long)qemu_clock_get_ms(QEMU_CLOCK_VIRTUAL), s->lv_gen, (unsigned)k.in_addr, hash);
+--- a/hw/arm/expeed6_iip.c
++++ b/hw/arm/expeed6_iip.c
+@@ -245,4 +245,7 @@
+                                 path[k].path, p.path);
+                     }
++                    fprintf(stderr, "TP %lld w1 %lld %lld %lld\n",
++                            (long long)qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL),
++                            (long long)s->lv_frames[ch], (long long)t.y, (long long)t.c);
+                     fprintf(stderr, "PX %lld w1 %u %d %x %x %x %d %u %zu %zu %s %s\n",
+                             (long long)qemu_clock_get_ms(QEMU_CLOCK_VIRTUAL), s->lv_frames[ch],
+@@ -287,4 +290,7 @@
+ {
+     Expeed6IipState *s = opaque;
++    fprintf(stderr, "TP %lld iip %lld %lld\n",
++            (long long)qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL),
++            (long long)s->lv_frames[0], (long long)s->lv_frames[1]);
+     uint32_t bits = 0x400;
+     uint32_t outs = 0;
