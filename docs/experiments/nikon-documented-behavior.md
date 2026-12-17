@@ -1,0 +1,635 @@
+# Nikon Z6 II · documented behavior
+
+## Question and prediction
+
+Does HDMI output depth alone determine the tone transform and card admission?
+Test 1080p with 10-bit output and Standard against 4K, 8-bit and N-Log
+controls. Distinguish menu selection, negotiated output and recording.
+The [saved request control](avc-w8-pixel-audit.md#bar-profile) is not
+a physical HDMI observation.
+
+## Scope
+
+[Russian reference](https://onlinemanual.nikonimglib.com/z7II_z6II/ru/) and
+[English reference](https://onlinemanual.nikonimglib.com/z7II_z6II/en/).
+C1.70 primary, C1.62 regression. Silence is unknown. Host rules are not
+stock execution or hardware evidence. No camera access or modification.
+
+<a id="documented-hdmi"></a>
+## Documented controls
+
+[HDMI recorder settings](https://onlinemanual.nikonimglib.com/z7II_z6II/en/11_connecting_to_computers_and_hdmi_devices_02.html#output_range)
+and the [Russian counterpart](https://onlinemanual.nikonimglib.com/z7II_z6II/ru/connecting_to_hdmi_devices_244.html#advanced)
+separate depth, Off/N-Log/HLG and View Assist. Nikon designates English
+as authoritative; the Russian machine translation is a cross-check, not
+independent evidence. See [normalized rules](../nikon/video.json),
+[source keys](../nikon/sources.json) and [edition fingerprints](../nikon/manual.json).
+These are documentation facts (project tag: static, **documentary** basis),
+not a claim that both firmware versions implement each sentence.
+
+| Movie selection, HDMI in use | What the documentation establishes |
+| --- | --- |
+| 8 bit + N-Log or HLG | Menu combination excluded. |
+| 10 bit + N-Log or HLG | External only. View Assist changes preview, not recording. |
+| UHD + 10 bit, tone Off | No card movie, even without the log restriction. |
+| FHD 24/25/30/50/60p + 10 bit, Off, Standard requested | Card admission, effective Picture Control and actual link depth **unknown**. |
+| FHD 100/120p or slow motion | No HDMI output. Not a control for ordinary FHD. |
+
+Off is not a named Standard Picture Control. A compatible sink is necessary,
+not a measurement. The [10-bit warning](https://onlinemanual.nikonimglib.com/z7II_z6II/en/11_connecting_to_computers_and_hdmi_devices_02.html#caution_10_bit_selected_for_output_data_depth)
+nests the card restriction under UHD, not under every 10-bit selection.
+The N-Log guide pp. 6–9 excludes Picture Controls during N-Log recording.
+The RAW guide p. 18 describes Standard on the camera **monitor**, not
+the RAW file. Neither positive availability nor a general FHD prohibition
+follows. HDMI and internal encoding depth are not interchangeable.
+
+Two scope warnings: the general UHD 50/60 passage selects 1080p output
+resolution while the 10-bit warning describes 2160p25/30 footage. Preserve
+both statements without predicting wire timing. The movie i-menu mentions
+UHD for HDMI electronic VR suppression; the broader 10-bit warning is
+not negated by that narrower list. Neither is evidence about IBIS or gyro data.
+
+<a id="fhd-constructor"></a>
+## Can the descriptor change depth without log flags?
+
+Prediction: if a log flag is necessary for the wide descriptor, flags
+00 at depth code 0 must fail to produce it. **Refuted** in this constructor.
+Base 91ba58f, [stock extraction](mipu-avc-frame-identity.md#inputs-and-method),
+ARM Thumb EG masters at runtime base 0x10020000. See hashes below.
+The [checker](../../scripts/check_nikon_fhd.py) uses the existing
+[depth callback, constructor and named formatter reads](../../scripts/compare_hdmi_card.py).
+Both builds PASS: 36 rows each and identical cross-build results;
+opposite master rejected. C1.70 constructor 0x10308EDA, C1.62
+0x103086A2 (runtime, not offsets). Independent replay matched.
+
+| Active / supplied mode bytes at CFG+4D4 | Stored | Pitch Y and C, 10 / 8 | C minus Y |
+| --- | --- | --- | --- |
+| 1920×1080 / 0,1,0 | 1920×1088 | 2880 / 1920 | 0x33B900 |
+| 3840×2160 / 2,2,4 | 3840×2176 | 5760 / 3840 | 0xC70E00 |
+| 1920×1080 / 2,2,4 | 1920×1088 | 2880 / 1920 | 0xC70E00 |
+
+Both unaligned allocations round up to 512 bytes. At fixed depth the
+format pair stays (1,2) for code 0 and (2,0) for code 1 with injected
+flags 00/10/01. The crossed geometry isolates a mode-dependent plane
+gap. The helper return is supplied as zero, property persistence is
+substituted, flags and mode are inputs, not negotiated values. Nonzero
+flags with 8-bit requests are synthetic negative controls, not menu states.
+No pixels, encoder depth, physical outputs or card admission tested.
+The [collector witness](avc-w8-selector.md#selector-rule) separately
+refutes equating a saved request with an effective flag.
+
+```sh
+python3 scripts/nikon_behavior.py check --build C1.70
+python3 scripts/nikon_behavior.py check --build C1.62
+python3 scripts/nikon_behavior.py matrix
+python3 scripts/nikon_behavior.py query mode=movie size=1080 fps=30 depth=10 tone=off hdmi=active pc_request=standard
+python3 scripts/check_nikon_fhd.py --master-162 work/analysis/Z6_2_0162/eg1850_mas_0162a.bin --master-170 work/analysis/Z6_2_0170/eg1850_mas_01700.bin
+```
+
+Next: hold ordinary FHD and one named Picture Control constant, identify
+the original output-state producer and observe the card gate in the same
+offline execution. Do not equate any supplied flag with sink negotiation.
+
+<a id="nikon-coverage"></a>
+## Rule and menu regression at 1c26fda
+
+[Offline commands and data contract](../nikon/README.md). Local review
+17 December 2026. C1.70: **PASS**, 710 applicable rules; C1.62:
+**PASS**, 703. Each profile ran 5,686 generated matching checks, including
+negative cases for version-ineligible rules. Not 5,686 distinct camera
+experiments. Both include 60 HDMI and 120 capture matrix rows. Independent
+controls use printed pp. 169–170 and 608–610 of the reference. The 1.70
+power-zoom rule fires only in that profile. A supplied FX result for
+2160p60 generates a discrepancy, not an edit to the documented DX rule.
+
+285 EN and 291 RU HTML snapshots, 11 secondary fingerprints. 380 default
+table rows per language include headings and one explicitly excluded
+Z7 II-only row. The scanner flags 1,266 EN and 1,158 RU passage occurrences
+for review. Direct executable manual rules cite 228 EN pages on C1.70,
+227 on C1.62. Coverage is not exhausted. Preserve uncertainty about
+undocumented settings, actual connection, gyro data and sensor readout.
+The documentation layer is not a firmware run. No new hardware evidence.
+
+The page audit joins 295 topic pairs without treating translations as
+separate witnesses. On C1.70, 532 EN candidate occurrences lack a direct
+section link. This is a review count, not a count of missing rules.
+All 180 baseline EN items have either an option token or a typed domain
+record; 46 parameters are still selectors or editors with incomplete
+domains. Both builds: zero pairwise contradictory effects in the current
+predicate vocabulary. This cannot exclude aliases or prose contradictions.
+
+**Request vs admission.** The [ML-L7 troubleshooting section](https://onlinemanual.nikonimglib.com/z7II_z6II/en/17_changes_made_via_firmware_updates_03.html#troubleshooting)
+excludes simultaneous links. A supplied connected flag must not bypass
+airplane mode, iPhone USB mode or competing USB/wireless connections.
+Both start and stop were withheld in negative controls, while a local
+button still works in the host model with airplane mode. The [C1.40
+history](https://downloadcenter.nikonimglib.com/en/download/fw/560.html)
+separates a 10-bit UHD 24/25/30 gimbal-button fix from UHD 50/60 jitter.
+Neither is evidence of a current defect, a successful trigger or a wire rate.
+Next: identify original request admission separately from recorder state.
+
+**Tone control.** The [mid-range sharpening condition](https://onlinemanual.nikonimglib.com/z7II_z6II/en/07_the_i_menu_02.html#mid-range_sharpening)
+is necessary, not sufficient. In the 1080p30 high-quality control the
+format qualifies but active N-Log excludes Picture Control. Neither the
+format nor a Standard RAW monitor preview establishes processed RAW.
+A rejected Normal request at 1080p120 cannot prove sharpening was off.
+
+Independent review caught false external starts, inconsistent readiness
+under alerts, and table descriptions leaking into choices. Negative tests
+cover these and a rejected 5:4 transfer from Z7 II. The final independent
+pass also checked the radio counterexamples, both HDMI warning anchors,
+17 reference capacity rows and the sharpening controls. The
+[firmware graph](../../scripts/research_graph.py) indexes the stock
+experiment below; the host graph separately cross-references its IDs.
+
+<a id="nikon-notice"></a>
+## Does the 10-bit request alone determine live N-Log?
+
+**Refuted in a separate stock slice; both builds PASS.** This is not
+the descriptor run above. Use the independent [main comparison](https://github.com/Findefor/Z6ModKit/blob/cb735a1b05850d4de58f5d4edcc0d32163ded541/docs/experiments/avc-display-notice.md#notice-contrast)
+at `cb735a1`, functions `trace_display_notice.replay` and
+`check_display_notice.validate`. Same EG masters, hashes and load base as
+above. Keep the synthetic sink, movie state and depth request fixed;
+if depth determines live property 0x1688, changing only request 0x126E
+must not change it. Read the first observation, before repeat/removal.
+
+| Case | Requested depth / N-Log bit | Isolated 3300 pass / later builder entries | Live 1688 | Profile dispatch |
+| --- | --- | --- | --- | --- |
+| connected | 10 / 1 | 0 / 19 | 1 | 2,1 |
+| no_request | 10 / 0 | 0 / 19 | 0 | none |
+| depth1 | 8 / 1 | 0 / 0 | 0 | none |
+| queued | 10 / 1 | not delivered / 19 | 1 | 2,1 |
+
+The 8-bit case is an injected request, not an available menu choice.
+In `queued` the display edge and subscriber callback still occur; delivery
+of its queued command to the controller is withheld. The builder is
+invoked separately by the host. The record byte is **not** card admission.
+There is no observed signal, HLG selection, frame geometry, Standard
+identity, processed picture or card output here. Do not join traces.
+
+**Scope correction.** The [profile card's statement about simultaneous
+recording](https://github.com/Findefor/Z6ModKit/blob/cb735a1b05850d4de58f5d4edcc0d32163ded541/docs/experiments/avc-profile-state.md#state-result)
+is too broad for its cited Nikon section: the explicit resolution-based
+exclusion applies to UHD. The separate log exclusion still stands.
+Ordinary FHD with tone Off remains unknown, not a positive counterexample.
+
+Run the pinned checkout's existing public and master checks as specified
+in the linked card. Stock JSON reproduced byte-for-byte across nine cases
+per build (combined SHA-256 `763e7fdd5e53c53b256455162861e37ee3b9c998eabe2a0097020466222ef997`).
+The [adapter](../nikon/README.md#compare-a-local-witness) reads those
+observations only; changes require review. No new firmware harness.
+
+<a id="nikon-semantic"></a>
+## Semantic review and View Assist
+
+Can we predict a change on the camera display without inferring a second
+recording stream? **Documented**: [HDMI, Advanced](https://onlinemanual.nikonimglib.com/z7II_z6II/en/11_connecting_to_computers_and_hdmi_devices_02.html#output_range)
+and Nikon's [N-Log guide p. 11](https://download.nikonimglib.com/archive4/ukAb9004pw1h04T6YWl79NI89Y45/Z7IIZ6II_TG_N-Log_En%28Gr%2901.pdf#page=11)
+describe a viewing aid, not a change to the recorded image. In the 12
+paired host cases, only the two active 10-bit log/HLG cases predict
+enhanced contrast with unchanged footage. An Off or disconnected negative
+control yields no such prediction, **not** evidence of identical streams.
+The documented no-card limit on these two positive cases precludes using
+them as an ordinary internal recording control. The independent
+[display hold](avc-stop-pending.md) can repeat a packet; matching display
+and recorder frame numbers is insufficient. Next discriminate using a
+known assist toggle with the same source generation and profile, comparing
+preview samples and the actual external recording tap, not W1 by default.
+**Open**: assist property, tap identity, EVF versus panel and pixel behavior.
+
+The [replay commands](../nikon/README.md#semantic-review) validate a fixed
+1c26fda C1.70 cohort. All 532 passages have digest, occurrence, section and
+disposition; no source paragraphs are stored. Ten ambiguous headings/notes
+were resolved using surrounding lists and tables. All 46 previously
+unbounded controls have a review: seven enumerations, five text constraints,
+nine composite controls, eight contextual, four external and thirteen
+without documented numeric bounds. A prior "selector" label is not a range.
+The single-step matcher is separate from chronology. A failed initial review
+exposed a false start at folder 999, stale focus/AF and remote indications,
+and contradictory preview/input effects; these are regression controls.
+C1.70 PASS (1,054 active rules) and C1.62 PASS (1,045): 8,985 generated
+predicate checks per build, zero formal incompatible overlaps. Local audit:
+532/532 exact identities, zero stale; three additional C1.62 no-link hits
+are in the 1.70 update section. After corrections independent Astra xHigh
+accepted the targeted controls on both builds, not the whole state space.
+The graph comparisons are candidate joins, not transitive proof.
+This is not exhaustive semantic verification of the full RU/EN text,
+all U-bank contents, accessory menus or the physical camera.
+
+<details>
+<summary>Evidence graph · stock descriptor and boundary</summary>
+
+<!-- research-graph -->
+```json
+{
+  "id":"exp.nikon-fhd","label":"Z6 II HDMI depth and tone control: FHD vs UHD descriptor","anchor":"fhd-constructor",
+  "runs":{
+    "C1.70":{"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"},
+    "C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"}
+  },
+  "scripts":["scripts/check_nikon_fhd.py","scripts/compare_hdmi_card.py","scripts/nikon_behavior.py","scripts/nikon_menu.py","scripts/nikon_sequence.py"],
+  "conditions":"Synthetic geometry, supplied mode, allocation, ordinary helper result and effective flags. Original surface constructor and diagnostic field loads. Separately: pinned display, EDID and host-invoked builder comparison.",
+  "limits":"Not a signal, Standard identification, menu admission, simultaneous recording, encoder depth or hardware test.",
+  "nodes":[
+    {"id":"object.nikon-fhd-constructor","label":"HDMI descriptor constructor","space":"runtime-code","addresses":{"C1.70":"0x10308EDA","C1.62":"0x103086A2"}},
+    {"id":"condition.nikon-fhd","label":"Injected callback and snapshot inputs, no link negotiation, video data or card gate."},
+    {"id":"claim.nikon-fhd","label":"A nonzero log flag is necessary for 2880-byte FHD pitches at supplied depth code 0.","evidence":["emulated"],"hypothesis":"refuted"},
+    {"id":"condition.nikon-notice","label":"Synthetic sink and separately invoked builder, no shared job with the FHD constructor or card gate.","anchor":"nikon-notice"},
+    {"id":"claim.nikon-depth-alone","label":"The 10-bit request alone determines live property 1688 across the connected and no_request builder controls.","anchor":"nikon-notice","evidence":["emulated"],"hypothesis":"refuted"},
+    {"id":"question.nikon-trigger","label":"Where are remote record requests admitted or rejected before original movie start, separately from recorder acknowledgement?","anchor":"nikon-coverage","evidence":["unverified"],"hypothesis":"open"},
+    {"id":"question.nikon-resolution","label":"At UHD 50/60 with 10-bit selected, how do the documented 1080p menu fallback and 2160p25/30 footage statement relate to actual output timing?","anchor":"nikon-coverage","evidence":["unverified"],"hypothesis":"open"},
+    {"id":"question.nikon-assist","label":"Does View Assist change only the preview on a matched generation with an unchanged recorded tap?","anchor":"nikon-semantic","evidence":["unverified"],"hypothesis":"open"},
+    {"id":"condition.nikon-sequences","label":"Generated documentary triggers, not observed wake, renewed link negotiation, live Picture Control or media readiness.","anchor":"nikon-consequences"},
+    {"id":"question.nikon-resume","label":"After standby closes HDMI, when do wake, link reclassification and a fresh movie request actually occur?","anchor":"nikon-consequences","evidence":["unverified"],"hypothesis":"open"},
+    {"id":"question.nikon-standard","label":"1080p + HDMI 10 bit + Standard: do original controls admit concurrent card recording with the requested Picture Control effective?","anchor":"documented-hdmi","evidence":["unverified"],"hypothesis":"open"}
+  ],
+  "edges":[
+    ["question.nikon-resume","limited_by","condition.nikon-sequences"],
+    ["question.nikon-resume","depends_on","claim.nikon-report"],
+    ["question.nikon-resume","depends_on","question.nikon-ack"],
+    ["question.nikon-standard","depends_on","question.nikon-ack"],
+    ["question.nikon-standard","depends_on","claim.nikon-pc-pixels"],
+    ["question.nikon-standard","depends_on","claim.nikon-lower"],
+    ["question.nikon-standard","depends_on","claim.avc-w8-full-start"],
+    ["question.nikon-standard","depends_on","question.nikon-wide"],
+    ["question.nikon-assist","depends_on","claim.nikon-assist"],
+    ["question.nikon-assist","depends_on","claim.avc-w8-display-hold"],
+    ["question.nikon-assist","depends_on","claim.avc-w8-source"],
+    ["question.nikon-assist","limited_by","condition.nikon-fhd"],
+    ["claim.nikon-depth-alone","limited_by","condition.nikon-notice"],
+    ["question.nikon-standard","depends_on","claim.nikon-depth-alone"],
+    ["question.nikon-trigger","limited_by","condition.nikon-fhd"],
+    ["question.nikon-trigger","depends_on","claim.avc-w8-full-start"],
+    ["question.nikon-resolution","limited_by","condition.nikon-fhd"],
+    ["question.nikon-standard","depends_on","question.tone-to-card-generation"],
+    ["claim.nikon-fhd","limited_by","condition.nikon-fhd"],
+    ["question.nikon-standard","depends_on","claim.nikon-fhd"],
+    ["question.nikon-standard","depends_on","claim.avc-w8-selector-zero"],
+    ["question.nikon-standard","limited_by","condition.nikon-fhd"]
+  ]
+}
+```
+</details>
+
+<a id="nikon-joined"></a>
+## FHD 30p, 10-bit request, Off, ordinary Standard
+
+**Prediction.** If the wide layout alone prevents lower recording, an
+otherwise armed mode-7 card lane cannot enqueue its actual W1 descriptor.
+If it suffices to admit a recording, withholding OPEN or phase should not
+matter. Both predictions fail in this model. **Upper START remains open.**
+The earlier constructor and notice results above describe separate probes.
+See the later [upper request](#nikon-admission) and
+[mode-7 development](#nikon-developed) tests below.
+
+[Replay](../nikon/README.md#stock-replay) · EG load base 10020000 ·
+addresses below are runtime, C1.70 / C1.62. Both pinned masters **PASS**.
+Sources: existing [selector](avc-w8-selector.md#selector-rule),
+[producer](avc-stop-pending.md#avc-producer) and
+[board baseline at b07f946](https://github.com/Findefor/Z6ModKit/tree/b07f9469bc64d0ab92126c3760d50a9f463cfefd/scripts).
+Only the public methods are reused. The firmware and model inputs remain local.
+
+1. Supply HPD samples, depth 126D=0 and request 126E=0, prerequisites and
+   synthetic EDID (VIC 34). Schedule the native IRQ 84h handler, 16 bursts
+   of eight bytes per block, two blocks. Board resources, wait services,
+   responses and dispatch timing are modeled. Mask 16 times out; mask 2
+   requires the native callback. A stale status on the missing extension
+   is not a successful second block. The parser and dispatch give class 1,
+   4206101E → 42061200. No delivery, class 2, three samples, partial
+   response, error and 8-bit controls distinguish setup from a real link.
+2. Run the stock builder, property updates and resolver. Live 16A5/1688/16BF
+   = 0/0/0. N-Log control: 0/1/0 with a record also named STANDARD
+   (119EE338 / 119D59E8). This does **not** identify the ordinary profile.
+   Feed 161E/1620/1624 = 1/4/0 through the batch service. Provision movie
+   selection C1E=1 with C1F=0 through 102058D6…10205904, read back E01
+   (84 bytes) then reload at 103D911C / 103D82EC. Ordinary STANDARD points
+   to 119EF678 / 119D6D28, converted bytes 140/136/132; NEUTRAL selects
+   119EF728 / 119D6DD8, 136/132/130. Missing record: no pointer.
+   The probe invokes the converter on the snapshot. It does not show
+   those numbers being used by the image processor.
+3. Full builder with movie key 168C=1 sets record+18 and changes the
+   settings gate 1→2. Host invokes lane API (0,1,0) and drains both
+   original queues. The native mask-2 packet sets template bit 2;
+   snapshot +AC=4, +4D4=0/1/4, mode/job 7/9. Omit lane, disable it or
+   retain the partial builder: 29/6. No proof that HPD itself enables
+   the lane. The rectangle was zero; allocation and a 1920×1080 display
+   rectangle are supplied separately, not read from a connected sink.
+4. Same CPU and RAM through the stock pool, original registration,
+   frame eligibility and queue. Host schedules mode-zero phase 3 and
+   factory slices, not a shutter press. No host store to +16BC. Verify
+   the full +4F0…+547 profile and format on the frame's CFG at the
+   submit BL (1026B432 / 1026B2F6). With phase held, direct A8 control
+   never reaches submit despite OPEN. Without lower OPEN the marked
+   frame reaches submit but returns 0. With both, result 1, queue depths
+   [1,0], slot 0 used. Neither a wake nor storage width proves admission.
+5. The separate native mapper control uses a supplied property checkpoint:
+   raw 4 → preset (1,2,0), versus raw 0 → 120p. The movie run supplies
+   (1,2,0) to lower OPEN and verifies the guest ROM copy from 1091D754 /
+   1091ABD4, 1920×1080, 30000/1001, grouping 3, 15 samples. No mixed-rate
+   witness. See [cold admission](avc-w8-full-movie.md#full-start) for a
+   different guest without this supplied OPEN; its success is not inherited.
+
+| FHD30 path | W8 pitch | HDMI pitch | W1/card pitch |
+|---|---:|---:|---:|
+| depth 0, mode 7 | 3024 | 2880 | 1920 |
+| depth 1, mode 6 | 2016 | 1920 | 1920 |
+
+The 2014×1130 W8 object, HDMI descriptor and 1920×1088 card backing
+are distinct. The pinned live IIP model reads only 1920 bytes per row
+from W8 (chroma gap 342420h) and writes W1 (gap 1FFE00h). Changing the
+tail leaves output equal, changing the first active byte does not. This
+is a **byte-prefix** path, not demonstrated packed-Y/C conversion.
+The prior [mode-6 MIPU result](avc-stop-pending.md#avc-w8-source) used
+2012×1130 at pitch 2016. Its RAW origin and tone processing cannot be
+assigned to the wide path. The model here starts with supplied W8 bytes.
+
+16 frame records (four at a time), 15 submits, 3,240 ordered transactions
+per submit. First six native inputs 3/1/2/6/4/5. Model DMA reads only
+pair 3 for the I_PCM IDR; 14 all-skip P pictures repeat it despite 15
+distinct Y inputs. Native STOP/finalization, 3,281,107 bytes, both SHA-256
+`7ec1fb484ba994425ed741fa72146a6db01d53ded5c598a99a589efe12379e3b`.
+Edit start 1001, composition offsets 3003/0/0 × 5. All AUs, timestamps,
+positions and sizes cross-checked against ffprobe; all 15 decoded frames
+match the same 8-bit 4:2:0 reference. Only the raw verification pipe resets
+timestamps. No B-frame encoder fidelity, playback quality or internal
+10-bit claim. Legacy 60/120-sample pixel and producer regressions PASS
+on both, including stale controls. Independent Astra xHigh acceptance
+passed on both, including an observer of live settings at all 15 submits
+and a rejected single-byte profile mutation. Public suite: 386 tests,
+7 skipped.
+
+<a id="nikon-assist"></a>
+## Candidate View Assist differential
+
+Compare [display curves](../../scripts/trace_display_curves.py) to the
+joined resolver. On each build, one CPU per scenario, saved 126F=0→1→0
+through the batch service. Callback 1033A9DA / 1033A066 reads saved 126E
+and 12A4 plus extended gates, **not** a direct test of live 1688/16BF.
+With accepted N-Log the live 1689 and snapshot +470 follow 0→1→0.
+The local 112-byte producer differs only at +2B, its 252-byte packet
+only at +A8. Paired HDMI structures are byte-identical. Both revert
+exactly. With Off, no delivered report, or 8-bit request, no change.
+C1.70 PASS; C1.62 PASS. Fixed family, flags, rectangle and allocation;
+packet helpers skip locks, history and asynchronous scheduling. Candidate
+menu binding only. This supports separate command parameters, **not**
+independent pixels, EVF identity, HLG equivalence or an unchanged actual
+recording. Trace the UI resource and follow the same frame at both taps.
+
+<details>
+<summary>Evidence graph · joined stock probes</summary>
+
+<!-- research-graph -->
+```json
+{
+  "id":"exp.nikon-output",
+  "label":"Stock FHD30 display, Picture Control and conditional card path",
+  "anchor":"nikon-joined",
+  "runs":{"C1.70":{"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"},"C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"}},
+  "scripts":[
+    "scripts/check_nikon_joint.py",
+    "scripts/check_nikon_profile.py",
+    "scripts/check_nikon_output.py",
+    "scripts/check_nikon_wide.py",
+    "scripts/check_nikon_assist.py",
+    "scripts/avc_producer_config.py",
+    "scripts/avc_producer_stream.py",
+    "scripts/avc_pixel_planes.py",
+    "scripts/check_avc_pixels.py",
+    "scripts/verify_movie_file.py"
+  ],
+  "conditions":"Synthetic sink, dispatched firmware fragments, supplied lane, geometry, phase and lower OPEN. Independent assist matrix and independent rate mapper.",
+  "limits":"No physical link or recording, UI START, profile-to-pixel proof, packed MIPU conversion or EVF identity.",
+  "nodes":[
+    {"id":"condition.nikon-joined","label":"Host-scheduled stock fragments, supplied depth, tone, PC and format, synthetic sink, lane enable, geometry, phase and lower OPEN. No upper approval.","anchor":"nikon-joined"},
+    {"id":"condition.nikon-packets","label":"Candidate key, fixed geometry and frame-packet slices without live history or a recorder.","anchor":"nikon-assist"},
+    {"id":"object.nikon-submit","label":"Card-lane BL to AVC submit","anchor":"nikon-joined","space":"runtime-code","addresses":{"C1.70":"0x1026B432","C1.62":"0x1026B2F6"}},
+    {"id":"object.nikon-reload","label":"Saved movie profile reload","anchor":"nikon-joined","space":"runtime-code","addresses":{"C1.70":"0x103D911C","C1.62":"0x103D82EC"}},
+    {"id":"object.nikon-assist","label":"Candidate assist resolver","anchor":"nikon-assist","space":"runtime-code","addresses":{"C1.70":"0x1033A9DA","C1.62":"0x1033A066"}},
+    {"id":"claim.nikon-report","label":"Two complete synthetic EDID blocks, the native notice and a class-1 response permit live depth code 0; withholding dispatch defeats it.","anchor":"nikon-joined","evidence":["emulated"],"hypothesis":"supported"},
+    {"id":"claim.nikon-ordinary","label":"Off: ordinary STANDARD and NEUTRAL select distinct stock records and converted parameter triples; a name alone is insufficient.","anchor":"nikon-joined","evidence":["emulated"],"hypothesis":"supported"},
+    {"id":"claim.nikon-lane","label":"After the full builder, a supplied lane enable survives the snapshot filter: 7/9 versus 29/6 without it.","anchor":"nikon-joined","evidence":["emulated"],"hypothesis":"supported"},
+    {"id":"claim.nikon-lower","label":"FHD30 mode 7/9, Off, STANDARD: supplied phase and lower OPEN yield a native AVC enqueue. Held phase and unopened service do not.","anchor":"nikon-joined","evidence":["emulated"],"hypothesis":"supported"},
+    {"id":"claim.nikon-wide","label":"Model W8 3024-byte pitch to W1 1920: guest MOV has 15 samples at 30000/1001. Modeled IDR reads only submission three.","anchor":"nikon-joined","evidence":["emulated"],"hypothesis":"supported"},
+    {"id":"claim.nikon-wide-tail","label":"The modeled IIP conversion consumes all 3024 bytes per row and demonstrates packed ten-bit conversion.","anchor":"nikon-joined","evidence":["emulated"],"hypothesis":"refuted"},
+    {"id":"claim.nikon-assist","label":"126F 0/1/0 with accepted N-Log changes the local command and restores it, with no change in the paired HDMI command.","anchor":"nikon-assist","evidence":["emulated"],"hypothesis":"supported"},
+    {"id":"question.nikon-wide","label":"How does the original mode-7 MIPU job populate the 3024-byte rows and which bits reach W1?","anchor":"nikon-joined","evidence":["unverified"],"hypothesis":"open"}
+  ],
+  "edges":[
+    ["claim.nikon-report","limited_by","condition.nikon-joined"],
+    ["claim.nikon-ordinary","limited_by","condition.nikon-joined"],
+    ["claim.nikon-lane","limited_by","condition.nikon-joined"],
+    ["claim.nikon-lower","limited_by","condition.nikon-joined"],
+    ["claim.nikon-wide","limited_by","condition.nikon-joined"],
+    ["claim.nikon-wide-tail","limited_by","condition.nikon-joined"],
+    ["claim.nikon-assist","limited_by","condition.nikon-packets"],
+    ["claim.nikon-ordinary","depends_on","object.nikon-reload"],
+    ["claim.nikon-ordinary","depends_on","claim.nikon-report"],
+    ["claim.nikon-lane","depends_on","claim.nikon-report"],
+    ["claim.nikon-lower","depends_on","claim.nikon-lane"],
+    ["claim.nikon-lower","depends_on","claim.nikon-ordinary"],
+    ["claim.nikon-lower","depends_on","object.nikon-submit"],
+    ["claim.nikon-lower","depends_on","claim.avc-w8-rec-fields"],
+    ["claim.nikon-wide","depends_on","claim.nikon-lower"],
+    ["claim.nikon-wide","depends_on","claim.avc-producer-mode"],
+    ["claim.nikon-wide-tail","depends_on","claim.nikon-wide"],
+    ["claim.nikon-assist","depends_on","object.nikon-assist"],
+    ["claim.nikon-assist","depends_on","claim.nikon-report"],
+    ["question.nikon-wide","depends_on","claim.nikon-mipu"],
+    ["question.nikon-wide","depends_on","claim.nikon-developed"],
+    ["question.nikon-wide","depends_on","claim.nikon-wide-tail"],
+    ["question.nikon-wide","depends_on","claim.avc-w8-source"],
+    ["question.nikon-wide","depends_on","claim.avc-w8-crop"]
+  ]
+}
+```
+</details>
+<a id="nikon-admission"></a>
+## Earlier request: does the rejection identify an HDMI block?
+
+**No in this fixture.** On each build a fresh CPU carries the synthetic
+sink, profile and full builder through a real upper request, *not*
+through a successful START. Reuse [boot](avc-stop-pending.md#avc-w8-upper-start)
+and [slot](avc-stop-pending.md#avc-w8-media-admission) methods. Host
+schedules startup fragments, four reports, a mode change, resubmission
+of the format batch after normalization, and the property task.
+No mounted medium, capacity response, forced readiness, lower OPEN or
+hardware. This negative result and the successful lower MOV must not be
+concatenated. Run **PASS** C1.70 / C1.62; real simultaneous use **open**.
+
+The original 46-key subscriber receives 1B0C=1 and 168C=1 and writes
++18C and +35. The request (1045A618 / 10459744) sees ready=1, slot
+class 0, free bytes 0 and returns zero into a poisoned result byte.
+All seven arms visit the missing-slot branch 10459C36 / 10458D62.
+The table reports the actual pair at 1045A69E / 104597CA, not just
+a success byte.
+
+| Timing / input | Query mode/job | Pair (hex) | Additional rejection |
+|---|---|---|---|
+| Omit mode tail | 7/9 | 0,80000001 | 40000100 mask lacks 2 |
+| Run tail, 1906 queued | 7/9 | 0,1 | neither high-bit branch |
+| Deliver 1906 | 7/9 | 0,80000001 | record+A8=1 |
+| Deliver, 8 bit | 6/9 | 0,80000001 | same +A8 |
+| Deliver, no lane / lane disabled | 29/6 | 0,80000001 | same +A8 in both |
+| Deliver, 8 bit **and** no lane | 29/6 | 0,80000001 | same +A8 |
+
+Tail 103EFD5A / 103F147E sets mask 2. Original batch caller
+103D4EC0 / 103D4090 publishes 1906=1. Scheduler timing distinguishes
+a live value from snapshot +168 (1045B1E4 / 1045A310) and +A8.
+Different OR sites (10459D50 / 10458E7C versus 10459DA0 / 10458ECC)
+produce the same mask. Assign no menu or device meaning to 1906.
+Next: track who clears it with a genuinely mounted simulated slot;
+include the accepted sink and ordinary profile in the same cold guest.
+The separate [cold guest](avc-w8-full-movie.md#full-start) has storage;
+the [pin-only guest](https://github.com/Findefor/Z6ModKit/blob/b07f9469bc64d0ab92126c3760d50a9f463cfefd/docs/experiments/avc-hdmi-hpd.md#hpd-result)
+does not get a sink report. A fresh combined cold run is **BLOCKED**:
+the pinned Linux guest runner image is not installed locally and the
+pin-only model lacks a DDC responder. No download or device fallback.
+
+<a id="nikon-developed"></a>
+## Mode 7 from synthetic RAW to a closed MOV
+
+**Prediction:** a wide pitch should not be mistaken for a packed producer.
+Reuse [W8 ownership](../../scripts/avc_w8_owner.py) and the existing
+[FE/MIPU model](avc-stop-pending.md#avc-w8-source). Same pinned masters,
+ARM little-endian base 10020000. C1.70 / C1.62 **PASS**. Supplied ROM
+resource profile 2 and modeled allocation. The host chooses the bounded
+reservation window for the selected mode. Original resource 1A supplies
+two rotating W8 pairs. At raw rate 4 both modes have 2014×1130 active
+and crop (4,4). CONFIG 42190802 copies four records and returns to the
+mailbox, not the peer handshake in the older 120p case. START 42190803
+reaches 1036C108 / 1036B90C. Both show MIPU +40C=07DE0004.
+
+| Arm | Tag / format | +4C8 pitch | Model written per row | Untouched |
+|---|---|---:|---:|---:|
+| 8 bit | 2 / 0 | 2016 | 2014 | 2 |
+| 10 bit | 1 / 2 | 3024 | 2014 | 1010 |
+
+Check each bus address and all padding. The first job reads 2,260 and
+writes 1,699 times. The independent single-frame tests prepare the
+encoder directly. The **separate full mode-7 session** runs the lower
+opener, not that shortcut. One CPU per preset, supplied phase, scene A,
+linear tone and fixed gain. Disable the live peer to require IIP DRAM
+reads. One modeled development supplies **one generation**, reused in
+15 submissions via rotating W8 pairs, 3,240 ordered transfers each.
+W1 descriptor 3 supplies the only IDR. Same edit and timing checks as
+above. The same 3,281,107-byte MOV results under STANDARD and NEUTRAL:
+`b099773aad71012974cb38693f62a0653f8c7bdad8aecc6b410f5a7431db2f83`.
+Distinct converted bytes survive to submission, but the fixed model
+tone inputs are **not** populated from them. The identical movies
+demonstrate a missing coupling, not equivalent profiles on Nikon hardware.
+An independent byte mutation at column 1919 on input 3 breaks freshness;
+at column 1920 it leaves the movie unchanged. Legacy W8 controls still
+produce the pinned 120-picture digest on both builds.
+
+<a id="nikon-consequences"></a>
+## Indirect consequences and open comparisons
+
+The [replay](../nikon/README.md#stock-replay) distinguishes supplied
+preferences from forced quality/area, electronic shutter and DX lens
+effects. Rematch downstream rules against forced coordinates, including
+size and bitrate. Removal of a constraint is not proof of restored hardware
+state. Reject simultaneous incompatible active sessions instead of choosing
+which stopped. A blocked HDMI request previously masked independent photo
+constraints; a stale DX observation and a false roadmap mismatch (6048 vs
+3936) were also reproduced and corrected. Before the temporal sweep both profiles had 69 direct writes,
+10 contextual transitions, 9 relational outcomes and 9 constraint entries
+(counts of rule effects, not camera states). New unclassified next-effects
+produce work items. Temporal and combinatorial coverage remain partial. The nearly-full FAT
+result is scoped to C1.70 only. Each model witness matches rate and codec;
+the clip ceiling, audio and N-Log table are unobserved, not mismatches.
+
+### Temporal controls (host, not firmware)
+
+Would each annotated rule still fire with its trigger withheld? Would a
+one-shot edge repeat? Run `python3 scripts/nikon_behavior.py sequence-cases
+--build C1.70` and repeat for C1.62. C1.70 **PASS** (1,055 active rules),
+C1.62 **PASS** (1,046); each has 8,992 predicate controls and 164 temporal
+rows for 117 rule/effect pairs (72 literal, 10 contextual, 9 relational,
+26 effective). The 153 distinct three-step inputs cover 109 rule IDs,
+not the full state space. In 120 rows the trigger is an edge; the other
+44 add a missing premise. Check the named reason and resulting field,
+not exclusivity of cause. Retention does not demonstrate a new write;
+relative effects do not identify a file or coordinate. Removing an
+override does not promise that hardware restored a previous request.
+
+The sweep found a missing reason: both timeout spellings now yield
+`passage.125` and `sequence.wb-standby-expiry` at **one** WB anchor.
+After HDMI standby, an old ready premise alone previously allowed a
+local 8-bit start. Withhold pending wake; even an explicitly renewed
+active link leaves the joint card gate open as a question. Additional
+controls follow automatic combined AWL → group-only control (SB-500
+negative), SB-27 mount → TTL → shutter and self-timer inhibition, b-mode
+ISO defaults vs manual selection, and two distinct presses for the
+copy-selection prompt. These are replay checks of the cited rules, not
+camera operations. The linked question asks for actual wake ordering.
+
+<details>
+<summary>Evidence graph · admission and MIPU boundaries</summary>
+
+<!-- research-graph -->
+```json
+{
+  "id":"exp.nikon-boundaries",
+  "label":"FHD30 upper refusal and separate conditional wide MIPU scene",
+  "anchor":"nikon-admission",
+  "runs":{"C1.70":{"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"},"C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"}},
+  "scripts":[
+    "scripts/check_nikon_admission.py",
+    "scripts/check_nikon_mipu.py",
+    "scripts/avc_w8_owner.py",
+    "scripts/avc_w8_mipu.py",
+    "scripts/check_nikon_wide.py",
+    "scripts/check_nikon_joint.py",
+    "scripts/check_nikon_profile.py",
+    "scripts/check_nikon_output.py",
+    "scripts/avc_producer_config.py",
+    "scripts/avc_producer_stream.py",
+    "scripts/avc_pixel_planes.py",
+    "scripts/check_avc_pixels.py",
+    "scripts/verify_movie_file.py",
+    "scripts/nikon_behavior.py",
+    "scripts/nikon_sequence.py"
+  ],
+  "conditions":"Separate guests: upper request without media; conditional lower OPEN with fixed synthetic FE, tone, DRAM path, resource profile, lane, phase and geometry.",
+  "limits":"No joint successful upper START. No inferred 1906 menu identity, packed conversion, physical output or applied PC pixels.",
+  "nodes":[
+    {"id":"condition.nikon-empty","label":"Native property subscriber with host scheduling and no attached storage. No forced status or lower OPEN.","anchor":"nikon-admission"},
+    {"id":"condition.nikon-fixed","label":"One modeled source generation, fixed linear tone, no packed pixel producer. Host-supplied lane, phase, geometry, resources and lower OPEN.","anchor":"nikon-developed"},
+    {"id":"object.nikon-upper-request","label":"Original movie request","anchor":"nikon-admission","space":"runtime-code","addresses":{"C1.70":"0x1045A618","C1.62":"0x10459744"}},
+    {"id":"object.nikon-inhibit","label":"Admission record+A8 high-bit branch","anchor":"nikon-admission","space":"runtime-code","addresses":{"C1.70":"0x10459DA0","C1.62":"0x10458ECC"}},
+    {"id":"object.nikon-wide-start","label":"MIPU START store","anchor":"nikon-developed","space":"runtime-code","addresses":{"C1.70":"0x1036C108","C1.62":"0x1036B90C"}},
+    {"id":"claim.nikon-refusal","label":"With no media the upper request remains rejected despite ready=1, FHD30, Off and ordinary STANDARD.","anchor":"nikon-admission","evidence":["emulated"],"hypothesis":"supported"},
+    {"id":"claim.nikon-inhibit","label":"The additional +A8 rejection after delivery of 1906 requires a 10-bit request or the enabled display template.","anchor":"nikon-admission","evidence":["emulated"],"hypothesis":"refuted"},
+    {"id":"claim.nikon-mipu","label":"Native mode-7 W8 and MIPU select pitch 3024. Modeled MIPU writes 2014 bytes per row and leaves 1010 unchanged.","anchor":"nikon-developed","evidence":["emulated"],"hypothesis":"supported"},
+    {"id":"claim.nikon-developed","label":"The single developed generation feeds 15 lower submits via W8 DRAM, W1, modeled AVC and the closed 30000/1001 MOV.","anchor":"nikon-developed","evidence":["emulated"],"hypothesis":"supported"},
+    {"id":"claim.nikon-pc-pixels","label":"The two distinct ordinary preset conversions suffice to change decoded pixels in this fixed-tone model.","anchor":"nikon-developed","evidence":["emulated"],"hypothesis":"refuted"},
+    {"id":"question.nikon-ack","label":"What changes 1906, snapshot +168 and admission +A8 during a mounted cold recording with a classified sink?","anchor":"nikon-admission","evidence":["unverified"],"hypothesis":"open"}
+  ],
+  "edges":[
+    ["claim.nikon-refusal","limited_by","condition.nikon-empty"],
+    ["claim.nikon-refusal","depends_on","object.nikon-upper-request"],
+    ["claim.nikon-refusal","depends_on","claim.avc-w8-boot-ready"],
+    ["claim.nikon-refusal","depends_on","claim.avc-w8-media-ready"],
+    ["claim.nikon-refusal","depends_on","claim.nikon-ordinary"],
+    ["claim.nikon-inhibit","limited_by","condition.nikon-empty"],
+    ["claim.nikon-inhibit","depends_on","object.nikon-inhibit"],
+    ["claim.nikon-inhibit","depends_on","claim.nikon-refusal"],
+    ["claim.nikon-mipu","limited_by","condition.nikon-fixed"],
+    ["claim.nikon-mipu","depends_on","object.nikon-wide-start"],
+    ["claim.nikon-mipu","depends_on","claim.avc-w8-source"],
+    ["claim.nikon-mipu","depends_on","claim.nikon-lane"],
+    ["claim.nikon-developed","limited_by","condition.nikon-fixed"],
+    ["claim.nikon-developed","depends_on","claim.nikon-mipu"],
+    ["claim.nikon-developed","depends_on","claim.nikon-wide"],
+    ["claim.nikon-developed","depends_on","claim.nikon-lower"],
+    ["claim.nikon-pc-pixels","limited_by","condition.nikon-fixed"],
+    ["claim.nikon-pc-pixels","depends_on","claim.nikon-developed"],
+    ["claim.nikon-pc-pixels","depends_on","claim.nikon-ordinary"],
+    ["question.nikon-ack","depends_on","claim.nikon-refusal"],
+    ["question.nikon-ack","depends_on","claim.nikon-inhibit"],
+    ["question.nikon-ack","depends_on","claim.avc-w8-full-start"],
+    ["question.nikon-ack","depends_on","claim.avc-w8-full-space"]
+  ]
+}
+```
+</details>

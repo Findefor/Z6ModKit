@@ -2,6 +2,47 @@
 
 Updated 17 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
+## Separate Nikon documentation track
+
+[HDMI controls and FHD constructor](experiments/nikon-documented-behavior.md):
+C1.70 PASS, C1.62 PASS. Explicit 10-bit input with flags 00 still yields
+2880-byte FHD pitches. [Joined 1080p30 replay](experiments/nikon-documented-behavior.md#nikon-joined)
+on both masters: synthetic sink, 10-bit request, Off, ordinary STANDARD
+retained at each lower AVC submit. Supplied lane, phase and lower OPEN.
+Mode 7 W8 pitch 3024 → W1 1920 → 15 samples at 30000/1001. **Only**
+the third submitted pair is read for the IDR; 14 skip pictures. This
+is not an upper START, packed conversion, real HDMI or profile pixel test.
+
+[Documentary model and replay](nikon/README.md): 576 indexed EN/RU
+pages; 180 baseline menu items per locale. The [semantic audit](experiments/nikon-documented-behavior.md#nikon-semantic)
+classifies 532/532 EN candidates and 46/46 controls. Only seven became
+enumerations. C1.70 PASS (1,055 rules), C1.62 PASS (1,046); 8,992
+predicate checks per build, no formal conflicting overlaps. The
+[temporal sweep](experiments/nikon-documented-behavior.md#nikon-consequences)
+checks 164 rows per build (117 annotated rule/effect pairs). Standby
+expiry no longer implies wake or card admission. Replay with `sequence`, refresh the
+per-build evidence and priority map with `roadmap`. View Assist: two positive
+pairs in 12 documentary controls; no physical stream or pixel identification.
+[Independent profile comparison](experiments/nikon-documented-behavior.md#nikon-notice):
+C1.70 and C1.62 PASS on nine pinned stock slices each. At fixed 10-bit
+request, changing only the N-Log request changes live 1688 from 1 to 0.
+This is not a measured link or a simultaneous card recording.
+[Candidate assist differential](experiments/nikon-documented-behavior.md#nikon-assist):
+126F changes local +2B/+A8 reversibly under accepted N-Log, not the
+paired HDMI command. No UI binding or recorded pixels.
+
+[Upper request](experiments/nikon-documented-behavior.md#nikon-admission):
+both builds PASS on seven refusal controls with no mounted media. The
+1906 → +A8 rejection also occurs at 8 bits and with no enabled lane.
+[Joined MIPU scene](experiments/nikon-documented-behavior.md#nikon-developed):
+both PASS on separate lower sessions. Model writes 2014 bytes at pitch
+3024, reads 1920. One source generation, identical closed MOVs with
+STANDARD and NEUTRAL under a fixed synthetic tone curve. Independent
+xHigh confirmed the boundary and rechecked corrected state transitions.
+**Open:** cold mounted START with the accepted sink, PC → active tone
+bank, real packing, and UHD rate vs output-resolution notes. Run
+`roadmap --observations` with the per-build [witnesses](nikon/README.md#stock-replay).
+
 ## Current question and result
 
 **Which row was actually used?** [Six instrumented guests](experiments/avc-w8-row-selection.md)

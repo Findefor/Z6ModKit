@@ -180,13 +180,13 @@ def collect(p, m, planes, flow, alarm, *, zero_limit):
                 assert indexed[:2] == list(enumerate(planes.pair(COUNT + 1)))
                 flow.add('slot 0/1', before_frame=m.frames, stores=indexed[:2])
             au = planes.encode()
-            last = (k + 1) % COUNT == 0
+            last = (k + 1) % flow.group_size == 0
             if last:
                 # Only reset the Python observer of the next packet. The guest
                 # queues, FS context, model and writer remain live across GOPs.
                 flow.bundle = flow.packet = None
                 flow.notices = []
-                flow.units = planes.units[-COUNT:]
+                flow.units = planes.units[-flow.group_size:]
                 flow.ahead = len(p.requests) - (k + 1)
                 watch = stack.enter_context(ExitStack())
                 watch.enter_context(flow.watch())
@@ -216,7 +216,7 @@ def collect(p, m, planes, flow, alarm, *, zero_limit):
             records.append(au)
             if last:
                 assert flow.notices == [0x420c0002, 0x420c0003]
-                assert flow.spans == [(a['bank'], a['size'], 0, 0) for a in records[-COUNT:]]
+                assert flow.spans == [(a['bank'], a['size'], 0, 0) for a in records[-flow.group_size:]]
                 run_writer(flow, alarm)
                 assert not flow.occupied
                 watch.close()
@@ -269,7 +269,7 @@ def stop(p, m, movie, alarm):
         assert not row['driver_wait']
         if wait_state(t, s.flags, s.waits[1])['state'] == 1:
             break
-    assert tick == (135 if m.frames == COUNT else 1)
+    assert tick == {15: 180, COUNT: 135, 2 * COUNT: 1}[m.frames]
     assert s.resume_to_park(1) == (word(t, DRIVER_FLAG), 1, 1)
     pulse(p, m, 0x80)
     assert s.resume_to_park(1) == (*s.loops[1][1:3], 0x21)
@@ -287,14 +287,21 @@ def stop(p, m, movie, alarm):
 
 
 def execute(data, build, lib, variant, path, *, zero_limit=False, producer=None, target=luma,
-            after_stop=None, event_capacity=48, mutex_capacity=16, capture_start=None):
+            after_stop=None, event_capacity=48, mutex_capacity=16, capture_start=None, fhd30=False):
     rows = []
     control = variant in ('pin', 'early')
-    total = COUNT if control else COUNT * len(variant)
+    if fhd30:
+        assert producer and variant == 'A' and not zero_limit and capture_start is None
+    group = 15 if fhd30 else COUNT
+    preset = (1, 2, 0) if fhd30 else PRESET
+    total = group if control else group * len(variant)
     assert not zero_limit or variant == 'AB'
     duration = 2000 if total > COUNT and not zero_limit else None
-    model = Model(lib, frame_ns=8_341_667, boundary_sync=variant != 'pin', gate_command=not control)
+    model = Model(lib, frame_ns=33_366_667 if fhd30 else 8_341_667,
+                  boundary_sync=variant != 'pin', gate_command=not control)
     copy, address = ROM[build]
+    if fhd30:
+        address = {'C1.70': 0x1091d754, 'C1.62': 0x1091abd4}[build]
     selected = []
 
     def preset_copy(cpu, pc, width, unused):
@@ -312,19 +319,24 @@ def execute(data, build, lib, variant, path, *, zero_limit=False, producer=None,
             data, build, rows, LIMIT, event_capacity=event_capacity, media_alignment=ALIGNMENT, file_tasks=files,
             movie_task=lambda service, version: Recording(
                 service, version, rows, mutex_capacity=mutex_capacity, recording_checkpoint=capture_start is None),
-            preset=PRESET, model=model,
+            preset=preset, model=model,
             open_hooks={copy: preset_copy}, duration_ms=duration,
             prepare_card=producer.prepare if producer else None))
         p = PixelRequests(s, build)
         t = s.trace
         config = SITES[build].codec_config
-        assert t.unpack(config, '4BH') == (1, 5, 1, 0, COUNT)
-        assert selected == [(1920, 1080, 120000, 1001, 0, 1, 60, 144000000, 120000000, 0)]
-        assert t.unpack(mux.s.queue + 0x48 + 0x66, '3B') == PRESET
+        if fhd30:
+            assert t.unpack(config, '4BH') == (1, 2, 3, 0, 15)
+            assert selected == [(1920, 1080, 30000, 1001, 0, 3, 15, 28000000, 24000000, 0)]
+        else:
+            assert t.unpack(config, '4BH') == (1, 5, 1, 0, COUNT)
+            assert selected == [(1920, 1080, 120000, 1001, 0, 1, 60, 144000000, 120000000, 0)]
+        assert t.unpack(mux.s.queue + 0x48 + 0x66, '3B') == preset
         s.alarm = alarm  # same guest clock for producer task delays before submit
         planes = (producer.connect(s, model, build, variant) if producer else
                   Planes(t, model, build, 'A' if control else variant))
         flow = PixelFlow(s, mux, build, planes.units, container=True)
+        flow.group_size = group
         flow.rows = rows
         movie.mux = mux
         movie.owner = FirstRecordOwner(s, build, subscribe=True)
@@ -353,7 +365,7 @@ def execute(data, build, lib, variant, path, *, zero_limit=False, producer=None,
                 assert not first['driver_wait'] and not model.armed and not model.frames
         assert first['driver_wait'] and model.reg(0x440) == 0x3000 and model.reg(0x454) == 2
         config = planes.configure()
-        config.update(copy_pc=copy, rom=address, preset=PRESET, dimensions=selected[0][:2],
+        config.update(copy_pc=copy, rom=address, preset=preset, dimensions=selected[0][:2],
                       initial_440=model.reg(0x440), initial_454=model.reg(0x454),
                       rate=selected[0][2:4], grouping=selected[0][5], count=selected[0][6],
                       timer_reload=s.registration['timer_reload'], irq_binding=p.binding,
@@ -384,13 +396,13 @@ def execute(data, build, lib, variant, path, *, zero_limit=False, producer=None,
         assert not any(e.get('origin') == 'host' for e in model.events)
         if after_stop is not None:
             after_stop(p, model, movie, alarm, planes, flow, outcome)
-    info = verify(path, planes.units, pixels=tuple(target(v) + CHROMA for v in variant))
-    validate(rows, info, path)
+    info = verify(path, planes.units, pixels=tuple(target(v) + CHROMA for v in variant), fhd30=fhd30)
+    validate(rows, info, path, group=group)
     writes = [(e['offset'], e['value']) for e in model.events
               if e['kind'] == 'mmio' and e['direction'] == 'write']
     slots = p.indexed_planes(writes)
     assert slots == [(((i // 3) % 2) * 32 + 4 * (i % 3) + plane, addr)
-                     for i in range(total) for plane, addr in enumerate(planes.pair(i + 1))]
+                     for i in range(total) for plane, addr in enumerate(planes.pair(3 * (i // 3) + planes.order[i % 3]))]
     assert not any(offset == 0x440 and value & 1 for offset, value in writes)
     assert writes.count((0xc00, 0x2000)) == 1
     completed = [e['frames'] for e in model.events if e['kind'] == 'fire' and e['status'] & 0x1000]
@@ -438,7 +450,7 @@ def check_duration(rows, duration):
     assert values('automatic END issued', 'frames') == ([] if duration else [120])
 
 
-def validate(rows, info, path):
+def validate(rows, info, path, *, group=COUNT):
     def events(name):
         return [v for v in rows if v['event'] == name]
 
@@ -447,10 +459,10 @@ def validate(rows, info, path):
         return item
 
     samples = info['samples']
-    groups = len(samples) // COUNT
+    groups = len(samples) // group
     # Mode2Work watches the entire session, including the gap between queue watches.
     assert [r['notice'] for r in events('avc_notice')] == (
-        ([0x420c0002] * COUNT + [0x420c0003]) * groups + [0x420c0001])
+        ([0x420c0002] * group + [0x420c0003]) * groups + [0x420c0001])
     for name in ('output enqueue', 'writer enqueue'):
         assert [(r['lane'], r['result']) for r in events(name)] == [(0, 1)] * groups
         assert [r['used'] for r in events(name)] == [[n] for n in range(groups)]
@@ -458,7 +470,7 @@ def validate(rows, info, path):
     assert [r['result'] for r in events('FS admission')] == [0] * groups
     assert [r['remaining'] for r in events('credit store')] == [0] * groups
     requests = events('sample request')
-    assert [(r['handle'], r['count']) for r in requests] == [(1, COUNT)] * groups
+    assert [(r['handle'], r['count']) for r in requests] == [(1, group)] * groups
     assert [r['record'] for r in events('container sample')] == [v for r in requests for v in r['records']]
     context = only('file opening')['container']
     assert [r['context'] for r in events('container sample')] == [context] * len(samples)
@@ -471,7 +483,7 @@ def validate(rows, info, path):
     first = samples[0]['pos']
     assert first == ALIGNMENT + 8
     for i, request in enumerate(requests):
-        begin, end = samples[i * COUNT], samples[(i + 1) * COUNT - 1]
+        begin, end = samples[i * group], samples[(i + 1) * group - 1]
         assert digest(raw[begin['pos']:end['pos'] + end['size']]) == request['sha256']
     writes = events('write')
     assert [v['extent'] for v in writes] == ['media', 'media', 'prefix']

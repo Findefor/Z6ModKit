@@ -67,6 +67,7 @@ does not yet produce a movie.
 
 - [Detailed research report](docs/RESEARCH.md): methods, addresses, findings,
   limitations, and open questions.
+- [Nikon behavior model](docs/nikon/README.md): documented controls, matrices and offline comparisons.
 - [Research status](docs/STATUS.md): current question and latest verified checks.
 - [Contributing](CONTRIBUTING.md): how to reproduce results and submit evidence.
 - [Board-photo comparison](docs/BOARD_MAP.md): package scale, inspection targets,

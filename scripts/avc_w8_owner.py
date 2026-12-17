@@ -48,9 +48,11 @@ HEAP_SIZE = 0x10000
 
 
 class W8Owner:
-    def __init__(self, trace, build, *, profile=2):
+    def __init__(self, trace, build, *, profile=2, mode=6, rate=0):
         """Use a supplied resource profile, independent of the movie rate selector."""
         assert profile in range(2, 7)
+        assert (mode, rate) in ((6, 0), (6, 4), (7, 4))
+        self.source_mode, self.rate_code = mode, rate
         self.trace, self.build, self.profile = trace, build, profile
         self.s = SITES[build]
         self.surface = SURFACES[build]
@@ -116,9 +118,12 @@ class W8Owner:
         assert object_index == index and cached_base == span[0]
         assert trace.unpack(allocation, '2I') == span
         desc = descriptor(trace, obj)
-        assert desc == dict(tag=2, format=0, pitch=(2016, 2016), storage=(2012, 1130),
-                            active=(2012, 1130), crop=(4, 4),
-                            planes=(span[0], span[0] + 0x22c2c0))
+        wide = self.source_mode == 7
+        pitch, gap = (3024, 0x342420) if wide else (2016, 0x22c2c0)
+        extent = (2014 if self.rate_code else 2012, 1130)
+        assert desc == dict(tag=1 if wide else 2, format=2 if wide else 0,
+                            pitch=(pitch, pitch), storage=extent, active=extent, crop=(4, 4),
+                            planes=(span[0], span[0] + gap))
         return dict(object=obj, index=index, planes=desc['planes'], descriptor=desc,
                     allocation=allocation, span=span)
 
@@ -131,9 +136,9 @@ class W8Owner:
         """
         trace, s, r = self.trace, self.s, self.resource
         cpu = trace.cpu
-        assert trace.unpack(frame + 0xd, 'B') == (6,)
+        assert trace.unpack(frame + 0xd, 'B') == (self.source_mode,)
         cfg = word(trace, frame + 0x144)
-        assert trace.unpack(cfg + 0x4d4, '3B') == (0, 1, 0)
+        assert trace.unpack(cfg + 0x4d4, '3B') == (0, 1, self.rate_code)
         ensure_page(trace, cfg + 0x2795)
         assert not word(trace, self.handle_addr) and not self.members(0x10)
         assert not word(trace, self.static)
@@ -160,7 +165,9 @@ class W8Owner:
                 assert cpu.reg_read(R0) == 1 and word(trace, r.registry + 4 * RESOURCE_ID) == base
             trace.run(stop + 6, stop=stop + 0x12, regs=((R5, profile_arg),))
             assert trace.unpack(self.profile_addr, 'B') == (self.profile,)
-            trace.run(s.mode6, stop=s.after_reserve, regs=((R4, frame),))
+            # Mode 7 uses the second reservation site on both pinned builds.
+            delta = 0x5c if self.source_mode == 7 else 0
+            trace.run(s.mode6 + delta, stop=s.after_reserve + delta, regs=((R4, frame),))
             reserve_status = cpu.reg_read(R0)
             assert reserve_status == int(resource)
             handle = word(trace, self.handle_addr)
@@ -186,7 +193,7 @@ class W8Owner:
         """Execute the actual writer of frame+0x94, with no supplied object."""
         trace, s = self.trace, self.s
         field = frame + 0x94
-        assert trace.unpack(frame + 0xd, 'B') == (6,) and not word(trace, field)
+        assert trace.unpack(frame + 0xd, 'B') == (self.source_mode,) and not word(trace, field)
         original = self.members(0x10)
         mipu_pending = self.members(0x70)
         iip_pending = self.members(0x90)

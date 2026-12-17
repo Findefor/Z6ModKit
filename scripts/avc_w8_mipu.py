@@ -94,9 +94,9 @@ def raw14(variant):
     return data if variant == 'A' else (data + 1008) // 2
 
 
-def luminance(variant, x=4, y=4):
+def luminance(variant, x=4, y=4, *, width=W, height=H):
     # Unit site gains, identity primary, linear tone and Y=R.
-    raw = raw14(variant)[y:y + H, x:x + W].astype(np.uint32)
+    raw = raw14(variant)[y:y + height, x:x + width].astype(np.uint32)
     return ((255 * raw + 8192) // 16384).astype(np.uint8)
 
 
@@ -123,13 +123,14 @@ def pack12(raw):
 class Mipu:
     banked = False
 
-    def __init__(self, r, *, raw_addresses=RAW, slots=None):
+    def __init__(self, r, *, raw_addresses=RAW, slots=None, shape=(W, H, STRIDE)):
         self.r, self.t, self.owner = r, r.t, r.src['owner']
         self.reg, self.m = r.reg, MIPU[r.build]
         self.peer_stop, self.pool_init, self.go = PC_MAP[r.build]
         self.writes, self.io, self.error = [], [], None
         self.status_at_write, self.refill_checks = [], 0
         self.raw_addresses = raw_addresses
+        self.width, self.height, self.stride = shape
         slots = self.owner.slots if slots is None else slots
         self.pairs = [s['planes'] for s in slots]
         self.raw = scene('A')
@@ -152,8 +153,8 @@ class Mipu:
             assert (base & 4095) + RH * PITCH <= 0x400000
             cpu.mem_map(base & ~4095, 0x400000)
         for (y, c), slot in zip(self.pairs, slots):
-            lo, hi = y & ~4095, (c + STRIDE * (H // 2) + 4095) & ~4095
-            assert c == y + STRIDE * H and hi <= y + slot['span'][1]
+            lo, hi = y & ~4095, (c + self.stride * (self.height // 2) + 4095) & ~4095
+            assert c == y + self.stride * self.height and hi <= y + slot['span'][1]
             cpu.mem_map(lo, hi - lo)
             cpu.mem_write(lo, FILL * (hi - lo))
         for bank in (BASE, BASE + 0x40000):
@@ -182,9 +183,9 @@ class Mipu:
             if address in self.raw_addresses:
                 assert length == RH * PITCH
             else:
-                assert length == W and any(base <= address < base + rows * STRIDE and
-                    (address - base) % STRIDE == 0
-                    for pair in self.pairs for base, rows in zip(pair, (H, H // 2)))
+                assert length == self.width and any(base <= address < base + rows * self.stride and
+                    (address - base) % self.stride == 0
+                    for pair in self.pairs for base, rows in zip(pair, (self.height, self.height // 2)))
             self.io.append(('W', address, length))
             self.t.cpu.mem_write(address, ct.string_at(data, length))
         except Exception as error:
@@ -200,7 +201,7 @@ class Mipu:
         t.put(cpu.reg_read(R1), 'I', packet)
         return cpu.reg_read(LR)
 
-    def configure(self, frame, arg):
+    def configure(self, frame, arg, *, return_to_mailbox=False):
         t, cpu, reg = self.t, self.t.cpu, self.reg
         self.task = bind_worker(t, reg, self.m, 0)
         peer = bind_worker(t, reg, self.m, 1)
@@ -266,17 +267,22 @@ class Mipu:
         assert t.unpack(packet + 0x10, '3I') == (0x42190802, reg.request_base + 0x2c, req)
         self.config_packet = t.unpack(packet, '7I')
         lr = self.receive(self.task, STACK)
-        t.advance(lr, reg.os_send, thumb=True)
-        state = cpu.context_save()
-        assert word(t, cpu.reg_read(R1) + 0x10) == 0x42190810
-        lr = self.receive(peer, STACK - 0x1000)
-        t.advance(lr, self.peer_stop, thumb=True)
-        assert self.r.flags.bits(event) == 2
-        self.peer_event = event
-        cpu.context_restore(state)
-        t.advance(cpu.reg_read(LR), self.m.image_event, thumb=True)
-        assert not self.r.flags.bits(event)
-        assert cpu.reg_read(R0) == 0x42190802 and word(t, STATE + 0x20) == 1
+        if return_to_mailbox:
+            t.advance(lr, reg.os_receive, thumb=True)
+            self.peer_event = None
+            assert not self.io
+        else:
+            t.advance(lr, reg.os_send, thumb=True)
+            state = cpu.context_save()
+            assert word(t, cpu.reg_read(R1) + 0x10) == 0x42190810
+            lr = self.receive(peer, STACK - 0x1000)
+            t.advance(lr, self.peer_stop, thumb=True)
+            assert self.r.flags.bits(event) == 2
+            self.peer_event = event
+            cpu.context_restore(state)
+            t.advance(cpu.reg_read(LR), self.m.image_event, thumb=True)
+            assert cpu.reg_read(R0) == 0x42190802
+        assert not self.r.flags.bits(event) and word(t, STATE + 0x20) == 1
         self.check_configuration()
         self.registers = [row for row in self.writes if row[1] in (
             0x48, 0xa0, 0x300, 0x30c, 0x310, 0x314, 0x318, 0x31c, 0x400, 0x40c,
@@ -292,8 +298,8 @@ class Mipu:
             assert read(0x310+4*i) == self.raw_addresses[i]
         assert read(0xa0) == 3 and read(0x300) == 2 and read(0x30c) == PITCH
         x, y = self.crop
-        assert read(0x400) == (y << 16 | H) and read(0x40c) == (W << 16 | x)
-        assert read(0x4c8) == STRIDE
+        assert read(0x400) == (y << 16 | self.height) and read(0x40c) == (self.width << 16 | x)
+        assert read(0x4c8) == self.stride
         assert not any(off == 8 and val & 1 for _, off, val in self.writes)
 
     def start(self):
@@ -317,42 +323,44 @@ class Mipu:
 
     def check_bus(self, stage):
         """Check every transaction, not just first addresses or surface hashes."""
+        width, height, stride = self.width, self.height, self.stride
         y, c = self.pairs[0]
-        rows = [('R', self.raw_addresses[0] + (i + self.crop[1]) * PITCH, PITCH) for i in range(H)]
+        rows = [('R', self.raw_addresses[0] + (i + self.crop[1]) * PITCH, PITCH) for i in range(height)]
         expected = []
         if stage in ('job', 'change'):
             expected.extend(('W', addr, RH * PITCH) for addr in self.raw_addresses)
         if stage == 'job':
-            for i in range(H // 2):
+            for i in range(height // 2):
                 expected.extend(rows[2*i:2*i+2])
-                expected.extend([('W', y + 2*i*STRIDE, W), ('W', y + (2*i+1)*STRIDE, W),
-                                 ('W', c + i*STRIDE, W)])
+                expected.extend([('W', y + 2*i*stride, width), ('W', y + (2*i+1)*stride, width),
+                                 ('W', c + i*stride, width)])
         if stage in ('job', 'change'):
             expected.extend(rows)  # model's separate retained LV develop
             raw = packed('B' if stage == 'change' else 'A')
             assert all(self.t.cpu.mem_read(addr, len(raw)) == raw for addr in self.raw_addresses)
         if stage in ('first', 'change'):
             for y, c in self.pairs:
-                for i in range(H):
-                    expected.append(('W', y + i*STRIDE, W))
-                    if i < H // 2:
-                        expected.append(('W', c + i*STRIDE, W))
+                for i in range(height):
+                    expected.append(('W', y + i*stride, width))
+                    if i < height // 2:
+                        expected.append(('W', c + i*stride, width))
         assert self.io == expected, (stage, len(self.io), len(expected))
         return dict(stage=stage, reads=sum(op == 'R' for op, *_ in expected),
                     writes=sum(op == 'W' for op, *_ in expected),
                     sha256=digest(repr(expected).encode('ascii')))
 
     def surfaces(self, variant, *, first_only=False):
-        expected = luminance(variant, *self.crop).tobytes()
+        width, height, stride = self.width, self.height, self.stride
+        expected = luminance(variant, *self.crop, width=width, height=height).tobytes()
         results = []
         for i, (ya, ca) in enumerate(self.pairs):
             hashes = []
-            for base, rows, payload in ((ya, H, expected), (ca, H//2, b'\x80' * (W*H//2))):
-                data = self.t.cpu.mem_read(base, STRIDE * rows)
-                plane = np.frombuffer(data, np.uint8).reshape(rows, STRIDE)
-                active = plane[:, :W].tobytes()
+            for base, rows, payload in ((ya, height, expected), (ca, height//2, b'\x80' * (width*height//2))):
+                data = self.t.cpu.mem_read(base, stride * rows)
+                plane = np.frombuffer(data, np.uint8).reshape(rows, stride)
+                active = plane[:, :width].tobytes()
                 assert active == (FILL * len(payload) if first_only and i else payload)
-                assert plane[:, W:].tobytes() == FILL * ((STRIDE-W) * rows)
+                assert plane[:, width:].tobytes() == FILL * ((stride-width) * rows)
                 hashes.append(digest(active))
             results.append(dict(pair=(ya, ca), y=hashes[0], c=hashes[1]))
         return results
@@ -402,6 +410,6 @@ class Mipu:
         return dict(copies=self.copies, config_packet=self.config_packet,
                     peer_42190810_ack_handle=self.peer_event, registers_pc_offset_value=self.registers,
                     start_packet=self.start_packet, go_store=self.go, crop=self.crop,
-                    raw_shape=(RW, RH, PITCH), w8_shape=(W, H, STRIDE),
+                    raw_shape=(RW, RH, PITCH), w8_shape=(self.width, self.height, self.stride),
                     job=self.job, observations=self.generations, successful_lv_queries=self.lib.w8_hits(),
                     status_at_first_write_per_nonempty_callback=self.status_at_write)
