@@ -22,8 +22,8 @@ on either build. Ownership pairs require the same observer and opposite
 FE markers even without developer replay. Not a physical last-use guarantee.
 
 [W8 source](experiments/nikon-w8-source.md#nikon-w8-source): C1.70 T41
-reads an allocator link through the packed descriptor copy. C1.62 T37/T69
-confirm the packed path, not the allocator store or the pool lifetime.
+and C1.62 T37/T69 read their exact allocator-link words through packed
+descriptor copies. Pool lifetime and hardware behavior are unproven.
 
 Selected state pairs replay same-run RAW/registers → developed Y/C for
 all four published IDRs on each build. Observer effect: C1.70 plain changes the sequence; C1.62

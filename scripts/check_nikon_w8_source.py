@@ -15,6 +15,9 @@ SITES = {
     'C1.70': (0x102bf788, 0x102bf7a6, 0x102ce544, 0x102cd759, 0x103bf8b4, 0x103bf8d4),
     'C1.62': (0x102bf3d4, 0x102bf3f2, 0x102ce190, 0x102cd3a5, 0x103beb18, 0x103beb38),
 }
+EG_LOAD = 0x10020000
+ALLOCATOR_HASH = '4849028d3aadba65b433e3cc8caae48108d30bd35c6177c2deaa74290c760964'
+ALLOCATOR_STORE = {'C1.70': 0x10118914, 'C1.62': 0x101188e0}
 BATCH = {'C1.70': (0x10264cfc, 0x102bf070), 'C1.62': (0x10264bc0, 0x102becbc)}
 PROBES = {'C1.70': ((41, False), (42, True)), 'C1.62': ((37, False), (38, True), (69, False), (70, True))}
 TRAJECTORY = ('build', 'observer', 'inverse', 'initial', 'movie', 'jobs', 'writes', 'reads', 'nals', 'timeline')
@@ -66,10 +69,10 @@ def publication(lines, build, turn, *, require_allocator=False):
         if require_allocator:
             require(last_write is not None, 'W8 descriptor word was not watched')
             j, core, writer, address, width = last_write
-            require((core, writer, address, width) == (0, 0x10118914, field, 4),
+            require((core, writer, address, width) == (0, ALLOCATOR_STORE[build], field, 4),
                     'not the last full allocator store')
             tag, pc, *regs = lines[j-1].split()
-            require((tag, pc) == ('RU', '10118914') and len(regs) == 15, 'missing allocator value')
+            require((tag, pc) == ('RU', f'{writer:08x}') and len(regs) == 15, 'missing allocator value')
             allocation_regs = [int(reg, 16) for reg in regs]
             header = allocation_regs[4]
             require(header+4 == field and allocation_regs[0] == value and value & 1, 'different allocator word')
@@ -92,12 +95,11 @@ def replay(capture, baseline, *, require_allocator=False):
     config, _, lines = fidelity.envelope(capture/'replay', capture.with_suffix('.log'))
     selection = turns([line.split() for line in lines if line.startswith('RS ')],
                       min(job['time'] for job in arm['jobs'].values()), arm['nals'][-1][0], arm['writes'])
-    require(not require_allocator or config['build'] == 'C1.70', 'allocator watch is C1.70 only')
     result = []
     for n, wrote in PROBES[config['build']]:
         row = selection[n-1]
         require(row['turn'] == n and row['wrote'] == wrote, 'different row outcome')
-        result.append(publication(lines, config['build'], row, require_allocator=require_allocator and n == 41))
+        result.append(publication(lines, config['build'], row, require_allocator=require_allocator and not wrote))
     return {'build': config['build'], 'host': owner['host'], 'rows': result}
 
 
@@ -106,6 +108,10 @@ def stock_control(build, image):
     from trace_mipu_wait import WaitTrace, word
 
     require(sha256(image).hexdigest() == MASTERS[build], 'unexpected master')
+    start = ALLOCATOR_STORE[build] - EG_LOAD - 8
+    signature = image[start:start+20]  # Five A32 instructions, never export the master bytes.
+    require(sha256(signature).hexdigest() == ALLOCATOR_HASH and image.count(signature) == 1,
+            'allocator signature does not uniquely match the build PC')
     pack, _, _, _, mmio, _ = SITES[build]
     trace = WaitTrace(image, None)
     job, shadow, bank1 = 0x20003000, 0x20004000, 0x20102220

@@ -8,7 +8,9 @@
 
 QEMU_PLUGIN_EXPORT int qemu_plugin_version = QEMU_PLUGIN_VERSION;
 static uint64_t delta;
-static uint64_t watch;
+static uint64_t watch_words[2];
+static size_t watch_count;
+static uint64_t allocator_store;
 static struct qemu_plugin_register *regs[15];
 static const char *names[] = {"r0", "r1", "r2", "r3", "r4", "r5", "r6", "r7",
                               "r8", "r9", "r10", "r11", "r12", "sp", "lr"};
@@ -42,6 +44,16 @@ static void init(qemu_plugin_id_t id, unsigned int cpu)
     g_array_free(list, TRUE);
 }
 
+static bool watch_overlaps(uint64_t addr, uint64_t size)
+{
+    for (size_t i = 0; i < watch_count; i++) {
+        if (addr < watch_words[i] + 4 && watch_words[i] < addr + size) {
+            return true;
+        }
+    }
+    return false;
+}
+
 static void observe(unsigned int cpu, void *pc)
 {
     GByteArray *bytes = g_byte_array_new();
@@ -56,7 +68,7 @@ static void observe(unsigned int cpu, void *pc)
         memcpy(&values[r], bytes->data, 4);
         values[r] = GUINT32_FROM_LE(values[r]);
     }
-    if ((uintptr_t)pc == 0x10118914 && (uint64_t)values[4] + 4 != watch) {
+    if ((uintptr_t)pc == allocator_store && !watch_overlaps((uint64_t)values[4] + 4, 4)) {
         g_byte_array_unref(bytes);
         return;
     }
@@ -72,7 +84,7 @@ static void watch_store(unsigned int cpu, qemu_plugin_meminfo_t info,
                         uint64_t addr, void *pc)
 {
     const uint64_t size = 1u << qemu_plugin_mem_size_shift(info);
-    if (addr < watch + 4 && watch < addr + size) {
+    if (watch_overlaps(addr, size)) {
         fprintf(stderr, "RW %u %08" PRIxPTR " %08" PRIx64 " %" PRIu64 "\n",
                 cpu, (uintptr_t)pc, addr, size);
     }
@@ -84,11 +96,11 @@ static void translate(qemu_plugin_id_t id, struct qemu_plugin_tb *tb)
         struct qemu_plugin_insn *insn = qemu_plugin_tb_get_insn(tb, n);
         uint64_t pc = qemu_plugin_insn_vaddr(insn);
         /* Optional costly diagnostic: the full EG CPU store stream, no DMA. */
-        if (watch && pc >= 0x10020000 && pc < 0x12400000) {
+        if (watch_count && pc >= 0x10020000 && pc < 0x12400000) {
             qemu_plugin_register_vcpu_mem_cb(insn, watch_store, QEMU_PLUGIN_CB_NO_REGS,
                                              QEMU_PLUGIN_MEM_W, (void *)(uintptr_t)pc);
         }
-        bool match = watch && delta == 0 && pc == 0x10118914;
+        bool match = watch_count && pc == allocator_store;
         for (size_t i = 0; i < G_N_ELEMENTS(sites); i++) {
             match |= pc == sites[i] - delta;
         }
@@ -111,17 +123,29 @@ QEMU_PLUGIN_EXPORT int qemu_plugin_install(qemu_plugin_id_t id, const qemu_info_
     }
     if (!strcmp(argv[0], "build=C1.62")) {
         delta = 0x3b4;
-    } else if (strcmp(argv[0], "build=C1.70")) {
+        allocator_store = 0x101188e0;
+    } else if (!strcmp(argv[0], "build=C1.70")) {
+        allocator_store = 0x10118914;
+    } else {
         return -1;
     }
     if (argc == 2) {
-        char *end;
         if (strncmp(argv[1], "watch=", 6)) {
             return -1;
         }
-        watch = g_ascii_strtoull(argv[1] + 6, &end, 16);
-        if (*end || watch < 0xc0000000 || watch > 0xfffffffc || (watch & 3)) {
+        g_auto(GStrv) words = g_strsplit(argv[1] + 6, ":", 0);
+        watch_count = g_strv_length(words);
+        if (!watch_count || watch_count > G_N_ELEMENTS(watch_words)) {
             return -1;
+        }
+        for (size_t i = 0; i < watch_count; i++) {
+            char *end;
+            const uint64_t word = g_ascii_strtoull(words[i], &end, 16);
+            if (*end || word < 0xc0000000 || word > 0xfffffffc || (word & 3) ||
+                (i && word == watch_words[0])) {
+                return -1;
+            }
+            watch_words[i] = word;
         }
     }
     qemu_plugin_register_vcpu_init_cb(id, init);
