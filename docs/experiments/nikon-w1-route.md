@@ -79,6 +79,23 @@ pointer-index route, not a pool lifetime or a guest IDR outcome. The
 analyzer also rejects a missing load, missing builder write or changed
 pool return.
 
+### Analyzer acceptance correction
+
+Equal pointer and Y addresses are not proof of the same publication.
+The old checker could report the preceding nonempty-list route after a
+replenish when the new load and shadow store were absent. Pool calls and
+returns are now joined on the caller's stack. The builder binds that
+return to its pointer field, and a fresh load and shadow store are
+required in the job/bank publication consumed at MMIO. The next builder
+may interleave after the preceding pointer load or shadow store without
+changing that earlier witness. A missing stage, an unpaired row
+write or a return on another stack cannot supply it.
+
+Both distinct original capture/control pairs still pass. The analyzer
+rejects identical resolved paths and identical log digests, including a
+renamed copy. The boundary deletions and valid interleavings are
+synthetic analyzer tests, not new guest runs or a changed hardware claim.
+
 **First missing transition:** what chooses the generations enqueued to
 `pool+70` in each batch, and whether that source list and AVC input are
 intended to share any lifetime rule. The observed list pop and older
@@ -95,7 +112,7 @@ AVC triple establish no physical release or hazard; Hardware NO-GO.
   "anchor":"nikon-w1-route",
   "runs":{"C1.70":{"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"},"C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"}},
   "scripts":["scripts/check_nikon_w1_route.py","scripts/check_nikon_owner.py","scripts/check_nikon_fidelity.py"],
-  "conditions":"Matched cold state direct, separate per-build control; original row helpers under isolated counterfactual pointers.",
+  "conditions":"Matched cold state direct, separate per-build control; original row helpers under isolated counterfactual pointers. Rechecked against distinct capture/control logs and publication-boundary controls.",
   "limits":"Not a physical lease or a claim that the two schedulers coordinate.",
   "nodes":[
     {"id":"claim.nikon-w1-pointer-rotation","label":"Same job 9 pointer-array index consumed a different descriptor and redirected W1 while AVC read the old pair.","hypothesis":"supported","evidence":["static","emulated"]},
