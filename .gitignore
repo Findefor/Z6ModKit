@@ -487,6 +487,11 @@ camera_*
 !/scripts/check_nikon_frame_avc.py
 !/scripts/check_nikon_w1_order.py
 !/scripts/check_nikon_w1_choice.py
+!/scripts/check_nikon_presentation.py
+!/tests/test_nikon_presentation.py
+!/scripts/check_nikon_mov_presentation.py
+!/tests/test_nikon_mov_presentation.py
+!/docs/experiments/nikon-presentation.md
 !/tests/test_nikon_w1_choice.py
 !/docs/experiments/nikon-w1-choice.md
 !/tests/test_nikon_frame_avc.py

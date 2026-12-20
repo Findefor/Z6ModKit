@@ -86,6 +86,11 @@ physical slot 3→1 across banks: 2/94. C1.62 lever 22: 24 reversals
 without retained pairs. All 617 residence segments checked against the
 original W1 journals; inconsistent writer/dev, boundaries and target swaps rejected.
 No guest or MOV changed.
+[Fixed-input display](experiments/nikon-presentation.md): both builds,
+86→26 reversals over 249 edges of intact DI groups; mean age unchanged,
+C1.62/20 maximum worse. Four original MOVs: only 106/318 CTTS entries
+assigned, none nonzero. Demux order matches NAL POC, not the DI reorder.
+
 [Fixed sync choice](experiments/nikon-w1-choice.md): both exact W1
 pairs already ready in 82/82 non-retained 3→1 reversals. Across 106
 triples, 123 reduces reversals 97→27 but latest hits fall 95→2.
