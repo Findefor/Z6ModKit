@@ -51,6 +51,21 @@ not proof of physical color or causal use by every pixel operation.
 <a id="nikon-late-matrix"></a>
 ## Evidence matrix
 
+**Acceptance correction.** Four distinct bases do not prove four
+independent planes. At pitch 3024 the old check accepted Y at
+100000 and 100200 hex, each C at Y + 1130 × pitch. Reject overlap
+of any two active half-open rows, including C versus the other Y,
+and 32-bit wrap. Accept an exact end/start boundary. The pinned
+model successfully writes 2014 bytes per row here; padding is not
+counted. Bind rings in order to the two alternating pairs in the
+four initial CPU0 transfer slots (stride 0x68), constructor returns
+and the active channel commit. Ring 0 is EDB82C00 and ring 1
+EF5A6A00 in the 35/38 and 35/37.8 guests. This checks the selected
+descriptor epoch, not physical allocation or a lifetime guarantee.
+`independent_ring_jobs` is separate from the pitch outcome; null
+means no full late-pair test. Replaying both builds did not change
+the recorded pitch, clocks or IDR conclusions.
+
 Times below are **requested** REC key times; the validator uses actual
 return PCs and does not infer a STOP from the second press. Active jobs
 are counted before STOP, not through the AVC drain. Log SHA-256 prefixes
@@ -254,7 +269,7 @@ inference of physical 10-bit encoding, actual N-Log or camera safety.
   "conditions":"Independent cold guests, 48 s, FHD30 Off, state plus read-only observers. Late simultaneous 8/10-bit controls on both builds; 8-bit hold on C1.70.",
   "limits":"Run status measures observation. Held 10-bit recording does not close; partial FE attribution; 81-coded MOV clock fails. No physical mode proof.",
   "nodes":[
-    {"id":"condition.nikon-late-rec","label":"Synthetic card, HDMI sink and clocks. Actual state edges, not scheduled REC keys."},
+    {"id":"condition.nikon-late-rec","label":"Synthetic card, HDMI sink and clocks. Actual state edges. Late closed arms require both staged ring pairs and disjoint active Y/C row spans, independently of pitch."},
     {"id":"claim.nikon-late-retain","label":"After 3024 commit and full Y/C writes, the 35 s stock START with STANDARD survives 80 active wide jobs and closes a MOV at 38 s, without exact PCM duration.","anchor":"nikon-late-matrix","hypothesis":"supported","evidence":["emulated"]},
     {"id":"claim.nikon-late-simultaneous","label":"With lever and HPD at 22 s and keys at 35/38, both depths close a MOV: 80 active jobs at 3024 for 10-bit request and 2016 for 8-bit request.","anchor":"nikon-late-simultaneous","hypothesis":"supported","evidence":["emulated"]},
     {"id":"claim.nikon-late-hold","label":"Early START held to a scheduled 38 s STOP remains active through a wide W8 commit and closes a MOV.","anchor":"nikon-late-matrix","hypothesis":"refuted","evidence":["emulated"]},

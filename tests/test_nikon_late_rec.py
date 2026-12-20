@@ -141,9 +141,21 @@ class LateRec(unittest.TestCase):
 
     def test_closed_late_requires_both_rings_on_every_developer(self):
         jobs = [dict(develop=i, time_ns=120+i, pitch=3024) for i in range(2)]
-        stores = [dict(j, ring=i, rows=[1130, 565], y=str(i), c=str(2+i))
-                  for j in jobs for i in range(2)]
+        planes = [(y, y+3024*1130) for y in (0x100000, 0x800000)]
+        stores = [dict(j, ring=i, rows=[1130, 565], y=hex(y), c=hex(c))
+                  for j in jobs for i, (y, c) in enumerate(planes)]
         self.assertEqual(late.paired_stores(jobs, stores, 100, 200), 2)
+        desc = dict(bus_ns=90, pitch=3024, rings=planes)
+        self.assertEqual(late.paired_stores(jobs, stores, 100, 200, [desc]), 2)
+        for bad in (dict(desc, bus_ns=121), dict(desc, rings=planes[::-1]), dict(desc, pitch=2016)):
+            with self.assertRaises(ValueError):
+                late.paired_stores(jobs, stores, 100, 200, [bad])
+        end = planes[0][1]+564*3024+2014
+        for y in (0x100200, planes[0][1]+32, end-1, 0xfffff000):
+            with self.assertRaises(ValueError):
+                late.paired_stores(jobs, stores[:-1]+[dict(stores[-1], y=hex(y), c=hex(y+3024*1130))],
+                                   100, 200)
+        late.independent_rows([planes[0], (end, end+3024*1130)], 3024)
         for i in range(4):
             with self.assertRaises(ValueError):
                 late.paired_stores(jobs, stores[:i]+stores[i+1:], 100, 200)

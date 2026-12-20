@@ -123,7 +123,48 @@ def outcome(schedule, depth, classification, keys, edges, commits, jobs, stores)
     return 'retained_3024' if schedule in LATE else 'wide'
 
 
-def paired_stores(jobs, stores, start, stop):
+def staged_rings(rows, build, commit):
+    """Four CPU0 initial transfers, not subsequent CPU1 per-frame refills."""
+    i, = [i for i, r in enumerate(rows) if r.tag == 'bus' and r.low == commit['bus_ns']
+          and r.args[8] == 0x46a07de]
+    packed = lane.previous(rows, i, lambda r: r.tag == 'pack')
+    transfers = rows[packed-5:packed-1]
+    require(len(transfers) == 4 and all(t.tag == 'transfer' for t in transfers),
+            'incomplete staged ring list')
+    pitch = commit['pitch']
+    first = int(commit['staged'], 16)
+    rings = []
+    for k, transfer in enumerate(transfers):
+        _, obj, _, _, word, y, c = transfer.args
+        require(obj and transfer.args == (21, obj, first+0x68*k, lane.POOL[build].copy | 1, word, y, c)
+                and word == (pitch << 16 | (0x201 if pitch == 3024 else 2)), 'wrong ring transfer')
+        n = lane.previous(rows, packed-5+k, lambda r:
+                          (r.tag == 'desc' and r.args[1] == obj+24) or (r.tag == 'gate' and r.args[0] == obj))
+        require(n > 0 and rows[n].tag == 'desc' and rows[n].args ==
+                (17, obj+24, 26, word, 2014 << 16 | pitch, 0x7de046a, 0x4046a, 4, y, c)
+                and rows[n-1].tag == 'gate' and rows[n-1].args ==
+                (obj, 26, int(commit['trail'][-1], 16), 0, commit['flags'], commit['depth'], 0x4040104),
+                'different ring descriptor')
+        rings.append((y, c))
+    require(rings[:2] == rings[2:] and rings[0] == (int(commit['y'], 16), int(commit['c'], 16)),
+            'ring list differs from commit')
+    return rings[:2]
+
+
+def independent_rows(planes, pitch):
+    """The model transfers 2014 bytes, not pitch bytes. Intersect all four planes."""
+    spans = []
+    require(pitch in (2016, 3024) and len(planes) == 2, 'unexpected FHD layout')
+    for y, c in planes:
+        require(0 < y and c == y+1130*pitch and c+564*pitch+2014 <= 1 << 32,
+                'wrong plane offset or address wrap')
+        for base, height in ((y, 1130), (c, 565)):
+            spans.extend((base+r*pitch, base+r*pitch+2014) for r in range(height))
+    spans.sort()
+    require(all(a[1] <= b[0] for a, b in zip(spans, spans[1:])), 'overlapping active Y/C rows')
+
+
+def paired_stores(jobs, stores, start, stop, descriptors=None):
     """A phase count alone cannot show two complete ring writes for every job."""
     active = {j['develop']: j for j in jobs if start <= j['time_ns'] < stop}
     pairs = {key: [] for key in active}
@@ -133,9 +174,20 @@ def paired_stores(jobs, stores, start, stop):
             require(job and job['time_ns'] <= s['time_ns'] and s['pitch'] == job['pitch']
                     and s['rows'] == [1130, 565], 'partial or different active store')
             pairs[s['develop']].append(s)
-    require(pairs and all([s['ring'] for s in pair] == [0, 1]
-                and len({s[k] for s in pair for k in ('y', 'c')}) == 4 for pair in pairs.values()),
+    require(pairs and all([s['ring'] for s in pair] == [0, 1] for pair in pairs.values()),
             'incomplete active ring pair')
+    layouts = set()
+    for dev, pair in pairs.items():
+        job = active[dev]
+        planes = tuple((int(s['y'], 16), int(s['c'], 16)) for s in pair)
+        if descriptors is not None:
+            epoch = next((e for e in reversed(descriptors) if e['bus_ns'] <= job['time_ns']), None)
+            require(epoch and epoch['pitch'] == job['pitch'] and tuple(epoch['rings']) == planes
+                    and all(not job['time_ns'] < e['bus_ns'] <= pair[-1]['time_ns'] for e in descriptors),
+                    'store not bound to active descriptor pair')
+        layouts.add((planes, job['pitch']))
+    for planes, pitch in layouts:
+        independent_rows(planes, pitch)
     return len(active)
 
 
@@ -284,7 +336,8 @@ def capture(directory, master, baseline=None, developer=None):
             'wrong state PC')
     edges = transition.correlate_stops(lines, ddc, config['sites'], EDGES)
     jobs, stores, iip, sync = transition.pitch_witness(lines, False)
-    bounds, commits = channels(lane.events(lines), build, depth, stores)
+    rows = lane.events(lines)
+    bounds, commits = channels(rows, build, depth, stores)
     keys = [int(float(s[2:])*1e9) for s in state['keys'].split(',') if s.startswith('r@')]
     result = outcome(schedule, depth, stage, keys, edges, commits, jobs, stores)
     for j in jobs:
@@ -311,7 +364,9 @@ def capture(directory, master, baseline=None, developer=None):
                  state['avc_end']['time_ns'] > state['stop']['time_ns'])), 'START/AVC mismatch')
     expected = None
     if schedule in LATE and state['start'] and state['stop']:
-        expected = paired_stores(jobs, stores, state['start']['time_ns'], state['stop']['time_ns'])
+        start, stop = state['start']['time_ns'], state['stop']['time_ns']
+        epochs = [dict(c, rings=staged_rings(rows, build, c)) for c in commits if c['bus_ns'] < stop]
+        expected = paired_stores(jobs, stores, start, stop, epochs)
     details = pixels(folder, lines, state, directory, developer)
     if binary in (PROFILE_ELF, DUMP_ELF) and state['start']:
         details['standard_records'] = profiles(lines, build, state['start']['time_ns'],
@@ -321,7 +376,7 @@ def capture(directory, master, baseline=None, developer=None):
     return dict(build=build, binary=binary, schedule=schedule, depth=8 if depth else 10,
                 log_sha256=state['log_sha256'], host=state['host'], stage=stage, outcome=result,
                 keys_ns=keys, edges_ns={e['tag']: e['time_ns'] for e in edges}, producer_ns=bounds,
-                channels=commits, coverage=state['coverage'], phases=state['phase_counts'],
+                channels=commits, independent_ring_jobs=expected, coverage=state['coverage'], phases=state['phase_counts'],
                 record_stores=state['record_stores'], last_job=jobs[-1],
                 last_iip=iip[-1] if iip else None, last_sync=sync[-1] if sync else None, **details)
 

@@ -14,6 +14,8 @@ HPD at 22 s: 81 coded, 80 presented, PCM −1.6 frames; 35/37.8 gives
 3/6 and 4/6 IDRs for lever 20, keys 35/38. A held early 10-bit
 request reaches STOP at 31.601 s but no closure by 48 s. C1.70
 8-bit hold closes. No physical encoding inference. Hardware NO-GO.
+Replayed with descriptor-bound, disjoint active Y/C rows; pitch
+and independence are separate checks, not a physical lease.
 
 [Acceptance correction](experiments/nikon-fidelity.md#nikon-acceptance)
 · Rechecked original captures against typed per-press REC returns and
