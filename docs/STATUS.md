@@ -1,8 +1,19 @@
 # Z6ModKit research status
 
-Updated 17 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
+Updated 20 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Separate Nikon documentation track
+
+[Layout](experiments/nikon-documented-behavior.md#nikon-layout) and
+[DDC](experiments/nikon-documented-behavior.md#nikon-ddc): both builds PASS.
+W8 and HDMI widen both strides. Channel 8 commits a separate format bit;
+physical packing unknown. With a fixed RAW and separate stock-table
+bridge, bank 0 changes decoded Y, bank 1 alone does not. No native
+preset → bank join. Register-driven EDID reaches classification. All 12
+FHD/UHD30 requests reject **without** storage; no HDMI-specific verdict.
+[Cold combined run](experiments/nikon-documented-behavior.md#nikon-board)
+BLOCKED on both: Linux runtime/build dependencies missing offline. Old
+mounted 25p controls and new journal readback pass separately.
 
 [HDMI controls and FHD constructor](experiments/nikon-documented-behavior.md):
 C1.70 PASS, C1.62 PASS. Explicit 10-bit input with flags 00 still yields

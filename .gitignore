@@ -427,3 +427,17 @@ camera_*
 !/tests/test_nikon_admission.py
 !/scripts/check_nikon_mipu.py
 !/tests/test_nikon_mipu.py
+!/scripts/check_nikon_packing.py
+!/tests/test_nikon_packing.py
+!/scripts/check_nikon_saved_format.py
+!/tests/test_nikon_saved_format.py
+!/scripts/check_nikon_tone.py
+!/tests/test_nikon_tone.py
+!/scripts/check_nikon_ddc.py
+!/tests/test_nikon_ddc.py
+!/scripts/check_nikon_lowbits.py
+!/tests/test_nikon_lowbits.py
+!/scripts/nikon_ddc.h
+!/scripts/nikon_ddc_probe.c
+!/scripts/run_nikon_ddc.py
+!/patches/hdmi-663416a2-ddc.patch

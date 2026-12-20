@@ -247,6 +247,7 @@ all U-bank contents, accessory menus or the physical camera.
     ["question.nikon-resume","limited_by","condition.nikon-sequences"],
     ["question.nikon-resume","depends_on","claim.nikon-report"],
     ["question.nikon-resume","depends_on","question.nikon-ack"],
+    ["question.nikon-standard","depends_on","question.nikon-uploader"],
     ["question.nikon-standard","depends_on","question.nikon-ack"],
     ["question.nikon-standard","depends_on","claim.nikon-pc-pixels"],
     ["question.nikon-standard","depends_on","claim.nikon-lower"],
@@ -434,6 +435,8 @@ recording. Trace the UI resource and follow the same frame at both taps.
     ["claim.nikon-wide-tail","depends_on","claim.nikon-wide"],
     ["claim.nikon-assist","depends_on","object.nikon-assist"],
     ["claim.nikon-assist","depends_on","claim.nikon-report"],
+    ["question.nikon-wide","depends_on","claim.nikon-lowbits"],
+    ["question.nikon-wide","depends_on","claim.nikon-packing"],
     ["question.nikon-wide","depends_on","claim.nikon-mipu"],
     ["question.nikon-wide","depends_on","claim.nikon-developed"],
     ["question.nikon-wide","depends_on","claim.nikon-wide-tail"],
@@ -625,10 +628,294 @@ camera operations. The linked question asks for actual wake ordering.
     ["claim.nikon-pc-pixels","limited_by","condition.nikon-fixed"],
     ["claim.nikon-pc-pixels","depends_on","claim.nikon-developed"],
     ["claim.nikon-pc-pixels","depends_on","claim.nikon-ordinary"],
+    ["question.nikon-ack","depends_on","question.nikon-mounted"],
     ["question.nikon-ack","depends_on","claim.nikon-refusal"],
     ["question.nikon-ack","depends_on","claim.nikon-inhibit"],
     ["question.nikon-ack","depends_on","claim.avc-w8-full-start"],
     ["question.nikon-ack","depends_on","claim.avc-w8-full-space"]
+  ]
+}
+```
+</details>
+
+<a id="nikon-layout"></a>
+## What accounts for the extra half-row?
+
+C1.70 **PASS**, C1.62 **PASS** (emulated). Same hashed EG masters as
+above, little-endian Thumb, runtime hexadecimal, file offset = PC −
+10020000. The following contrasts change inputs, not executable bytes.
+
+| Stock site | C1.70 | C1.62 |
+| --- | --- | --- |
+| W8 constructor / dimensions | 10308690 / 103088E4 | 10307E58 / 103080AC |
+| HDMI constructor | 10308EDA | 103086A2 |
+| IIP build / pack | 102B8648 / 103C014A | 102B8294 / 103BF3AE |
+| IIP word store / commit | 103C02C4 / 103C02CE | 103BF528 / 103BF532 |
+
+* W8: the two **separate** line sizes both change from 2016 to 3024.
+  On the tested dimensions, format 0 uses align16(w), format 2 uses
+  align16(floor(3w/2)). At 2014×1130 the C−Y gap grows from 22C2C0
+  to 342420, tracking pitch × height, not a third plane. Both resource
+  1A reservations stay 1339800 bytes each. A substituted 2027-wide
+  record gives 3040 rather than 3056 (round up before alignment);
+  1131 lines change the gap. These are sensitivity tests, not menu modes.
+* HDMI: 1920 → 2880, but **stored** width matters: 1929 active → 1936
+  stored → 2912, not 2896. C−Y remains 33B900 in this FHD allocation,
+  even at substituted height 1089. This rules out a generic shared
+  plane-offset formula. Neither ordinary alignment nor the ratio of
+  total NV12 bytes to luma bytes explains the two widened pitches.
+* Four native IIP input records match the two alternating MIPU plane
+  pairs. Mode 6 → 7 changes channel 8 word 0 from 09000201 to 09010001,
+  both strides and C offset; extent remains 2014×1130. Channel 1 stays
+  09000201 at pitch 1920, not the HDMI descriptor. Seven rebuilds with
+  poisoned destination fields: at fixed wide pitches, format 2 → 0
+  alone gives 09000001; tag 1 → 2 alone gives 09010201. Pitch, extent,
+  plane gap and ignored crop are tested separately. The original consumer
+  **programs** the format independently of pitch. No DMA in this test.
+* Eight groups of differences in the MIPU store sequences include
+  +404/408/410/42C/E14: (1,1,1,3,0) → (2,0,0,2,1). The pinned
+  [upstream developer](https://github.com/abaeyens/qemu-expeed/blob/663416a2eebf9ea67c6e4fd3bfe5e05606525975/qemu/mipu_model.c#L316-L430)
+  uses byte outputs and clamp8, two pixels per quad, so 2×floor(2014/2)
+  = 2014 bytes. Pitch advances the row. It does not interpret those
+  controls as packing. The [prefix-only model read](#nikon-developed)
+  does not measure silicon. A 12-bit container, padded 10-bit groups,
+  separate low bits or unused bytes cannot be distinguished by stride.
+  A stock byte consumer or known input/output vector is still needed.
+
+<a id="nikon-tables"></a>
+## Do low input bits and uploaded RGB banks survive the model?
+
+Independent chart experiment, not the joined movie. Reuse the color bench
+and the 663416a2 model, 1920×1080 at pitches 1920 and 3024 (identical
+active baseline). XOR one bit at every RGGB12 site, bits 0/1/2/3/6,
+checking the packing round trip and repeated rows. On **each build**,
+bit 0 changes Y at 52/960 gradient quads with ordinary tables, 45/960
+with the HDMI N-Log reference. All three components stay identical at
+908 and 914 quads respectively. At 12 color patches any component changes
+in 7 and 6. Sensitivity to a low bit is not lossless preservation.
+Both pinned color-bench developers also passed the original C1.70 replay.
+
+Separate model intervention: if the uploaded RGB windows suffice to change
+the movie, a bank-0-only swap should reproduce a full swap; bank 1 alone
+and restoration should not. Stock chooser/store 1036DD70/1036EBD2
+(1036D574/1036E3D6 on C1.62), ordinary/reference ROM 11AD965A/11C164AE
+(11AC0CCA/11BFDB1E). Use the existing bank experiment, **not** a fitted
+curve. The joined run itself made **zero** MIPU0 RGB writes. Copy just six
+412-byte windows from the separate uploader after the original START store
+and before the modeled developer callback; verify all other registers.
+
+Six fresh lower guests per build, same RAW hash, live Off, mode 7.
+Original STANDARD and NEUTRAL conversions are [140,136,132] and
+[136,132,130]. At fixed ordinary tables they produce identical decoded
+samples. In this Y=R, neutral-chroma fixture the two-bank and bank-0-only
+reference change 2,073,600/2,073,600 Y bytes each. Bank 1 only and restore
+match baseline. MOV SHA-256 ordinary/reference respectively:
+`e57e3b0119bc729432a5034278e2bd91c8af7e776c294ae056f6fe2c648149dc`,
+`506ffc7e231e03e91a98aa23ca63f7a105111fc19c470a9e31b0c57048bc9a9b`.
+Verify MIPU Y, W1, actual IDR reads from submission 3 and every decoded
+picture (15 samples, 30000/1001, 14 skips). Not 15 RAW generations.
+Conditional lower OPEN only. **Open:** which active preset or selector
+programs the live bank? No native Standard/Neutral → LUT attribution,
+full N-Log processing, recorded chroma or precision claim.
+
+<a id="nikon-ddc"></a>
+## Can the original driver consume EDID before an upper request?
+
+**PASS in bounded emulation on both builds.** Start from the
+[C1.70 HPD-only wait in #60](https://github.com/Findefor/Z6ModKit/blob/b07f9469bc64d0ab92126c3760d50a9f463cfefd/docs/experiments/avc-hdmi-hpd.md#hpd-next).
+A shared [C peripheral](../../scripts/nikon_ddc.h) accepts observed byte
+writes: device 50, aligned offset, command 04 at 2017F810. Host schedules
+the registered interrupt 84 (10481968 / 10480A98), not EDID parser success.
+Pending bit 4, echo-to-clear status 2 (error 1), timing and latched lanes
+at 2017F880 + 4i are model choices. Both parser input hashes, class and
+report checked. 32 commands, 32 responses, 32 acknowledgements and 256
+reads with the two-block synthetic sink. Ten controls include silence,
+120/128-byte truncation, error, short HPD, different CTA class and delayed
+report. The fixture advertises VIC 34; no physical UHD or HLG negotiation.
+
+Seven separate saved-format controls: journal record 1E +4/8/C corresponds
+to C01/C02/C03. Batch in RAM, **not** a simulated menu press. C01=1/2
+and C02=4 publish 161E/1620/1624=(1/2,4,0) via 1032C43C/1032C5DE/1032CF88
+(1032BAC8/1032BC6A/1032C614). Do not supply a guessed UHD quality 2.
+C03=2 leaves 1624 at 4. Separate AVC mapper: presets (1,2,0)/(0,2,0),
+30000/1001, vs raw rate 5 → 25000/1000 in FHD.
+
+| Requested depth, saved tone | FHD30 mode/job | UHD30 mode/job | Converted fields |
+| --- | --- | --- | --- |
+| 8, Off / N-Log / HLG | 6/9 | 16/10 | 140,136,132 |
+| 10, Off | 7/9 | 17/10 | 140,136,132 |
+| 10, N-Log | 21/9 | 23/10 | 128,128,128 |
+| 10, HLG | 25/9 | 27/10 | 132,130,130 |
+
+Each of 12 fresh guests per build carries DDC through display state,
+profile conversion and upper request. Raw 126D=0 requests 10, 1 requests
+8. At 8, saved log/HLG inputs survive but effective flags clear. These
+are deliberate incompatible saved requests, **not** menu availability.
+The FHD N-Log mode delta does not generalize to UHD (+6, not +14).
+No mounted card, ready=1: all reject with 80000001, both no-slot and
+1906 → snapshot +168 → record +A8. This does not isolate a profile or
+HDMI ban. Compare the earlier separate ready, delivery and slot controls.
+
+<a id="nikon-board"></a>
+## Cold integration: BLOCKED on both, no new mounted result
+
+The local Linux arm64 build/run tags for 663416a2 and BuildKit cache are
+missing. The recovered observer volume's HPD-only ELF matches #60
+(`cc8e2eef172ec85468d03cb5cfd22d917031848bb90190ab63119ade0769de4c`);
+it lacks DDC. Local offline images lack the required runtime/toolchain
+(including GLib, JPEG 8, pixman, fdt or gdb-multiarch). No image pull.
+Recovered QEMU source archive matches the [9.1.0 recipe](avc-w8-full-movie.md#full-fixture).
+Revalidated existing record/absent guests, including FAT and closed 25p
+movies **without this sink**. They are not new 30p captures.
+
+The [adapter](../../patches/hdmi-663416a2-ddc.patch) replaces, not stacks
+on, the HPD patch. Export the exact upstream git pin, apply with zero fuzz,
+build in the isolated environment above. The GIC SPI 84−32 and interrupt
+timing are hypotheses. The host runner reuses the original cold defaults,
+timed keys, XQD device, FAT, START/STOP and observers. Only the seven
+saved inputs change (replace C02, never append twice). Both cached defaults
+passed 94-record journal readback; crossed factories rejected. A clean
+source export and stubbed adapter tests **are not a Linux board run**.
+Inspect ddc.jsonl alongside events.jsonl; compare pin, silent, partial,
+error, low and full, then absent, unformatted, full and record media.
+Require the same guest's classified sink, live flags, +168/+A8, slot/free,
+admission, START, STOP and verified FAT movie, never a lower OPEN.
+
+```sh
+# Private offline; m170 and m162 are the exact local EG masters.
+for check in packing saved_format ddc lowbits tone; do
+  "$py" "scripts/check_nikon_$check.py" --master-170 "$m170" --master-162 "$m162"
+done
+# vendor = upstream git checkout at 663416a2; board must not exist.
+"$py" scripts/run_nikon_ddc.py board "$vendor" "$board"
+"$py" scripts/run_nikon_ddc.py preflight C1.70 "$m170" "$vendor" --factory "$old/defaults/factory.bin"
+# In the isolated build container with the verified pristine QEMU source:
+bash "$board/qemu/apply_and_build.sh" /opt/qemu-9.1.0
+# In a fresh offline runtime per attempt, QEMU set as in the cold recipe:
+python3 scripts/run_nikon_ddc.py capture C1.70 "$m170" "$vendor" "$out" \
+  --arm full --medium record --size 1080 --depth 10 --tone off
+```
+
+Repeat with C1.62 and its own master and defaults. No firmware, vendor
+sources, EDID captures, card images or movies are committed.
+
+<details>
+<summary>Evidence graph · W8 geometry, channel control and conditional table effects</summary>
+
+<!-- research-graph -->
+```json
+{
+  "id":"exp.nikon-layout",
+  "label":"W8 geometry, channel control and conditional table effects",
+  "anchor":"nikon-layout",
+  "runs":{"C1.70":{"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"},"C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"}},
+  "scripts":[
+    "scripts/check_nikon_packing.py",
+    "scripts/check_nikon_lowbits.py",
+    "scripts/check_nikon_tone.py",
+    "scripts/check_nikon_mipu.py",
+    "scripts/check_nikon_wide.py",
+    "scripts/check_tone_bank_pixels.py",
+    "scripts/color_bench.py",
+    "scripts/movie_chroma_stock.py",
+    "scripts/avc_pixel_planes.py",
+    "scripts/check_avc_pixels.py"
+  ],
+  "conditions":"Separate original register and geometry controls, synthetic chart, then fixed Off lower movies with a host bridge for six uploaded RGB windows.",
+  "limits":"No hardware DMA interpretation. No live preset-to-bank selection or chroma fidelity claim.",
+  "nodes":[
+    {"id":"condition.nikon-bridged","label":"One RAW generation, host table intervention before modeled development and a supplied lower OPEN.","anchor":"nikon-tables"},
+    {"id":"object.nikon-iip-pack","label":"Channel control packer","space":"runtime-code","addresses":{"C1.70":"0x103C014A","C1.62":"0x103BF3AE"}},
+    {"id":"object.nikon-iip-commit","label":"IIP input commit","space":"runtime-code","addresses":{"C1.70":"0x103C02CE","C1.62":"0x103BF532"}},
+    {"id":"claim.nikon-packing","label":"W8 and HDMI widen both strides. IIP channel 8 commits a separate format change at fixed pitch in the one-field control.","evidence":["emulated"],"hypothesis":"supported"},
+    {"id":"claim.nikon-lowbits","label":"XOR bit zero changes some but not all gradient and color samples at the modeled byte outputs.","anchor":"nikon-tables","evidence":["emulated"],"hypothesis":"supported"},
+    {"id":"claim.nikon-banks","label":"Bank 0 alone reproduces the reference change through W1 and decoded IDR; bank 1 alone and restore match baseline.","anchor":"nikon-tables","evidence":["emulated"],"hypothesis":"supported"},
+    {"id":"question.nikon-uploader","label":"Which original active preset and selector supply these bank windows in the same recorded generation?","anchor":"nikon-tables","evidence":["unverified"],"hypothesis":"open"}
+  ],
+  "edges":[
+    ["claim.nikon-packing","depends_on","object.nikon-iip-pack"],
+    ["claim.nikon-packing","depends_on","object.nikon-iip-commit"],
+    ["claim.nikon-packing","depends_on","claim.nikon-mipu"],
+    ["claim.nikon-packing","depends_on","claim.nikon-fhd"],
+    ["claim.nikon-lowbits","depends_on","claim.mipu-tone-bank0-pixels"],
+    ["claim.nikon-banks","limited_by","condition.nikon-bridged"],
+    ["claim.nikon-banks","depends_on","claim.nikon-developed"],
+    ["claim.nikon-banks","depends_on","claim.mipu-tone-bank0-pixels"],
+    ["question.nikon-uploader","depends_on","claim.nikon-banks"],
+    ["question.nikon-uploader","depends_on","claim.nikon-pc-pixels"],
+    ["question.nikon-uploader","depends_on","claim.nikon-ordinary"]
+  ]
+}
+```
+</details>
+
+<details>
+<summary>Evidence graph · Register-driven EDID and saved format matrix</summary>
+
+<!-- research-graph -->
+```json
+{
+  "id":"exp.nikon-transport",
+  "label":"Register-driven EDID and saved format matrix",
+  "anchor":"nikon-ddc",
+  "runs":{"C1.70":{"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"},"C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"}},
+  "scripts":[
+    "scripts/check_nikon_ddc.py",
+    "scripts/check_nikon_saved_format.py",
+    "scripts/check_nikon_admission.py",
+    "scripts/check_nikon_joint.py",
+    "scripts/check_nikon_profile.py",
+    "scripts/run_nikon_ddc.py",
+    "scripts/run_w8_full_movie.py"
+  ],
+  "conditions":"Fresh guests with synthetic CTA, modeled status, scheduled registered IRQ and unmounted upper request. Separate format and mapper controls.",
+  "limits":"No physical timing or card acceptance; saved combinations need not be selectable.",
+  "nodes":[
+    {"id":"object.nikon-ddc-irq","label":"Registered HDMI interrupt handler","space":"runtime-code","addresses":{"C1.70":"0x10481968","C1.62":"0x10480A98"}},
+    {"id":"condition.nikon-sink","label":"Synthetic 256-byte sink. Scheduled IRQ and delivery, not physical negotiation."},
+    {"id":"claim.nikon-ddc","label":"Original driver and parser consume both synthetic blocks through 32 acknowledged reads.","evidence":["emulated"],"hypothesis":"supported"},
+    {"id":"claim.nikon-rate","label":"Saved C01 1 or 2 and C02 4 publish FHD/UHD selectors; a separate original mapper returns 30000/1001.","evidence":["emulated"],"hypothesis":"supported"},
+    {"id":"claim.nikon-matrix","label":"At 8-bit requests effective log/HLG flags clear. At 10 the three conversions diverge on FHD and UHD. All 12 upper requests reject without storage.","evidence":["emulated"],"hypothesis":"supported"}
+  ],
+  "edges":[
+    ["claim.nikon-ddc","depends_on","object.nikon-ddc-irq"],
+    ["claim.nikon-ddc","limited_by","condition.nikon-sink"],
+    ["claim.nikon-ddc","depends_on","claim.nikon-report"],
+    ["claim.nikon-matrix","depends_on","claim.nikon-rate"],
+    ["claim.nikon-matrix","depends_on","claim.nikon-ddc"],
+    ["claim.nikon-matrix","depends_on","claim.nikon-refusal"],
+    ["claim.nikon-matrix","depends_on","claim.nikon-inhibit"],
+    ["claim.nikon-matrix","limited_by","condition.nikon-sink"]
+  ]
+}
+```
+</details>
+
+<details>
+<summary>Evidence graph · Fresh cold boot with a classified sink and virtual XQD</summary>
+
+<!-- research-graph -->
+```json
+{
+  "id":"exp.nikon-mounted",
+  "label":"Fresh cold boot with a classified sink and virtual XQD",
+  "anchor":"nikon-board",
+  "runs":{"C1.70":{"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"BLOCKED"},"C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"BLOCKED"}},
+  "scripts":[
+    "scripts/run_nikon_ddc.py",
+    "scripts/run_w8_full_movie.py",
+    "scripts/check_w8_full_movie.py"
+  ],
+  "conditions":"Require fresh defaults and a keyed guest with a classified sink on the patched pinned QEMU board.",
+  "limits":"No matching offline Linux runtime and toolchain. Previous 25p movies and journal preflight cannot substitute.",
+  "nodes":[
+    {"id":"question.nikon-mounted","label":"Does the full board deliver the same IRQ and sink class, admit START with mounted media and close a 30p MOV?","evidence":["unverified"],"hypothesis":"open"}
+  ],
+  "edges":[
+    ["question.nikon-mounted","depends_on","claim.nikon-ddc"],
+    ["question.nikon-mounted","depends_on","claim.nikon-matrix"],
+    ["question.nikon-mounted","depends_on","claim.avc-w8-full-start"],
+    ["question.nikon-mounted","depends_on","claim.avc-w8-full-closure"]
   ]
 }
 ```

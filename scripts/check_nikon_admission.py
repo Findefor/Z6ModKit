@@ -49,18 +49,22 @@ FORMAT_SNAPSHOT = END + 0x8000
 RETURN_BYTE = END + 0x300
 
 
-def probe(image, build, case):
+def probe(image, build, case, *, display_factory=None):
     if hashlib.sha256(image).hexdigest() != BUILDS[build][0]:
         raise ValueError(f'{build}: wrong EG master')
     s, p, upper, start = SITES[build], PROPERTY[build], UPPER[build], START[build]
     movie = {name: pcs[int(build == 'C1.62')] for name, pcs in MOVIE.items()}
     t = WaitTrace(image, BUILDS[build][1])
     initialise(t, REGISTRATION[build])
-    g = Replay(build, image, CASES['eight_bit' if case in EIGHT_BIT else 'response'], cpu=t.cpu)
+    if display_factory is None:
+        g = Replay(build, image, CASES['eight_bit' if case in EIGHT_BIT else 'response'], cpu=t.cpu)
+    else:
+        g = display_factory(build, image, t.cpu)
     try:
         display = g.replay()
         require_equal('reported sink', display['state'], 1)
-        apply_saved_profile(g, 'STANDARD')
+        if display_factory is None:
+            apply_saved_profile(g, 'STANDARD')
         apply_output(g, mask=0 if case in NO_LANE else 2, disable=case == 'lane_disabled')
     finally:
         g.detach()
@@ -172,7 +176,7 @@ def probe(image, build, case):
                 stores=[[pc, address-snapshot, width, old, new] for pc, address, width, old, new in writes])
 
 
-def validate(build, case, row):
+def validate_admission(build, case, row):
     s = SITES[build]
     old = int(build == 'C1.62')
     mode, delivery = case != 'no_mode', case not in ('no_mode', 'queued')
@@ -195,6 +199,10 @@ def validate(build, case, row):
                     queued=[[0x1906, 1, 1]] if mode else [], accepted=[], result=0, mode_test=[int(mode)])
     for key, value in expected.items():
         require_equal(key, row[key], value)
+
+
+def validate(build, case, row):
+    validate_admission(build, case, row)
     validate_profile(build, 'STANDARD', True, row['picture'])
     require_equal('format tuple', row['picture']['format'], [0, 1, 4])
     lane = case not in NO_LANE and case != 'lane_disabled'

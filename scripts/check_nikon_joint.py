@@ -338,16 +338,18 @@ class Replay:
         self.run(s.schedule, CTL + 0x100)
         assert self.word(movie) == self.word(key4) == 1
 
-    def apply_format_request(self):
+    def apply_format_request(self, request=FORMAT_REQUEST):
         # Host supplies menu-format inputs to the stock batch service;
         # neither the snapshot nor a frame rectangle is set on the host.
-        for i, (key, value) in enumerate(FORMAT_REQUEST):
+        if not 1 <= len(request) <= 8 or len(dict(request)) != len(request):
+            raise ValueError('invalid property batch')
+        for i, (key, value) in enumerate(request):
             self.put(CTL + 0x900 + 4*i, key)
             self.put(CTL + 0x920 + 4*i, value)
-        self.run(0x101005dc, CTL + 0x900, CTL + 0x920, len(FORMAT_REQUEST), 1)
-        self.run(self.s.dirty, len(FORMAT_REQUEST), CTL + 0x900)
+        self.run(0x101005dc, CTL + 0x900, CTL + 0x920, len(request), 1)
+        self.run(self.s.dirty, len(request), CTL + 0x900)
         self.run(self.s.schedule, CTL + 0x100)
-        assert all(self.word(self.cell(key)) == value for key, value in FORMAT_REQUEST)
+        assert all(self.word(self.cell(key)) == value for key, value in request)
 
     def output_state(self):
         """Explicit host join: run the original builder fragment and scheduler."""

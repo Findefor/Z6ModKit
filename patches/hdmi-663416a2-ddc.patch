@@ -1,0 +1,117 @@
+--- a/qemu/expeed6.h
++++ b/qemu/expeed6.h
+@@ -195 +195 @@
+-void expeed6_install_hdmi(MemoryRegion *root);
++void expeed6_install_hdmi(MemoryRegion *root, DeviceState *gic, bool master);
+--- a/qemu/expeed6.c
++++ b/qemu/expeed6.c
+@@ -471 +471 @@
+-    expeed6_install_hdmi(root);
++    expeed6_install_hdmi(root, gic, master);
+--- a/qemu/apply_and_build.sh
++++ b/qemu/apply_and_build.sh
+@@ -21 +21 @@
+-  expeed6.c expeed6.h
++  expeed6.c expeed6.h nikon_ddc.h nikon_edid.h
+--- a/qemu/expeed6_hdmi.c
++++ b/qemu/expeed6_hdmi.c
+@@ -12,0 +13,2 @@
++#include "nikon_ddc.h"
++#include "nikon_edid.h"
+@@ -24 +26,4 @@
+-    MemoryRegion mmio;
++    MemoryRegion mmio, status, pending, bus;
++    NikonDdc ddc;
++    qemu_irq irq;
++    bool high;
+@@ -30 +35 @@
+-        return 0;
++        return EXPEED6_HDMI(opaque)->high ? HDMI_HPD_BIT : 0;
+@@ -46,0 +52,53 @@
++/* Narrow overlays: leave all unrelated board registers on their old path. */
++static uint64_t ddc_status(void *opaque, hwaddr off, unsigned size)
++{
++    return nikon_ddc_read(&EXPEED6_HDMI(opaque)->ddc, 0x20160414);
++}
++
++static uint64_t ddc_pending(void *opaque, hwaddr off, unsigned size)
++{
++    return nikon_ddc_read(&EXPEED6_HDMI(opaque)->ddc, 0x201605c0);
++}
++
++static uint64_t ddc_bus_read(void *opaque, hwaddr off, unsigned size)
++{
++    NikonDdc *d = &EXPEED6_HDMI(opaque)->ddc;
++    unsigned before = d->reads;
++    unsigned value = nikon_ddc_read(d, 0x2017f800 + off);
++    if (before != d->reads && !(d->reads & 7)) {
++        fprintf(stderr, "LAB-DDC-READ %02x %u %u\n", d->offset, d->acknowledgements, d->reads);
++    }
++    return value;
++}
++
++static void ddc_access(Expeed6HdmiState *s, uint32_t addr, uint8_t value)
++{
++    unsigned prior = s->ddc.status;
++    nikon_ddc_write(&s->ddc, addr, value);
++    if (s->ddc.status != prior) {
++        qemu_set_irq(s->irq, !!s->ddc.status);
++        fprintf(stderr, "LAB-DDC %02x %02x %u %u %u %u\n",
++                s->ddc.address, s->ddc.offset, s->ddc.status,
++                s->ddc.commands, s->ddc.acknowledgements, s->ddc.reads);
++    }
++}
++
++static void ddc_ack(void *opaque, hwaddr off, uint64_t value, unsigned size)
++{
++    ddc_access(EXPEED6_HDMI(opaque), 0x20160414, value);
++}
++
++static void ddc_ignore(void *opaque, hwaddr off, uint64_t value, unsigned size)
++{
++}
++
++static void ddc_bus_write(void *opaque, hwaddr off, uint64_t value, unsigned size)
++{
++    ddc_access(EXPEED6_HDMI(opaque), 0x2017f800 + off, value);
++}
++
++#define DDC_OPS(rd, wr) { .read = rd, .write = wr, .endianness = DEVICE_LITTLE_ENDIAN, .valid = { .min_access_size = 1, .max_access_size = 1 } }
++static const MemoryRegionOps status_ops = DDC_OPS(ddc_status, ddc_ack);
++static const MemoryRegionOps pending_ops = DDC_OPS(ddc_pending, ddc_ignore);
++static const MemoryRegionOps bus_ops = DDC_OPS(ddc_bus_read, ddc_bus_write);
++
+@@ -52,0 +111,7 @@
++    memory_region_init_io(&s->status, OBJECT(dev), &status_ops, s, "hdmi.status", 1);
++    memory_region_init_io(&s->pending, OBJECT(dev), &pending_ops, s, "hdmi.pending", 1);
++    memory_region_init_io(&s->bus, OBJECT(dev), &bus_ops, s, "hdmi.ddc", 0x9d);
++    sysbus_init_mmio(SYS_BUS_DEVICE(dev), &s->status);
++    sysbus_init_mmio(SYS_BUS_DEVICE(dev), &s->pending);
++    sysbus_init_mmio(SYS_BUS_DEVICE(dev), &s->bus);
++    sysbus_init_irq(SYS_BUS_DEVICE(dev), &s->irq);
+@@ -76 +141 @@
+-void expeed6_install_hdmi(MemoryRegion *root)
++void expeed6_install_hdmi(MemoryRegion *root, DeviceState *gic, bool master)
+@@ -78,0 +144,2 @@
++    Expeed6HdmiState *s = EXPEED6_HDMI(dev);
++    const char *arm = getenv("LAB_DDC");
+@@ -80,0 +148,19 @@
++    /* Defaults boots have no timed key script, including with mounted media. */
++    if (!master || !arm || !getenv("Z6II_KEYS") || !strcmp(arm, "low")) {
++        return;
++    }
++    s->high = true;
++    if (!strcmp(arm, "pin")) {
++        return;
++    }
++    if (strcmp(arm, "full") && strcmp(arm, "partial") && strcmp(arm, "error") &&
++        strcmp(arm, "silent")) {
++        error_report("unknown LAB_DDC arm");
++        exit(EXIT_FAILURE);
++    }
++    nikon_ddc_init(&s->ddc, nikon_edid, !strcmp(arm, "partial") ? 120 :
++                   !strcmp(arm, "silent") ? 0 : 256, !strcmp(arm, "error"));
++    expeed6_map_mmio(root, SYS_BUS_DEVICE(dev), 1, 0x20160414);
++    expeed6_map_mmio(root, SYS_BUS_DEVICE(dev), 2, 0x201605c0);
++    expeed6_map_mmio(root, SYS_BUS_DEVICE(dev), 3, 0x2017f800);
++    sysbus_connect_irq(SYS_BUS_DEVICE(dev), 0, qdev_get_gpio_in(gic, 0x84 - 32));
