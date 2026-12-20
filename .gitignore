@@ -479,6 +479,10 @@ camera_*
 !/tests/test_nikon_codec.py
 !/docs/experiments/nikon-codec.md
 !/scripts/check_nikon_fidelity.py
+!/scripts/check_nikon_lineage.py
+!/tests/test_nikon_lineage.py
+!/patches/nikon-lineage.patch
+!/docs/experiments/nikon-lineage.md
 !/tests/test_nikon_fidelity.py
 !/docs/experiments/nikon-fidelity.md
 !/scripts/check_nikon_consumer.py

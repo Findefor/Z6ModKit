@@ -1,0 +1,129 @@
+--- a/hw/arm/expeed6_iip.c
++++ b/hw/arm/expeed6_iip.c
+@@ -65,8 +65,58 @@
+     size_t current, stale, w3, w4, other, unknown, changed, outside, failed, consumer[5];
+ } sample;
++/* Same 32-byte LE transaction frame as safety-w3-last-read.
++ * The two final fields are developer/turn; status and writer are
++ * packed together. No extra guest memory access. */
++static bool px_selected(unsigned d)
++{
++    switch (d) {
++    case 50: case 58: case 73: case 88: case 103: case 110:
++    case 118: case 133: case 148: case 163: case 178: case 193:
++        return true;
++    default:
++        return false;
++    }
++}
++static void px_row(uint64_t addr, size_t len, unsigned kind, unsigned gen)
++{
++    static FILE *fp;
++    static GChecksum *sum;
++    static uint64_t count;
++    if (!fp) {
++        g_autofree char *file = g_strdup_printf("/out/rows-%u.bin", (unsigned)getpid());
++        fp = fopen(file, "wbx");
++        if (!fp) {
++            error_report("cannot create row journal");
++            exit(1);
++        }
++        sum = g_checksum_new(G_CHECKSUM_SHA256);
++    }
++    uint64_t ns = qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL);
++    uint64_t record[4] = {cpu_to_le64(ns), cpu_to_le64(addr),
++        cpu_to_le64(((uint64_t)kind << 32) | len),
++        cpu_to_le64(((uint64_t)sample.turn << 32) | gen)};
++    if (!len || len > UINT32_MAX || fwrite(record, sizeof(record), 1, fp) != 1) {
++        error_report("incomplete row journal");
++        exit(1);
++    }
++    g_checksum_update(sum, (uint8_t *)record, sizeof(record));
++    count++;
++    if (kind == 0x40000000u) {
++        GChecksum *copy = g_checksum_copy(sum);
++        if (fflush(fp)) {
++            exit(1);
++        }
++        fprintf(stderr, "JR seal %u %llu %s\n", gen, (unsigned long long)count,
++                g_checksum_get_string(copy));
++        g_checksum_free(copy);
++    }
++}
+ void expeed6_trace_plane(uint64_t a, const void *buf, size_t len, unsigned owner)
+ {
+     if (!getenv("LAB_BYTES") || !len) {
+         return;
++    }
++    if (a+len > 0xcf000000u && a < 0xf1000000u) {
++        px_row(a, len, 0x80000000u | owner, owner >= 128 ? owner-128 : sample.generation);
+     }
+     for (unsigned i = 0; i < G_N_ELEMENTS(watch_base); i++) {
+@@ -100,6 +150,18 @@
+                 continue;
+             }
++            size_t begin = 0;
++            bool differ = false;
+             for (size_t j = 0; j < len; j++) {
+                 unsigned tag = shadow[i].tag ? shadow[i].tag[off + j] : 0;
++                if (px_selected(sample.generation)) {
++                    bool changed = tag && shadow[i].value[off + j] != ((const uint8_t *)buf)[j];
++                    if (changed != differ) {
++                        if (j > begin) {
++                            px_row(addr+begin, j-begin, sample.writer | (differ << 16), sample.generation);
++                        }
++                        begin = j;
++                        differ = changed;
++                    }
++                }
+                 if (!tag) {
+                     sample.unknown++;
+@@ -117,4 +179,7 @@
+                     sample.other++;
+                 }
++            }
++            if (px_selected(sample.generation)) {
++                px_row(addr+begin, len-begin, sample.writer | (differ << 16), sample.generation);
+             }
+             return;
+@@ -252,6 +317,9 @@
+                     int rc = iip_out_run(ev, out, &p);
+                     active_trace = NULL;
++                    if (sample.turn && px_selected(sample.generation)) {
++                        px_row(sample.base, 1, 0x40000000u, sample.generation);
++                    }
+                     if (t.capture) {
+-                        if (getenv("LAB_W1")) {
++                        if (getenv("LAB_W1") && px_selected(sample.generation)) {
+                             g_autofree char *file = g_strdup_printf("/out/w1-%u.bin", sample.generation);
+                             if (!g_file_set_contents(file, (const char *)t.capture, 1920 * 1620, NULL)) {
+@@ -308,4 +376,7 @@
+         uint32_t gen = have ? d.gen : 0;
+         if (s->lv_out_addr[n][j] == buf && s->lv_out_gen[n][j] == gen && s->lv_out_geom[n][j] == geom) {
++            if (sample.turn) {
++                fprintf(stderr, "JR hit %u %u %u %x\n", sample.generation, sample.turn, n, buf);
++            }
+             continue;
+         }
+@@ -313,5 +384,9 @@
+         s->lv_out_gen[n][j] = gen;
+         s->lv_out_geom[n][j] = geom;
+-        iip_out_run(ev, out, &p);
++        int result = iip_out_run(ev, out, &p);
++        if (sample.turn) {
++            fprintf(stderr, "JR run %u %u %u %x %d %d %s\n", sample.generation, sample.turn,
++                    n, buf, result, p.stream, p.path);
++        }
+     }
+     memset(&sample, 0, sizeof(sample));
+--- a/hw/arm/expeed6_mipu.c
++++ b/hw/arm/expeed6_mipu.c
+@@ -275,5 +275,7 @@
+                         fprintf(stderr, "VF bars %s\n", getenv("LAB_BARS"));
+                     }
+-                    if (getenv("LAB_FIXTURE") && (g == 4 || g == 11 || g == 26 || g == 48)) {
++                    if (getenv("LAB_FIXTURE") && (g == 48 || g == 55 || g == 56 || g == 71 ||
++                        g == 86 || g == 101 || g == 108 || g == 115 || g == 116 ||
++                        g == 130 || g == 131 || g == 145 || g == 160 || g == 175 || g == 190)) {
+                         g_autofree char *file = g_strdup_printf("/out/develop-%u.bin", g);
+                         FILE *fp = fopen(file, "wb");

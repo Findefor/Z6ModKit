@@ -4,6 +4,12 @@ Updated 20 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Separate Nikon documentation track
 
+[Late pixel lineage](experiments/nikon-lineage.md) · both builds, lever
+20/22: decoded 318/318 match W1 or its P_SKIP reference. Only 16/24 IDRs
+have scoped RAW attribution; C1.62 IDR31 uses pre-START FE55 despite
+W1 144 ready. Eight other IDRs read mixed footprints; no blanket
+freshness or complete unmarked-writer claim.
+
 [Late REC](experiments/nikon-late-rec.md#nikon-late-rec) · 48 s
 cold sessions, both builds. At 35 s after settled 3024 Y/C, stock
 START succeeds, STANDARD observed, 80/80 active jobs **stay 3024**.
