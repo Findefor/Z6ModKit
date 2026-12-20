@@ -183,6 +183,11 @@ def upstream(rows, header, build, take):
             and frame.index < take['pop']['index']
             and (rotate_entry.lr, companion_entry.lr, ready_entry.lr, frame.lr) == CALLERS[build],
             'source rotation or frame assignment does not match selected generation')
+    # Calls are local to a CPU/stack, but committed queue membership is shared.
+    companion_visits = reconstruct(rows, companion)
+    require(any((visit.entry, visit.insert, visit.remove, visit.pop) ==
+                (companion_entry, paired, paired_drop, paired_pop) for visit in companion_visits),
+            'companion pop did not return the same insertion generation')
     prior = [row for row in rows if row.index < drop.index and row.header == source
              and row.node == drop.node and row.kind in ('head', 'tail', 'drop')]
     require(prior and prior[-1].kind in ('head', 'tail') and prior[-1].descriptor == descriptor,

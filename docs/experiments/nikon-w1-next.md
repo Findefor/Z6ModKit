@@ -96,6 +96,18 @@ wrong order/count/CPU/stack, truncated stages, and a missing source or
 companion event. These are host-only counterexamples, not new guest
 experiments.
 
+**Acceptance correction.** Matching a call stack did not establish
+unbroken membership in the companion list. In the regression, insert
+copies of events 10, 11, 6, 7 before 8 on CPU1, with SP +0x2000.
+The old upstream join incorrectly accepted 7→15. Reconstructing the
+shared +50 queue yields 7→9 and 11→15. Require the exact call,
+insertion, removal and pop from one visit, counting mutations on all
+CPUs. An unrelated head insertion and pop can interleave if counts
+remain correct. Both original replays above still pass (140/150
+companion removals, 131/140 ready removals respectively); the
+selected +50 insertion→pop indices are 13178→13182, 13767→13771
+and 11156→11160, 11745→11749 in the respective case blocks.
+
 **Limit and next question:** The tested ready cohorts follow the
 source producer's chosen order. This does not identify a physical
 exposure or prove that the pool has a common ownership agreement with
@@ -113,7 +125,7 @@ the published pair while AVC retains it. Hardware remains NO-GO.
   "anchor":"nikon-w1-next",
   "runs":{"C1.70":{"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"},"C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"}},
   "scripts":["scripts/check_nikon_w1_next.py","scripts/check_nikon_w1_route.py"],
-  "conditions":"Distinct cold marked state-direct captures and same-build reason controls. Native source and ready node mutations joined to a fresh W1 row publication.",
+  "conditions":"Distinct cold marked state-direct captures and same-build reason controls. Global +50 and +70 queue memberships and counts, with per-call CPU and stack binding, joined to a fresh W1 row publication.",
   "limits":"The selected software queue history does not prove a physical exposure, pixel freshness or a shared AVC lease.",
   "nodes":[
     {"id":"claim.nikon-w1-next-fifo","label":"The observed next W1 row consumes the fourth staged descriptor in the +0x70 FIFO after source rotation.","hypothesis":"supported","evidence":["static","emulated"]},

@@ -113,6 +113,53 @@ class NextW1Test(unittest.TestCase):
         traced = next_w1.upstream(rows, HEADER, BUILD, take)
         self.assertEqual(traced['source_insert']['node'], NODE_A)
         self.assertEqual(traced['source_rotate']['node'], NODE_B)
+
+        def upstream_with(interleaving):
+            altered = lines[:8] + interleaving + lines[8:]
+            altered_rows = list(next_w1.events(altered, BUILD))
+            visit = visits(altered)[0]
+            altered_take = dict(descriptor=OLD, insert=visit.insert._asdict(),
+                                pop=visit.pop._asdict())
+            return altered_rows, altered_take
+
+        def on_cpu1(*indices):
+            interleaving = []
+            for index in indices:
+                fields = lines[index].split()
+                fields[1] = '1'
+                fields[-2] = f'{int(fields[-2], 16)+0x2000:08x}'
+                interleaving.append(' '.join(fields))
+            return interleaving
+
+        reused_rows, reused_take = upstream_with(on_cpu1(10, 11, 6, 7))
+        self.assertEqual([(visit.insert.index, visit.pop.index)
+                          for visit in next_w1.reconstruct(reused_rows, companion)], [(7, 9), (11, 15)])
+        with self.assertRaisesRegex(ValueError, 'companion.*generation'):
+            next_w1.upstream(reused_rows, HEADER, BUILD, reused_take)
+        # A foreign CPU can prepend and remove a different node without
+        # ending the selected node's membership, even as the count changes.
+        other_node, other_stack = 0xC2000040, STACK+0x2000
+        unrelated = [
+            pb('in-head', NEW, cpu=1, header=companion, stack=other_stack+0x10),
+            pb('head', NEW, other_node, 2, cpu=1, header=companion, stack=other_stack),
+            pb('drop', node=other_node, value=1, cpu=1, header=companion, stack=other_stack-0x10),
+            pb('pop', NEW, other_node, cpu=1, header=companion, stack=other_stack),
+        ]
+        other_rows, other_take = upstream_with(unrelated)
+        traced = next_w1.upstream(other_rows, HEADER, BUILD, other_take)
+        self.assertEqual((traced['companion_tail']['index'], traced['companion_pop']['index']), (7, 15))
+        for index, value, message in (
+            (9, 1, 'insertion count'),
+            (10, 0, 'removal count'),
+            (14, 1, 'removal count'),
+        ):
+            invalid = [row._replace(value=value) if row.index == index else row for row in other_rows]
+            with self.subTest(index=index), self.assertRaisesRegex(ValueError, message):
+                next_w1.upstream(invalid, HEADER, BUILD, other_take)
+        with self.assertRaisesRegex(ValueError, 'interrupted pool history'):
+            next_w1.upstream([row for row in other_rows if row.index != 11],
+                             HEADER, BUILD, other_take)
+
         for index in (0, 3, 6, 11, 12):
             with self.subTest(index=index), self.assertRaises(ValueError):
                 next_w1.upstream(rows[:index]+rows[index+1:], HEADER, BUILD, take)

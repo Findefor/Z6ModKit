@@ -35,6 +35,8 @@ Both build replays pass with fresh load and shadow witnesses.
 C1.70 T48→T56 and C1.62 T20→T28 PASS. The selected fourth +70
 entry follows the observed source rotation and FIFO enqueue/dequeue;
 an earlier use of the same descriptor address cannot supply this pop.
+The +50 companion now requires uninterrupted all-CPU queue
+membership and consistent counts. Both original replays are unchanged.
 The AVC pair's release condition remains open.
 
 Selected state pairs replay same-run RAW/registers → developed Y/C for
