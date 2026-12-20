@@ -4,7 +4,7 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
-from check_nikon_exmcu_phase import (Probe, SITES, Trace, delivery42, equivalent, sixth_call,
+from check_nikon_exmcu_phase import (Probe, SITES, Trace, delivery42, equivalent, sixth_call, sixth_decision,
                                      state_order, stock_transitions)
 from nikon_exmcu_fifo import ledger
 
@@ -60,6 +60,9 @@ class PhaseTest(unittest.TestCase):
                 tr = self.counted(b, data)
                 return delivery42(tr, 0, 1, 3, tr.one('receive', 0, 10))
             self.assertEqual([r.line for r in check(rows)], [2, 5])
+            tr = self.counted(b, [post]+rows)
+            with self.assertRaisesRegex(ValueError, 'AMBIGUOUS'):
+                delivery42(tr, 2, 2, 4, tr.one('receive', 0, 12))
             for index in (3, 4):
                 with self.assertRaisesRegex(ValueError, 'AMBIGUOUS'):
                     check(rows[:index]+[post]+rows[index:])
@@ -80,6 +83,15 @@ class PhaseTest(unittest.TestCase):
                 return sixth_call(self.counted(b, data), 2, 16)
             check(rows)
             check(rows[:2]+[('set', dict(sp=2048)), ('upper', dict(cpu=1, sp=4096))]+rows[2:])
+            decision = ('table', dict(sp=976, r4=obj, r1=8))
+            for inserted in ([], other):
+                tr = self.counted(b, rows+inserted+[decision])
+                entry = sixth_call(tr, 2, 16)[1]
+                if inserted:
+                    with self.assertRaises(ValueError):
+                        sixth_decision(tr, entry, 16)
+                else:
+                    sixth_decision(tr, entry, 16)
             for index in range(1, 5):
                 with self.assertRaises(ValueError):
                     check(rows[:index]+other+rows[index:])

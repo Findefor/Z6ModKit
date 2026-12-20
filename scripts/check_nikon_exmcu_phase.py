@@ -208,10 +208,16 @@ def state_order(rows, stage6, delivered, closed):
 def delivery42(trace, resume, optional, six, received):
     # #90 has no physical removal probe. One observed call site is
     # not a slot/generation witness; never pick a duplicate by proximity.
-    sites = [r for name in ('queue42', 'queue41')
-             for r in trace.matches(name, resume, received.line, r5=received.r0)]
-    require(len(sites) == 1, 'AMBIGUOUS: missing or repeated 42 before receive')
-    queued = sites[0]
+    # Resume is not a queue reset. Reject a pending earlier instance
+    # even when its submission precedes the packet under examination.
+    events = sorted((r.line, kind, r) for kind, field in (
+        ('queue42', 'r5'), ('queue41', 'r5'), ('deliver', 'r0'), ('receive', 'r0'))
+        for r in trace.matches(kind, -1, received.line+1, **{field: received.r0}))
+    require(events and [k for _, k, _ in events] ==
+            ['queue42', 'deliver', 'receive'] * (len(events)//3),
+            'AMBIGUOUS: unmatched or overlapping 42 before receive')
+    queued = events[-3][2]
+    ordered(resume, optional, queued.line)
     target = trace.pc['receive']+1
     require(queued.pc == trace.pc['queue42'] and queued.cpu == 0 and
             queued.r6 == target and queued.r1 == queued.r4 and
@@ -244,6 +250,15 @@ def sixth_call(trace, number_line, hi):
     return event, entry
 
 
+def sixth_decision(trace, entry, hi):
+    decision = trace.one('table', entry.line, hi, cpu=0, r1=8)
+    require(decision.sp == entry.sp-48 and decision.r4 == entry.r1
+            and not any(trace.matches(name, entry.line, decision.line, cpu=0)
+                        for name in ('get', 'stage', 'number', 'transition', 'table')),
+            'different dispatch or transition at sixth table lookup')
+    return decision
+
+
 def completion(trace, resume, six, hi, closed, deep):
     one, b, pc = trace.one, trace.b, trace.pc
     obj = (0xC296E230, 0xC296B570)[b]
@@ -266,9 +281,7 @@ def completion(trace, resume, six, hi, closed, deep):
         require(queued.line < table[0].line and event.r1 == last.r4, 'different state object or post')
         step = one('table', delivered.line, hi, cpu=0, r1=12)
         one('transition', get42.line, step.line, cpu=0, r0=12, lr=pc['get']+3, sp=get42.sp)
-        decision = one('table', event.line, hi, cpu=0, r1=8)
-        ordered(entry.line, decision.line)
-        require(decision.sp == entry.sp-48, 'wrong transition stack')
+        sixth_decision(trace, entry, hi)
         if closed:
             phase = one('phase', last.line, hi, cpu=0, r0=6, r4=last.r4)
             mode = one('mode', phase.line, hi, cpu=0, r0=3, r4=last.r4)

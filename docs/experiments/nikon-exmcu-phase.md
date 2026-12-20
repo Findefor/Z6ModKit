@@ -155,7 +155,8 @@ schedules delivery of the already posted 42 relative to CPU0 dequeue?
 The old unique-post window ended at stage 6. A second 42 after
 6→6 but before BLX passed on both late captures even with fresh XP
 ordinals and matching totals. Check both queue call sites through
-receive, across CPUs. Competing instances are **AMBIGUOUS** in #90:
+receive, across CPUs. Check the entire observed prefix of post, BLX,
+receive triples: resume cannot discard a pending post. Competing instances are **AMBIGUOUS** in #90:
 there is no physical dequeue or generation probe here. Preserve the
 post call, the BLX at 10390792 / 1038FA7E and the 1031DF24 /
 1031D5B0 receive as separate witnesses; extraction stays null.
@@ -168,7 +169,7 @@ the number site has SP−24. The 10326E4A / 103264D6 handler
 restores the original stack on entry, then uses SP−8 for its mode
 test. Event 8 and the transition entry use the restored SP, then
 the table branch uses SP−48. Ordinary preemption and return are
-allowed; a new CPU0 job before the transition breaks the chain.
+allowed; a new CPU0 job before the ROM lookup breaks the chain.
 The two mutations now fail with coherent counters. Replay as below:
 all 12 original observer pairs pass, on C1.70 and C1.62, without a
 change in outcome or upgrade of unmeasured extraction to a fact.
@@ -249,7 +250,7 @@ No firmware, image, packet dump or private log is published.
   "conditions": "Stock cold virtual FHD30 Off HDMI 10-bit request, HPD 22.5, REC 25/38, end 48. Move one periodic push to 31.6/31.8/31.9/32.1; independent depth observer on 31.8/31.9.",
   "limits": "Synthetic packets. No photo result transferred. Only ordered XP and bounded clocks. Counted AVC sites do not measure sensor or physical codec; no hardware.",
   "nodes": [
-    {"id":"claim.nikon-stage-bind","label":"The four depth guests have one observed post through receive and one uninterrupted dispatcher identity to event 8. No slot extraction probe in #90.","anchor":"nikon-stage-bind","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.nikon-stage-bind","label":"The four depth guests have one observed post through receive and one dispatcher identity through the event 8 ROM lookup. No slot extraction probe in #90.","anchor":"nikon-stage-bind","evidence":["static","emulated"],"hypothesis":"supported"},
     {
       "id": "claim.nikon-exmcu-wait",
       "label": "The scheduled 09:03 instance, not a synchronous reply, reaches the native 03030001 consumer and resumes the same mask-4 waiter in the measured REC interval.",
