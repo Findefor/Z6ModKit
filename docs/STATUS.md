@@ -25,6 +25,10 @@ FE markers even without developer replay. Not a physical last-use guarantee.
 and C1.62 T37/T69 read their exact allocator-link words through packed
 descriptor copies. Pool lifetime and hardware behavior are unproven.
 
+[W1 route](experiments/nikon-w1-route.md#nikon-w1-route): job 9 takes a
+different card descriptor on C1.70 T56 and C1.62 T28. Both writes
+succeed while AVC reads the earlier pair.
+
 Selected state pairs replay same-run RAW/registers → developed Y/C for
 all four published IDRs on each build. Observer effect: C1.70 plain changes the sequence; C1.62
 plain has no marked activity or extracted movie. Call-site controls
