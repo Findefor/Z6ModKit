@@ -17,6 +17,11 @@ request reaches STOP at 31.601 s but no closure by 48 s. C1.70
 Replayed with descriptor-bound, disjoint active Y/C rows; pitch
 and independence are separate checks, not a physical lease.
 
+[RAW precision](experiments/nikon-raw-precision.md#nikon-raw-precision) ·
+both builds, four same-RAW12 pairs each. Pitch 2016→3024 does not
+change 2014-byte writes or the modeled low-bit response. Partial
+sensitivity after byte quantization is not physical packing evidence.
+
 [Acceptance correction](experiments/nikon-fidelity.md#nikon-acceptance)
 · Rechecked original captures against typed per-press REC returns and
 strict 4/4 published IDR polarity and developer coverage. C1.70 state

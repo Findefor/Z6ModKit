@@ -482,6 +482,9 @@ camera_*
 !/tests/test_nikon_fidelity.py
 !/docs/experiments/nikon-fidelity.md
 !/scripts/check_nikon_consumer.py
+!/scripts/check_nikon_raw_precision.py
+!/tests/test_nikon_raw_precision.py
+!/docs/experiments/nikon-raw-precision.md
 !/tests/test_nikon_consumer.py
 !/docs/experiments/nikon-consumer.md
 !/scripts/check_nikon_rec.py
