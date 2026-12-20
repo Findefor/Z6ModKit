@@ -79,6 +79,12 @@ W1 frames recovered exactly, not proof of guest UHD or fresh content.
 320 diagnostic and 318 native pictures match their respective sources.
 Only the 24 IDRs agree across outputs. Per-picture sampling eliminates
 adjacent repeats but retains old, out-of-order and unbound zero inputs.
+[W1 order](experiments/nikon-w1-order.md) · both builds, 318 common
+syncs: 95 latest, 205 older, 18 unbound. Of 97 reversals, 88 avoid
+retained pairs. Enqueue rank 3→1 inside a bank: 85/95 bound edges;
+physical slot 3→1 across banks: 2/94. C1.62 lever 22: 24 reversals
+without retained pairs. No guest or MOV changed.
+
 [Color](experiments/nikon-color-fidelity.md): RAW737 → 165.266 before
 Y2Y → 228 vs reference 92.731. Cold Off Y/C replays PASS; calibrated
 N-Log remains open. [ZRV host correction](experiments/zrv-export-manifest.md#local-fix-for-the-dec-18-streaming-pcm-timeline)

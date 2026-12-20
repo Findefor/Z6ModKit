@@ -485,8 +485,11 @@ camera_*
 !/patches/nikon-avc-inputs.patch
 !/tests/test_nikon_avc_inputs.py
 !/scripts/check_nikon_frame_avc.py
+!/scripts/check_nikon_w1_order.py
 !/tests/test_nikon_frame_avc.py
+!/tests/test_nikon_w1_order.py
 !/docs/experiments/nikon-frame-avc.md
+!/docs/experiments/nikon-w1-order.md
 !/docs/experiments/nikon-avc-inputs.md
 !/tests/test_nikon_lineage.py
 !/patches/nikon-lineage.patch

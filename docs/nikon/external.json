@@ -231,5 +231,23 @@
       "movie.area-1080-fx"
     ],
     "discriminator": "Compare every sync pair with queue order, W1, actual IDR load and separate diagnostic RAM. P_SKIP without a load must not confirm a new input."
+  },
+  {
+    "repo": "new-Beginner/z62-qemu",
+    "branch": "main",
+    "sha": "33c4cb609e3c088f22e1feb2cbfa92cd937c79c9",
+    "utc": "2026-11-08T10:16:00Z",
+    "license": "GPL-2.0 repository; no code or media copied",
+    "license_path": "COPYING",
+    "license_blob": "8095135d50d970174ab0167816e259b677f4430a",
+    "locator": "docs/profiles/README-Z62-VIDEO.md#L39-L46",
+    "evidence": "author_model",
+    "delta": "Video profile: separate source publication identity and consumed pixels. External post-DMA RGB is not Z6 II W1 or AVC evidence.",
+    "comparison": null,
+    "focus": "claim.nikon-w1-order-rank",
+    "rules": [
+      "movie.area-1080-fx"
+    ],
+    "discriminator": "Join only the same guest and adjacent syncs. Compare rank reversals excluding retained endpoints with physical bank rollovers, without filling unbound samples."
   }
 ]
