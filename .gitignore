@@ -466,6 +466,9 @@ camera_*
 !/docs/experiments/nikon-nlog-scale.md
 !/scripts/check_nikon_nlog_scale.py
 !/tests/test_nikon_nlog_scale.py
+!/docs/experiments/nikon-nlog-octaves.md
+!/scripts/check_nikon_nlog_octaves.py
+!/tests/test_nikon_nlog_octaves.py
 !/tests/test_nikon_color_fidelity.py
 !/docs/experiments/nikon-color-fidelity.md
 !/scripts/nikon_codec.py

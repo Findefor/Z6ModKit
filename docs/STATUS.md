@@ -54,6 +54,15 @@ before RAW12; equal nominal gains split across stages agree before
 clipping but give white-patch Y201 / 228 / 255. No same-generation live
 N-Log exposure, basis and register commit.
 
+[N-Log ROM shape](experiments/nikon-nlog-octaves.md) · C1.70 and C1.62
+PASS. Above the documentary join code, 55 real octave triples per
+channel give a rounded invariant compatible with `150 ln(2) × 32`.
+All 144 actual knots in that band admit a positive linear term in
+addition to the log; `32768/1023` scaling and a pure log are rejected.
+All 96 held-out bins overlap a frozen calibration envelope; its
+single midpoint misses four. This is a ROM-shape result, not a physical
+scene scale or live N-Log recording.
+
 ### Previous baseline
 
 [External Evidence Integration](experiments/nikon-documented-behavior.md#nikon-external) ·
