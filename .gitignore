@@ -51,6 +51,7 @@
 !/docs/experiments/safety-ring.md
 !/docs/experiments/safety-ring.json
 !/docs/experiments/nikon-w1-route.md
+!/docs/experiments/nikon-w1-next.md
 !/docs/experiments/safety-counter-balance.md
 !/docs/experiments/safety-counter-balance.json
 !/docs/experiments/safety-restore-inventory.md
@@ -190,6 +191,7 @@
 !/scripts/safety_ring.py
 !/scripts/check_safety_ring.py
 !/scripts/check_nikon_w1_route.py
+!/scripts/check_nikon_w1_next.py
 !/scripts/check_safety_counter_balance.py
 !/scripts/check_safety_recovery_scope.py
 !/scripts/check_safety_restore_inventory.py
@@ -320,6 +322,7 @@
 !/tests/test_safety_frame_chain.py
 !/tests/test_safety_ring.py
 !/tests/test_nikon_w1_route.py
+!/tests/test_nikon_w1_next.py
 !/tests/test_safety_counter_balance.py
 !/tests/test_safety_recovery_scope.py
 !/tests/test_safety_restore_inventory.py

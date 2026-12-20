@@ -20,7 +20,7 @@ BATCH = {'C1.70': (0x10264cfc, 0x102bf070), 'C1.62': (0x10264bc0, 0x102becbc)}
 TRAJECTORY = ('build', 'observer', 'inverse', 'initial', 'movie', 'jobs', 'writes', 'reads', 'nals', 'timeline')
 
 
-def publication(lines, build, turn):
+def publication(lines, build, turn, *, include_pop_index=False):
     """Use the MMIO store at the selected row's last programming time."""
     copy_pc, load_pc, shadow_pc, builder, replenish, queued, returned = SITES[build]
     row_offsets = range(0x2204, 0x2400, 0x40)
@@ -48,7 +48,7 @@ def publication(lines, build, turn):
                 returns.pop(r[13]-0x18, None)
                 routes.pop(r[13]-0x28, None)
             elif pc in (queued, replenish):
-                route = ('pool+70', r[0]-0x70) if pc == queued else ('replenish', r[1])
+                route = ('pool+70', r[0]-0x70, i) if pc == queued else ('replenish', r[1], None)
                 routes[r[13]] = route
                 returns.pop(r[13]+0x10, None)
             elif pc == returned:
@@ -115,13 +115,16 @@ def publication(lines, build, turn):
         require(prior is not None and prior[:3] == (r[7], bank, value),
                 'no matching builder pointer and shadow store in this publication')
         _, _, _, field, object_, take = prior
-        return {'turn': turn['turn'], 'row': turn['row'], 'set_ns': turn['programmed'], 'value': value,
+        result = {'turn': turn['turn'], 'row': turn['row'], 'set_ns': turn['programmed'], 'value': value,
                 'mirror': r[4]+4, 'pointer_array_word': field, 'descriptor': object_, 'job': r[7],
-                'pool_route': take}
+                'pool_route': take[:2]}
+        if include_pop_index:
+            result['pop_index'] = take[2]
+        return result
     raise ValueError('missing selected MMIO store')
 
 
-def replay(capture, baseline, *, require_pool_list=False):
+def replay(capture, baseline, *, require_pool_list=False, include_pop_index=False):
     require(capture.resolve() != baseline.resolve(), 'baseline is the same capture path')
     arm, owner = check(capture, require_reason=True)
     require(owner['host'] == 'PASS', 'host quit failed')
@@ -135,7 +138,8 @@ def replay(capture, baseline, *, require_pool_list=False):
     after = sample['last_turn']
     require(before['wrote'] and after['wrote'] and before['row'] == after['row'] and
             after['turn'] == before['turn'] + 8, 'expected consecutive writes on that row')
-    a, b = [publication(lines, config['build'], turn) for turn in (before, after)]
+    a, b = [publication(lines, config['build'], turn, include_pop_index=include_pop_index)
+            for turn in (before, after)]
     require(a['value'] == sample['pair'][0] != b['value'] and a['mirror'] == b['mirror'] and
             a['job'] == b['job'] and a['pointer_array_word'] == b['pointer_array_word'] and
             a['descriptor'] + 0x18 == sample['descriptor'] and a['descriptor'] != b['descriptor'],

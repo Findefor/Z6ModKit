@@ -31,6 +31,12 @@ different card descriptor on C1.70 T56 and C1.62 T28. Both writes
 succeed while AVC reads the earlier pair.
 Both build replays pass with fresh load and shadow witnesses.
 
+[W1 queue history](experiments/nikon-w1-next.md#nikon-w1-next):
+C1.70 T48→T56 and C1.62 T20→T28 PASS. The selected fourth +70
+entry follows the observed source rotation and FIFO enqueue/dequeue;
+an earlier use of the same descriptor address cannot supply this pop.
+The AVC pair's release condition remains open.
+
 Selected state pairs replay same-run RAW/registers → developed Y/C for
 all four published IDRs on each build. Observer effect: C1.70 plain changes the sequence; C1.62
 plain has no marked activity or extracted movie. Call-site controls
