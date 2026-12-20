@@ -47,6 +47,13 @@ even without RAW shadows. Gain-offset and R/G basis restoration controls
 separate placement in the model; a live N-Log RAW/basis-to-commit join is
 still missing.
 
+[N-Log scale](experiments/nikon-nlog-scale.md) · C1.70 and C1.62 PASS.
+Direct ROM octave steps reject an exact ×8/log normalization on the model
+index. Pinned sensor/FE sources normalize exposure to the scene and clip
+before RAW12; equal nominal gains split across stages agree before
+clipping but give white-patch Y201 / 228 / 255. No same-generation live
+N-Log exposure, basis and register commit.
+
 ### Previous baseline
 
 [External Evidence Integration](experiments/nikon-documented-behavior.md#nikon-external) ·

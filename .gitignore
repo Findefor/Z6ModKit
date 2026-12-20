@@ -463,6 +463,9 @@ camera_*
 !/docs/experiments/nikon-pre-y2y.md
 !/scripts/check_nikon_pre_y2y.py
 !/tests/test_nikon_pre_y2y.py
+!/docs/experiments/nikon-nlog-scale.md
+!/scripts/check_nikon_nlog_scale.py
+!/tests/test_nikon_nlog_scale.py
 !/tests/test_nikon_color_fidelity.py
 !/docs/experiments/nikon-color-fidelity.md
 !/scripts/nikon_codec.py
