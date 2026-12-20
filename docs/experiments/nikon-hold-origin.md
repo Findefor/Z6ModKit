@@ -162,6 +162,16 @@ is 32.215477136 / 32.248847136 s. Neither appears in either 32.1 arm.
 Removing either channel, its last row or truncating an arm after 3072
 does not change file evidence. The affected channel cannot certify absence.
 
+**Correction to #88 (f10c2008176602a464afc21a839ad8cd7a70b0c1).**
+Comparing first close with positive count alone accepted a gate at
+31.910 s, close at 31.920 and count at 31.943367. Require strictly
+STOP < first close < first active gate < first positive count.
+Missing or equal times cannot certify the restart, independently of
+MOV structure or AVC coverage. C1.70 (six controls) and C1.62
+(four controls), including the matching #80 paths, replay unchanged.
+The 31.6 close times are 31.918669160 and 31.921167424 respectively.
+Run the replay below and test_nikon_hold_origin.py for the counterexample.
+
 At the same 22.500 s HPD, changing **only** the 09:03 push to 32.1
 moves STOP by +267.561984 / +267.822264 ms (C1.70 / C1.62) while
 leaving START and both exact AUX stores unchanged per build. Neither IIP
@@ -224,6 +234,7 @@ were rechecked with their original inputs and the updated shared parser.
   "conditions":"Cold QEMU FHD 30000/1001 Off 10-bit requests. Original second REC at 38 s and run to 48 s. Separate first REC, HPD and one timed Ex MCU push contrasts. Read-only gate PC/LR/operand witness and the existing upper STOP observation.",
   "limits":"Timed pushes are host-scheduled synthetic inputs. A moved push is not a measured physical timeout. No receiver-to-queue handoff or lower AVC end-withholding condition proved. No hardware run.",
   "nodes":[
+    {"id":"claim.nikon-hold-restart-order","label":"Original HPD 22.5 and push 31.6: first close precedes the active gate and then the first positive IIP count on each build.","anchor":"nikon-hold-coverage","evidence":["emulated"],"hypothesis":"supported"},
     {"id":"claim.nikon-hold-coverage","label":"The four original late-HPD logs lack independent arm and sync totals; MOV closure can be checked but AVC end absence cannot.","anchor":"nikon-hold-coverage","evidence":["emulated"],"hypothesis":"supported"},
     {"id":"object.nikon-hold-aux-ch-start","label":"Stock AUX worker CH_START clear store","anchor":"nikon-hold-origin-writers","space":"runtime-code","addresses":{"C1.70":"0x103BF7D8","C1.62":"0x103BEA3C"}},
     {"id":"object.nikon-hold-aux-in-mode","label":"Stock AUX worker IN_MODE clear store","anchor":"nikon-hold-origin-writers","space":"runtime-code","addresses":{"C1.70":"0x103BF9D2","C1.62":"0x103BEC36"}},
@@ -238,6 +249,7 @@ were rechecked with their original inputs and the updated shared parser.
     {"id":"question.nikon-hold-stop-to-avc-end","label":"Which receiver posts the stage-4 callback, and which native branch after notification distinguishes file closure from the still-open hold when neither original trace registers AVC end (incomplete coverage)?","anchor":"nikon-hold-origin-clock","evidence":["unverified"],"hypothesis":"open"}
   ],
   "edges":[
+    ["claim.nikon-hold-restart-order","depends_on","claim.nikon-hold-origin-close-without-end"],
     ["claim.nikon-hold-coverage","depends_on","exp.nikon-hold-origin"],
     ["claim.nikon-hold-aux-writers","depends_on","claim.nikon-hold-iip-gate"],
     ["claim.nikon-hold-aux-writers","depends_on","object.nikon-hold-aux-ch-start"],

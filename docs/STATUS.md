@@ -55,8 +55,8 @@ argument, not a return value. At HPD 22, delaying only the 09:03 push by
 500 ms moves STOP by about 500 ms without moving either gate clear.
 At HPD 22.5 with the original push, both builds close a MOV (150 coded /
 149 presented). Original arm/sync coverage is INCOMPLETE (no independent
-final counters); AVC end not registered, not proven absent. Active gate
-precedes the first positive IIP count by a turn. Moving just that packet by 500 ms at HPD 22.5
+final counters); AVC end not registered, not proven absent. Verified strictly: first close precedes the
+active gate, which precedes the first positive IIP count by one turn. Moving just that packet by 500 ms at HPD 22.5
 moves STOP by about 268 ms and neither file closes by 48 s.
 HPD 21.5 on C1.70 lacks a matching first START.
 

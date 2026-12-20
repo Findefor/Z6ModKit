@@ -401,17 +401,21 @@ def confirm_late_hpd(reference):
     """Regression target for the unshifted packet, independent of the delayed arm."""
     require('hpd_phase' in reference, 'no matched START and STOP at late HPD')
     phase = reference['hpd_phase']
-    close, resumed = phase['close'], phase['iip_after_cutoff']
+    close = phase['close']
     mov = close['mov']
     require(mov and mov['samples'] == 150 and mov['presented'] == 149
             and mov['timescale'] == 30000 and list(map(tuple, mov['stts'])) == [(150, 1001)]
             and mov['pcm'] == dict(channels=2, depth=16, sample_rate=48000,
                                    sample_count=240240, duration=240240),
             'different coded, edited or PCM timeline at late HPD')
-    first_close = next((ns for tag, ns in close['stages'] if tag == 'close'), None)
-    require(first_close and resumed and reference['result']['stop_ns'] < first_close < resumed[0]
-            and any(pitch == 3024 for _, pitch in phase['fhd_commits']),
-            'unconfirmed native close before IIP restart')
+    first_close = next((ns for tag, ns in close.get('stages', ()) if tag == 'close'), None)
+    active = phase.get('first_active_gate')
+    resumed = phase.get('iip_after_cutoff')
+    require(first_close is not None and active and resumed
+            and reference['result']['stop_ns'] < first_close < active[0] < resumed[0],
+            'unconfirmed IIP restart: expected STOP < close < first active gate < first positive count')
+    require(any(pitch == 3024 for _, pitch in phase['fhd_commits']),
+            'no wide FHD preview commit at late HPD')
 
 
 def confirm_late_hpd_pair(reference, control):

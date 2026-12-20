@@ -7,23 +7,32 @@ from tempfile import TemporaryDirectory
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
-from check_nikon_hold_origin import IIP, LOAD, compare, confirm_late_hpd_pair, cutoff_writers  # noqa: E402
+from check_nikon_hold_origin import (  # noqa: E402
+    IIP, LOAD, compare, confirm_late_hpd, confirm_late_hpd_pair, cutoff_writers,
+)
 from run_nikon_hold_origin import ARMS, time_push  # noqa: E402
 
 
 class HoldOriginTest(unittest.TestCase):
-    def test_close_is_independent_of_avc_telemetry(self):
+    def late_hpd_pair(self):
         pcm = dict(channels=2, depth=16, sample_rate=48000, sample_count=240240, duration=240240)
         mov = dict(samples=150, presented=149, timescale=30000, stts=[(150, 1001)], pcm=pcm)
-        phase = dict(stored_ns=[1, 2], iip={'cutoffs': [3]}, iip_after_cutoff=(32_200_000_000, 1),
+        phase = dict(stored_ns=[1, 2], iip={'cutoffs': [3]},
+                     first_active_gate=(31_930_000_000, 0, 1, 1),
+                     iip_after_cutoff=(31_943_367_000, 1),
                      close=dict(mov=mov, stages=[('close', 31_920_000_000)]),
                      ending_commands=[], ending_syncs=[], fhd_commits=[(4, 2016), (5, 3024)])
         ref = dict(writers=[1, 2], notification={'arg': 0}, hpd_phase=phase,
                    result=dict(start_ns=26_000_000_000, stop_ns=31_833_000_000))
         delayed = deepcopy(ref)
         delayed['result']['stop_ns'] = 32_101_000_000
-        delayed['hpd_phase'].update(iip_after_cutoff=None, close=dict(mov=None, stages=[]),
+        delayed['hpd_phase'].update(first_active_gate=None, iip_after_cutoff=None,
+                                    close=dict(mov=None, stages=[]),
                                     fhd_commits=[(4, 2016)])
+        return ref, delayed
+
+    def test_close_is_independent_of_avc_telemetry(self):
+        ref, delayed = self.late_hpd_pair()
         confirm_late_hpd_pair(ref, delayed)
         for field, value in (('ending_syncs', [1]), ('ending_commands', [1]),
                              ('iip_after_cutoff', (31_900_000_000, 1))):
@@ -36,12 +45,32 @@ class HoldOriginTest(unittest.TestCase):
                             confirm_late_hpd_pair(*pair)
                     else:
                         confirm_late_hpd_pair(*pair)
+        pcm = ref['hpd_phase']['close']['mov']['pcm']
         for key, value in (('samples', 149), ('presented', 150), ('stts', [(150, 1000)]),
                            ('pcm', dict(pcm, duration=240239))):
             bad = deepcopy(ref)
             bad['hpd_phase']['close']['mov'][key] = value
             with self.subTest(key=key), self.assertRaisesRegex(ValueError, 'timeline'):
                 confirm_late_hpd_pair(bad, delayed)
+
+    def test_close_must_precede_active_gate_and_positive_count(self):
+        for gate_ns in (31_910_000_000, 31_920_000_000, 31_943_367_000, 31_950_000_000):
+            ref, _ = self.late_hpd_pair()
+            ref['hpd_phase']['first_active_gate'] = (gate_ns, 0, 1, 1)
+            with self.subTest(gate_ns=gate_ns), self.assertRaisesRegex(ValueError, 'IIP restart'):
+                confirm_late_hpd(ref)
+
+    def test_missing_clock_evidence_cannot_confirm_restart(self):
+        for field in ('first_active_gate', 'iip_after_cutoff', 'stages'):
+            ref, _ = self.late_hpd_pair()
+            phase = ref['hpd_phase']
+            if field == 'stages':
+                phase['close']['stages'].clear()
+            else:
+                del phase[field]
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, 'IIP restart'):
+                confirm_late_hpd(ref)
+            self.assertEqual(phase['close']['mov']['samples'], 150)
 
     def test_expanding_periodic_push_moves_only_one_delivery(self):
         with TemporaryDirectory() as folder:
