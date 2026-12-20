@@ -22,6 +22,12 @@ both builds, four same-RAW12 pairs each. Pitch 2016→3024 does not
 change 2014-byte writes or the modeled low-bit response. Partial
 sensitivity after byte quantization is not physical packing evidence.
 
+[Intermediate layout](experiments/nikon-intermediate.md) · both builds PASS.
+At substituted width 3626 and step 5440, packed12 and tight split12 both
+fit; a 16-aligned nibble start does not. RAWOUT copies packed Bayer;
+developed Y/C and the independent IIP test remain byte-based.
+Physical W8 packing remains open.
+
 [Acceptance correction](experiments/nikon-fidelity.md#nikon-acceptance)
 · Rechecked original captures against typed per-press REC returns and
 strict 4/4 published IDR polarity and developer coverage. C1.70 state
