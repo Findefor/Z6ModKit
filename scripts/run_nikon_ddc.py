@@ -36,6 +36,44 @@ PATH_SITES = {
 }
 
 
+SCHEDULES = dict(normal=full.RECORD, before='v@23,r@25,r@28', rec_first='v@18,r@21,r@28',
+                 lever_21='v@21,r@25,r@28', before_late='v@23,r@26,r@29',
+                 stop_12='v@20,r@25,r@28.12', stop_23='v@20,r@25,r@28.23',
+                 stop_17='v@20,r@25,r@28.17', stop_33='v@20,r@25,r@28.33',
+                 stop_63='v@20,r@25,r@28.63',
+                 stop_42='v@20,r@25,r@28.42',
+                 cycle_12='v@16,v@18,v@20,r@25,r@28.12',
+                 cycle_half='v@16,v@18,v@20,r@25,r@28.5', half='v@20,r@25,r@28.5',
+                 cycle_stop='v@16,v@18,v@20,r@25,r@29', rec_21='v@20,r@21,r@28',
+                 rec_late='v@20,r@26,r@29', cycle='v@16,v@18,v@20,r@25,r@28')
+REC_SITES = {
+    # Two Thumb paths to intent; address pairs checked on the individual masters.
+    'notice': (0x1045b1e4, 0x1045a310), 'precheck': (0x1045b870, 0x1045a99c),
+    'cached': (0x1045b8d2, 0x1045a9fe), 'commit': (0x10459e28, 0x10458f54),
+    'inhibit': (0x10459d9c, 0x10458ec8), 'tested': (0x10459da8, 0x10458ed4),
+    'dispatch': (0x103ed65a, 0x103eed7e), 'decision': (0x103ed666, 0x103eed8a),
+    'alternative': (0x103f176a, 0x103f2e8e), 'mode': (0x103f1780, 0x103f2ea4),
+    'test': (0x103f17a4, 0x103f2ec8), 'queue': (0x103f40de, 0x103f5802),
+    'action': (0x103f4072, 0x103f5796), 'available': (0x103f4084, 0x103f57a8),
+    'reserve': (0x103f40d4, 0x103f57f8), 'command': (0x10247314, 0x102471d8),
+    'key': (0x1024736e, 0x10247232), 'can': (0x1024737e, 0x10247242),
+    'flags': (0x1024738a, 0x1024724e), 'check': (0x10247242, 0x10247106),
+    'busy': (0x1024724c, 0x10247110), 'derived': (0x10247258, 0x1024711c),
+    'permission': (0x10247268, 0x1024712c), 'allowed': (0x1024726e, 0x10247132),
+    'condition': (0x1024727e, 0x10247142), 'result': (0x10247284, 0x10247148),
+}
+
+
+BRANCH_SITES = {
+    # Before the snapshot byte loads, admission format tests and mask materialization.
+    'depth_message': (0x1045b19a, 0x1045a2c6), 'log_message': (0x1045b1a2, 0x1045a2ce),
+    'hlg_message': (0x1045b1aa, 0x1045a2d6), 'depth_bit': (0x1045c174, 0x1045b2a0),
+    'log_bit': (0x1045c17c, 0x1045b2a8), 'hlg_bit': (0x1045c184, 0x1045b2b0),
+    'tone_check': (0x10459bb2, 0x10458cde), 'log_mask': (0x10459bc6, 0x10458cf2),
+    'hlg_mask': (0x10459bcc, 0x10458cf8), 'masked': (0x10459bd4, 0x10458d00),
+}
+
+
 def prepare_board(upstream, dest, edge=False):
     from check_nikon_joint import edid
     dest.mkdir()
@@ -97,7 +135,32 @@ def observe_ddc(sites, cells, sink, snapshot):
                 def mem(ptr, n=4):
                     return int.from_bytes(cpu.read_memory(ptr, n), 'little')
 
-                if self.tag in ('base', 'cta'):
+                if '0x168c' in state:
+                    state['snapshot_tone'] = list(bytes(cpu.read_memory(snapshot+0x3d, 3)))
+
+                def reg(num):
+                    return int(gdb.parse_and_eval('$r%d' % num)) & 0xffffffff
+
+                if self.tag.endswith('_message'):
+                    state['message'] = [mem(r0+i) for i in (0, 4, 8, 12)]
+                    state['base'] = reg(8)
+                elif self.tag.endswith('_bit'):
+                    state['prefix'] = reg(4)
+                elif self.tag in ('commit', 'inhibit', 'tested', 'tone_check', 'masked', 'log_mask', 'hlg_mask'):
+                    state['dest'] = reg(9)
+                    state['pair'] = [reg(4), reg(5)]
+                    state['source'] = reg(7)
+                    state['mode'] = reg(8)
+                    state['words'] = [mem(reg(7)+k) for k in range(0, 0xcc, 4)]
+                elif self.tag == 'cached':
+                    state['cache'] = [reg(4), mem(reg(4)), mem(reg(4)+4)]
+                elif self.tag == 'notice':
+                    state['dest'] = reg(8)+0x168
+                elif self.tag in ('key', 'check'):
+                    state['lr'] = int(gdb.parse_and_eval('$lr')) & 0xffffffff
+                    if self.tag == 'key':
+                        state['args'] = list(bytes(cpu.read_memory(state['r1'], 2)))
+                elif self.tag in ('base', 'cta'):
                     state['block'] = hashlib.sha256(cpu.read_memory(r0, 128)).hexdigest()
                 elif self.tag == 'handler':
                     if not r0 or mem(r0+16) != 0x4206101e:
@@ -157,14 +220,16 @@ def observer_case(medium, observer):
     # (same keys and FAT as record) for the no-extra-breakpoints contrast.
     if observer == 'plain' and medium == 'record' and full.KEYS['plain'] == full.KEYS['record']:
         return 'plain'
-    if observer not in ('stock', 'ddc', 'path', 'fields', 'state'):
+    if observer not in ('stock', 'ddc', 'path', 'fields', 'state', 'rec', 'decision'):
         raise ValueError('plain observation requires record medium and identical timed inputs')
     return medium
 
 
 def launch(build, master, upstream, output, arm, medium, inputs, preflight=False, factory=None,
-           observer='ddc'):
+           observer='ddc', schedule='normal', end_at=34):
     case_name = observer_case(medium, observer)
+    if schedule != 'normal' and observer not in ('rec', 'decision'):
+        raise ValueError('schedule requires REC observer')
     index = int(build == 'C1.62')
     prepare, card = full.prepare, full.card
     image = master.read_bytes()
@@ -182,22 +247,27 @@ def launch(build, master, upstream, output, arm, medium, inputs, preflight=False
     sites = dict(zip(('irq', 'after_wait', 'completion'), TRANSPORT[index]))
     sites['before_request'] = full.PC['request'][index]
     sites['admit'] = full.PC['admit'][index]
-    if observer in ('path', 'fields', 'state'):
+    if observer in ('path', 'fields', 'state', 'rec', 'decision'):
         sites.update({tag: pcs[index] for tag, pcs in PATH_SITES.items()})
-    if observer in ('fields', 'state'):
+    if observer in ('fields', 'state', 'rec', 'decision'):
         # PC immediately after the final store to R1+6; R0 and R1 are
         # still the original converter arguments. No injected return.
         sites.pop('convert')
         sites.update(fields=(0x10274b4a, 0x10274a0e)[index],
                      intent=(0x103ec07c, 0x103ed7a0)[index],
                      transition=(0x103ec0ac, 0x103ed7d0)[index])
-        if observer == 'state':
+        if observer in ('state', 'rec', 'decision'):
             sites.pop('fields')  # no per-conversion stops
+    if observer in ('rec', 'decision'):
+        cells['0x168c'] = full.CELLS[index][1]
+        sites.update({k: v[index] for k, v in REC_SITES.items()})
+        if observer == 'decision':
+            sites.update({k: v[index] for k, v in BRANCH_SITES.items()})
     sink, snapshot = SINK[index], full.CELLS[index][2]
     script = inspect.getsource(observe_ddc) + f'\nobserve_ddc({sites!r}, {cells!r}, {sink}, {snapshot})\n'
     compile(script, 'ddc-gdb', 'exec')
     config = dict(build=build, case=case_name, observer=observer, pin=full.PIN, master=full.MASTERS[build], arm=arm,
-                  medium=medium, settings=inputs, cells=cells, sites=sites if observer in ('ddc', 'path', 'fields', 'state') else {},
+                  medium=medium, settings=inputs, cells=cells, sites=sites if observer in ('ddc', 'path', 'fields', 'state', 'rec', 'decision') else {},
                   sink=sink, snapshot=snapshot)
     if preflight:
         if factory:
@@ -213,7 +283,7 @@ def launch(build, master, upstream, output, arm, medium, inputs, preflight=False
     def media(case):
         card(case)
         # full.run restores the defaults script for every cold guest.
-        if observer in ('ddc', 'path', 'fields', 'state'):
+        if observer in ('ddc', 'path', 'fields', 'state', 'rec', 'decision'):
             drive.MASTER_GDB += '\n' + script
 
     # The pinned drive waits for VTIME-END before issuing quit. A reset
@@ -230,9 +300,47 @@ def launch(build, master, upstream, output, arm, medium, inputs, preflight=False
                 raise
             config['quit_resets'].append(Path.cwd().name)
 
-    with patch.dict(os.environ, LAB_DDC=arm), patch.multiple(full, prepare=saved, card=media), \
+    main = drive.main
+    if end_at != 34 and (end_at != 42 or observer != 'rec'):
+        raise ValueError('only REC observation may extend the end of the run')
+    bars = os.environ.get('LAB_BARS')
+    if bars:
+        if bars not in ('1', 'invert') or os.getenv('LAB_BYTES') != '1' or 'LAB_LATE_CLOCK' in os.environ:
+            raise ValueError('use direct/inverse bars, byte observer and the original clock')
+        config.update(bars=bars, dump_w1='LAB_W1' in os.environ)
+    config['schedule'] = schedule
+
+    def witnessed_main():
+        if Path.cwd().name == case_name and (bars or observer in ('rec', 'decision')):
+            # #59: fingerprint inputs BEFORE guest writes; never identify a run by its MOV alone.
+            files = [Path('flash.img'), Path('../scene.bin'), Path('../defaults/factory.bin'),
+                     *sorted(Path('exmcu').glob('*'))]
+            if Path('card.img').exists():
+                files.append(Path('card.img'))
+            if end_at != 34:
+                pos = sys.argv.index('--settle')+1
+                if sys.argv[pos] != '24':
+                    raise ValueError('unexpected driver settle interval')
+                sys.argv[pos] = str(end_at-10)
+                config['end_at'] = end_at
+            config['initial'] = {str(f): checksum(f) for f in files if f.is_file()}
+        return main()
+
+    def checksum(f):
+        h = sha256()
+        with f.open('rb') as stream:
+            for part in iter(lambda: stream.read(4 << 20), b''):
+                h.update(part)
+        return h.hexdigest()
+
+    with patch.dict(full.KEYS, {case_name: SCHEDULES[schedule]}), patch.object(drive, 'main', witnessed_main), \
+            patch.dict(os.environ, LAB_DDC=arm), patch.multiple(full, prepare=saved, card=media), \
             patch.object(drive, 'qmp', final_reply):
         full.run(build, master, upstream, output, [case_name])
+    if 'initial' in config:
+        case = output/case_name
+        config['final'] = {f.name: checksum(f) for f in sorted(case.iterdir())
+                           if f.suffix in ('.json', '.jsonl', '.MOV')}
     (output/'fixture.json').write_text(json.dumps(config, indent=2)+'\n')
     return config
 
@@ -279,7 +387,9 @@ def main():
         else:
             run.add_argument('--factory', type=paths, help='previous local defaults store for journal readback only')
         run.add_argument('--medium', choices=('record', 'absent', 'unformatted', 'full'), default='record')
-        run.add_argument('--observer', choices=('ddc', 'stock', 'plain', 'path', 'fields', 'state'), default='ddc')
+        run.add_argument('--observer', choices=('ddc', 'stock', 'plain', 'path', 'fields', 'state', 'rec', 'decision'), default='ddc')
+        run.add_argument('--end-at', type=int, choices=(34, 42), default=34)
+        run.add_argument('--schedule', choices=SCHEDULES, default='normal')
         run.add_argument('--arm', choices=ARMS, default='full')
         run.add_argument('--size', choices=('1080','2160'), default='1080')
         run.add_argument('--depth', type=int, choices=(8,10), default=10)
@@ -293,7 +403,7 @@ def main():
         inputs = request(1 if args.size == '1080' else 2, args.depth, args.tone)
         result = launch(args.build, args.master, args.upstream, getattr(args,'output',None),
                         args.arm, args.medium, inputs, args.action == 'preflight', getattr(args, 'factory', None),
-                        args.observer)
+                        args.observer, args.schedule, args.end_at)
     print(json.dumps(result, sort_keys=True))
     if result.get('quit_resets'):
         raise SystemExit('host FAIL: QMP quit reset; check guest closure separately')

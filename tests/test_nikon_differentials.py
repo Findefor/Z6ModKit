@@ -33,7 +33,11 @@ class NikonDifferentials(unittest.TestCase):
     def test_cold_contrasts_follow_mismatches_not_duplicate_closed_runs(self):
         for build, road in self.maps.items():
             priorities = {t['kind']: t for t in road['priorities'] if t['priority'] == 0}
-            for kind in ('resolve_cold_hpd_order', 'resolve_sample_entry_vs_sps'):
+            self.assertEqual('question.nikon-raw-clock' in road['firmware_evidence'], build == 'C1.70')
+            self.assertTrue({'claim.nikon-gray-quantization', 'claim.nikon-consumer-bytes',
+                             'claim.nikon-cold-develop-replay'} <= road['firmware_evidence'].keys())
+            for kind in ('resolve_cold_hpd_order', 'resolve_sample_entry_vs_sps', 'resolve_w1_refill_age',
+                         'resolve_cycle_clock'):
                 task = priorities[kind]
                 self.assertIn(task['basis'], road['firmware_evidence'])
                 self.assertIn(task['focus'], road['firmware_evidence'])
@@ -154,6 +158,22 @@ class NikonDifferentials(unittest.TestCase):
             self.assertEqual(interrupted['next_state'], 'idle')
             self.assertNotIn('file_closed', interrupted)
             self.assertNotIn('movie_card_access_lamp', view(dict(payload, state=interrupted['next_state'])))
+
+    def test_profile_contrasts_do_not_promote_iso_or_wire_output(self):
+        from nikon_differentials import profile_contrasts
+        for build, view in self.reports.items():
+            nlog, hlg = view['profile_contrasts']
+            self.assertEqual(view['coverage']['partial_profile_arms'], 2)
+            self.assertEqual(nlog['scope']['observer'], 'decision' if build == 'C1.70' else 'rec')
+            self.assertEqual(nlog['observed']['cache'], [0, 512])
+            self.assertEqual(hlg['observed']['cache'], [0, 1024])
+            self.assertEqual(hlg['compared_effect'], {'card_movie': 'blocked'})
+            self.assertIn('movie_route', hlg['untested_effects'])
+            self.assertIn('iso_m_min', nlog['untested_effects'])
+            with self.assertRaisesRegex(ValueError, 'missing profile peer'):
+                list(profile_contrasts(self.rules, build, {}))
+            with self.assertRaisesRegex(ValueError, 'stale profile rule'):
+                list(profile_contrasts({}, build, {}))
 
     def test_cold_file_exact_joins_are_build_specific_and_narrow(self):
         for build, view in self.reports.items():

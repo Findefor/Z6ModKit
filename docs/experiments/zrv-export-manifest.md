@@ -321,3 +321,74 @@ sensor-loss attribution, class-pool stability across repeated real clips,
 successful 4K capture and camera A/V sync stay **open**. Next discriminator
 is an already collected paired ZRV/RST with an independent exposure and
 audio cue, retaining diagnostics beyond the RST row cap.
+
+<a id="zrv-streaming-pcm-timeline"></a>
+## Local fix for the Dec 18 streaming PCM timeline
+
+**Question.** Does the pinned Dec 18 converter preserve PCM start and end
+against the source timeline even when the first DNG has a nonzero time
+index and later DNGs are filled, skipped or limited? If the clock is the
+ZRV's declared rational one, the same source must produce identical WAV
+bytes for each DNG policy and WAV-only export. A matching duration is not
+enough.
+
+The [MIT patch](../../patches/zrv-a75fcf9-pcm-timeline.patch) applies only to
+the [Dec 18 a75fcf9 source](https://github.com/xioi/z6iifw_patch/blob/a75fcf926debfaaaec7e8fda0fd76dccb80b2467/zrv_converter/src/lib.rs#L485-L603);
+it is not a change to the original or to the v0.4.3 fix. For a ZAV1 group
+starting at zero-based index `i` and covering `count` video positions,
+let `S(i) = floor(i × 48000 × fps_denominator / fps_numerator)`. The group
+occupies `[S(i), S(i+count))`; if it has payload, the PCM occupies
+`[S(i)+lead, S(i)+lead+pcm_frames)`. Calculate both boundaries from the
+absolute index, not by accumulating rounded frame durations. Store the
+absolute PCM start during parsing; check for contiguous non-overlapping
+group indices and payload bounds before export. The WAV writer keeps
+seeking the input by block, inserts zeros outside the payload intervals
+and ends at `S(footer_record_count)`. Empty PCM groups contribute no PCM.
+WAV remains on the original timeline from index zero; it does not start
+at the first emitted DNG, nor retime sparse DNG output. If assembling DNGs
+into a new clip, use their source time indices rather than assuming a
+dense sequence.
+
+The manifest now shows both half-open group and PCM boundaries (null PCM
+boundaries for empty payload), the stored stereo frame count and the
+nominal zero-fill count. These describe placement on the declared host
+timeline, not a sensor or sound-clock measurement; existing v0.4.3
+projection fields retain their meaning.
+
+**Host PASS**: Darwin arm64, Rust/Cargo 1.90.0, locked offline release
+build; 7 upstream Rust library tests and 21 local ZRV Python tests with
+four local converter binaries. Fixed CLI SHA-256
+`c809a35129ef2d69437815ea7d1f986cb999c660339d4dbf86c6761ddd1b34f3`.
+No C1.62 or C1.70 firmware was executed; neither is a build result here.
+
+| Synthetic control | Observed |
+| --- | --- |
+| 100000/1001 fps, 5 ZRV positions; first valid DNG at time index 1. Two nonempty PCM intervals, one empty leading group and one empty interior group. | Group boundaries 0/480/1441/1921/2402. Expected PCM intervals [959,962) and [1923,1925); 5 stored stereo frames and 2397 zero-fill frames, including 959 leading and 477 trailing. |
+| Original Dec 18 CLI, same source | Declares 2402 frames, but markers appear at 480–482 and 1440–1441. Exact placement is **refuted**. |
+| Patched CLI, same source: WAV-only, fill (DNG ordinals 2/3/4/5), skip (2/4), fill limit two (2/3) | All four WAVs have the exact expected RIFF length and stereo payload bytes (markers at 959–961 and 1923–1924, zero elsewhere). Placement is **supported** for the tested host fixture. The stereo channel values and fractional-clock boundaries match. |
+| Timing group index gap, overlap, extreme start index, PCM exceeding its group, partial group and partial footer | Python and patched CLI reject; WAV-only and combined DNG/WAV create no outputs for these pre-existing invalid files. Patched WAV-only also rejects an oversized RIFF declaration before creating an output. |
+
+Use the same offline crate cache as above and a scratch copy of the
+unchanged Dec 18 converter directory and license, without its `target`
+directory. For the commands below choose `$SRC` outside the repository so
+`git apply` cannot silently skip paths relative to an enclosing checkout.
+
+```sh
+git -C "$SRC" apply --check --verbose "$PWD/patches/zrv-a75fcf9-pcm-timeline.patch"
+git -C "$SRC" apply --verbose "$PWD/patches/zrv-a75fcf9-pcm-timeline.patch"
+cargo test --manifest-path "$SRC/zrv_converter/Cargo.toml" --locked --offline --lib
+cargo build --manifest-path "$SRC/zrv_converter/Cargo.toml" --locked --offline --release --bin zrv-converter
+XIOI_ZRV_STREAMING_CONVERTER="$ORIGINAL_STREAMING_CLI" \
+XIOI_ZRV_STREAMING_PCM_FIXED_CONVERTER="$SRC/zrv_converter/target/release/zrv-converter" \
+  work/.venv/bin/python -B -m unittest discover -s tests -p test_zrv_export_manifest.py
+```
+
+**Limit and next discriminator.** This is `static` source inspection and
+host replay, not an EG master experiment (no per-build graph record).
+It narrows converter-side error for the
+[independent RAW clock question](nikon-documented-behavior.md#nikon-geometry),
+not physical A/V sync, drift or exposure identity. It neither edits the
+source clip nor makes file output transactional if input/output I/O fails
+during export. An already-collected ZRV/RST with independent exposure
+and audio cues would distinguish the format timeline from the real capture
+clocks.

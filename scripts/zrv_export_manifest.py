@@ -107,7 +107,8 @@ def read_stream(source, file_size):
         if magic == b'ZAV1':
             start, count, lead, pcm, status, rate, channels, bits = words[:8]
             nominal_start = samples_at(start)
-            duration = samples_at(start + count) - nominal_start
+            nominal_end = samples_at(start + count)
+            duration = nominal_end - nominal_start
             span = aligned(HEADER.size + count * 12 + pcm * 4)
             if (not 1 <= count <= 25 or third != span
                     or start != timed or start + count > records
@@ -126,10 +127,14 @@ def read_stream(source, file_size):
             # v0.4.3 WAV export compares block-relative lead to an absolute cursor.
             wav_start = max(wav_cursor, lead)
             wav_cursor = max(wav_start + pcm, lead + duration)
+            pcm_start = nominal_start + lead
             audio.append(dict(first_time_index=start, time_positions=count,
+                              nominal_group_start_sample_frame=nominal_start,
+                              nominal_group_end_sample_frame_exclusive=nominal_end,
                               block_lead_sample_frames=lead, group_duration_sample_frames=duration,
                               pcm_sample_frames=pcm, pcm_file_offset=pcm_offset, status=status,
-                              nominal_pcm_start_sample_frame=nominal_start + lead if pcm else None,
+                              nominal_pcm_start_sample_frame=pcm_start if pcm else None,
+                              nominal_pcm_end_sample_frame_exclusive=pcm_start + pcm if pcm else None,
                               v043_wav_pcm_start_sample_frame=wav_start if pcm else None))
             timed += count
         else:
@@ -198,7 +203,10 @@ def audio_summary(blocks, duration, wav_end):
         status = 'no-timing-blocks'
     elif 4 * duration + 36 >= WORD_MASK:
         status = 'rejected-riff-size'
+    pcm_frames = sum(block['pcm_sample_frames'] for block in blocks)
     return dict(sample_rate=SAMPLE_RATE, blocks=blocks, nominal_timeline_sample_frames=duration,
+                source_pcm_sample_frames=pcm_frames,
+                nominal_silence_fill_sample_frames=duration - pcm_frames,
                 v043_wav_status=status,
                 v043_wav_declared_sample_frames=duration if status == 'projected' else None,
                 v043_wav_projected_written_sample_frames=max(duration, wav_end)

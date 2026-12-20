@@ -4,6 +4,38 @@ Updated 20 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Separate Nikon documentation track
 
+[Video Pipeline Fidelity & State Transitions](experiments/nikon-fidelity.md#nikon-fidelity)
+· C1.70 primary, C1.62 regression · **Hardware NO-GO**.
+Cold FHD30, 10-bit request, Off: state direct/inverse PASS on both.
+C1.70 published IDRs use **11,26,4,48**; latest W1 **11,26,40,56**.
+C1.62 uses 13,20,43,58. 56 P_SKIP per MOV, no new plane reads.
+Selected state pairs replay same-run RAW/registers → developed Y/C for
+all four published IDRs on each build. Observer effect: C1.70 plain changes the sequence; C1.62
+plain has no marked activity or extracted movie. Call-site controls
+separate pixel reads from 164,696 control bytes. Extended stride only
+after STOP in the marked state run. [W8](experiments/nikon-consumer.md):
+two model consumers do not resolve physical packing.
+[Dense guest](experiments/nikon-fidelity.md#nikon-fields) STANDARD
+confirmed live, but C1.70 sample 31 has mixed input, C1.62 sample 16
+has zero planes without an observed prior writer. Dense host QMP quit FAIL.
+
+[REC](experiments/nikon-fidelity.md#nikon-rec): before intent, cache Off 1:0
+vs N-Log 0:512 vs HLG 0:1024. REC gets a scalar 1/0/0, not a failed START. C1.70 full
+and C1.62 reduced joins PASS. C1.62 full N-Log producer only, key
+unobserved. Closed 69-sample movies on **both** builds: strict PCM
+clock FAIL at final chunk (−6.4 frames), even without cycling.
+Both 66-picture controls match the predicted 9,608-frame tail,
+not 9,600 (clock FAIL, −1.6); rounding mechanism unproven.
+Next: queue owner at stale slot, key delivery, PCM sizing.
+[Host AVC](experiments/nikon-codec.md): 125 synthetic and 339 observed
+W1 frames recovered exactly, not proof of guest UHD or fresh content.
+[Color](experiments/nikon-color-fidelity.md): RAW737 → 165.266 before
+Y2Y → 228 vs reference 92.731. Cold Off Y/C replays PASS; calibrated
+N-Log remains open. [ZRV host correction](experiments/zrv-export-manifest.md#local-fix-for-the-dec-18-streaming-pcm-timeline)
+restores synthetic markers, not capture timing.
+
+### Previous baseline
+
 [External Evidence Integration](experiments/nikon-documented-behavior.md#nikon-external) ·
 **C1.70 primary, C1.62 regression, Hardware NO-GO.**
 [Cold board](experiments/nikon-documented-behavior.md#nikon-cold):
@@ -16,7 +48,7 @@ path/fields hosts FAIL at QMP quit after guest completion. C1.70 path
 and C1.62 state each have **one** distinct picture across 60 samples. Not physical HDMI,
 an applied RGB transfer or proof of fresh source pixels. Early HPD is
 not equivalent: no upper request. UHD8 sample entry and SPS disagree.
-Next localize before intent; separate geometry, profile and freshness.
+See the independent marked and REC runs above for the follow-up.
 
 [Two MIPU revisions](experiments/nikon-color-revisions.md#color-revisions):
 both builds PASS; 12 conditional MOVs. Equal Y, different Cb/Cr.

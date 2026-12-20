@@ -295,18 +295,31 @@ def tasks(rules, build, *, external=None):
         if r['tone'] == 'off' and r['card_movie'] == 'unknown':
             if r['fps'] == '30' and r['size'] == '1080' and r['pc_request'] == 'standard':
                 yield dict(kind='resolve_cold_hpd_order', inputs=scenario, rules=r['rules'],
-                           focus='question.nikon-mounted', basis='claim.nikon-cold-join',
-                           change='hot plug before versus after lever; fix ELF, media, observer and REC times',
-                           observe=['sink report', 'selector +44', '16A5', 'intent', 'trigger', 'upper request'])
+                           focus='question.nikon-rec-delivery', basis='claim.nikon-rec-mask',
+                           change='trace the key dispatcher at 1 s versus 2 s lever lead; fix HPD, medium and REC',
+                           observe=['sink report', 'key delivery', 'cache writer', 'REC condition', 'intent', 'upper request'])
             else:
                 yield dict(kind='trace_card_admission_and_effective_pc', inputs=scenario,
                            focus='question.nikon-standard', rules=r['rules'])
         if 'hdmi.high-setting' in r['rules'] and any(k.startswith('hdmi.ten-') for k in r['rules']):
             yield dict(kind='resolve_menu_vs_wire_resolution', inputs=scenario, rules=r['rules'])
     yield dict(kind='resolve_sample_entry_vs_sps', inputs=dict(size='2160', fps='30', depth='8', tone='off'),
-               focus='question.nikon-gate', basis='claim.nikon-uhd-mismatch', rules=['movie.codec'],
-               change='vary encoder geometry independently of the card sample entry',
+               focus='question.nikon-codec-cold-planes', basis='claim.nikon-codec-guest-geometry', rules=['movie.codec'],
+               change='check measured UHD Y/C extents and pitch before host replay; keep original SPS as negative',
                observe=['IIP aperture', 'AVC input', 'SPS crop', 'avc1', 'track DAR', 'decoded dimensions'])
+    yield dict(kind='resolve_w1_refill_age', inputs=dict(size='1080', fps='30', depth='10', tone='off'),
+               focus='question.nikon-w1-age', basis='claim.nikon-fidelity', rules=['movie.codec','movie.fps-30'],
+               change='vary only observation of slot programming; hold RAW polarity and REC timing fixed',
+               observe=['last completed W1', 'queue owner', 'slot programmer', 'read generation', 'slice hash'])
+    yield dict(kind='resolve_cycle_clock', inputs=dict(size='1080', fps='30', depth='10', tone='off'),
+               focus='question.nikon-cycle-clock', basis='claim.nikon-cycle-exact', rules=['movie.stop'],
+               change='trace the native last PCM chunk sizing with equal tail counts and different lever history',
+               observe=['last coded PTS', 'PCM sample count', 'movie ticks', 'edit', 'close'])
+    if build == 'C1.70':
+        yield dict(kind='resolve_zrv_capture_clock', focus='question.nikon-raw-clock',
+                   basis='question.safety-zrv', rules=['raw.output'],
+                   change='contrast independent cues with vs without streaming converter PCM correction',
+                   observe=['record ordinal', 'payload reuse', 'PCM group start', 'PCM end', 'WAV impulse'])
     for ident, record in catalog().items():
         for d in record['domains']:
             audit = d.get('review', {})
@@ -401,6 +414,20 @@ def relations(rules, build, *, knowledge=None, external=None):
         'question.nikon-vr': 'movie.evr movie.no-evr-uhd movie.no-evr-fhd',
         'question.nikon-mounted': 'movie.start hdmi.no-card hdmi.log hdmi.uhd movie.uhd-card movie.slot',
         'claim.nikon-cold-join': 'movie.start hdmi.depth movie.pc-standard-reference',
+        'claim.nikon-idr-replay': 'movie.codec movie.sync-pc',
+        'claim.nikon-fields-lineage': 'movie.pc-standard-reference movie.sync-pc movie.codec',
+        'claim.nikon-read-scope': 'movie.codec hdmi.depth',
+        'claim.nikon-fidelity': 'movie.codec movie.fps-30 hdmi.depth',
+        'claim.nikon-rec-mask': 'movie.start hdmi.log hdmi.hlg',
+        'question.nikon-rec-delivery': 'movie.start hdmi.sink',
+        'question.nikon-w1-age': 'movie.codec movie.fps-30',
+        'claim.nikon-consumer-bytes': 'movie.codec hdmi.depth',
+        'claim.nikon-consumer-format': 'movie.codec hdmi.depth',
+        'claim.nikon-codec-guest-geometry': 'movie.codec hdmi.uhd',
+        'question.nikon-codec-cold-planes': 'movie.codec hdmi.uhd',
+        'claim.nikon-cold-develop-replay': 'movie.sync-pc movie.codec',
+        'claim.nikon-gray-quantization': 'nlog.curve',
+        'claim.nikon-model-post-offset': 'nlog.curve',
         'claim.nikon-uhd-mismatch': 'movie.codec hdmi.uhd',
         'claim.nikon-widths': 'movie.area-1080-fx hdmi.depth',
         'question.nikon-gate': 'movie.area-1080-fx movie.codec',
@@ -434,6 +461,9 @@ def relations(rules, build, *, knowledge=None, external=None):
     for (version, rid), binding in REVIEWED_JOINS.items():
         if version == build:
             links.setdefault(rid, []).append(binding['claim'])
+    links['movie.stop'].extend(['claim.nikon-cycle-exact', 'question.nikon-cycle-clock'])
+    if build == 'C1.70':
+        links['raw.output'].extend(['question.nikon-raw-clock', 'question.safety-zrv'])
     # The nearly-full FAT control is not a two-build result.
     if build in knowledge.nodes['claim.avc-w8-full-space']['runs']:
         links['movie.slot'].append('claim.avc-w8-full-space')
@@ -703,7 +733,8 @@ def roadmap(rules, build, observations=None):
     priorities = []
     for task in tasks(rules, build, external=external):
         kind = task['kind']
-        top = kind in ('resolve_cold_hpd_order', 'resolve_sample_entry_vs_sps') or (
+        top = kind in ('resolve_cold_hpd_order', 'resolve_sample_entry_vs_sps',
+                       'resolve_w1_refill_age', 'resolve_cycle_clock') or (
             kind == 'trace_card_admission_and_effective_pc' and task['inputs']['fps']=='30')
         rank = 0 if top or kind == 'check_overlap' else (1 if kind.startswith(
             ('trace_', 'resolve_', 'compare_external_')) else 2)

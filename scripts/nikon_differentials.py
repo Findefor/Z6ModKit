@@ -134,6 +134,26 @@ def exact_joins(active, build, links):
     return confirmed
 
 
+def profile_contrasts(active, build, links):
+    """Reviewed *partial* REC observations only; never count a whole HDMI rule."""
+    rid, peer = 'hdmi.log', 'claim.nikon-rec-mask'
+    expected = '8eedd73cea2619d4e8e90e54cea986bb079de8f435621ba77e9adc9bbdc2b9ea'
+    require(rid in active and fingerprint(active[rid]) == expected, 'stale profile rule')
+    require(any(row['peer'] == peer for row in links.get(rid, [])), 'missing profile peer')
+    node = graph.Graph(graph.ROOT).nodes[peer]
+    require(node.get('hypothesis') == 'supported' and 'emulated' in node['evidence']
+            and node['runs'].get(build, {}).get('status') == 'PASS', 'unsupported profile peer')
+    for tone, mask in [('nlog', 512), ('hlg', 1024)]:
+        yield dict(rule=rid, build=build, scope_sha256=expected, claim=peer, source=node['source'],
+                   scope=dict(arm='late', frame_mode='1080p30', medium='record', sink_class=1,
+                              requested_depth=10, tone=tone, observer='decision' if build == 'C1.70' else 'rec'),
+                   control=dict(tone='off', cache=[1, 0], scalar=1, stage='closed'),
+                   observed=dict(cache=[0, mask], scalar=0, stage='no_intent_observed', decisions=2),
+                   compared_effect={'card_movie': active[rid]['then']['card_movie']},
+                   untested_effects=sorted(set(active[rid]['then']) - {'card_movie'}),
+                   limit='Partial model comparison: no physical HDMI link, ISO or external route proof.')
+
+
 def witness_outcomes(roadmap):
     results = defaultdict(list)
     for row in roadmap['witnesses']:
@@ -160,6 +180,7 @@ def report(rules, build, roadmap):
     active = {rid: rule for rid, rule in rules.items() if build in rule['targets']}
     links = roadmap['active_rule_comparisons']
     confirmed = exact_joins(active, build, links)
+    profiles = list(profile_contrasts(active, build, links))
     outcomes = witness_outcomes(roadmap)
     pins = defaultdict(list)
     for pin in roadmap['pinned_comparisons']:
@@ -272,7 +293,7 @@ def report(rules, build, roadmap):
     # to confirm a documentary rule. Only exact_joins supplies that contract.
     return dict(build=build, status='PASS', scope='documentary host control, offline',
                 coverage=dict(documented=len(active), mapped=len(active.keys() & links.keys()),
-                              execution_confirmed=len(confirmed), selected=len(rows),
+                              execution_confirmed=len(confirmed), partial_profile_arms=len(profiles), selected=len(rows),
                               witness_rules_by_status={status: sum(any(v['status'] == status for v in group)
                                                                    for group in outcomes.values())
                                                        for status in ('PASS', 'FAIL', 'BLOCKED')},
@@ -285,6 +306,7 @@ def report(rules, build, roadmap):
                               missing_premise_controls=sum(len(row['controls']) for row in rows),
                               topics=dict(Counter(row['topic'] for row in rows))),
                 peer_scope=roadmap['firmware_evidence'], execution_confirmed_rules=confirmed,
+                profile_contrasts=profiles,
                 external_contrasts=roadmap['external_contrasts'],
                 transport_cases=list(transport_cases(rules, build)), witness_outcomes=outcomes,
                 coverage_limits=[
