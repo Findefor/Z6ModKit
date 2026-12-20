@@ -331,7 +331,23 @@ so mixed cases can contribute to multiple columns. Even a matching MOV
 witness is not original execution of every premise and consequence.
 `REVIEWED_JOINS` requires a build, full rule fingerprint and independently
 reviewed, supported original-execution graph claim. Do not populate it
-from IDs, output equality or run status alone.
+from IDs, output equality or run status alone. The first two approved
+joins are clock and PCM sample-entry observations for the [low-HPD
+cold arm](../experiments/nikon-documented-behavior.md#nikon-cold), not
+proof that all inputs in the nominal row are compatible.
+
+[External contrasts](external.json) are data, never downloaded or run by
+the graph. Use one (repo, commit, focus) per comparison; retain separate
+rows for a report and a plan at the same commit. To refresh, check the
+branch tip, UTC date, license path/blob and section at that SHA, compare
+against the last reviewed base and update the discriminator. A first pin
+has null comparison. The offline validator checks schema, references,
+and build intersections, not remote authenticity. Regenerate `graph`,
+`tasks`, `roadmap` and `differentials` per build; `external_contrasts`
+counts active contrasts, not repositories or firmware replications.
+Keep model observations and author hardware reports separate. Exact
+bindings fail closed on rule/peer drift. Cold HPD ordering and sample
+entry versus SPS are explicit differential follow-ups.
 
 ## RGB and pixel controls
 

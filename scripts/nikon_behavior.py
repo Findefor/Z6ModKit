@@ -278,17 +278,35 @@ def catalog():
     return ids
 
 
-def tasks(rules, build):
+def tasks(rules, build, *, external=None):
+    if external is None:
+        from nikon_differentials import external_contrasts
+        external = external_contrasts(rules, build)
+    for row in external:
+        yield dict(kind='compare_external_source', external=row['id'],
+                   **{key: row[key] for key in ('scope', 'rules', 'focus', 'source', 'license_source',
+                                               'focus_source', 'rule_sources', 'evidence',
+                                               'evidence_label', 'discriminator')})
     yield from collisions(rules, build)
     for r in matrix(rules, build):
         if r['depth'] != '10':
             continue
         scenario = {k:r[k] for k in ('depth','size','fps','tone','pc_request','hdmi','preselected')}
         if r['tone'] == 'off' and r['card_movie'] == 'unknown':
-            yield dict(kind='trace_card_admission_and_effective_pc', inputs=scenario,
-                       focus='question.nikon-standard', rules=r['rules'])
+            if r['fps'] == '30' and r['size'] == '1080' and r['pc_request'] == 'standard':
+                yield dict(kind='resolve_cold_hpd_order', inputs=scenario, rules=r['rules'],
+                           focus='question.nikon-mounted', basis='claim.nikon-cold-join',
+                           change='hot plug before versus after lever; fix ELF, media, observer and REC times',
+                           observe=['sink report', 'selector +44', '16A5', 'intent', 'trigger', 'upper request'])
+            else:
+                yield dict(kind='trace_card_admission_and_effective_pc', inputs=scenario,
+                           focus='question.nikon-standard', rules=r['rules'])
         if 'hdmi.high-setting' in r['rules'] and any(k.startswith('hdmi.ten-') for k in r['rules']):
             yield dict(kind='resolve_menu_vs_wire_resolution', inputs=scenario, rules=r['rules'])
+    yield dict(kind='resolve_sample_entry_vs_sps', inputs=dict(size='2160', fps='30', depth='8', tone='off'),
+               focus='question.nikon-gate', basis='claim.nikon-uhd-mismatch', rules=['movie.codec'],
+               change='vary encoder geometry independently of the card sample entry',
+               observe=['IIP aperture', 'AVC input', 'SPS crop', 'avc1', 'track DAR', 'decoded dimensions'])
     for ident, record in catalog().items():
         for d in record['domains']:
             audit = d.get('review', {})
@@ -302,7 +320,7 @@ def tasks(rules, build):
     if 'hdmi.depth' in rules and 'hdmi.fhd-vr' in rules:
         yield dict(kind='resolve_fhd_evr_scope', rules=['hdmi.depth','hdmi.fhd-vr'])
     for focus, kind in [('question.nikon-assist','trace_assist_preview_and_same_generation_sink'),
-                        ('question.nikon-ack','trace_1906_with_mounted_slot'),
+                        ('question.nikon-ack','trace_pre_request_veto_before_1906'),
                         ('question.nikon-resume','trace_standby_wake_link_and_movie_admission'),
                         ('question.nikon-wide','trace_packed_mipu_to_w1'),
                         ('question.tone-to-card-generation','trace_ordinary_pc_to_active_tone_bank'),
@@ -343,9 +361,10 @@ def notice_comparison(path, build):
                 unknown=['wire_depth','frame_mode','pc_applied','card_movie','processed_pixels'])
 
 
-def relations(rules, build):
+def relations(rules, build, *, knowledge=None, external=None):
     # Reuse the repository graph IDs; these joins are research questions, not evidence edges.
-    knowledge = graph.Graph(graph.ROOT)
+    if knowledge is None:
+        knowledge = graph.Graph(graph.ROOT)
     links = {
         'hdmi.menu': ['claim.nikon-report', 'claim.nikon-fhd'],
         'hdmi.depth': ['claim.nikon-lane','claim.nikon-report', 'condition.nikon-fhd','claim.nikon-depth-alone'],
@@ -381,6 +400,12 @@ def relations(rules, build):
         'question.nikon-observer': 'movie.fps-30 movie.codec movie.start',
         'question.nikon-vr': 'movie.evr movie.no-evr-uhd movie.no-evr-fhd',
         'question.nikon-mounted': 'movie.start hdmi.no-card hdmi.log hdmi.uhd movie.uhd-card movie.slot',
+        'claim.nikon-cold-join': 'movie.start hdmi.depth movie.pc-standard-reference',
+        'claim.nikon-uhd-mismatch': 'movie.codec hdmi.uhd',
+        'claim.nikon-widths': 'movie.area-1080-fx hdmi.depth',
+        'question.nikon-gate': 'movie.area-1080-fx movie.codec',
+        'claim.nikon-chroma': 'movie.sync-pc movie.codec',
+        'claim.nikon-transfer-fit': 'nlog.curve',
         'claim.nikon-rate': 'movie.fps-30 movie.fps-25 movie.base-uhd',
         'claim.nikon-packing': 'movie.area-1080-fx hdmi.depth hdmi.uhd movie.codec',
         'claim.nikon-lowbits': 'nlog.curve',
@@ -405,6 +430,10 @@ def relations(rules, build):
     }.items():
         for rid in ids.split():
             links.setdefault(rid, []).append(peer)
+    from nikon_differentials import REVIEWED_JOINS
+    for (version, rid), binding in REVIEWED_JOINS.items():
+        if version == build:
+            links.setdefault(rid, []).append(binding['claim'])
     # The nearly-full FAT control is not a two-build result.
     if build in knowledge.nodes['claim.avc-w8-full-space']['runs']:
         links['movie.slot'].append('claim.avc-w8-full-space')
@@ -412,7 +441,8 @@ def relations(rules, build):
     for key, peers in links.items():
         graph.require(key in rules, 'unknown rule '+key)
         for focus in peers:
-            graph.require(build in knowledge.nodes[focus]['runs'], 'missing evidence ' + focus)
+            graph.require(focus in knowledge.nodes and build in knowledge.nodes[focus]['runs'],
+                          'missing evidence ' + focus)
     for rid, rule in rules.items():
         if build not in rule['targets']:
             continue
@@ -441,6 +471,21 @@ def relations(rules, build):
         if key not in emitted:
             yield [key, 'compared_at', comparison['source']]
             emitted.add(key)
+    if external is None:
+        from nikon_differentials import external_contrasts
+        external = external_contrasts(rules, build, knowledge=knowledge)
+    focus_edges = set()
+    for contrast in external:
+        identity = contrast['id']
+        yield [identity, 'compared_at', contrast['source']]
+        yield [identity, 'license_at', contrast['license_source']]
+        yield [identity, 'external_compare_focus', contrast['focus']]
+        for rid in contrast['rules']:
+            yield [identity, 'compare_external_rule', rid]
+            edge = (rid, 'external_compare_focus', contrast['focus'])
+            if edge not in focus_edges:
+                yield list(edge)
+                focus_edges.add(edge)
     # The independent track predates these IDs. Never invent a local graph
     # result in a checkout that only has the pinned public comparison.
     yield ['claim.nikon-depth-alone', 'compared_at', NOTICE_SOURCE]
@@ -643,10 +688,12 @@ def assist(rules, build):
 
 def roadmap(rules, build, observations=None):
     """Rebuild from the evidence pilot and the current rule corpus, without firmware."""
+    from nikon_differentials import comparisons as pinned_comparisons, external_contrasts
     knowledge = graph.Graph(graph.ROOT)
+    external = list(external_contrasts(rules, build, knowledge=knowledge))
     active = {k:r for k,r in rules.items() if build in r['targets']}
     links = defaultdict(list)
-    for rid, kind, peer in relations(rules, build):
+    for rid, kind, peer in relations(rules, build, knowledge=knowledge, external=external):
         if kind == 'compare_only' and rid in active:
             node = knowledge.nodes[peer]
             links[rid].append(dict(peer=peer, label=node['label'], evidence=node.get('evidence', []),
@@ -654,10 +701,12 @@ def roadmap(rules, build, observations=None):
     cohort = list(passages(rules, build))
     domains = [d for entry in catalog().values() for d in entry['domains']]
     priorities = []
-    for task in tasks(rules, build):
+    for task in tasks(rules, build, external=external):
         kind = task['kind']
-        top = kind == 'trace_card_admission_and_effective_pc' and task['inputs']['fps']=='30'
-        rank = 0 if top or kind == 'check_overlap' else (1 if kind.startswith(('trace_', 'resolve_')) else 2)
+        top = kind in ('resolve_cold_hpd_order', 'resolve_sample_entry_vs_sps') or (
+            kind == 'trace_card_admission_and_effective_pc' and task['inputs']['fps']=='30')
+        rank = 0 if top or kind == 'check_overlap' else (1 if kind.startswith(
+            ('trace_', 'resolve_', 'compare_external_')) else 2)
         priorities.append(dict(priority=rank, **task))
     from nikon_sequence import consequence_types
     handlers = list(consequence_types(rules, build))
@@ -691,9 +740,9 @@ def roadmap(rules, build, observations=None):
     for source in sorted(missing):
         priorities.append(dict(priority=3, kind='triage_unlinked_section', source=source,
                                rules=sorted(missing[source])))
-    from nikon_differentials import comparisons as pinned_comparisons
     pins = list(pinned_comparisons(rules, build))
-    return dict(coverage=coverage(rules, build), pinned_comparisons=pins, evidence_scope='comparison only; no hardware inference',
+    return dict(coverage=coverage(rules, build), pinned_comparisons=pins, external_contrasts=external,
+                evidence_scope='comparison only; no hardware inference',
                 reviewed=Counter(row['kind'] for row in cohort),
                 firmware_evidence=evidence, witnesses=comparisons,
                 transition_coverage=Counter(kind for _, _, kind, _ in handlers),

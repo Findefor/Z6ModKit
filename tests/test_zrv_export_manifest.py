@@ -1,6 +1,7 @@
 """Synthetic ZRV provenance controls; optional comparison with the pinned CLI."""
 
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -12,7 +13,7 @@ import unittest
 import wave
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
-from zrv_export_manifest import manifest
+from zrv_export_manifest import READ_CHUNK, manifest, read_stream
 
 
 CONVERTER_SHA256 = '9215026d3df67386abd732abe96657fd891dcf9b312e6facdde49a80dcfca4c9'
@@ -22,12 +23,12 @@ GAINS_MISSING = (1024, 256, 256, 256)
 MARKERS = ((111, -112), (222, -223), (333, -334))
 
 
-def fixture(boundary_missing=True):
+def fixture(boundary_missing=True, *, fps=(24, 1), all_missing=False):
     # F0 category zero is 11110 (5 bits). Every decoded sample is the seed 512.
     payload = (int('11110' * 8, 2).to_bytes(5, 'big')) * (1920 * 1080 // 8)
     data = bytearray(struct.pack(
         '<4s15I', b'ZRS1', 13, 0x01700062, 64, 1920, 1080, 2880, 12,
-        24, 1, 0x02010100, 1920, 1080, 0, 0, 12).ljust(4096, b'\0'))
+        *fps, 0x02010100, 1920, 1080, 0, 0, 12).ljust(4096, b'\0'))
 
     def block(magic, words, body=b'', pad=True):
         header = struct.pack('<4s15I', magic, *words, *([0] * (15 - len(words))))
@@ -35,6 +36,7 @@ def fixture(boundary_missing=True):
         data.extend(chunk.ljust((len(chunk) + 4095) // 4096 * 4096, b'\0') if pad else chunk)
 
     def record(ordinal, gains=None, missing=False):
+        missing = missing or all_missing
         body = b'' if missing else payload
         fields = [64, len(body), ordinal] + [0] * 11 + [3 if missing else 1]
         if gains is not None:
@@ -72,6 +74,23 @@ class ZrvManifestTest(unittest.TestCase):
         self.data = fixture()
         self.source.write_bytes(self.data)
 
+    def test_optional_ei_is_not_a_payload_or_a_preview_transform(self):
+        before = manifest(self.source)
+        for tag, ei, base, step, gain, ok in (
+                (b'ZEI1', 400, 100, 6, 16384, True), (b'ZEI1', 800, 800, 0, 4096, True),
+                (b'ZEI1', 400, 100, 6, 0, False), (b'ZEI1', 400, 800, 6, 16384, False),
+                (b'ZEI1', 800, 800, 7, 4096, False), (bytes(4), 0, 0, 0, 0, False)):
+            changed = bytearray(self.data)
+            struct.pack_into('<4s5I', changed, 112, tag, 1, ei, base, step, gain)
+            self.source.write_bytes(changed)
+            if ok:
+                result = manifest(self.source)
+                self.assertEqual(result['zrv'], before['zrv'])
+                self.assertNotEqual(result['input_sha256'], before['input_sha256'])
+            else:
+                with self.assertRaisesRegex(ValueError, 'ZEI1'):
+                    manifest(self.source)
+
     def test_provenance(self):
         result = manifest(self.source)
         self.assertEqual(donor_pairs(result), [(2, 2), (3, 2), (4, 4), (5, 4)])
@@ -89,6 +108,62 @@ class ZrvManifestTest(unittest.TestCase):
         self.assertTrue(all(result['capture'][key] is None for key in
                             ('notification_count', 'capture_attempt_count', 'first_written_capture_ordinal',
                              'notifications_before_zrv', 'notifications_after_zrv')))
+
+    def test_digest_groups_and_adjacent_runs_are_source_only(self):
+        for boundary_missing, expected in (
+                (True, dict(distinct_payload_digests=1, repeated_payload_records=1,
+                            repeated_payload_groups=[[2, 4]], contiguous_repeat_runs=[])),
+                (False, dict(distinct_payload_digests=1, repeated_payload_records=3,
+                             repeated_payload_groups=[[1, 2, 4, 5]],
+                             contiguous_repeat_runs=[[1, 2], [4, 5]]))):
+            self.source.write_bytes(fixture(boundary_missing))
+            for mode, limit in (('duplicate-previous', 0), ('skip', 1)):
+                with self.subTest(boundary_missing=boundary_missing, mode=mode):
+                    result = manifest(self.source, mode, limit)
+                    self.assertEqual(result['zrv']['payload_repetitions'], expected)
+
+    def test_finalized_all_missing_stream_has_no_donor(self):
+        self.source.write_bytes(fixture(all_missing=True))
+        result = manifest(self.source)
+        self.assertEqual(result['zrv']['missing'], dict(leading=[1, 2, 3, 4, 5],
+                                                        interior=[], trailing=[]))
+        self.assertEqual(result['zrv']['payload_repetitions']['repeated_payload_records'], 0)
+        self.assertEqual(result['dng_export']['frames'], [])
+        self.assertEqual(result['audio']['nominal_timeline_sample_frames'], 10000)
+
+    def test_stream_reads_are_bounded_and_include_ignored_bytes_in_input_hash(self):
+        class BoundedSource(io.BytesIO):
+            def read(inner, size=-1):
+                self.assertGreaterEqual(size, 0)
+                self.assertLessEqual(size, READ_CHUNK)
+                return super().read(size)
+
+        # Change only a padding byte, which must affect the whole-file hash
+        # but not any payload digest or ordinal.
+        changed = bytearray(self.data)
+        changed[4095] ^= 0x80
+        source = BoundedSource(changed)
+        payloads, _, _, _, _, _, _, digest, _, _ = read_stream(source, len(changed))
+        self.assertEqual(source.tell(), len(changed))
+        self.assertEqual(digest, hashlib.sha256(changed).hexdigest())
+        self.assertNotEqual(digest, hashlib.sha256(self.data).hexdigest())
+        self.assertEqual(payloads, manifest(self.source)['zrv']['written_payloads'])
+        with self.assertRaisesRegex(ValueError, 'short read'):
+            read_stream(BoundedSource(changed[:-1]), len(changed))
+
+    def test_fractional_high_frame_rate_uses_absolute_sample_boundaries(self):
+        for fps, starts, durations, projected in (
+                ((100000, 1001), [4, 487, 960], [480, 480, 1442], [4, 484, 487]),
+                ((120000, 1001), [4, 407, 800], [400, 400, 1202], [4, 404, 407])):
+            with self.subTest(fps=fps):
+                self.source.write_bytes(fixture(fps=fps))
+                audio = manifest(self.source, mode='skip', limit=1)['audio']
+                self.assertEqual(audio['nominal_timeline_sample_frames'], sum(durations))
+                for field, expected in (
+                        ('nominal_pcm_start_sample_frame', starts),
+                        ('group_duration_sample_frames', durations),
+                        ('v043_wav_pcm_start_sample_frame', projected)):
+                    self.assertEqual([block[field] for block in audio['blocks']], expected)
 
     def test_paired_rst_origin_and_unrepresented_bounds(self):
         source = self.directory / 'Z62V023.ZRV'
@@ -224,6 +299,45 @@ class ZrvManifestTest(unittest.TestCase):
                 row['v043_wav_pcm_start_sample_frame'] for row in result['audio']['blocks']])
             self.assertNotEqual(list(observed), [
                 row['nominal_pcm_start_sample_frame'] for row in result['audio']['blocks']])
+
+    @unittest.skipUnless(os.environ.get('XIOI_ZRV_STREAMING_CONVERTER'), 'optional pinned Dec 18 Rust CLI')
+    def test_streaming_converter_probe_output_scope_and_wav(self):
+        converter = Path(os.environ['XIOI_ZRV_STREAMING_CONVERTER']).resolve()
+        args = [str(converter), str(self.source)]
+        probe_run = subprocess.run([*args, '--probe', '--limit', '1'], capture_output=True,
+                                   check=True, timeout=30)
+        probe = json.loads(probe_run.stdout)['probe']
+        self.assertEqual(probe['missing_ordinals'], [1, 3, 5])
+        self.assertEqual(probe['valid_frames'], 2)
+        self.assertEqual(probe['repeated_payload_groups'], [[2, 4]])
+        self.assertEqual(probe['repeated_runs'], [])
+
+        wav_path = self.directory / 'stream.wav'
+        run = subprocess.run([*args, '--no-profile', '--output', str(self.directory / 'stream.dng'),
+                              '--wav', str(wav_path), '--limit', '2'],
+                             capture_output=True, check=True, timeout=30)
+        report = json.loads(run.stdout)
+        self.assertEqual(report['probe'], probe)
+        self.assertEqual(report['converted_probe']['records'], 3)
+        self.assertEqual(report['converted_probe']['repeated_frames'], 0)
+        self.assertEqual(donor_pairs(manifest(self.source, limit=2, report=report)), [(2, 2), (3, 2)])
+        for path, digest in zip(report['outputs'], report['output_sha256']):
+            self.assertEqual(hashlib.sha256(Path(path).read_bytes()).hexdigest(), digest)
+        with wave.open(str(wav_path), 'rb') as wav:
+            self.assertEqual(wav.getnframes(), 10000)
+            self.assertEqual({idx: pair for idx, pair in
+                              enumerate(struct.iter_unpack('<hh', wav.readframes(10000))) if any(pair)},
+                             dict(zip([4, 2004, 2007], MARKERS)))
+
+        before = set(self.directory.iterdir())
+        self.source.write_bytes(self.data[:-1])
+        for options in (['--probe'], ['--wav', str(self.directory / 'bad.wav')],
+                        ['--output', str(self.directory / 'bad.dng')]):
+            with self.subTest(options=options):
+                failure = subprocess.run([*args, *options], capture_output=True, timeout=30)
+                self.assertNotEqual(failure.returncode, 0)
+                self.assertEqual(failure.stdout, b'')
+                self.assertEqual(set(self.directory.iterdir()), before)
 
     def test_empty_finalized_stream(self):
         end = struct.pack('<4s15I', b'ZEND', 64, 2, *([0] * 13))

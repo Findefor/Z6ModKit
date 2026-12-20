@@ -2,12 +2,13 @@
 import json
 from pathlib import Path
 import sys
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
 with patch.object(sys, 'path', [str(Path(__file__).resolve().parents[1] / 'scripts'), *sys.path]):
     import nikon_behavior as behavior
-    from nikon_differentials import report
+    from nikon_differentials import external_contrasts, report
     from nikon_sequence import reconcile_effective
 
 
@@ -29,6 +30,17 @@ class NikonDifferentials(unittest.TestCase):
             cls.reports[build] = report(cls.rules, build, cls.maps[build])
             cls.rows[build] = {row['rule']: row for row in cls.reports[build]['rows']}
 
+    def test_cold_contrasts_follow_mismatches_not_duplicate_closed_runs(self):
+        for build, road in self.maps.items():
+            priorities = {t['kind']: t for t in road['priorities'] if t['priority'] == 0}
+            for kind in ('resolve_cold_hpd_order', 'resolve_sample_entry_vs_sps'):
+                task = priorities[kind]
+                self.assertIn(task['basis'], road['firmware_evidence'])
+                self.assertIn(task['focus'], road['firmware_evidence'])
+                self.assertEqual(task['inputs']['fps'], '30')
+            self.assertNotIn('trace_card_admission_and_effective_pc', priorities)
+            self.assertNotIn('replay_failed_evidence', priorities)
+
     def test_build_counts_and_untrusted_model_comparison(self):
         for build, view in self.reports.items():
             road = self.maps[build]
@@ -36,8 +48,7 @@ class NikonDifferentials(unittest.TestCase):
             self.assertEqual(view['status'], 'PASS')
             self.assertEqual(counts['documented'], road['coverage']['rules'])
             self.assertEqual(counts['mapped'], len(road['active_rule_comparisons']))
-            self.assertEqual(counts['execution_confirmed'], 0)
-            self.assertEqual(view['execution_confirmed_rules'], [])
+            self.assertEqual(counts['execution_confirmed'], 2)
             self.assertEqual(road['witnesses'][0]['checks']['file_fps']['status'], 'PASS')
             self.assertEqual(json.loads(json.dumps(view)), view)
         self.assertIn('fw.pz-buttons', self.rows['C1.70'])
@@ -144,18 +155,130 @@ class NikonDifferentials(unittest.TestCase):
             self.assertNotIn('file_closed', interrupted)
             self.assertNotIn('movie_card_access_lamp', view(dict(payload, state=interrupted['next_state'])))
 
+    def test_cold_file_exact_joins_are_build_specific_and_narrow(self):
+        for build, view in self.reports.items():
+            bindings = {row['rule']: row for row in view['execution_confirmed_rules']}
+            self.assertEqual(set(bindings), {'movie.fps-30', 'movie.mov'})
+            for binding in bindings.values():
+                self.assertEqual(binding['claim'], 'claim.nikon-cold-file')
+                self.assertEqual(binding['build'], build)
+                source = self.maps[build]['firmware_evidence']['claim.nikon-cold-file']['source']
+                self.assertEqual(binding['source'], source)
+                self.assertEqual(binding['evidence'], 'emulated')
+                self.assertEqual(binding['scope'],
+                                 dict(environment='QEMU', firmware='stock', start='cold', medium='record',
+                                      frame_mode='1080p30', container='mov', sink_arm='low',
+                                      sink='not connected', target='card',
+                                      requested_hdmi_depth=10, requested_tone='off'))
+                self.assertIn('no physical or other-mode inference', binding['limit'])
+            self.assertEqual(bindings['movie.fps-30']['observed'],
+                             dict(file_fps='29.97', coded_rate='30000/1001', basis='video stts container timing'))
+            self.assertEqual(bindings['movie.mov']['observed'],
+                             dict(container_audio_codec='linear_pcm', audio_sample_entry='sowt',
+                                  sample_rate=48000, sample_bits=16, channels=2))
+            self.assertEqual(json.loads(json.dumps(view['execution_confirmed_rules'])),
+                             view['execution_confirmed_rules'])
+
     def test_exact_joins_need_a_reviewed_build_specific_scope(self):
         import nikon_differentials as d
         rid = 'movie.fps-30'
         links = self.maps['C1.70']['active_rule_comparisons']
-        for peer, digest, failure in [
-                ('claim.nikon-rate', 'stale', 'stale rule'),
-                ('claim.nikon-ddc', d.fingerprint(self.rules[rid]), 'missing original'),
-                ('question.nikon-wide', d.fingerprint(self.rules[rid]), 'not supported')]:
-            with patch.dict(d.REVIEWED_JOINS, {('C1.70', rid): (peer, digest)}):
-                with self.assertRaisesRegex(ValueError, failure):
-                    d.exact_joins(self.rules, 'C1.70', links)
-                self.assertEqual(d.exact_joins(self.rules, 'C1.62', links), [])
+        binding = d.REVIEWED_JOINS['C1.70', rid]
+        for changed, failure in [
+                (dict(scope_sha256='stale'), 'stale rule'),
+                (dict(observed=dict(file_fps='30')), 'output disagrees'),
+                (dict(claim='claim.nikon-ddc'), 'missing original'),
+                (dict(claim='question.nikon-wide'), 'not supported')]:
+            with self.subTest(changed=changed):
+                with patch.dict(d.REVIEWED_JOINS,
+                                {('C1.70', rid): dict(binding, **changed)}, clear=True):
+                    with self.assertRaisesRegex(ValueError, failure):
+                        d.exact_joins(self.rules, 'C1.70', links)
+                    self.assertEqual(d.exact_joins(self.rules, 'C1.62', links), [])
+
+        for runs, evidence in [
+                (dict(), ['emulated']),
+                ({'C1.62': {'status': 'PASS'}}, ['emulated']),
+                ({'C1.70': {'status': 'BLOCKED'}}, ['emulated']),
+                ({'C1.70': {'status': 'PASS'}}, ['hardware-reported'])]:
+            node = dict(hypothesis='supported', runs=runs, evidence=evidence, source='fixture')
+            with self.subTest(runs=runs, evidence=evidence):
+                graph = SimpleNamespace(nodes={binding['claim']: node})
+                with patch.object(d.graph, 'Graph', return_value=graph):
+                    with self.assertRaisesRegex(ValueError, 'not supported'):
+                        d.exact_joins(self.rules, 'C1.70', links)
+
+    def test_public_external_contrasts_are_separate_from_execution(self):
+        for build, road in self.maps.items():
+            pins = road['external_contrasts']
+            view = self.reports[build]
+            tasks = {item['external']: item for item in behavior.tasks(self.rules, build)
+                     if item['kind'] == 'compare_external_source'}
+            edges = {tuple(edge) for edge in behavior.relations(self.rules, build)}
+            self.assertEqual(pins, view['external_contrasts'])
+            self.assertEqual(len(pins), view['coverage']['external_contrasts'])
+            self.assertEqual(tasks.keys(), {pin['id'] for pin in pins})
+            self.assertEqual(set(tasks), {item['external'] for item in road['priorities']
+                                         if item['kind'] == 'compare_external_source'})
+            self.assertEqual({row['claim'] for row in view['execution_confirmed_rules']},
+                             {'claim.nikon-cold-file'})
+            self.assertTrue({'third-party plan', 'third-party source inspection',
+                             'third-party hardware report', 'third-party model report'}
+                            <= {pin['evidence_label'] for pin in pins})
+            for pin in pins:
+                identity = pin['id']
+                self.assertEqual(pin['scope'], 'external_comparison_only')
+                self.assertNotIn('run', pin)
+                self.assertNotIn(identity, road['firmware_evidence'])
+                self.assertIn(f"/blob/{pin['sha']}/", pin['source'])
+                self.assertIn((identity, 'compared_at', pin['source']), edges)
+                self.assertIn((identity, 'license_at', pin['license_source']), edges)
+                self.assertIn((identity, 'external_compare_focus', pin['focus']), edges)
+                self.assertEqual(tasks[identity]['focus_source'], pin['focus_source'])
+                for rid in pin['rules']:
+                    self.assertIn(build, self.rules[rid]['targets'])
+                    self.assertIn((identity, 'compare_external_rule', rid), edges)
+                    self.assertIn((rid, 'external_compare_focus', pin['focus']), edges)
+                    self.assertEqual(tasks[identity]['rule_sources'][rid], self.rules[rid]['urls'])
+
+    def test_same_commit_can_supply_two_distinct_focuses(self):
+        pin = next(row for row in behavior.read('external.json') if row['evidence'] == 'plan')
+        second = dict(pin, focus='question.safety-zrv', rules=['movie.codec'])
+        graph = behavior.graph.Graph(behavior.graph.ROOT)
+        with patch.object(behavior, 'read', return_value=[pin, second]):
+            current = list(external_contrasts(self.rules, 'C1.70', knowledge=graph))
+            older = list(external_contrasts(self.rules, 'C1.62', knowledge=graph))
+        self.assertEqual(len(current), 2)
+        self.assertNotEqual(current[0]['id'], current[1]['id'])
+        self.assertEqual(current[0]['sha'], current[1]['sha'])
+        self.assertEqual([row['id'] for row in older], [current[0]['id']])
+
+    def test_external_pins_reject_invalid_or_incomplete_provenance(self):
+        pin = next(row for row in behavior.read('external.json') if row['evidence'] == 'plan')
+        graph = behavior.graph.Graph(behavior.graph.ROOT)
+        for key, value, error in (
+                ('repo', '../z6iifw_patch', 'repo'),
+                ('sha', pin['sha'][:7], 'commit SHA'),
+                ('branch', 'master/../main', 'branch'),
+                ('license_path', '../LICENSE', 'license locator'),
+                ('license_blob', 'MIT', 'license blob SHA'),
+                ('locator', 'README.md#L80-L4', 'line range'),
+                ('locator', 'README.md?full=1', 'source locator'),
+                ('comparison', dict(pin['comparison'], ahead=True), 'comparison counts'),
+                ('evidence', 'confirmed', 'evidence type'),
+                ('focus', 'question.no-such-focus', 'focus'),
+                ('focus', 'exp.nikon-contrasts', 'focus'),
+                ('rules', ['movie.no-such-rule'], 'rule IDs'),
+                ('rules', ['movie.codec', 'movie.codec'], 'rule IDs')):
+            with self.subTest(key=key, value=value):
+                with patch.object(behavior, 'read', return_value=[dict(pin, **{key: value})]):
+                    with self.assertRaisesRegex(ValueError, error):
+                        list(external_contrasts(self.rules, 'C1.70', knowledge=graph))
+        for rows, error in (([pin, pin], 'duplicate external contrast'),
+                            ([{'repo': pin['repo'], 'sha': pin['sha']}], 'missing fields')):
+            with patch.object(behavior, 'read', return_value=rows):
+                with self.assertRaisesRegex(ValueError, error):
+                    list(external_contrasts(self.rules, 'C1.70', knowledge=graph))
 
     def test_external_scopes_controls_and_transport(self):
         for build, view in self.reports.items():

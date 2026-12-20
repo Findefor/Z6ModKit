@@ -1,10 +1,13 @@
 """Generate offline documentary contrasts; comparison peers are not confirmations."""
 from collections import Counter, defaultdict
+from datetime import datetime
 from hashlib import sha256
 import json
 from pathlib import Path
+import re
 
 import nikon_behavior as behavior
+import research_graph as graph
 from nikon_sequence import reconcile_effective
 from research_graph import require
 
@@ -76,10 +79,29 @@ def projection(rule, result):
     return fields
 
 
-# A binding must be added by review in the same commit as the exact
-# experiment. No free-text observation or PASS label can create one.
-# Key: (build, rule ID). Value: (claim ID, SHA-256 of the entire scope).
-REVIEWED_JOINS = {}
+# Review the rule projection and the exact capture scope together. No free-text
+# witness, external comparison or PASS label can create one of these bindings.
+COLD_FILE_CLAIM = 'claim.nikon-cold-file'
+COLD_FILE_SCOPE = dict(environment='QEMU', firmware='stock', start='cold', medium='record',
+                       frame_mode='1080p30', container='mov', sink_arm='low',
+                       sink='not connected', target='card',
+                       requested_hdmi_depth=10, requested_tone='off')
+COLD_FILE_RULES = {
+    'movie.fps-30': {
+        'scope_sha256': 'f36e6df71ff15a11a5e18c3767d6d20e4e48d4e27505a277697fcbeed5ba7a54',
+        'observed': dict(file_fps='29.97', coded_rate='30000/1001', basis='video stts container timing'),
+    },
+    'movie.mov': {
+        'scope_sha256': '082bc6ecd24cf41fd6fd157c5711e28038d512ca519d3216031bb19c894daf57',
+        'observed': dict(container_audio_codec='linear_pcm', audio_sample_entry='sowt',
+                         sample_rate=48000, sample_bits=16, channels=2),
+    },
+}
+REVIEWED_JOINS = {
+    (build, rid): dict(rule, claim=COLD_FILE_CLAIM, scope=COLD_FILE_SCOPE)
+    for build in ('C1.70', 'C1.62')
+    for rid, rule in COLD_FILE_RULES.items()
+}
 
 
 def fingerprint(rule):
@@ -88,18 +110,27 @@ def fingerprint(rule):
 
 
 def exact_joins(active, build, links):
-    import research_graph as graph
     confirmed = []
-    for (version, rid), (peer, digest) in sorted(REVIEWED_JOINS.items()):
+    knowledge = None
+    for (version, rid), binding in sorted(REVIEWED_JOINS.items()):
         if version != build:
             continue
+        peer, digest = binding['claim'], binding['scope_sha256']
         require(rid in active and digest == fingerprint(active[rid]), 'stale rule scope: ' + rid)
+        require(all(binding['observed'].get(key) == value for key, value in active[rid]['then'].items()),
+                'reviewed output disagrees with rule: ' + rid)
         require(any(row['peer'] == peer for row in links.get(rid, [])), 'missing original join: ' + rid)
-        node = graph.Graph(graph.ROOT).nodes[peer]
-        require(peer.startswith('claim.') and node.get('hypothesis') == 'supported'
-                and 'emulated' in node['evidence'] and node['runs'].get(build, {}).get('status') == 'PASS',
+        if knowledge is None:
+            knowledge = graph.Graph(graph.ROOT)
+        node = knowledge.nodes.get(peer)
+        require(peer.startswith('claim.') and node is not None
+                and node.get('hypothesis') == 'supported' and 'emulated' in node['evidence']
+                and node['runs'].get(build, {}).get('status') == 'PASS',
                 'not supported in original execution: ' + peer)
-        confirmed.append(dict(rule=rid, claim=peer, source=node['source'], scope_sha256=digest))
+        confirmed.append(dict(build=build, rule=rid, claim=peer, source=node['source'], scope_sha256=digest,
+                              evidence='emulated', scope=dict(binding['scope']),
+                              observed=dict(binding['observed']),
+                              limit='One modeled cold recording arm; no physical or other-mode inference.'))
     return confirmed
 
 
@@ -120,8 +151,8 @@ def report(rules, build, roadmap):
 
     A pair varies one coordinate of one applicable witness; it does not
     imply the rest of the camera configuration is compatible. Peer evidence
-    is compare-only. No current source supplies a reviewed exact native
-    premise/output join for these pairs.
+    is compare-only unless separately reviewed. A scoped exact join does
+    not validate the general one-coordinate pairs.
     """
     require(build in behavior.BUILDS, 'unsupported build')
     require(isinstance(roadmap, dict) and roadmap.get('coverage', {}).get('build') == build,
@@ -238,14 +269,15 @@ def report(rules, build, roadmap):
 
     # Neither a graph run status nor the user-supplied roadmap "witnesses"
     # has the exact original-input, output and provenance contract needed
-    # to confirm a documentary rule. The current reviewed set is empty.
+    # to confirm a documentary rule. Only exact_joins supplies that contract.
     return dict(build=build, status='PASS', scope='documentary host control, offline',
                 coverage=dict(documented=len(active), mapped=len(active.keys() & links.keys()),
                               execution_confirmed=len(confirmed), selected=len(rows),
                               witness_rules_by_status={status: sum(any(v['status'] == status for v in group)
                                                                    for group in outcomes.values())
                                                        for status in ('PASS', 'FAIL', 'BLOCKED')},
-                              pinned_rules=len(pins), blocked_baselines=sum(r['baseline_blocked'] for r in rows),
+                              pinned_rules=len(pins), external_contrasts=len(roadmap['external_contrasts']),
+                              blocked_baselines=sum(r['baseline_blocked'] for r in rows),
                               indirect_contrasts=sum(len(c['effective_changes'] or []) > 1
                                                      for r in rows for c in r['controls']),
                               legal_alternatives=sum(control['alternative'] is not None
@@ -253,11 +285,13 @@ def report(rules, build, roadmap):
                               missing_premise_controls=sum(len(row['controls']) for row in rows),
                               topics=dict(Counter(row['topic'] for row in rows))),
                 peer_scope=roadmap['firmware_evidence'], execution_confirmed_rules=confirmed,
+                external_contrasts=roadmap['external_contrasts'],
                 transport_cases=list(transport_cases(rules, build)), witness_outcomes=outcomes,
                 coverage_limits=[
                     'A pair tests one typed coordinate, not whole-camera compatibility.',
                     'A missing premise is not a denial; another rule may still supply the effect.',
                     'Compare-only mappings and matching model observations do not confirm native execution.',
+                    'External contrasts identify comparison work, not stock build results.',
                     'Only an independently reviewed, build-specific exact join can confirm a rule.',
                 ],
                 rows=rows, unresolved=unresolved,
@@ -329,6 +363,81 @@ def comparisons(rules, build):
             if build in rules[rid]['targets']:
                 yield dict(rule=rid, scope='pinned_comparison_only', source=url, run=node['builds'][build],
                            **{key: node[key] for key in ('peer', 'label', 'hypothesis', 'evidence')})
+
+
+EXTERNAL_EVIDENCE = {
+    'author_hardware': 'third-party hardware report',
+    'author_model': 'third-party model report',
+    'plan': 'third-party plan',
+    'source': 'third-party source inspection',
+}
+
+
+def valid_external_path(value):
+    return (re.fullmatch(r'[A-Za-z0-9._/-]+', value)
+            and all(part not in ('', '.', '..') for part in value.split('/')))
+
+
+def external_contrasts(rules, build, *, knowledge=None):
+    """Validate local public-source pins; never fetch or promote them to test results."""
+    require(build in behavior.BUILDS, 'unsupported build')
+    if knowledge is None:
+        knowledge = graph.Graph(graph.ROOT)
+    seen = set()
+    for pin in graph.array(behavior.read('external.json')):
+        graph.fields(pin, ('repo', 'branch', 'sha', 'utc', 'license', 'license_path', 'license_blob',
+                           'locator', 'evidence', 'delta', 'comparison', 'focus', 'rules', 'discriminator'))
+        for key in pin.keys() - {'rules', 'comparison'}:
+            graph.string(pin[key])
+        repo, branch, revision, focus = (pin[key] for key in ('repo', 'branch', 'sha', 'focus'))
+        require(re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9_.-]+', repo)
+                and valid_external_path(repo), 'invalid external repo')
+        require(re.fullmatch(r'[A-Za-z0-9_][A-Za-z0-9._/-]*', branch) and '..' not in branch
+                and not branch.endswith('.') and all(
+                    part and not part.startswith('.') and not part.endswith('.lock')
+                    for part in branch.split('/')), 'invalid external branch: ' + branch)
+        require(re.fullmatch(r'[0-9a-f]{40}', revision), 'invalid external commit SHA')
+        require(re.fullmatch(r'[0-9a-f]{40}', pin['license_blob']), 'invalid external license blob SHA')
+        require(valid_external_path(pin['license_path']), 'invalid external license locator')
+        require(re.fullmatch(r'[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z', pin['utc']),
+                'invalid external UTC timestamp')
+        datetime.strptime(pin['utc'], '%Y-%m-%dT%H:%M:%SZ')
+
+        path, marker, anchor = pin['locator'].partition('#')
+        require(valid_external_path(path), 'invalid external source locator')
+        if marker:
+            match = re.fullmatch(r'L([1-9][0-9]*)(?:-L([1-9][0-9]*))?', anchor)
+            require(match and (not match[2] or int(match[1]) <= int(match[2])),
+                    'invalid external source line range')
+        require(pin['evidence'] in EXTERNAL_EVIDENCE, 'unknown external evidence type')
+        comparison = pin['comparison']
+        if comparison is not None:
+            graph.fields(comparison, ('base', 'ahead', 'changed_paths'))
+            require(re.fullmatch(r'[0-9a-f]{40}', graph.string(comparison['base']))
+                    and comparison['base'] != revision, 'invalid external comparison base SHA')
+            require(all(type(comparison[key]) is int and comparison[key] >= 0
+                        for key in ('ahead', 'changed_paths')), 'invalid external comparison counts')
+
+        node = knowledge.nodes.get(focus)
+        require(focus.startswith(('claim.', 'question.')) and node is not None,
+                'unknown external focus: ' + focus)
+        ids = [graph.string(rid) for rid in graph.array(pin['rules'])]
+        require(ids and len(ids) == len(set(ids)) and all(rid in rules for rid in ids),
+                'invalid external rule IDs: ' + ', '.join(ids))
+        focus_builds = node['runs'].keys()
+        require(all(focus_builds & set(rules[rid]['targets']) for rid in ids),
+                'external rule has no build in common with focus: ' + focus)
+        identity = f'external:{repo.lower()}@{revision}:{focus}'
+        require(identity not in seen, 'duplicate external contrast: ' + identity)
+        seen.add(identity)
+        active = [rid for rid in ids if build in rules[rid]['targets']]
+        if build not in focus_builds or not active:
+            continue
+        tree = f'https://github.com/{repo}/blob/{revision}/'
+        yield dict(pin, id=identity, rules=active, scope='external_comparison_only',
+                   evidence_label=EXTERNAL_EVIDENCE[pin['evidence']],
+                   source=tree + pin['locator'], license_source=tree + pin['license_path'],
+                   focus_source=node['source'], rule_sources={rid: rules[rid]['urls'] for rid in active})
 
 
 def transport_cases(rules, build):

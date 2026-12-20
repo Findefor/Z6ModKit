@@ -4,6 +4,31 @@ Updated 20 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Separate Nikon documentation track
 
+[External Evidence Integration](experiments/nikon-documented-behavior.md#nikon-external) ·
+**C1.70 primary, C1.62 regression, Hardware NO-GO.**
+[Cold board](experiments/nikon-documented-behavior.md#nikon-cold):
+both guests PASS. Same 1080p30 / 10-bit request / Off / STANDARD,
+virtual XQD, stock upper START and STOP. Plug at 22 s **after** lever:
+class 1, effective selector 0, STANDARD 140/136/132 in the recording
+interval. Closed 8-bit model MOV, 60 coded / 59 presented, 96,096
+stereo PCM frames. No lower OPEN. Reduced observer hosts PASS; dense
+path/fields hosts FAIL at QMP quit after guest completion. C1.70 path
+and C1.62 state each have **one** distinct picture across 60 samples. Not physical HDMI,
+an applied RGB transfer or proof of fresh source pixels. Early HPD is
+not equivalent: no upper request. UHD8 sample entry and SPS disagree.
+Next localize before intent; separate geometry, profile and freshness.
+
+[Two MIPU revisions](experiments/nikon-color-revisions.md#color-revisions):
+both builds PASS; 12 conditional MOVs. Equal Y, different Cb/Cr.
+Synthetic N-Log RGB is not the reference curve in the tested controls.
+[Open Gate](experiments/nikon-documented-behavior.md#nikon-geometry):
+pitch cannot separate tight 12 from paired units. Two smaller targets
+fit the reference slot; 6048×4024 does not. No sensor mode proven.
+[ZRV streaming](experiments/zrv-export-manifest.md#zrv-dec18-streaming):
+host PASS; source repeats, gap fills and WAV timing separated. Dec 18
+converter still misplaces PCM markers. Third-party reports are not
+local camera runs.
+
 [Candidate View Assist](experiments/nikon-documented-behavior.md#nikon-assist-banks):
 both builds PASS on twelve DDC settings plus four original controls.
 10-bit N-Log / HLG select local 1 / 2 and upload different second
@@ -20,11 +45,11 @@ movies, 114 / 94 / 109 of 2048 adjacent RAW12 pairs differ at decoded
 join active refresh, gains and matrix to the same recorded generation.
 
 [Generated contrasts](experiments/nikon-documented-behavior.md#nikon-differentials):
-C1.70 / C1.62: 60 / 59 rules mapped to graph peers, **zero** exact
-execution confirmations. 403 / 401 single-input alternatives, 75 on
+C1.70 / C1.62: 60 / 59 rules mapped to graph peers, **two** reviewed
+execution joins per build (movie.fps-30 and movie.mov, low arm only).
+Nine pinned repositories, 10 / 9 comparative tasks, not confirmations. 403 / 401 single-input alternatives, 75 on
 each build also change other effective inputs. The same saved grid now
-drives the DDC test. Compare plain/stock/ddc observers before attributing
-timing to a profile. Run `differentials` and `verify-peers` offline.
+drives the DDC test. Keep observer controls separate. Run `differentials` and `verify-peers` offline.
 
 [Layout](experiments/nikon-documented-behavior.md#nikon-layout) and
 [DDC](experiments/nikon-documented-behavior.md#nikon-ddc): both builds PASS.
@@ -33,9 +58,8 @@ physical packing unknown. With a fixed RAW and separate stock-table
 bridge, bank 0 changes decoded Y, bank 1 alone does not. No uninterrupted
 preset → bank join. Register-driven EDID reaches classification. All 12
 FHD/UHD30 requests reject **without** storage; no HDMI-specific verdict.
-[Cold combined run](experiments/nikon-documented-behavior.md#nikon-board)
-BLOCKED on both: Linux runtime/build dependencies missing offline. Old
-mounted 25p controls and all twelve new journal readbacks per build pass separately.
+The [previous Linux blocker](experiments/nikon-documented-behavior.md#nikon-board)
+is resolved. The older 25p controls and unmounted slice are separate experiments.
 
 [HDMI controls and FHD constructor](experiments/nikon-documented-behavior.md):
 C1.70 PASS, C1.62 PASS. Explicit 10-bit input with flags 00 still yields

@@ -1,0 +1,23 @@
+--- a/qemu/expeed6_hdmi.c
++++ b/qemu/expeed6_hdmi.c
+@@ -31,0 +32,9 @@
++/* Model cable insertion/removal only; never inject a classification. */
++static void lab_edge(void *opaque)
++{
++    Expeed6HdmiState *s = EXPEED6_HDMI(opaque);
++    s->high = !strcmp(getenv("LAB_DDC"), "late");
++    fprintf(stderr, "LAB-HPD %u %lld\n", s->high,
++            (long long)qemu_clock_get_ms(QEMU_CLOCK_VIRTUAL));
++}
++
+@@ -152 +161,6 @@
+-    s->high = true;
++    bool timed = !strcmp(arm, "late") || !strcmp(arm, "drop") ||
++                 !strcmp(arm, "sham");
++    s->high = !timed || !strcmp(arm, "drop");
++    if (timed) {
++        timer_mod(timer_new_ms(QEMU_CLOCK_VIRTUAL, lab_edge, s), 22000);
++    }
+@@ -156 +170 @@
+-    if (strcmp(arm, "full") && strcmp(arm, "partial") && strcmp(arm, "error") &&
++    if (!timed && strcmp(arm, "full") && strcmp(arm, "partial") && strcmp(arm, "error") &&

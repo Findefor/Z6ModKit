@@ -449,3 +449,11 @@ camera_*
 !/scripts/check_nikon_bank_index.py
 !/tests/test_nikon_bank_index.py
 !/scripts/check_nikon_rgb_route.py
+!/docs/nikon/external.json
+!/docs/experiments/nikon-color-revisions.md
+!/scripts/check_nikon_color_revisions.py
+!/tests/test_nikon_color_revisions.py
+!/scripts/nikon-linux.Dockerfile
+!/patches/hdmi-663416a2-edge.patch
+!/scripts/check_nikon_cold.py
+!/tests/test_nikon_cold.py

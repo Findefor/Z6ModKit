@@ -4,13 +4,14 @@
 import argparse
 import hashlib
 import json
-import mmap
+import os
 from pathlib import Path
 import struct
 
 
 CONVERTER_COMMIT = 'a8d40f959316cc35890f0fd9fac944670357ec5b'
 PAGE = 4096
+READ_CHUNK = 64 * 1024
 HEADER = struct.Struct('<4s15I')
 WB = struct.Struct('<4s5I')
 FILL = 'duplicate-previous'
@@ -33,6 +34,15 @@ def read_header(data):
             or code_bits != 12 or bits not in (0, 10, 12) or cfa != 0x02010100
             or not fps_n or not fps_d):
         raise ValueError('unsupported Z62 v13 geometry, bit depth or frame rate')
+    # Optional ZEI1: xioi a75fcf9 read_exposure_index; see the export card.
+    tag, version, ei, base, step, gain = WB.unpack_from(data, 28 * 4)
+    if tag != bytes(4) or any((version, ei, base, step, gain)):
+        groups = {100: (100, 125, 160, 200, 250, 320, 400),
+                  800: (800, 1000, 1250, 1600, 2000, 2500, 3200)}
+        q12 = (4096, 5161, 6502, 8192, 10321, 13004, 16384)
+        if (tag != b'ZEI1' or version != 1 or base not in groups or step >= len(q12)
+                or ei != groups[base][step] or gain != q12[step]):
+            raise ValueError('invalid ZEI1 exposure-index metadata')
     return w, h, fps_n, fps_d
 
 
@@ -49,28 +59,49 @@ def aligned(size):
     return (size + PAGE - 1) // PAGE * PAGE
 
 
-def read_stream(data, width, height, fps_n, fps_d):
+def read_stream(source, file_size):
+    digest = hashlib.sha256()
+
+    def read_exact(size):
+        data = source.read(size)
+        if len(data) != size:
+            raise ValueError(f'ZRV ended without a valid footer (short read at byte {source.tell()})')
+        digest.update(data)
+        return data
+
+    def consume(size, payload_digest=None):
+        while size:
+            data = read_exact(min(size, READ_CHUNK))
+            if payload_digest is not None:
+                payload_digest.update(data)
+            size -= len(data)
+
+    header = read_exact(PAGE)
+    width, height, fps_n, fps_d = read_header(header)
     def samples_at(time_index):
         return time_index * SAMPLE_RATE * fps_d // fps_n
 
     payloads, missing, audio = [], [], []
-    wb = read_wb(data, 22 * 4)
+    wb = read_wb(header, 22 * 4)
     offset = PAGE
     records = timed = total_ms = max_ms = wav_cursor = 0
-    while offset + HEADER.size <= len(data):
-        magic, size, third, *words = HEADER.unpack_from(data, offset)
+    while offset + HEADER.size <= file_size:
+        block = read_exact(HEADER.size)
+        magic, size, third, *words = HEADER.unpack(block)
         body = offset + HEADER.size
         if size != HEADER.size:
             raise ValueError(f'invalid block header at byte {offset}')
         if magic == b'ZEND':
-            if (body != len(data) or not 1 <= third <= 8
+            if (body != file_size or not 1 <= third <= 8
                     or words[:2] != [records, timed] or timed != records
                     or words[8:10] != [total_ms & WORD_MASK, max_ms]):
                 raise ValueError(f'invalid ZRV footer at byte {offset}')
-            return payloads, missing, audio, records, third, samples_at(records), wav_cursor
+            return (payloads, missing, audio, records, third, samples_at(records),
+                    wav_cursor, digest.hexdigest(), fps_n, fps_d)
         if magic == b'MXD1':
-            if third != PAGE or offset + PAGE > len(data):
+            if third != PAGE or offset + PAGE > file_size:
                 raise ValueError(f'invalid MXD1 block at byte {offset}')
+            consume(PAGE - HEADER.size)
             offset += PAGE
             continue
         if magic == b'ZAV1':
@@ -83,14 +114,15 @@ def read_stream(data, width, height, fps_n, fps_d):
                     or status > 4 or (rate, channels, bits) != (SAMPLE_RATE, 2, 16)
                     or lead + pcm > duration or (status == 0 and pcm != duration)):
                 raise ValueError(f'invalid audio timing at byte {offset}')
-            if offset + span > len(data):
+            if offset + span > file_size:
                 break
             pcm_offset = body + count * 12
-            for _, elapsed, queued in struct.iter_unpack('<3I', data[body:pcm_offset]):
+            for _, elapsed, queued in struct.iter_unpack('<3I', read_exact(pcm_offset - body)):
                 if not 1 <= queued <= 3:
                     raise ValueError(f'invalid audio queue depth at byte {offset}')
                 total_ms += elapsed
                 max_ms = max(max_ms, elapsed)
+            consume(offset + span - pcm_offset)
             # v0.4.3 WAV export compares block-relative lead to an absolute cursor.
             wav_start = max(wav_cursor, lead)
             wav_cursor = max(wav_start + pcm, lead + duration)
@@ -106,22 +138,42 @@ def read_stream(data, width, height, fps_n, fps_d):
                     or (third == 0) != (encoding == 3) or third > width * height * 19 // 8):
                 raise ValueError(f'invalid frame record at byte {offset}')
             span = aligned(HEADER.size + third)
-            if offset + span > len(data):
+            if offset + span > file_size:
                 break
-            update = read_wb(data, offset + 8 * 4)
+            update = read_wb(block, 8 * 4)
             if update is not None:
                 wb = update
             if encoding == 1:
-                with memoryview(data)[body:body + third] as payload:
-                    digest = hashlib.sha256(payload).hexdigest()
+                payload_digest = hashlib.sha256()
+                consume(third, payload_digest)
                 payloads.append(dict(record_ordinal=ordinal, time_index=ordinal - 1,
                                      payload_file_offset=body, payload_bytes=third,
-                                     payload_sha256=digest, wb_gains=wb))
+                                     payload_sha256=payload_digest.hexdigest(), wb_gains=wb))
             else:
                 missing.append(ordinal)
+            consume(span - HEADER.size - third)
             records += 1
         offset += span
     raise ValueError(f'ZRV ended without a valid footer (next block at byte {offset})')
+
+
+def payload_repetitions(payloads):
+    groups = {}
+    runs = []
+    for payload in payloads:
+        ordinal = payload['record_ordinal']
+        digest = payload['payload_sha256']
+        group = groups.setdefault(digest, [])
+        if group and group[-1] == ordinal - 1:
+            if runs and runs[-1][-1] == ordinal - 1:
+                runs[-1].append(ordinal)
+            else:
+                runs.append([ordinal - 1, ordinal])
+        group.append(ordinal)
+    return dict(distinct_payload_digests=len(groups),
+                repeated_payload_records=len(payloads) - len(groups),
+                repeated_payload_groups=[group for group in groups.values() if len(group) > 1],
+                contiguous_repeat_runs=runs)
 
 
 def output_plan(payloads, records, mode, limit):
@@ -146,7 +198,8 @@ def audio_summary(blocks, duration, wav_end):
         status = 'no-timing-blocks'
     elif 4 * duration + 36 >= WORD_MASK:
         status = 'rejected-riff-size'
-    return dict(sample_rate=SAMPLE_RATE, blocks=blocks, v043_wav_status=status,
+    return dict(sample_rate=SAMPLE_RATE, blocks=blocks, nominal_timeline_sample_frames=duration,
+                v043_wav_status=status,
                 v043_wav_declared_sample_frames=duration if status == 'projected' else None,
                 v043_wav_projected_written_sample_frames=max(duration, wav_end)
                 if status == 'projected' else None)
@@ -234,13 +287,15 @@ def manifest(path, mode=FILL, limit=0, report=None, *, rst_path=None):
     if mode not in MODES or not 0 <= limit <= 0xFFFFFFFFFFFFFFFF:
         raise ValueError('invalid dropped frame mode or limit')
     with path.open('rb') as source:
-        if source.seek(0, 2) < PAGE:
+        before = os.fstat(source.fileno())
+        if before.st_size < PAGE:
             raise ValueError('truncated ZRV header page')
-        with mmap.mmap(source.fileno(), 0, access=mmap.ACCESS_READ) as data:
-            w, h, fps_n, fps_d = read_header(data)
-            payloads, missing, audio, records, reason, duration, wav_end = read_stream(
-                data, w, h, fps_n, fps_d)
-            digest = hashlib.sha256(data).hexdigest()
+        payloads, missing, audio, records, reason, duration, wav_end, digest, fps_n, fps_d = (
+            read_stream(source, before.st_size))
+        after = os.fstat(source.fileno())
+        if (before.st_size, before.st_mtime_ns, before.st_ctime_ns) != (
+                after.st_size, after.st_mtime_ns, after.st_ctime_ns):
+            raise ValueError('ZRV changed while being read')
 
     first = payloads[0]['record_ordinal'] if payloads else None
     last = payloads[-1]['record_ordinal'] if payloads else None
@@ -251,6 +306,7 @@ def manifest(path, mode=FILL, limit=0, report=None, *, rst_path=None):
         zrv=dict(fps_numerator=fps_n, frame_step=fps_d, record_count=records, end_reason=reason,
                  first_payload_record_ordinal=first, last_payload_record_ordinal=last,
                  written_payload_count=len(payloads), written_payloads=payloads,
+                 payload_repetitions=payload_repetitions(payloads),
                  explicit_missing_count=len(missing),
                  missing=dict(leading=[n for n in missing if first is None or n < first],
                               interior=[n for n in missing if first is not None and first < n < last],

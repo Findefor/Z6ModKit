@@ -765,7 +765,9 @@ No mounted card, ready=1: all reject with 80000001, both no-slot and
 HDMI ban. Compare the earlier separate ready, delivery and slot controls.
 
 <a id="nikon-board"></a>
-## Cold integration: BLOCKED on both, no new mounted result
+## Original integration attempt: BLOCKED at 11b74d3
+
+Historical result; see [restored Linux controls](#nikon-cold) for the later PASS.
 
 The local Linux arm64 build/run tags for 663416a2 and BuildKit cache are
 missing. The recovered observer volume's HPD-only ELF matches #60
@@ -900,39 +902,60 @@ sources, EDID captures, card images or movies are committed.
 ```
 </details>
 
+
 <details>
-<summary>Evidence graph · Fresh cold boot with a classified sink and virtual XQD</summary>
+<summary>Evidence graph · Cold DDC, original upper START and closed FHD30 MOV</summary>
 
 <!-- research-graph -->
 ```json
 {
   "id":"exp.nikon-mounted",
-  "label":"Fresh cold boot with a classified sink and virtual XQD",
-  "anchor":"nikon-board",
-  "runs":{"C1.70":{"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"BLOCKED"},"C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"BLOCKED"}},
+  "label":"Cold DDC, original upper START and closed FHD30 MOV",
+  "anchor":"nikon-cold",
+  "runs":{"C1.70":{"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"},"C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"}},
   "scripts":[
     "scripts/run_nikon_ddc.py",
+    "scripts/check_nikon_cold.py",
     "scripts/run_w8_full_movie.py",
-    "scripts/check_w8_full_movie.py"
+    "scripts/check_w8_full_movie.py",
+    "scripts/w8_recorded_mov.py",
+    "scripts/check_nikon_joint.py",
+    "scripts/nikon_differentials.py",
+    "scripts/nikon_behavior.py"
   ],
-  "conditions":"Require fresh defaults and a keyed guest with a classified sink on the patched pinned QEMU board.",
-  "limits":"No matching offline Linux runtime and toolchain. Previous 25p movies and journal preflight cannot substitute.",
+  "conditions":"Fresh factory, virtual XQD, timed lever/REC/REC, stock master, no supplied OPEN. Separate no-cable and 22 s HPD arms. PASS is guest evidence.",
+  "limits":"Synthetic sink, modeled I_PCM encoder. Host quit resets reported separately. No wire, physical packing, source pixel identity or universal menu claim.",
   "nodes":[
-    {"id":"question.nikon-mounted","label":"Does the full board deliver the same IRQ and sink class, admit START with mounted media and close a 30p MOV?","evidence":["unverified"],"hypothesis":"open"}
+    {"id":"condition.nikon-cold","label":"One master at reset, synthetic defaults, DDC, scene and XQD; independent observer arms."},
+    {"id":"object.nikon-converted","label":"After native converter writes the third output byte","space":"runtime-code","addresses":{"C1.70":"0x10274B4A","C1.62":"0x10274A0E"}},
+    {"id":"claim.nikon-cold-file","label":"Low HPD FHD30 Off: stock upper START and STOP close a guest MOV with 30000/1001 video and sowt PCM16.","evidence":["emulated"],"hypothesis":"supported"},
+    {"id":"claim.nikon-cold-join","label":"Post-lever HPD: class 1, effective 10-bit selector, Off, ordinary STANDARD and a successful mounted FHD30 START through MOV closure.","evidence":["emulated"],"hypothesis":"supported"},
+    {"id":"claim.nikon-uhd-mismatch","label":"A 3840x2160 avc1 entry from the UHD8 guest implies 3840x2160 decoded frames in the pinned model.","evidence":["emulated"],"hypothesis":"refuted"},
+    {"id":"claim.nikon-early","label":"Classifying the synthetic sink before the lever suffices for the same recording outcome as insertion at 22 s.","builds":["C1.70"],"evidence":["emulated"],"hypothesis":"refuted"},
+    {"id":"question.nikon-mounted","label":"Where does the early versus late HPD path first diverge upstream of the original request, and which live inputs veto it?","evidence":["unverified"],"hypothesis":"open"}
   ],
   "edges":[
-    ["question.nikon-mounted","limited_by","condition.nikon-grid"],
-    ["question.nikon-mounted","depends_on","claim.nikon-ddc"],
+    ["question.nikon-mounted","depends_on","claim.nikon-cold-join"],
     ["question.nikon-mounted","depends_on","claim.nikon-matrix"],
-    ["question.nikon-mounted","depends_on","claim.avc-w8-full-start"],
-    ["question.nikon-mounted","depends_on","claim.avc-w8-full-closure"]
+    ["claim.nikon-cold-file","depends_on","claim.avc-w8-full-start"],
+    ["claim.nikon-cold-file","depends_on","claim.avc-w8-full-closure"],
+    ["claim.nikon-cold-join","depends_on","claim.nikon-ddc"],
+    ["claim.nikon-cold-join","depends_on","object.nikon-converted"],
+    ["claim.nikon-uhd-mismatch","limited_by","condition.nikon-cold"],
+    ["claim.nikon-uhd-mismatch","depends_on","claim.avc-w8-full-closure"],
+    ["claim.nikon-early","depends_on","claim.nikon-cold-join"],
+    ["claim.nikon-cold-file","limited_by","condition.nikon-cold"],
+    ["claim.nikon-cold-join","limited_by","condition.nikon-cold"]
   ]
 }
 ```
 </details>
 
+
 <a id="nikon-differentials"></a>
 ## Can a documentary comparison be promoted to an execution result?
+
+Historical counts for this slice. See [the later exact joins](#nikon-cold).
 
 **No automatic promotion.** Host checks PASS against both scoped rule
 sets. [Reproduction and contracts](../nikon/README.md#differential-experiments).
@@ -1213,7 +1236,7 @@ Per build: all twelve requests produced distinct first-bank journals.
 Read back 94 records and seven requested values in each. Four deliberate
 8-bit override controls per build remain documentary menu negatives.
 This checks the host fixture, **not** guest acceptance. The combined
-[cold result](#nikon-board) remains BLOCKED.
+[initial attempt](#nikon-board) was BLOCKED; see [the later boot](#nikon-cold).
 
 ### Picture Control documentation contrast
 
@@ -1270,3 +1293,374 @@ as metadata when N-Log makes the actual Picture Control unavailable.
 }
 ```
 </details>
+
+<a id="nikon-external"></a>
+## External Evidence Integration · 13–20 December 2026
+
+[Cold reruns](#nikon-cold) · [geometry](#nikon-geometry) ·
+[color](nikon-color-revisions.md#color-revisions) ·
+[RAW](zrv-export-manifest.md#zrv-dec18-streaming).
+Independent **Astra xHigh ACCEPT** for the listed bounded results, not
+overall PR acceptance. Rechecked both master identities, FAT and MOV
+clocks, transfer controls, slot spans, registry and graph. The original
+Python EI validation gap was corrected during review. Hardware NO-GO.
+
+Baseline `11b74d3`. Reviewed PRs #51–60 against
+[main at b07f946](https://github.com/Findefor/Z6ModKit/tree/b07f9469bc64d0ab92126c3760d50a9f463cfefd).
+#51–53 and #55–60 are merged there, not a license to transplant results.
+Keep the [existing per-PR comparisons](../nikon/peers.json), reuse
+[#53 in the revision test](nikon-color-revisions.md#color-revisions),
+and distinguish #59's observer controls and #60's HPD-only trial below.
+No outside hardware modifications executed or imported.
+
+[Source registry](../nikon/external.json): inspected branch tips, UTC
+commit dates, license source Git blobs, comparison bases and file counts.
+Deltas are **since the cited base**, not necessarily all inside the date
+window. First pins have no measured prior delta. Scope is the files
+examined, not blanket permission to redistribute contents. Follow the
+source column to the pinned method, license to the reviewed terms.
+
+| Source · branch | UTC · commit | Prior → commits / paths | License evidence |
+| --- | --- | --- | --- |
+| [xioi/z6iifw_patch](https://github.com/xioi/z6iifw_patch/blob/a75fcf926debfaaaec7e8fda0fd76dccb80b2467/docs/research-notes.md#L2061-L2072) · master | 2026-12-18 · [a75fcf926](https://github.com/xioi/z6iifw_patch/commit/a75fcf926debfaaaec7e8fda0fd76dccb80b2467) | caa77dd64 → +98 / 57 | [MIT](https://github.com/xioi/z6iifw_patch/blob/a75fcf926debfaaaec7e8fda0fd76dccb80b2467/LICENSE) |
+| [abaeyens/qemu-expeed](https://github.com/abaeyens/qemu-expeed/blob/aef38ddeac5491f39560138211c99db9f265bbe2/qemu/mipu_model.c) · main | 2026-12-19 · [aef38ddea](https://github.com/abaeyens/qemu-expeed/commit/aef38ddeac5491f39560138211c99db9f265bbe2) | 2a29e303e → +11 / 28 | [GPL-2.0 text; or-later scope not established by COPYING alone](https://github.com/abaeyens/qemu-expeed/blob/aef38ddeac5491f39560138211c99db9f265bbe2/COPYING) |
+| [JKWTCN/z7ii-extensions](https://github.com/JKWTCN/z7ii-extensions/blob/bacc13c0b4c025827201fbbb94c47d93f064ae93/docs/movie-open-gate.md) · main | 2026-12-19 · [bacc13c0b](https://github.com/JKWTCN/z7ii-extensions/commit/bacc13c0b4c025827201fbbb94c47d93f064ae93) | dac7884ad → +14 / 213 | [MIT](https://github.com/JKWTCN/z7ii-extensions/blob/bacc13c0b4c025827201fbbb94c47d93f064ae93/LICENSE) |
+| [WonderLantern/wonder-lantern-z30](https://github.com/WonderLantern/wonder-lantern-z30/blob/dc8792aede8234be52189d1c43a9d39da5304ddc/docs/open-gate-32-readout.md#L897-L922) · main | 2026-12-19 · [dc8792aed](https://github.com/WonderLantern/wonder-lantern-z30/commit/dc8792aede8234be52189d1c43a9d39da5304ddc) | e37d9d4de → +43 / 115 | [MIT root with stated sound-file and third-party exclusions](https://github.com/WonderLantern/wonder-lantern-z30/blob/dc8792aede8234be52189d1c43a9d39da5304ddc/LICENSE) |
+| [n510z/z50-open-gate](https://github.com/n510z/z50-open-gate/blob/74ac3da4dc3c04c41567052c567fdbee958aaee6/README.md#L239-L256) · main | 2026-12-17 · [74ac3da4d](https://github.com/n510z/z50-open-gate/commit/74ac3da4dc3c04c41567052c567fdbee958aaee6) | first pin | [GPL-3.0-or-later for own material per README; check third-party terms](https://github.com/n510z/z50-open-gate/blob/74ac3da4dc3c04c41567052c567fdbee958aaee6/LICENSE) |
+| [n510z/z30-open-gate](https://github.com/n510z/z30-open-gate/blob/22f465466c77ddb82ba355440f6ca07e248c7f32/README.md#L50-L62) · main | 2026-12-17 · [22f465466](https://github.com/n510z/z30-open-gate/commit/22f465466c77ddb82ba355440f6ca07e248c7f32) | first pin | [No root license; NOTICE lists component licenses (MIT, GPL-2.0-or-later, GPL-3; no blanket grant)](https://github.com/n510z/z30-open-gate/blob/22f465466c77ddb82ba355440f6ca07e248c7f32/NOTICE.md) |
+| [Miku-Z/z30-direct-isp-tool](https://github.com/Miku-Z/z30-direct-isp-tool/blob/83937ac3e683ea127f851c822338483ed70530c2/README.md#L98-L132) · main | 2026-12-14 · [83937ac3e](https://github.com/Miku-Z/z30-direct-isp-tool/commit/83937ac3e683ea127f851c822338483ed70530c2) | first pin | [MIT root; portions attributed to Wonder Lantern](https://github.com/Miku-Z/z30-direct-isp-tool/blob/83937ac3e683ea127f851c822338483ed70530c2/LICENSE) |
+| [wilfredor/qemu-expeed](https://github.com/wilfredor/qemu-expeed/blob/b5d889d3ccb5a506103ff5b7bccc57d72225f5aa/README.md) · z7ii | 2026-12-12 · [b5d889d3c](https://github.com/wilfredor/qemu-expeed/commit/b5d889d3ccb5a506103ff5b7bccc57d72225f5aa) | 663416a2e → +8 / 39 | [GPL-2.0 text; or-later scope not established by COPYING alone](https://github.com/wilfredor/qemu-expeed/blob/b5d889d3ccb5a506103ff5b7bccc57d72225f5aa/COPYING) |
+| [Weedn88/Nikon-Z6II-Z7II-Firmware-Research](https://github.com/Weedn88/Nikon-Z6II-Z7II-Firmware-Research/blob/1dba4d1ea72cf3a5042678f94ea5f38270a479aa/hdmi/README.md#L20-L74) · main | 2026-12-15 · [1dba4d1ea](https://github.com/Weedn88/Nikon-Z6II-Z7II-Firmware-Research/commit/1dba4d1ea72cf3a5042678f94ea5f38270a479aa) | first pin | [No root license; README states no repository-wide documentation license](https://github.com/Weedn88/Nikon-Z6II-Z7II-Firmware-Research/blob/1dba4d1ea72cf3a5042678f94ea5f38270a479aa/README.md) |
+
+<a id="nikon-geometry"></a>
+### What would count as Open Gate?
+
+**Do not collapse stages.** For a given optical field, first locate actual
+sensel coordinates and readout timing. Match a source-generation marker
+through Bayer phase, sampled RAW dimensions/stride, MIPU W8 dimensions and
+planes, IIP crop and scale. Compare **separate** preview and recording
+branches; inspect the AVC SPS including crop, container sample entry,
+track dimensions, pixel aspect and final display aspect. Preview is not
+necessarily the encoder's input. Skip/binning can preserve field while
+reducing detail; a central crop cannot. A scaler can produce the same
+coded dimensions from either. For a clean aperture W×H, DAR = W/H × SAR.
+Changing only track metadata can undo a squeeze but cannot recover a row.
+
+* **Z7 II** · JKWTCN reports C1.70 2058×1372 at nominal 25/30/50
+  (30 = 29.97); vertical seams during pans at 50. Do not mix the former
+  2070×1380 padded variant with the current
+  [2064 MIPU pitch](https://github.com/JKWTCN/z7ii-extensions/blob/bacc13c0b4c025827201fbbb94c47d93f064ae93/extensions/plugins/movie_open_gate/open_gate_mipu.h).
+  A geometry and motion test, not a sensor address map for Z6 II.
+* **Z30** · WonderLantern reports a taller view but a 3840×2160
+  DSC_1195.MOV, normal standby versus squeezed recording. Changing
+  `tkhd` height to 2532 **offline** yielded interpreted SAR 180:211,
+  DAR 320:211 without adding rows or a `pasp` entry. Separately, n510z
+  C1.20 R23's 3840×2560 / 3216×2160 examples are synthetic; no third
+  bank / successful capture demonstrated there. TEST 3 omits the module.
+* **Z50** · n510z reports one YA C2.60 body, about 99% field,
+  3840×2560, 7/5 decimation, 4000/3976 columns, ISP height crop 2640,
+  IMP 3984×2656. Keep these stages distinct. The
+  [24 + 8 repeated table tests](https://github.com/n510z/z50-open-gate/blob/74ac3da4dc3c04c41567052c567fdbee958aaee6/sensor-tests/README.md#L17-L28)
+  are not proof of atomic changes or Z6 II behavior.
+* **Z6 II** · xioi's Dec 16 **plan**, not a working mode: extend
+  2022×1138 RAW (3040 pitch) toward 2022×1348, or 3032×1728
+  toward 2012–2028 rows. Neither proves full-field sampling, which
+  photosites are merged or skipped, or actual accessible blanking.
+  Do not equate the 2022-wide frontend with the 2014-wide W8 surface.
+
+**Local discriminator.** `check_nikon_packing.py --gate --json` on
+both masters: substitute width/height in the existing dimension read
+fixture only, at runtime 103088E4 / 103080AC (C1.70 / C1.62, base
+10020000), both format controls. For 1984…2047 × 1130, wide pitch
+matches align16(floor(3W/2)); for all 32 even widths, both tight 12
+and two samples in three bytes match. On artificial odd widths only
+30 and 28 match, respectively. Separate aligned byte and nibble regions
+fit 18/32 even widths, exceed 14. Single-byte, packed 10 and three in
+four bytes need less space, so padding remains possible. An uncompressed
+16-bit word for every sample in the same row exceeds it. This tests
+footprints, not semantics, chroma order, sample depth or cross-row carry.
+The model's 2014-byte store at 3024 pitch and [IIP format bit](#nikon-layout)
+do not establish the missing payload.
+
+| Target as descriptor input only | Native wide pitch / C−Y bytes | Tight RAW10 / RAW12 bytes | RAW12 MB/s at 25 | Square-pixel DAR / SAR for exactly 3:2 | One wide 4:2:2 surface spare bytes |
+| --- | ---: | ---: | ---: | --- | ---: |
+| 1920×1280 | 2880 / 3686400 | 3072000 / 3686400 | 92.16 | 3:2 / 1:1 | +12785664 |
+| 3008×2000 | 4512 / 9024000 | 7520000 / 9024000 | 225.6 | 188:125 / 375:376 | +2110464 |
+| 6048×4024 photo-size proxy | 9072 / 36505728 | 30421440 / 36505728 | 912.6432 | 756:503 / 503:504 | −52852992 |
+
+C1.70 PASS; C1.62 PASS. W8 slot reference: 20,158,464 bytes per slot
+in the existing mode-7 pool, **not** a RAW allocation. Last column assumes
+two full-pitch planes. The first two pass this necessary size check
+even at 4:2:2; no scheduler, memory-traffic or codec feasibility follows.
+The last fails even before C. One full-size RAW12 pair needs 73,011,456
+bytes before padding. Sweep also emits 4:2:0, four-slot and 30/60 budgets.
+Targets are not the total physical sensor array. Readout, physical field,
+binning, preview transform and encoder results remain unknown; compare
+fixed boundary marks and alias patterns against crop-only, resize-only
+and metadata-only controls.
+
+### External RAW, color and timing contrasts
+
+[ZRV streaming controls and report provenance](zrv-export-manifest.md#zrv-dec18-streaming)
+separate capture attempts, leased memory, generation/slot reuse,
+timeline records, written payloads, donors and audio. No fresh stock
+RAW capture. [Revision contrast](nikon-color-revisions.md#color-revisions)
+compares only the MIPU implementation from 663416a2 and 2a29e303 on
+the same input. The newer main's MIPU blob matches the latter; board,
+launcher and GPIO changes are **not** included. Miku-Z's grouped Z30 RGB65
+Jacobian is a candidate perturbation method, not a replacement for six
+205-point uploads. The wilfredor fork's Z7 II still path predates the
+window. Weedn88's VIC 95 dedicated vs 96/97 default path concerns timing
+selection, not measured link bandwidth. AP-032 totals include 2,666
+re-counted cases among 3,306 and no published independent harness.
+Keep the same synthetic sink but vary advertised timing before inferring
+delivered UHD from the producer or menu.
+
+| Objective | What is feasible in this scope | Missing discriminator |
+| --- | --- | --- |
+| Internal RAW12 | Modified C1.70 third-party 1080p60: 1600 distinct encoded payloads / 1629 positions; 100p 402/500. At nominal 60, tight uncompressed FHD is 186.624 MB/s. | Not lossless continuity, Z6 II stock operation, or simultaneous MOV. 4K first output allocation failed. Match frame marks, RST omissions, exposure and PCM clocks. |
+| RAW10 | Tight FHD 60 minimum 155.52 MB/s (5/6 of RAW12); 10-bit metadata acceptance is not capture. | Require measured source precision, packing, independent decoder and actual pool/queue budget; no scaling of codec timing from this ratio. |
+| N-Log 8 bit | A synthetic RGB substitution can be encoded in an 8-bit model file. | Not the Nikon function or a live log route; 8-bit selection suppresses effective log in the saved-grid replay. Compare unfitted exposure and legal/full range before any LUT claim. |
+| N-Log 10 bit | Effective N-Log observed with the late class-1 sink; compare matched Off and HLG below. | No demonstrated internal 10-bit AVC, verified HDMI wire data or physical camera reproduction. A wide row and the 8-bit model file cannot supply those missing checks. |
+
+
+
+<details>
+<summary>Evidence graph · Geometry sweep and external transfer boundaries</summary>
+
+<!-- research-graph -->
+```json
+{
+  "id":"exp.nikon-external",
+  "label":"Geometry sweep and external transfer boundaries",
+  "anchor":"nikon-geometry",
+  "runs":{"C1.70":{"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"},"C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"}},
+  "scripts":[
+    "scripts/check_nikon_packing.py",
+    "scripts/nikon_differentials.py",
+    "scripts/nikon_behavior.py",
+    "scripts/zrv_export_manifest.py"
+  ],
+  "conditions":"Original W8 descriptor on each EG master, isolated dimension substitution. The separate ZRV checks are host tests, not stock firmware runs.",
+  "limits":"No cross-body address transfer, actual sensor readout, native RAW writing, simultaneous recording or decoded origin inference.",
+  "nodes":[
+    {"id":"condition.nikon-transfer","label":"Comparative sources are reports, plans or models. The only build runs here are the W8 descriptor controls."},
+    {"id":"claim.nikon-widths","label":"Even-width pitch cannot discriminate packed 12 from paired three-byte units. The photo-size proxy exceeds the tested W8 span.","evidence":["emulated"],"hypothesis":"supported"},
+    {"id":"question.nikon-gate","label":"Which physical rows, crop, transform and matching encoded aspect result on Z6 II?","evidence":["unverified"],"hypothesis":"open"},
+    {"id":"question.nikon-raw-clock","label":"Can independent exposure and audio cues distinguish per-buffer reuse, missing exposures and converter-side duplication?","builds":["C1.70"],"evidence":["hardware-reported","unverified"],"hypothesis":"open"}
+  ],
+  "edges":[
+    ["claim.nikon-widths","depends_on","claim.nikon-packing"],
+    ["question.nikon-gate","depends_on","claim.nikon-uhd-mismatch"],
+    ["question.nikon-gate","depends_on","claim.nikon-widths"],
+    ["question.nikon-gate","depends_on","question.open-gate-window"],
+    ["question.nikon-raw-clock","depends_on","question.safety-zrv"],
+    ["question.nikon-raw-clock","depends_on","question.frontend-slot-owner"],
+    ["question.nikon-raw-clock","limited_by","condition.nikon-transfer"],
+    ["question.nikon-gate","limited_by","condition.nikon-transfer"]
+  ]
+}
+```
+</details>
+
+<a id="nikon-cold"></a>
+## Cold Linux board: does the timing of the modeled plug matter?
+
+**Yes in this fixture.** Compare HPD high from boot with one low→high
+edge at virtual 22 s, after the lever at 20 s but before REC at 25 s
+and 28 s. Predict: if class 1 alone suffices, both should reach the
+same selector and admit START. C1.70 refutes that prediction. Test
+rank is a guest result, **not** the host's QMP teardown status.
+
+### Recreate without a pre-existing Linux image
+
+Docker Desktop 29.3.1, Linux arm64 VM on Apple Silicon. Native arm64
+host tools inside Linux, ARM guest via TCG; not a Darwin-native firmware
+run. The recovered #60 HPD-only ELF and original checkout are untouched.
+No need for emulation of an x86 build host. Rebuilt two Ubuntu 24.04
+images from the official digest; the [recipe](../../scripts/nikon-linux.Dockerfile)
+pins 20 direct packages including the ARM binutils and FFmpeg.
+Original and pinned rebuild: identical 410-line `dpkg-query -W` SHA-256
+`1f113c456045c4d38c1f25b596519e4cd3d3bdc24f1e14e023d8b390d48c109b`.
+This checks the resolved set, not bit-identical images; archive retention
+can change. Only dependency acquisition uses network. Build from stdin,
+never the working tree. Use an empty, distinct volume for each board.
+
+```sh
+# Private absolute paths: vendor git pin, QEMU tarball, one master,
+# new board directory and private output parent. Pin verified by host tools.
+img=z6modkit-pr54:locked
+docker build --platform linux/arm64 -t "$img" - < scripts/nikon-linux.Dockerfile
+docker run --network=none --pull=never --rm "$img" dpkg-query -W | shasum -a 256
+# For the static board omit --edge. Never stack on the HPD-only patch.
+"$py" scripts/run_nikon_ddc.py board "$vendor" "$board" --edge
+vol=$(docker volume create)
+docker run --network=none --pull=never --rm -v "$vol:/opt" \
+  -v "$tarball:/src.tar.xz:ro" -v "$board/qemu:/in:ro" "$img" sh -ec '
+  cd /opt
+  echo "816b7022a8ba7c2ac30e2e0cf973e826f6bcc8505339603212c5ede8e94d7834  /src.tar.xz" | sha256sum -c -
+  tar xJf /src.tar.xz
+  bash /in/apply_and_build.sh /opt/qemu-9.1.0
+  sha256sum qemu-9.1.0/build/qemu-system-arm'
+# Use a fresh out parent per capture. Capture process status separately.
+mkdir "$out"
+docker run --network=none --pull=never --rm --cpus=5 --memory=4500m \
+  -v "$vol:/opt:ro" -v "$PWD/scripts:/tools:ro" -v "$vendor/scripts:/vendor/scripts:ro" \
+  -v "$master:/master:ro" -v "$out:/out" -e PYTHONDONTWRITEBYTECODE=1 \
+  -e QEMU=/opt/qemu-9.1.0/build/qemu-system-arm "$img" \
+  python3 /tools/run_nikon_ddc.py capture "$build" /master /vendor /out/replay \
+  --arm late --observer fields --size 1080 --depth 10 --tone off >"$out/boot.log" 2>&1
+"$py" scripts/check_nikon_cold.py "$out/replay" "$out/boot.log"
+```
+
+[QEMU 9.1.0 and tool pin](avc-w8-full-movie.md#full-fixture),
+[DDC adapter](../../patches/hdmi-663416a2-ddc.patch),
+[optional timed edge](../../patches/hdmi-663416a2-edge.patch).
+Reused the compiled base in a second volume and rebuilt only the
+changed HDMI unit plus link; checked a clean export against this source.
+Observed ARM system ELF hashes: static DDC
+`4158f9fcd26a0de88c140ebbdf3f977b12f525e805c12728fb505a85bba33f9c`;
+edge `bfbfbd9359a644a5002ddf566ef23bb47f8c2f90740c72bd4cb3898c8a39530a`.
+The original [10-bit request is saved, not negotiated](#nikon-ddc).
+Both builds use the extracted master hashes and runtime base 10020000
+in [the module table](nikon-color-revisions.md#color-revisions); verify
+the embedded master at **flash file offset** 20000. Single master,
+synthetic parameter banks, scene and exMCU replies, existing host power-on
+call, then no guest method calls or live edits. Existing virtual XQD and
+original FAT allocation. No lower OPEN. No hardware; **Hardware NO-GO**.
+
+### Same guest, from DDC to a closed file
+
+`emulated` · **C1.70 PASS, C1.62 PASS**. Prior cold attempt was blocked
+before execution. New defaults per guest. C01/C02=1/4, C1E/C1F=1/0,
+126D/126E/12A4=0/0/0 for the first control. Runtime pairs below are
+C1.70 / C1.62. PC minus base is the EG file offset.
+
+1. `full` from boot: C1.70 `plain`, `stock`, `ddc`, `path`, and the
+   matched edge ELF `fields` observer produce no MOV. No request in
+   probed arms. Full `ddc` C1.62: same negative. Pin-only C1.70:
+   29 unsuccessful waits, no MOV. Unlike [#60](https://github.com/Findefor/Z6ModKit/blob/b07f9469bc64d0ab92126c3760d50a9f463cfefd/docs/experiments/avc-hdmi-hpd.md),
+   different saved settings, rate, board and probes; not a reversal of
+   that 25p result. Early `fields` **does** deliver [1,18], but remains
+   16A5=1 with no observed selector change, intent or upper request.
+   Both record keys are scheduled and slot 0 reports class 5 with
+   1,065,025,536 usable bytes. Not an admission rejection.
+2. `late`, `fields`: the same 22 s edge on both masters produces
+   32 commands, IRQ 84h, status echoes and 256 data byte reads.
+   Each group of 16 completes with R1=800000h and wait return 1.
+   Both parser inputs hash to the synthetic base and CTA (VIC 34,
+   4:2:2 flag). The initial sink value sampled at the waits is stale.
+   Event 4206101E reaches 104DFB4A / 104DC25A with [1,18] and
+   class 1. Selector +44 becomes 0 at 106BF3C2 / 106C20DE.
+   16A5/1688/16BF then **0/0/0**, i.e. effective ten-bit selection,
+   no log, no HLG. Not a measurement of a transmitter.
+3. Intent at 103EC07C / 103ED7A0, transition return 1 at
+   103EC0AC / 103ED7D0, original trigger state zero at
+   1045AB6C / 10459C98. Request 1045A618 / 10459744,
+   admission 1045A69E / 104597CA: pair (1,0), 1906, snapshot +168 and
+   record +A8 all zero, class 5 with positive space. START writes
+   success to the original caller's byte. After enqueue, STOP(0),
+   fs_close → switch → moov → join → joined(0) → close(0).
+   A close before START is insufficient.
+4. Between START and STOP **in this guest**, 122 / 124 observations
+   after the converter writes R1+6 (10274B4A / 10274A0E):
+   id 1, ordinary STANDARD pointer 119EF678 / 119D6D28,
+   **140/136/132** throughout. Both flags stay clear. Earlier id
+   1223 LANDSCAPE gives 144/136/132. The N-Log record can also be
+   id 1 but has a different pointer; neither id nor a menu name alone
+   is a profile witness. Conversion count is not a frame count.
+   No claim these fields were rendered into this particular MOV.
+
+| Guest arm | File bytes C1.70 / C1.62 | Distinct IDR pixels | Host quit |
+| --- | ---: | --- | --- |
+| low, ddc | 13,354,594 / 14,108,847 | 3 / 3 | PASS / PASS |
+| late, path | 13,058,229 / 14,818,205 | **1** / 3 | FAIL / FAIL |
+| late, fields | 13,657,268 / 14,776,308 | 2 / 3 | FAIL / FAIL |
+| late, state (no per-converter stops) | 13,897,850 / 13,099,189 | 3 / 1 | PASS / PASS |
+| late, plain (no added probes) | 13,736,277 / not run | 3 / — | PASS / — |
+
+Each listed file: both FAT copies, directory + chains and exact MOV bytes,
+1920×1080 AVC, 60 coded × 1001/30000 s, 59 presented after the edit,
+96,096 stereo frames of 48 kHz signed 16-bit little-endian PCM (silence).
+Independent native reconstruction versus FFmpeg with and without edits.
+All 60 C1.70 late `path` pictures are identical. The same holds for
+C1.62 late `state` within its own clip. The
+[#59 observer warning](https://github.com/Findefor/Z6ModKit/blob/b07f9469bc64d0ab92126c3760d50a9f463cfefd/docs/experiments/avc-observer-phase.md)
+matters: do not infer fresh exposures, attach a buffer from a sibling
+run, or assign causality to one probe without a matched counterfactual.
+The modeled DMA warns about re-entrancy; low C1.62 also logs a refused
+1024-byte IIP write at C2D34E80 around 31.915 s. Not a clean DMA claim.
+
+QMP reset on `quit` after VTIME-END is a **host failure**, not a failed
+guest close. For the first two late `path` cases the pinned driver exited
+before writing run metadata; extracted with mcopy from the same
+`card.img@@4194304` after exit and verified independently. The updated
+runner records only quit resets, lets the driver reap QEMU, extracts
+and writes reports, then still exits nonzero. Other transport failures
+propagate. `check_nikon_cold.py` requires complete run metadata. Use
+`low/ddc` for the two exact documentary joins: **movie.fps-30** (coded
+track clock, not the presentation count) and **movie.mov** (sowt). Only
+that specific modeled arm, not an entire rule domain or hardware.
+No claim of a physical HDMI connection is used to promote these results.
+
+### Matched mode and negative controls
+
+Vary only the indicated saved inputs on C1.70, same `late/path` board
+and writable volume. Compare 161E/1620 separately from 16A5/1688/16BF.
+The latter triple is shown at admission or the last post-report
+conversion/ready observation for a negative. All deliver class 1. “None”
+means **no upper request**, not a failed in-request test.
+
+| 30p request | Live triple | Upper path / file | Host quit |
+| --- | --- | --- | --- |
+| 1080, 8 Off | 1/0/0 | START → STOP, FHD 60 coded / 59 shown | FAIL |
+| 1080, 10 Off | 0/0/0 | START → STOP, FHD 60 / 59 | FAIL |
+| 1080, 10 N-Log | 0/1/0 | None; no MOV | PASS |
+| 1080, 10 HLG | 0/0/1 | None; no MOV | PASS |
+| 2160, 8 Off | 1/0/0 | START → STOP; **geometry FAIL** below | PASS |
+| 2160, 10 Off | 0/0/0 | None; no MOV | FAIL |
+| 2160, 10 N-Log | 0/1/0 | None; no MOV | FAIL |
+| 2160, 10 HLG | 0/0/1 | None; no MOV | FAIL |
+
+* Under HPD high from boot (`full/ddc`), none of those eight C1.70
+  saved combinations reached a request; these arms alone do not measure
+  final classification. On the timed board, `sham/path` schedules a
+  low→low event at 22 s and records without DDC; `drop/path` begins high
+  then drops at 22 s, still no request. These are control observations,
+  not a theory about a cable latch.
+* `late/state` omits all per-conversion stops. Both FHD10 Off hosts
+  exit cleanly, both guests close a verified MOV. No conversion observation
+  in this observer. C1.62 N-Log FHD and Off UHD at 10 remain pre-request
+  negatives with writable media, matching C1.70. For C1.70 FHD10 Off,
+  absent (`path`), unformatted and nearly full (`state`) slots instead
+  report 1/0, 3/0 and 5/0 (class/usable bytes); no request. All three
+  deliver the same EDID report. Separate media from profile, both from
+  early-plug timing. No-slot START rejection in the older **invoked**
+  slice cannot explain a request never made by this guest.
+* For **UHD8 Off**, the live pair is 2/4. The guest writes an
+  `avc1` 3840×2160 entry, but `avcC` matches the FHD fixture and
+  FFprobe decodes 60 × 1920×1080 8-bit 4:2:0 frames ignoring edits.
+  Reproduced with HPD low on C1.70 and late HPD on C1.62 (state).
+  All three hosts PASS. SPS: 120 × 68 progressive macroblocks,
+  4:2:0 bottom crop 4 units = 8 rows off 1088. The
+  [pinned SPS](https://github.com/abaeyens/qemu-expeed/blob/663416a2eebf9ea67c6e4fd3bfe5e05606525975/qemu/expeed6_h264.c#L144-L169)
+  and [plane reads](https://github.com/abaeyens/qemu-expeed/blob/663416a2eebf9ea67c6e4fd3bfe5e05606525975/qemu/expeed6_h264.c#L295-L310)
+  use fixed FHD geometry. The strict FHD reader correctly refuses this
+  file. Preserve that rejection: `--uhd-mismatch` checks guest flow,
+  FAT bytes, sample entry, parameter sets and decoder disagreement,
+  **not** valid UHD encoding. Neither a sensor crop nor HDMI downscaling
+  follows. The synthetic VIC 34 sink is not proof of UHD wire timing.
+
+For a matched FHD8 positive pass `--depth 8` to capture **and** checker.
+For a negative, set capture size/depth/tone/medium and use the checker's
+`--negative` on a complete `path`, `fields` or `state` log: it requires
+the parser, actual class report, gate, correct media return and no upper
+activity, and reports the observed live state, not the desired state.
+The `fields` observer samples after R1+6; `path` at converter entry only.
+The low/default control uses the static board, `--arm low --observer ddc`.
+
+**Next:** bracket the first state change before intent, keeping cable
+timing distinct from mode selection. Independently test non-FHD AVC
+input geometry against its SPS and the track. Repeat the boundary marks
+through the same frame generation before attributing chroma or precision
+to an actual recording. These comparisons rank ahead of adding more rules.

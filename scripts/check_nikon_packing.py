@@ -35,7 +35,7 @@ def w8_pitch(width, data_format):
     return align(width * 3 // 2 if data_format == 2 else width, 16)
 
 
-def check_geometry(image, build):
+def check_geometry(image, build, sizes=SIZES):
     """Change dimension inputs, not executable bytes or descriptor outputs."""
     trace = Trace(image, BUILDS[build][1])
     sites = VIDEO[build]
@@ -55,7 +55,7 @@ def check_geometry(image, build):
                              planes=(fields['AddressY'], fields['AddressC'])))
 
         w8 = []
-        for index, (width, height) in enumerate(SIZES):
+        for index, (width, height) in enumerate(sizes):
             reads = []
 
             def dimensions(cpu, _pc, _size, _unused):
@@ -267,11 +267,82 @@ def inspect(image, build):
                               'no packing, unpacking, byte order, or low-bit use was tested.')
 
 
+# Geometry hypotheses, not a sensor mode list. Widths 1984..2047
+# sample all residues mod 32 twice, including physically odd controls.
+GATE_TARGETS = ((1920, 1280), (3008, 2000), (6048, 4024))
+
+
+def stride_models(width):
+    # Minimal footprints for complete width in ONE row, not all Y+C data.
+    return {
+        'byte': align(width, 16),
+        'tight_10': align((width * 10 + 7) // 8, 16),
+        'three_in_word': align((width + 2) // 3 * 4, 16),
+        'tight_12': align((width * 12 + 7) // 8, 16),
+        'two_in_three': align((width + 1) // 2 * 3, 16),
+        'separate_8_plus_4_aligned': align(width, 16) + align((width + 1) // 2, 16),
+        'word': align(width * 2, 16),
+    }
+
+
+def gate_budget(width, height, pitch, span):
+    from fractions import Fraction
+    if width <= 0 or height <= 0 or width % 2 or height % 2:
+        raise ValueError('even Bayer/420 target dimensions required')
+    sizes = {str(b): ((width*b+7)//8)*height for b in (10, 12)}
+    # Both are possible *footprint* models; format tags do not establish rows.
+    planes = {'420': pitch*(height + height//2), '422': pitch*height*2}
+    ratio = Fraction(width, height)
+    return dict(target=[width, height], square_pixel_dar=str(ratio),
+                sar_for_exact_3_2=str(Fraction(3, 2)/ratio),
+                raw_minimum_bytes=sizes, raw12_pair_bytes=sizes['12']*2,
+                raw12_four_slots_bytes=sizes['12']*4,
+                raw12_bytes_per_second={str(fps): sizes['12']*fps for fps in (25, 30, 60)},
+                raw12_mb_s_at_25=sizes['12']*25/1e6,
+                wide_plane_bytes=planes, w8_single_slot_bytes=span,
+                hypothetical_spare={k: span-size for k, size in planes.items()},
+                sensor_window=None, binning=None, crop=None, preview=None, codec=None)
+
+
+def gate_probe(image, build, base):
+    sizes = SIZES[:1] + tuple((w, 1130) for w in range(1984, 2048)) + GATE_TARGETS
+    measurements = check_geometry(image, build, sizes)
+    rows = measurements['0']['w8']
+    sweep = rows[1:65]
+    models = {}
+    for key in stride_models(1):
+        observations = []
+        for row in sweep:
+            width = row['active'][0]
+            pitch = row['pitch'][0]
+            predicted = stride_models(width)[key]
+            observations.append((width, predicted, pitch))
+        models[key] = {parity: dict(
+            match=sum(p == actual for w, p, actual in observations if w%2 == odd),
+            exceeds=sum(p > actual for w, p, actual in observations if w%2 == odd),
+            first_mismatch=next((x for x in observations if x[0]%2 == odd and x[1] != x[2]), None))
+            for odd, parity in enumerate(('even', 'odd'))}
+    span, = {s for _, s in base['mode7']['spans']}
+    estimates = []
+    for row in rows[-3:]:
+        width, height = row['active']
+        pitch = row['pitch'][0]
+        estimates.append(dict(gate_budget(width, height, pitch, span), pitch=pitch,
+                              c_offset=row['planes'][1]-row['planes'][0]))
+    assert models['tight_12']['even']['match'] == 32
+    assert models['word']['even']['exceeds'] == 32
+    assert all(estimate['hypothetical_spare']['422'] > 0 for estimate in estimates[:2])
+    assert estimates[2]['c_offset'] > span
+    return dict(input='substituted W8 dimensions, no pixel transfer or allocation',
+                native=measurements, stride_predictions=models, estimates=estimates)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--master-170', type=Path)
     parser.add_argument('--master-162', type=Path)
     parser.add_argument('--json', action='store_true')
+    parser.add_argument('--gate', action='store_true', help='include isolated width sweep and gate budgets')
     args = parser.parse_args()
     if not (args.master_170 or args.master_162):
         parser.error('supply at least one pinned stock EG master')
@@ -288,6 +359,9 @@ def main():
                 parser.error(f'{build}: unsupported master image')
             images[build] = image
     reports = {build: inspect(image, build) for build, image in images.items()}
+    if args.gate:
+        for build, image in images.items():
+            reports[build]['gate'] = gate_probe(image, build, reports[build])
     if args.json:
         print(json.dumps(reports, sort_keys=True))
     else:

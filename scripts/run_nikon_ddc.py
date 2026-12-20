@@ -19,14 +19,24 @@ from unittest.mock import patch
 import run_w8_full_movie as full
 
 HERE = Path(__file__).resolve().parent
-ARMS = ('low', 'pin', 'silent', 'partial', 'error', 'full')
+ARMS = ('low', 'pin', 'silent', 'partial', 'error', 'full', 'late', 'drop', 'sham')
 LIVE = (0x161e, 0x1620, 0x1624, 0x16a5, 0x1688, 0x16bf, 0x1906)
 # Both builds: registered interrupt, return from wait and completion callback.
 SINK = (0xc1d01800, 0xc1cfed80)
 TRANSPORT = ((0x10481968, 0x10471ac8, 0x10471cd2), (0x10480a98, 0x10470bf4, 0x10470dfe))
 
 
-def prepare_board(upstream, dest):
+# Separate observer: preserve the historical probe sets as timing controls.
+PATH_SITES = {
+    'base': (0x10483690, 0x104827c0), 'cta': (0x104836b8, 0x104827e8),
+    'handler': (0x104dfb4a, 0x104dc25a), 'profile': (0x1035bebe, 0x1035af6a),
+    'convert': (0x102747d0, 0x10274694), 'selector': (0x106bf3c2, 0x106c20de),
+    'trigger': (0x1045ab6c, 0x10459c98), 'ready': full.PC['gate'],
+    'accepted': full.PC['start'], 'finished': full.PC['stop'],
+}
+
+
+def prepare_board(upstream, dest, edge=False):
     from check_nikon_joint import edid
     dest.mkdir()
     folder = dest/'qemu'
@@ -41,6 +51,9 @@ def prepare_board(upstream, dest):
             (folder/name).write_bytes(git('show', full.PIN+':qemu/'+name))
     fix = HERE.parent/'patches/hdmi-663416a2-ddc.patch'
     subprocess.run(['patch', '-F', '0', '-p1', '-i', fix], cwd=dest, check=True, stdout=sys.stderr)
+    if edge:
+        overlay = fix.with_name('hdmi-663416a2-edge.patch')
+        subprocess.run(['patch', '-F', '0', '-p1', '-i', overlay], cwd=dest, check=True, stdout=sys.stderr)
     shutil.copyfile(HERE/'nikon_ddc.h', folder/'nikon_ddc.h')
     (folder/'nikon_edid.h').write_text('static const uint8_t nikon_edid[256] = {' +
                                         ','.join(map(str, edid(True))) + '};\n')
@@ -67,6 +80,7 @@ def request(dimension, depth, tone):
 def observe_ddc(sites, cells, sink, snapshot):
     """Injected in the same read-only observation session as the existing card probes."""
     import gdb
+    import hashlib
     import json
     log = open('ddc.jsonl', 'w', buffering=1)
 
@@ -80,7 +94,25 @@ def observe_ddc(sites, cells, sink, snapshot):
                 state['sink'] = int.from_bytes(cpu.read_memory(sink, 1), 'little')
                 state['snapshot168'] = int.from_bytes(cpu.read_memory(snapshot+0x168, 4), 'little')
                 state['r1'] = int(gdb.parse_and_eval('$r1')) & 0xffffffff
-                if self.tag == 'admit':
+                def mem(ptr, n=4):
+                    return int.from_bytes(cpu.read_memory(ptr, n), 'little')
+
+                if self.tag in ('base', 'cta'):
+                    state['block'] = hashlib.sha256(cpu.read_memory(r0, 128)).hexdigest()
+                elif self.tag == 'handler':
+                    if not r0 or mem(r0+16) != 0x4206101e:
+                        return False
+                    payload = mem(r0+20)
+                    state['report'] = [mem(payload), mem(payload+12)]
+                elif self.tag in ('convert', 'fields'):
+                    if self.tag == 'fields':
+                        state['converted'] = list(bytes(cpu.read_memory(state['r1']+4, 3)))
+                    state['preset'] = [mem(r0+0x50, 2), mem(r0+0x54)]
+                    state['record'] = hashlib.sha256(cpu.read_memory(r0, 0x54)).hexdigest()
+                elif self.tag in ('trigger', 'selector'):
+                    ptr = int(gdb.parse_and_eval('$r4')) & 0xffffffff
+                    state['value'] = mem(ptr + (1 if self.tag == 'trigger' else 0x44), 1)
+                elif self.tag == 'admit':
                     record = int(gdb.parse_and_eval('$r4')) & 0xffffffff
                     state['inhibit'] = int.from_bytes(cpu.read_memory(record+0xa8, 4), 'little')
                 print(json.dumps([self.tag, r0, state]), file=log)
@@ -125,7 +157,7 @@ def observer_case(medium, observer):
     # (same keys and FAT as record) for the no-extra-breakpoints contrast.
     if observer == 'plain' and medium == 'record' and full.KEYS['plain'] == full.KEYS['record']:
         return 'plain'
-    if observer not in ('stock', 'ddc'):
+    if observer not in ('stock', 'ddc', 'path', 'fields', 'state'):
         raise ValueError('plain observation requires record medium and identical timed inputs')
     return medium
 
@@ -150,11 +182,22 @@ def launch(build, master, upstream, output, arm, medium, inputs, preflight=False
     sites = dict(zip(('irq', 'after_wait', 'completion'), TRANSPORT[index]))
     sites['before_request'] = full.PC['request'][index]
     sites['admit'] = full.PC['admit'][index]
+    if observer in ('path', 'fields', 'state'):
+        sites.update({tag: pcs[index] for tag, pcs in PATH_SITES.items()})
+    if observer in ('fields', 'state'):
+        # PC immediately after the final store to R1+6; R0 and R1 are
+        # still the original converter arguments. No injected return.
+        sites.pop('convert')
+        sites.update(fields=(0x10274b4a, 0x10274a0e)[index],
+                     intent=(0x103ec07c, 0x103ed7a0)[index],
+                     transition=(0x103ec0ac, 0x103ed7d0)[index])
+        if observer == 'state':
+            sites.pop('fields')  # no per-conversion stops
     sink, snapshot = SINK[index], full.CELLS[index][2]
     script = inspect.getsource(observe_ddc) + f'\nobserve_ddc({sites!r}, {cells!r}, {sink}, {snapshot})\n'
     compile(script, 'ddc-gdb', 'exec')
     config = dict(build=build, case=case_name, observer=observer, pin=full.PIN, master=full.MASTERS[build], arm=arm,
-                  medium=medium, settings=inputs, cells=cells, sites=sites if observer == 'ddc' else {},
+                  medium=medium, settings=inputs, cells=cells, sites=sites if observer in ('ddc', 'path', 'fields', 'state') else {},
                   sink=sink, snapshot=snapshot)
     if preflight:
         if factory:
@@ -170,10 +213,25 @@ def launch(build, master, upstream, output, arm, medium, inputs, preflight=False
     def media(case):
         card(case)
         # full.run restores the defaults script for every cold guest.
-        if observer == 'ddc':
+        if observer in ('ddc', 'path', 'fields', 'state'):
             drive.MASTER_GDB += '\n' + script
 
-    with patch.dict(os.environ, LAB_DDC=arm), patch.multiple(full, prepare=saved, card=media):
+    # The pinned drive waits for VTIME-END before issuing quit. A reset
+    # while reading JUST that reply must remain visible as a host failure;
+    # let its finally block reap QEMU before reading the guest-created FAT.
+    qmp = drive.qmp
+    config['quit_resets'] = []
+
+    def final_reply(channel, command, **options):
+        try:
+            return qmp(channel, command, **options)
+        except ConnectionResetError:
+            if command != 'quit':
+                raise
+            config['quit_resets'].append(Path.cwd().name)
+
+    with patch.dict(os.environ, LAB_DDC=arm), patch.multiple(full, prepare=saved, card=media), \
+            patch.object(drive, 'qmp', final_reply):
         full.run(build, master, upstream, output, [case_name])
     (output/'fixture.json').write_text(json.dumps(config, indent=2)+'\n')
     return config
@@ -207,6 +265,7 @@ def main():
     board = sub.add_parser('board')
     board.add_argument('upstream', type=paths)
     board.add_argument('dest', type=paths)
+    board.add_argument('--edge', action='store_true', help='also support late/drop/sham HPD at 22 virtual s')
     for action in ('preflight', 'preflight-grid', 'capture'):
         run = sub.add_parser(action)
         run.add_argument('build', choices=full.MASTERS)
@@ -220,14 +279,14 @@ def main():
         else:
             run.add_argument('--factory', type=paths, help='previous local defaults store for journal readback only')
         run.add_argument('--medium', choices=('record', 'absent', 'unformatted', 'full'), default='record')
-        run.add_argument('--observer', choices=('ddc', 'stock', 'plain'), default='ddc')
+        run.add_argument('--observer', choices=('ddc', 'stock', 'plain', 'path', 'fields', 'state'), default='ddc')
         run.add_argument('--arm', choices=ARMS, default='full')
         run.add_argument('--size', choices=('1080','2160'), default='1080')
         run.add_argument('--depth', type=int, choices=(8,10), default=10)
         run.add_argument('--tone', choices=('off','nlog','hlg'), default='off')
     args = parser.parse_args()
     if args.action == 'board':
-        result = prepare_board(args.upstream, args.dest)
+        result = prepare_board(args.upstream, args.dest, args.edge)
     elif args.action == 'preflight-grid':
         result = preflight_grid(args.build, args.master, args.upstream, args.factory)
     else:
@@ -236,6 +295,8 @@ def main():
                         args.arm, args.medium, inputs, args.action == 'preflight', getattr(args, 'factory', None),
                         args.observer)
     print(json.dumps(result, sort_keys=True))
+    if result.get('quit_resets'):
+        raise SystemExit('host FAIL: QMP quit reset; check guest closure separately')
 
 
 if __name__ == '__main__':
