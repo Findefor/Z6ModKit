@@ -195,6 +195,14 @@ def check(path, developer=None, *, require_reason=False):
                      log_sha256=arm['log_sha256'], observer=arm['observer'])
 
 
+def polarity_pair(arm, other, *, developer=False):
+    """Ownership pairs vary FE polarity, never the observer (even without replay)."""
+    require(arm['observer'] == other['observer'], 'ownership pair needs the same observer')
+    require(type(arm['inverse']) is type(other['inverse']) is bool
+            and arm['inverse'] != other['inverse'], 'ownership pair needs opposite polarities')
+    return fidelity.compare(arm, other, strict_state=developer)
+
+
 if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('capture', type=Path)
@@ -212,5 +220,5 @@ if __name__ == '__main__':
         report['baseline_equal'] = True
     if args.pair:
         other, report['other'] = check(args.pair, args.developer, require_reason=args.require_reason)
-        report['contrast'] = fidelity.compare(arm, other, strict_state=bool(args.developer))
+        report['contrast'] = polarity_pair(arm, other, developer=args.developer is not None)
     print(json.dumps(report, indent=2))

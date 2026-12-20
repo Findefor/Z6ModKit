@@ -18,7 +18,8 @@ C1.62 uses 13,20,43,58. 56 P_SKIP per MOV, no new plane reads.
 [Queue and bank ownership](experiments/nikon-owner.md#nikon-owner-lifetime):
 C1.70 sample 31 reuses input 4 as 33; W8 rejected at turn 41, no refresh.
 Sample 46 reads input 48; turn 56 wrote elsewhere. No missing bank response
-on either build. Not a physical last-use guarantee.
+on either build. Ownership pairs require the same observer and opposite
+FE markers even without developer replay. Not a physical last-use guarantee.
 
 Selected state pairs replay same-run RAW/registers → developed Y/C for
 all four published IDRs on each build. Observer effect: C1.70 plain changes the sequence; C1.62

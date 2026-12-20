@@ -18,6 +18,12 @@ physical last use, missing display frames or a supported recording mode.
 
 ## Provenance and boundaries
 
+**Pair correction after 2c6b49c.** The generic one-factor comparison
+also accepts a change of observer alone. The ownership CLI now requires
+the same observer and opposite boolean FE polarities even without
+`--developer`. Explicit replay still requires both complete developer
+joins. Compare the dense control separately; it is not an inverse arm.
+
 Original EG Thumb base `10020000`; subtract it for file offsets, not for
 RAM or MMIO. Masters and SHA-256 below. One cold guest per row, late EDID
 edge, 1080p30 / HDMI depth request 10 / Off, paired FE markers and
@@ -188,7 +194,7 @@ firmware, traces and media private. Offline only; Hardware NO-GO.
   "anchor":"nikon-owner",
   "runs":{"C1.70":{"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"},"C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"}},
   "scripts":["scripts/check_nikon_owner.py","scripts/run_w8_full_movie.py","scripts/check_nikon_fidelity.py","scripts/check_w8_row_selection.py","scripts/run_nikon_ddc.py"],
-  "conditions":"Marked state with original queue packets and scheduled row trace. Fields and baseline each separate.",
+  "conditions":"Marked state with original queue packets and scheduled row trace. Pairs require identical observers and opposite FE polarities. Fields and baseline each separate.",
   "limits":"Snapshots, not continuous RAM tracing. Bank W1C is not a physical lease. Fields QMP quit failed after VTIME-END.",
   "nodes":[
     {"id":"claim.nikon-owner-ack","label":"A missing bank ACK or skipped queued triple is necessary for the stale IDRs observed in these guests.","hypothesis":"refuted","evidence":["emulated"]},

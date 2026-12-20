@@ -5,10 +5,27 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
-from check_nikon_owner import lease, queues, receipt, refusals, ring_witness, turns
+from check_nikon_owner import lease, polarity_pair, queues, receipt, refusals, ring_witness, turns
 
 
 class OwnerTest(unittest.TestCase):
+    def test_pair_is_not_an_observer_contrast(self):
+        from test_nikon_fidelity import FidelityTest
+        from check_nikon_fidelity import join_developer
+        left, right = (FidelityTest().state_arm(inv) for inv in (False, True))
+        for replay in (False, True):
+            if replay:
+                for arm, fixtures in (left, right):
+                    arm['developer'] = join_developer(arm, fixtures)
+            for a, b in ((left[0], right[0]), (right[0], left[0])):
+                self.assertEqual(polarity_pair(a, b, developer=replay)['checked_inverse'], 4)
+                for bad in (dict(a, observer='fields'), dict(b, observer='fields')):
+                    with self.assertRaisesRegex(ValueError, 'same observer'):
+                        polarity_pair(a, bad, developer=replay)
+                for bad in (a, dict(b, inverse=int(b['inverse']))):
+                    with self.assertRaisesRegex(ValueError, 'opposite polarities'):
+                        polarity_pair(a, bad, developer=replay)
+
     def test_receipt_is_not_any_later_status(self):
         def rows(n=33, bit=0x10000, at=102):
             return [['OW', '101', 'status', str(n), str(bit)],
