@@ -303,6 +303,39 @@ frames (strict clock **FAIL**, −8/5; host PASS). The measured 9,608
 supports the prediction over 9,600; it does not identify the code
 that sizes the final chunk.
 
+<a id="nikon-acceptance"></a>
+## Acceptance correction against `ed0ad8e`
+
+The old checks did **not** by themselves establish complete coverage.
+In the public N-Log fixture, deleting the first zero return before the
+next press still yielded two decisions: the validator compared the value
+of the next event without distinguishing its tag. A state pair missing
+the second arm's generation at sample 31 still reported three matches.
+An empty developer fixture list with a matching log digest returned an
+empty join. These are validator failures, not new camera observations.
+
+- REC now binds each condition to one matching integer result before
+  the next key or end, rejecting orphan, repeated and out-of-order events.
+  A STOP key without a condition does not require an invented result.
+  Both probe sets use the same check. All 39 archived decision sequences
+  under test agree with the prior code on intact inputs. Replaying the original captures:
+  C1.70 full and reduced, C1.62 reduced, each Off/N-Log/HLG tripod PASS
+  (one 1, two 0s, two 0s respectively). C1.62 full Off/HLG PASS;
+  original N-Log, repeat and delayed keys still **producer only**.
+- State polarity and developer checks independently require 60 ordered
+  samples, four distinct attributed IDRs at 1/16/31/46, and complete
+  matches. `--strict-state` requires **both** checks on both guests.
+  PASS for the original C1.70 pair and the C1.62 alternate dump pair:
+  4/4 inversions per pair and 4/4 developer replays per arm. The first
+  C1.62 dump selection passes inversion alone but fails strict replay,
+  as predicted. Never supply a different guest's snapshots.
+- Separate `fields` pairs: 3/4 inversions on each build; developer joins
+  2/4 on C1.70 and 0/4 on C1.62 with the explicit blank control.
+  Partial coverage is not a state PASS. The host quit failures stand.
+
+Independent Astra xHigh acceptance: PASS for this correction on both builds.
+The corrected checks preserve the scope of the original evidence.
+
 <a id="nikon-replay"></a>
 ## Reproduce privately
 
@@ -348,6 +381,7 @@ or a named `--schedule` from the launcher. Only the extended `rec_21`
 replicate uses `--end-at 42`.
 
 ```sh
+"$py" scripts/check_nikon_fidelity.py "$direct" --pair "$inverse" --developer "$board/qemu" --strict-state
 "$py" scripts/check_nikon_fidelity.py "$direct" --pair "$inverse" --diagnostic "$new_host_mov"
 "$py" scripts/check_nikon_fidelity.py "$direct" --pair "$plain"
 "$py" scripts/check_nikon_fidelity.py "$scoped" --require-scope
@@ -386,6 +420,7 @@ into positive results. Hardware NO-GO; no PR merge.
   "limits":"Observer sensitive. C1.62 full N-Log REC key absent. PCM mismatch on both builds with 66 and 69 coded samples. No continuous generation coverage, physical timing, 10-bit encoding, or proof of a whole manual rule.",
   "nodes":[
     {"id":"condition.nikon-capture-scope","label":"Synthetic FE and sink; instrumented model counts last observed writes and callback reads only."},
+    {"id":"condition.nikon-strict-acceptance","anchor":"nikon-acceptance","label":"Require per-key typed returns; state polarity and same-guest developer joins each cover all four published IDRs per arm. Partial fields traces are not state passes."},
     {"id":"object.nikon-rec-test","label":"Original profile test before mask materialization","space":"runtime-code","addresses":{"C1.70":"0x10459BB2","C1.62":"0x10458CDE"}},
     {"id":"object.nikon-rec-return","label":"REC condition after cache read","space":"runtime-code","addresses":{"C1.70":"0x1024727E","C1.62":"0x10247142"}},
     {"id":"claim.nikon-fidelity","label":"In each marked state run all four published IDRs have contemporaneous read witnesses, including at least one older W1 generation. P_SKIP performs no plane read.","anchor":"nikon-lineage","evidence":["emulated"],"hypothesis":"supported"},
@@ -410,6 +445,9 @@ into positive results. Hardware NO-GO; no PR merge.
     ["claim.nikon-read-scope","depends_on","claim.nikon-fidelity"],
     ["claim.nikon-read-scope","limited_by","condition.nikon-capture-scope"],
     ["claim.nikon-fidelity","limited_by","condition.nikon-capture-scope"],
+    ["claim.nikon-fidelity","limited_by","condition.nikon-strict-acceptance"],
+    ["claim.nikon-idr-replay","limited_by","condition.nikon-strict-acceptance"],
+    ["claim.nikon-rec-mask","limited_by","condition.nikon-strict-acceptance"],
     ["claim.nikon-rec-mask","depends_on","object.nikon-rec-test"],
     ["claim.nikon-rec-mask","depends_on","object.nikon-rec-return"],
     ["claim.nikon-rec-mask","depends_on","claim.nikon-ddc"],

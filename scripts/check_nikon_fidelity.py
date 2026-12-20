@@ -309,18 +309,43 @@ def witness(folder, lines, config, log, diagnostic=None, *, blank_control=False)
                 **({'read_sites': sites} if sites else {}))
 
 
-def compare(left, right):
+STATE_IDRS = (1, 16, 31, 46)
+
+
+def published(arm, *, strict=False):
+    rows = arm['timeline']
+    idrs = [r for r in rows if r['kind'] == 'I_PCM']
+    if strict:
+        require(arm['observer'] == 'state' and arm['movie']['coded'] == 60 and
+                [r['sample'] for r in rows] == list(range(1, 61)) and
+                tuple(r['sample'] for r in idrs) == STATE_IDRS, 'not the 60-picture state experiment')
+        generations = [r['generation'] for r in idrs]
+        require(all(type(g) is int and 0 < g < 256 for g in generations)
+                and len(set(generations)) == 4, 'need four distinct published generations')
+        for r in idrs:
+            read = arm['reads'].get(r['sample']-1)
+            require(read and read['generation'] == r['generation'] and type(read['writer']) is int
+                    and 0 <= read['writer'] < len(arm['writes']), 'missing published read or writer')
+            write = arm['writes'][read['writer']]
+            require(write['status'] == 'matched_scope' and write['marker'] == r['generation']
+                    and write['planes'] == read['planes'] and mark(write['taps'], arm['inverse']) == r['generation'],
+                    'unattributed published generation')
+    return {r['sample']: r['generation'] for r in idrs}
+
+
+def compare(left, right, *, strict_state=False):
     """Pair only after independent verification. Never fill gaps from another arm."""
     for key in ('binary', 'initial', 'build'):
         require(left[key] == right[key], 'different '+key)
     changed = [key for key in ('inverse', 'observer') if left[key] != right[key]]
     require(len(changed) == 1, 'not a one-factor pair')
+    strict = changed == ['inverse'] and left['observer'] == 'state'
+    require(not strict_state or strict, 'expected a state polarity pair')
     if not left.get('movie') or not right.get('movie'):
+        require(not strict, 'missing state movie')
         return dict(factor=changed[0], media=[bool(x.get('movie')) for x in (left, right)],
                     same_generation_sequence=None, checked_inverse=0)
-    def published(arm):
-        return {r['sample']: r['generation'] for r in arm['timeline'] if r['kind'] == 'I_PCM'}
-    a, b = published(left), published(right)
+    a, b = (published(arm, strict=strict) for arm in (left, right))
     checked = 0
     if changed == ['inverse']:
         for ordinal, generation in a.items():
@@ -338,16 +363,41 @@ def compare(left, right):
                     all((u == min(x)) != (v == min(y)) for u, v in zip(x, y)), 'failed inversion')
             checked += 1
         require(checked, 'no common published generation to compare')
+        require(not strict or checked == len(STATE_IDRS), 'incomplete state polarity match')
+    if strict_state:
+        for arm in (left, right):
+            require(arm['host'] == 'PASS' and developer_coverage(arm, arm.get('developer', []))['complete'],
+                    'strict state needs both same-guest developer joins and clean exits')
     return dict(factor=changed[0], same_generation_sequence=a == b, checked_inverse=checked,
+                complete_inverse=checked == len(a) == len(b) and checked > 0,
                 same_movie=left['movie']['sha256'] == right['movie']['sha256'],
                 unpublished=[arm['summary']['unpublished'] for arm in (left, right)])
 
 
+def developer_coverage(arm, joined):
+    expected = published(arm)
+    seen = []
+    for row in joined:
+        for sample in row['published_idrs']:
+            require(sample in expected and expected[sample] is not None
+                    and expected[sample] == row['raw'], 'wrong developer generation')
+            read = arm['reads'][sample-1]
+            require(arm['writes'][read['writer']]['develop'] == row['develop'], 'different W1 developer')
+            seen.append(sample)
+    require(len(seen) == len(set(seen)), 'duplicate IDR replay')
+    return dict(confirmed=sorted(seen), missing=sorted(set(expected)-set(seen)),
+                complete=bool(seen) and len(seen) == len(expected))
+
+
 def join_developer(result, replay):
     require(replay['status'] == 'PASS' and replay['log_sha256'] == result['log_sha256'], 'different guest log')
+    strict = result.get('observer') == 'state'
+    if strict:
+        published(result, strict=True)
     joined = []
     for row in replay['fixtures']:
         dev = row['develop_generation']
+        require(dev in result['jobs'], 'missing developer job')
         job = result['jobs'][dev]
         require(job['raw'] == row['generation'] and job['time'] == row['time_ns']
                 and job['registers'] == row['registers_sha256'] and job['hashes'] ==
@@ -357,10 +407,11 @@ def join_developer(result, replay):
         for sample in result['timeline']:
             if sample['kind'] != 'I_PCM' or sample['generation'] != job['raw']:
                 continue
-            read = result['reads'][sample['sample']-1]
-            require(result['writes'][read['writer']]['develop'] == dev, 'different W1 developer')
             samples.append(sample['sample'])
         joined.append(dict(raw=job['raw'], develop=dev, published_idrs=samples))
+    coverage = developer_coverage(result, joined)
+    require(not strict or (coverage['complete'] and len(joined) == 4 and
+            all(len(row['published_idrs']) == 1 for row in joined)), 'incomplete state developer replay')
     return joined
 
 
@@ -377,6 +428,7 @@ def capture(directory, diagnostic=None, *, blank_control=False, developer=None):
         with TemporaryDirectory() as tmp:
             replay = cold_replay(developer, paths, log, Path(tmp))
         result['developer'] = join_developer(result, replay)
+        result['developer_coverage'] = developer_coverage(result, result['developer'])
     return result
 
 
@@ -388,7 +440,11 @@ if __name__ == '__main__':
     parser.add_argument('--developer', type=Path, help='replay pinned C on this run’s RAW/register snapshots')
     parser.add_argument('--blank-control', action='store_true', help='require missing W1 and all-zero sample 16 (C1.62 fields)')
     parser.add_argument('--pair', type=Path, help='independently verified contrast')
+    parser.add_argument('--strict-state', action='store_true',
+                        help='require both polarities and all four same-run IDR developer joins per guest')
     args = parser.parse_args()
+    if args.strict_state and not (args.pair and args.developer):
+        parser.error('--strict-state needs --pair and --developer')
     result = capture(args.capture, args.diagnostic, blank_control=args.blank_control, developer=args.developer)
     if args.require_scope:
         require(result.get('read_sites'), 'no byte-level call sites')
@@ -403,5 +459,10 @@ if __name__ == '__main__':
                     not c['outside']['unclassified'] and not c['outside']['pixels'] and
                     c['scratch_w1'] == 1920*1620, 'unresolved guest pixels or scratch extent')
     if args.pair:
-        result['contrast'] = compare(result, capture(args.pair, blank_control=args.blank_control, developer=args.developer))
+        other = capture(args.pair, blank_control=args.blank_control, developer=args.developer)
+        result['contrast'] = compare(result, other, strict_state=args.strict_state)
+        if args.developer:
+            result['contrast']['other_developer_coverage'] = other['developer_coverage']
+        if args.strict_state:
+            result['strict_state'] = 'PASS'
     print(json.dumps(result, indent=2))

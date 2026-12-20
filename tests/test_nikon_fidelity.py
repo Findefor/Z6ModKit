@@ -6,7 +6,8 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
-from check_nikon_fidelity import STEADY, bind_scope, binding, compare, digest, join_developer, mark, publication, source_status
+from check_nikon_fidelity import (STEADY, bind_scope, binding, compare, developer_coverage, digest,
+                                  join_developer, mark, publication, source_status)
 
 
 class FidelityTest(unittest.TestCase):
@@ -76,6 +77,79 @@ class FidelityTest(unittest.TestCase):
                 compare(a, dict(b, **wrong))
         missing = dict(a, observer='state', movie=None)
         self.assertIsNone(compare(a, missing)['same_generation_sequence'])
+
+    def state_arm(self, inverse=False, generations=(11, 26, 4, 48)):
+        arm = dict(binary='elf', initial={'card': 'x'}, build='C1.70', observer='state', inverse=inverse,
+                   host='PASS', movie=dict(sha256=str(inverse), coded=60), summary=dict(unpublished=3),
+                   log_sha256='log'+str(inverse), timeline=[], jobs={}, reads={}, writes=[])
+        replay = dict(status='PASS', log_sha256=arm['log_sha256'], fixtures=[])
+        for i, g in enumerate(generations):
+            taps = [250 if bool(g >> j & 1) != inverse else 10 for j in range(8)]
+            dev = g+3
+            planes = [str((g, inverse)), 'chroma']
+            arm['jobs'][dev] = dict(raw=g, time=i, registers='r', hashes=['f','y','c'])
+            arm['writes'].append(dict(develop=dev, marker=g, taps=taps, planes=planes, status='matched_scope'))
+            arm['reads'][15*i] = dict(writer=i, generation=g, planes=planes)
+            arm['timeline'].extend(dict(kind='P_SKIP' if n else 'I_PCM', generation=g, sample=15*i+n+1)
+                                   for n in range(15))
+            replay['fixtures'].append(dict(generation=g, develop_generation=dev, time_ns=i,
+                                           registers_sha256='r', raw_sha256='f', y_sha256='y', c_sha256='c',
+                                           negative_y_bytes=100, next_raw_swap=dict(matches=False)))
+        return arm, replay
+
+    def test_strict_state_requires_four_inversions_and_two_complete_replays(self):
+        a, ra = self.state_arm()
+        b, rb = self.state_arm(True)
+        a['developer'] = join_developer(a, ra)
+        with self.assertRaises(ValueError):
+            compare(a, b, strict_state=True)
+        b['developer'] = join_developer(b, rb)
+        self.assertEqual(compare(a, b, strict_state=True)['checked_inverse'], 4)
+        changed = deepcopy(b)
+        changed['developer'][1]['develop'] = 999
+        with self.assertRaisesRegex(ValueError, 'different W1 developer'):
+            compare(a, changed, strict_state=True)
+        b['developer'][1]['published_idrs'] = []
+        with self.assertRaises(ValueError):
+            compare(a, b, strict_state=True)
+        for wrong in (dict(movie=None), dict(timeline=b['timeline'][:-1])):
+            with self.assertRaises(ValueError):
+                compare(a, dict(b, **wrong))
+        with self.assertRaisesRegex(ValueError, 'polarity match'):
+            compare(a, self.state_arm(True, (11, 26, 5, 48))[0])
+        for idx in (0, 15, 30, 45):
+            arm = deepcopy(b)
+            arm['timeline'][idx]['generation'] = None
+            with self.assertRaises(ValueError):
+                compare(a, arm)
+            with self.assertRaises(ValueError):
+                join_developer(arm, rb)
+            arm = deepcopy(b)
+            arm['reads'][idx]['writer'] = None
+            with self.assertRaises(ValueError):
+                compare(a, arm)
+
+    def test_unmatched_and_duplicate_replays_are_not_four_witnesses(self):
+        arm, replay = self.state_arm()
+        rows = replay['fixtures']
+        for fixtures in ([], rows[:-1], rows[:3]+[rows[0]], rows+[rows[-1]]):
+            with self.assertRaises(ValueError):
+                join_developer(arm, dict(replay, fixtures=fixtures))
+        # A different valid guest job is not evidence for the missing fourth IDR.
+        arm['jobs'][59] = dict(arm['jobs'][51], raw=56)
+        shifted = dict(replay, fixtures=rows[:3]+[dict(rows[3], develop_generation=59, generation=56)])
+        with self.assertRaises(ValueError):
+            join_developer(arm, shifted)
+        arm['observer'] = 'fields'
+        joined = join_developer(arm, shifted)
+        self.assertEqual(developer_coverage(arm, joined),
+                         dict(confirmed=[1, 16, 31], missing=[46], complete=False))
+        other, _ = self.state_arm(True)
+        other['observer'] = 'fields'
+        arm['timeline'][30]['generation'] = other['timeline'][30]['generation'] = None
+        self.assertFalse(compare(arm, other)['complete_inverse'])
+        with self.assertRaises(ValueError):
+            compare(arm, other, strict_state=True)
 
     def test_guest_vs_scratch_census(self):
         bus = dict(develop=7, bytes=[STEADY]+[0]*6+[164696, 0])

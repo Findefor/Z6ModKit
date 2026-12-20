@@ -100,15 +100,30 @@ def classification(rows, trace):
 
 
 def decisions(trace, full):
+    def last(kind, before):
+        indices = [i for i in range(before) if trace[i][0] == kind]
+        require(indices, 'missing '+kind)
+        return indices[-1]
+
     results = []
-    for pos, (tag, result, state) in enumerate(trace):
-        if tag != 'condition':
+    previous = pos = None
+    returned = False
+    for index, (tag, value, _) in enumerate(trace):
+        if tag == 'key':
+            require(pos is None or returned, 'lost condition return before next key')
+            previous, pos, returned = index, None, False
+        elif tag == 'condition':
+            require(previous is not None, 'condition without REC key')
+            require(pos is None, 'multiple conditions for one REC key')
+            pos = index
+        if tag != 'result':
             continue
-        def last(kind, before):
-            indices = [i for i in range(before) if trace[i][0] == kind]
-            require(indices, 'missing '+kind)
-            return indices[-1]
-        previous = last('key', pos)
+
+        require(pos is not None and not returned, 'orphan or duplicate REC result')
+        _, result, state = trace[pos]
+        require(type(result) is int and result in (0, 1)
+                and type(value) is int and value == result, 'invalid condition return')
+        returned = True
         read = last('cached', pos)
         require(previous < read and trace[previous][2]['args'] == [0, 1], 'wrong REC input')
         cached = trace[read][2]['cache']
@@ -117,8 +132,6 @@ def decisions(trace, full):
         calls = [(k, v) for k, v, s in trace[previous:pos+1] if k in sequence]
         require([k for k, _ in calls] == sequence and [v for k, v in calls[2:7]] == [0, 1, 1, 1, 0],
                 'different precondition')
-        next_result = next((v for k, v, _ in trace[pos+1:] if k in ('key', 'result')), None)
-        require(next_result == result, 'lost condition return')
         commit = last('commit', read)
         row = trace[commit][2]
         require(cached == [row['dest'], *row['pair']] and row['mode'] == 0, 'not latest cache writer')
@@ -141,6 +154,7 @@ def decisions(trace, full):
                     'not committed from current snapshot')
             outcome.update(masks=masks, snapshot=state['snapshot_tone'])
         results.append(outcome)
+    require(pos is None or returned, 'lost final condition return')
     return results
 
 

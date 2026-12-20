@@ -54,6 +54,34 @@ class RecordTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 decisions(bad, True)
 
+        press = trace[6:]
+        stop = press[:1]
+        unrelated = [['key', 0, {'args': [2, 5]}]]
+        for full in (True, False):
+            with self.subTest(full=full):
+                expected = decisions(trace, full)
+                self.assertEqual(decisions(trace + press, full), expected * 2)
+                self.assertEqual(decisions(trace + stop + unrelated, full), expected)
+                self.assertEqual(decisions(stop + unrelated, full), [])
+            for name, bad in {
+                'next key in place of result': trace[:-1] + press,
+                'stop in place of result': trace[:-1] + stop,
+                'missing final result': trace[:-1],
+                'missing second result': trace + press[:-1],
+                'duplicate result': trace + trace[-1:],
+                'duplicate condition': trace[:-1] + trace[-2:],
+                'second pair for same key': trace + trace[-2:],
+                'orphan condition': trace[-2:],
+                'orphan result': trace[-1:] + trace,
+                'result after unrelated key': trace[:-1] + unrelated + trace[-1:],
+                'result before condition': trace[:-2] + trace[-2:][::-1],
+                'wrong result scalar': trace[:-1] + [['result', 1, {}]],
+                'wrong result type': trace[:-1] + [['result', False, {}]],
+                'wrong condition type': trace[:-2] + [['condition', False, live], trace[-1]],
+            }.items():
+                with self.subTest(full=full, case=name), self.assertRaises(ValueError):
+                    decisions(bad, full)
+
     def test_pcm_error_is_not_rounded_away(self):
         video = dict(width=1920, height=1080, timescale=30000, samples=[dict(duration=1001)]*63,
                      duration=63063, sample_count=63, presented_count=62)

@@ -4,6 +4,12 @@ Updated 20 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Separate Nikon documentation track
 
+[Acceptance correction](experiments/nikon-fidelity.md#nikon-acceptance)
+· Rechecked original captures against typed per-press REC returns and
+strict 4/4 published IDR polarity and developer coverage. C1.70 state
+and C1.62 alternate dump pairs PASS. First C1.62 dump set correctly
+rejected for replay. Fields joins remain partial; no change to REC scope.
+
 [Video Pipeline Fidelity & State Transitions](experiments/nikon-fidelity.md#nikon-fidelity)
 · C1.70 primary, C1.62 regression · **Hardware NO-GO**.
 Cold FHD30, 10-bit request, Off: state direct/inverse PASS on both.
