@@ -40,6 +40,13 @@ Y2Y → 228 vs reference 92.731. Cold Off Y/C replays PASS; calibrated
 N-Log remains open. [ZRV host correction](experiments/zrv-export-manifest.md#local-fix-for-the-dec-18-streaming-pcm-timeline)
 restores synthetic markers, not capture timing.
 
+[Pre-Y2Y](experiments/nikon-pre-y2y.md) · C1.70 and C1.62 PASS.
+The fixed ×8 scene-domain hypothesis lowers pre-Y2Y ramp RMS from 73.037
+to 2.254 codes, but no exact affine remap fits the quantized witnesses,
+even without RAW shadows. Gain-offset and R/G basis restoration controls
+separate placement in the model; a live N-Log RAW/basis-to-commit join is
+still missing.
+
 ### Previous baseline
 
 [External Evidence Integration](experiments/nikon-documented-behavior.md#nikon-external) ·
