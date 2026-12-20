@@ -297,10 +297,16 @@ def hpd_observations(lines, events, ddc, movies, second, timeline, *, counted=Fa
                 ending_syncs=avc['sync']['endings'])
 
 
-def capture(directory, master, arm, *, binary=OBSERVER_ELF):
-    require(binary == OBSERVER_ELF or (binary in PROBES.values() and arm.startswith('hpd-late')),
-            'wrong HPD probe')
+def capture(directory, master, arm, *, binary=OBSERVER_ELF, grid_deadline=None):
     keys, hpd, deadline = ARMS[arm]
+    if grid_deadline is None:
+        require(binary == OBSERVER_ELF or (binary in PROBES.values() and arm.startswith('hpd-late')),
+                'wrong HPD probe')
+    else:
+        from run_nikon_stage_grid import FINE, GRID_ELF, WAIT_ELF
+        require(arm == 'hpd-late' and grid_deadline in FINE and binary in (GRID_ELF, WAIT_ELF),
+                'wrong timer grid probe')
+        deadline = grid_deadline
     exploratory_hpd = arm.startswith('hpd-')
     config, manifest, lines, events, ddc, movies, digest = hold.read_capture(
         directory, master, expected_keys=keys, expected_hpd=hpd, observer_elf=binary,

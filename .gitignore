@@ -478,6 +478,12 @@ camera_*
 !/patches/nikon-exmcu-phase.patch
 !/patches/nikon-exmcu-depth.patch
 !/scripts/relink_nikon_exmcu.py
+!/patches/nikon-stage-grid.patch
+!/patches/nikon-stage-waits.patch
+!/scripts/run_nikon_stage_grid.py
+!/scripts/check_nikon_stage_grid.py
+!/tests/test_nikon_stage_grid.py
+!/docs/experiments/nikon-stage-grid.md
 !/patches/nikon-hold-origin.patch
 !/tests/test_nikon_hold_origin.py
 !/docs/experiments/nikon-hold-origin.md

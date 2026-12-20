@@ -32,7 +32,7 @@ def block_id(path):
     return (data[0], data[1], data[8]), sha256(data).hexdigest()
 
 
-def time_push(spec, deadline_ms):
+def time_push(spec, deadline_ms, *, timers=()):
     """Change only the 31.6 s 09:03 push; preserve all other due times and bytes."""
     scenarios = []
     observed = []
@@ -47,8 +47,21 @@ def time_push(spec, deadline_ms):
             match += 1
             if deadline_ms != 31600:
                 schedule = [f'{t/1000:.1f}' for t in range(11600, 31600, 2000)]
-                schedule += [f'{deadline_ms/1000:.1f}', '33.6+2']
+                if timers and (tuple(sorted(set(timers))) != timers or deadline_ms not in timers
+                               or not all(31800 <= t <= 31900 for t in timers)):
+                    raise ValueError('bad probe timer order')
+                # Preserve the exact old CLI for #86/#90 tenths. Grid keys
+                # and arbitrary new deadlines are integer milliseconds.
+                if not timers and deadline_ms % 100 == 0:
+                    schedule += [f'{deadline_ms/1000:.1f}']
+                else:
+                    schedule += [f'{t//1000}.{t%1000:03d}' for t in (timers or (deadline_ms,))]
+                schedule += ['33.6+2']
         for item in schedule:
+            if timers and tag == PUSH_ID and item in {
+                    f'{t//1000}.{t%1000:03d}' for t in timers if t != deadline_ms}:
+                scenarios.append(f'grid-empty@{item}')
+                continue
             scenarios.append(f'{path}@{item}')
             start, _, period = item.partition('+')
             # Match the model's atof→ns conversion, then integer timer increments.

@@ -71,6 +71,10 @@ the closed 150 coded / 149 presented / 5.005 s PCM clips at 31.6 and 31.8.
 The #90 recheck rejects duplicate posts through receive and a foreign
 stage dispatch from number 6 through ROM lookup. Original depth captures
 cannot directly witness dequeue. No camera timing threshold inferred.
+[Matched timers](experiments/nikon-stage-grid.md): both builds remove
+42 before event 8. Six other-flag waits precede deliver. At 31.825 s
+resume precedes CPU1 posting but event 8 still reads 6→6; no MOV by 48 s.
+The empty timer changes CPU budgets, not the paired closure outcome.
 
 [Dense guest](experiments/nikon-fidelity.md#nikon-fields) STANDARD
 confirmed live, but C1.70 sample 31 has mixed input, C1.62 sample 16

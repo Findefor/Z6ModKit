@@ -24,7 +24,7 @@ CTA_BINARIES = {
 
 
 def capture(build, master, upstream, output, factory, rate, depth, hpd_ms, gates, cta=None,
-            *, keys=KEYS, observer_elf=None, stop_link=False, timed_pushes=None):
+            *, keys=KEYS, observer_elf=None, stop_link=False, timed_pushes=None, timer_grid=None):
     binary = Path(os.environ['QEMU'])
     binary_sha = (observer_elf or GATES_BINARY) if gates else BINARY
     if cta is not None:
@@ -81,6 +81,11 @@ def capture(build, master, upstream, output, factory, rate, depth, hpd_ms, gates
                 if cmd[0] == drive.QEMU:
                     env = kwargs['env']
                     env['Z6II_EXMCU_PUSH'], manifest['timed_exmcu'] = timed_pushes(env['Z6II_EXMCU_PUSH'])
+                    if timer_grid is not None:
+                        manifest['timer_grid'] = dict(timer_grid,
+                            icount=cmd[cmd.index('-icount')+1],
+                            quantum=env.get('QEMU_ICOUNT_RR_QUANTUM'),
+                            watch=env.get('Z6_GRID_WATCH'))
                     ledger.write_text(json.dumps(manifest, indent=2) + '\n')
                 return popen(cmd, *args, **kwargs)
 
