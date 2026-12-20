@@ -28,6 +28,8 @@ make a different trace.
 For each selected descriptor the producer consumes the source
 `+0x10` node, rotates the same **descriptor** to that source list's
 tail using another **node**, and stages it on `+0x50` and `+0x70`.
+The replay checks that node change and the source count delta from drop
+through rotation, including intervening committed changes on other CPUs.
 It pops the companion `+0x50` node and stores the descriptor in
 `frame+0xA8`. Job 9 then pops the distinct `+0x70` node. In every
 selected cohort, the fourth entry arrives at count four and is

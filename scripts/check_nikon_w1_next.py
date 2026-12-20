@@ -171,8 +171,16 @@ def upstream(rows, header, build, take):
             'no continuous source rotation and companion path')
     descriptor = take['descriptor']
     staged_nodes = {rotate.node, paired.node, appended.node}
+    # Other CPUs may mutate the source queue between removal and rotation.
+    intervening = [r for r in rows if drop.index < r.index < rotate.index
+                   and r.header == source and r.kind in ('head', 'tail', 'drop')]
+    count = drop.value
+    for r in intervening:
+        count += -1 if r.kind == 'drop' else 1
+        require(r.value == count, 'source count discontinuity')
     require(all(r.descriptor == descriptor for r in
                 (pop, rotate_entry, rotate, companion_entry, paired, ready_entry, appended, paired_pop, frame))
+            and rotate.node != pop.node and rotate.value == count+1
             and drop.node == pop.node and paired.node == paired_drop.node == paired_pop.node
             and len(staged_nodes) == 3 and 0 not in staged_nodes
             and drop.stack+0x10 == pop.stack == rotate.stack == paired.stack

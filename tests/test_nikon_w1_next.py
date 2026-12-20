@@ -165,6 +165,9 @@ class NextW1Test(unittest.TestCase):
                 next_w1.upstream(rows[:index]+rows[index+1:], HEADER, BUILD, take)
         substitutions = {
             'zero frame': {12: dict(value=0)},
+            'reused source node': {5: dict(node=NODE_A), 7: dict(node=NODE_B),
+                                   10: dict(node=NODE_B), 11: dict(node=NODE_B)},
+            'invalid rotated count': {5: dict(value=0xffffffff)},
             'unrelated frame stack': {12: dict(stack=0xDEAD6100)},
             'ready node reused by rotation': {5: dict(node=ready_node)},
             'companion node reused by rotation': {5: dict(node=NODE_A)},
