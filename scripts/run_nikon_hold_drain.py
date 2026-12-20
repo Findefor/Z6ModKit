@@ -17,11 +17,19 @@ KEYS = 'v@20,r@25,r@38'
 END = 48
 BINARY = 'dc0555efd60b72efe4e0d96ab67347013202137ec721f0895576c47f24e187da'
 GATES_BINARY = '75af7a581ae747da08a229d96087f7fa27724ec2e5f1620cd58e49a291a028ca'
+CTA_BINARIES = {
+    34: 'f3ae1c2dad85151cde2d7814191d20804e5b4d3312354801ef8b3c951f5de3f1',
+    33: '559ba0dc142aaf3d3d8703a81a2d8398e9e3d1e09e6575327bcc5ababa2f1961',
+}
 
 
-def capture(build, master, upstream, output, factory, rate, depth, hpd_ms, gates):
+def capture(build, master, upstream, output, factory, rate, depth, hpd_ms, gates, cta=None):
     binary = Path(os.environ['QEMU'])
     binary_sha = GATES_BINARY if gates else BINARY
+    if cta is not None:
+        if (build, rate, depth, hpd_ms, gates) != ('C1.70', 25, 10, 22000, False):
+            raise ValueError('relinked CTA controls are 25p C1.70 only')
+        binary_sha = CTA_BINARIES[cta]
     if checksum(binary) != binary_sha:
         raise ValueError('wrong lane-delay ELF')
     if any(key.startswith('LAB_') for key in os.environ):
@@ -87,6 +95,7 @@ def main():
     parser.add_argument('--hpd-ms', choices=range(21980, 22021), metavar='21980..22020',
                         type=int, default=22000)
     parser.add_argument('--gates', action='store_true', help='use the read-only IIP gate observer ELF')
+    parser.add_argument('--cta', choices=CTA_BINARIES, type=int, help='relinked 25p CTA control ELF')
     capture(**vars(parser.parse_args()))
 
 

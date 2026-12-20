@@ -1,6 +1,7 @@
 """Audit the native early-hold trajectory without borrowing witnesses from another boot."""
 
 import argparse
+from hashlib import sha256
 import json
 from pathlib import Path
 import re
@@ -11,7 +12,7 @@ from check_nikon_rec import classification
 import check_nikon_lane as lane
 from check_nikon_lane_delay import CALLBACK, completion, continued_call, one, subcalls
 from check_nikon_w8_transition import STOP, correlate_stops
-from run_nikon_hold_drain import BINARY, END, GATES_BINARY, KEYS, RATE
+from run_nikon_hold_drain import BINARY, CTA_BINARIES, END, GATES_BINARY, KEYS, RATE
 from run_nikon_lane_delay import checksum
 from run_w8_full_movie import MASTERS, PC, PIN
 from w8_recorded_mov import inspect_structure
@@ -25,13 +26,24 @@ def json_lines(path):
     return [json.loads(line) for line in path.read_text().splitlines()]
 
 
+def sink_payload(vic):
+    """Keep #54's base and CTA layout. Only the VIC and checksum may change."""
+    cold.require(vic in CTA_BINARIES, 'unexpected sink control')
+    payload = bytearray(cold.edid(True))
+    cold.require(payload[132:134] == bytes((0x41, 34)), 'different sink template')
+    payload[133] = vic
+    payload[-1] = -sum(payload[128:-1]) % 256
+    return bytes(payload)
+
+
 def read_capture(directory, master):
     root, log = directory / 'replay', directory.with_suffix('.log')
     folder = root / 'record'
     config, manifest, run = (json_file(path) for path in
                              (root / 'fixture.json', root / 'hold-drain-inputs.json', folder / 'run.json'))
     build = config['build']
-    cold.require(config['binary'] == manifest['binary'] in (BINARY, GATES_BINARY) and config['pin'] == run['pin'] == manifest['pin'] == PIN
+    cold.require(config['binary'] == manifest['binary'] in (BINARY, GATES_BINARY, *CTA_BINARIES.values())
+                 and config['pin'] == run['pin'] == manifest['pin'] == PIN
                  and config['master'] == run['master'] == manifest['master'] == MASTERS[build] == checksum(master)
                  and config['build'] == run['build'] == manifest['build'],
                  'wrong build, master or board pin')
@@ -79,8 +91,15 @@ def read_capture(directory, master):
                                                ('down', '38.000'), ('up', '38.100'))],
                  'unmatched delivered REC key')
     ddc = json_lines(folder / 'ddc.jsonl')
-    cold.verify_transport(ddc)
     saved = dict(manifest['settings'])
+    if config['binary'] in CTA_BINARIES.values():
+        cold.require((build, saved[0xc02], saved[0x126d], edge) == ('C1.70', 5, 0, 22000),
+                     'not the 25p sink control')
+        vic, = [v for v, binary in CTA_BINARIES.items() if binary == config['binary']]
+        with patch.object(cold, 'edid', return_value=sink_payload(vic)):
+            cold.verify_transport(ddc)
+    else:
+        cold.verify_transport(ddc)
     cold.require(saved.keys() == {0xc01, 0xc02, 0xc1e, 0xc1f, 0x126d, 0x126e, 0x12a4}
                  and [saved[k] for k in (0xc01, 0xc1e, 0xc1f, 0x126e, 0x12a4)] == [1, 1, 0, 0, 0]
                  and saved[0xc02] in RATE.values() and saved[0x126d] in (0, 1),
@@ -333,9 +352,14 @@ def gates(lines, iip, stored, stop):
 def compare_inputs(left, right, perturbation):
     for field in ('build', 'master', 'pin', 'keys', 'end_at'):
         cold.require(left[field] == right[field], f'changed {field}')
-    changes_elf = perturbation == 'observer'
+    changes_elf = perturbation in ('observer', 'cta', 'relink')
     cold.require((left['binary'] != right['binary']) == changes_elf, 'wrong observer contrast')
-    expected = {'depth': 0x126d, 'rate': 0xc02, 'hpd': None, 'observer': None}[perturbation]
+    if changes_elf:
+        pair = {'observer': {BINARY, GATES_BINARY}, 'cta': set(CTA_BINARIES.values()),
+                'relink': {BINARY, CTA_BINARIES[34]}}[perturbation]
+        cold.require({left['binary'], right['binary']} == pair, 'different matched ELF pair')
+    expected = {'depth': 0x126d, 'rate': 0xc02, 'hpd': None, 'observer': None,
+                'cta': None, 'relink': None}[perturbation]
     a, b = map(lambda arm: dict(arm['settings']), (left, right))
     cold.require(a.keys() == b.keys() and {key for key, value in a.items() if b[key] != value} ==
                  ({expected} if expected else set()), 'unexpected substituted saved setting')
@@ -348,6 +372,12 @@ def compare_inputs(left, right, perturbation):
 def capture(directory, master):
     config, manifest, lines, events, ddc, movies, digest = read_capture(directory, master)
     result = reporter(config, manifest, lines, events, ddc, movies)
+    if dict(manifest['settings'])[0xc02] == RATE[25]:
+        # Both CTA payload hashes have already been checked against the exact
+        # observer above. Compare the remaining parser and event ledgers intact.
+        neutral = [[tag, value, {k: v for k, v in state.items() if not (tag == 'cta' and k == 'block')}]
+                   for tag, value, state in ddc]
+        result['events_and_non_cta_fields'] = sha256(json.dumps([events, neutral], sort_keys=True).encode()).hexdigest()
     return dict(log=digest, inputs=manifest, host='FAIL' if config['quit_resets'] else 'PASS', result=result)
 
 
@@ -356,7 +386,7 @@ def main():
     parser.add_argument('capture', type=Path)
     parser.add_argument('--master', required=True, type=Path)
     parser.add_argument('--control', type=Path)
-    parser.add_argument('--perturbation', choices=('depth', 'rate', 'hpd', 'observer'))
+    parser.add_argument('--perturbation', choices=('depth', 'rate', 'hpd', 'observer', 'cta', 'relink'))
     args = parser.parse_args()
     if bool(args.control) != bool(args.perturbation):
         parser.error('--control and --perturbation must be supplied together')
@@ -364,10 +394,11 @@ def main():
     if args.control:
         other = capture(args.control, args.master)
         compare_inputs(result['inputs'], other['inputs'], args.perturbation)
-        if args.perturbation == 'observer':
+        if args.perturbation in ('observer', 'relink', 'cta'):
             a, b = (capture['result'] for capture in (result, other))
-            cold.require({k: v for k, v in a.items() if k != 'gate'} ==
-                         {k: v for k, v in b.items() if k != 'gate'}, 'observer changed measured path')
+            omit = {'observer': 'gate', 'relink': None, 'cta': 'fhd_commits'}[args.perturbation]
+            cold.require({k: v for k, v in a.items() if k != omit} ==
+                         {k: v for k, v in b.items() if k != omit}, 'contrast changed measured path')
         result = dict(reference=result, control=other, perturbation=args.perturbation)
     print(json.dumps(result, indent=2, sort_keys=True))
 

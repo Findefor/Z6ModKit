@@ -115,6 +115,18 @@ a **matched 25p REC-to-STOP/drain comparison is BLOCKED**, not
 a successful 25p hold. The retained DDC fixture advertises CTA
 VIC 34; do not infer a 25p hardware admission restriction.
 
+**25p sink control (C1.70).** Would changing the single advertised VIC
+restore the request? Relinking the HDMI object with the original VIC 34
+(log b1c9b91ddf43bfe2) reproduces the initial 25p report, including
+the 31.916811800 s narrow commit. With VIC 33 (903a9db74e35a590)
+the parser sees a different CTA block and the commit moves to
+31.877186136 s (−39.625664 ms). The 35 event lines and 46 DDC rows
+apart from that CTA hash agree. Both runs reach 48 s, host PASS.
+The same route-0 wait spans 8.640180096–8.692899376 s on both,
+live selector stays 1 and neither produces an intent or upper request.
+Thus this change alone is **not** sufficient for the matched recording;
+it does not establish a general 25p restriction.
+
 On C1.70, HPD +16 ms leaves START and the early unclosed STOP
 trajectory in place. The first logged zero is later by 33.383056 ms
 (approximately one model IIP tick); the upper STOP is earlier by
@@ -152,6 +164,20 @@ the patched IIP source with the same flags as hw_arm_expeed6_iip.c.o,
 then use the link command from ninja -t compdb -x c_LINKER_RSP;
 replace only the IIP object and output path. Keep the original
 volume read-only and retain [upstream terms](../../patches/COPYING).
+
+For the two 25p sink controls, instead recompile only expeed6_hdmi.c
+at /out/expeed6_hdmi.c with -I../hw/arm and the original command's
+other flags, replacing just its object at link. Next to that source
+write nikon_edid.h using the exact format in run_nikon_ddc.prepare_board
+with check_nikon_hold_drain.sink_payload(34) or (33). Compare both
+objects: only zero-based byte 4237 (34→33) and 4359 (248→249) differ.
+Object SHA-256, 34 then 33:
+`d7c4b9c15283fff9c7d0abb5abec12166e58a09f16cbf07876ba982cdbe1c92b`,
+`a0205b63025c34728195786f1ace774f88cdc5e10e1a48669a89573e30a9c4e6`.
+Use --rate 25 --cta 34 or --rate 25 --cta 33 on the corresponding
+pinned ELF. Compare relinked 34 against the original --rate 25 using
+--perturbation relink, then 33 against relinked 34 using --perturbation
+cta. Do not compare 33 to a different observer, rate or HPD.
 
 ```sh
 python3 /tools/run_nikon_hold_drain.py "$build" /master /vendor /out/replay /factory > "$log" 2>&1
@@ -191,6 +217,7 @@ delay; identify any separately substituted EDID.
     {"id":"claim.nikon-hold-iip-gate","label":"In the direct phase holds on both builds, CH_START bit 0 clears and IN_MODE becomes zero before the first IIP callback that skips active channel-0 service.","anchor":"nikon-hold-drain-order","evidence":["static","emulated"],"hypothesis":"supported"},
     {"id":"claim.nikon-hold-callback-missing","label":"The early hold fails because the route-0 mask-0x40 callback never wakes its caller, or because an already-armed codec terminal pulse is lost.","anchor":"nikon-hold-drain-order","evidence":["emulated"],"hypothesis":"refuted"},
     {"id":"claim.nikon-hold-hpd-phase","label":"A 16 ms HPD shift moves the first logged IIP zero by roughly one IIP tick on C1.70 and not on C1.62; neither shifted guest reaches an end command, and their upper STOP times barely move.","anchor":"nikon-hold-drain-controls","evidence":["emulated"],"hypothesis":"supported"},
+    {"id":"claim.nikon-hold-25p-vic","label":"Replacing VIC 34 with VIC 33 alone restores the upper 25p REC request on this fixture.","anchor":"nikon-hold-drain-controls","builds":["C1.70"],"evidence":["emulated"],"hypothesis":"refuted"},
     {"id":"question.nikon-hold-25p","label":"How does the accepted-REC delay vary with rate when the fixture admits and starts recording at both rates?","anchor":"nikon-hold-drain-controls","builds":["C1.70"],"evidence":["unverified"],"hypothesis":"open"},
     {"id":"question.nikon-hold-iip-owner","label":"Which native caller clears the two IIP gates during REC and what condition prevents submission of the AVC end command?","anchor":"nikon-hold-drain-order","evidence":["unverified"],"hypothesis":"open"}
   ],
@@ -201,6 +228,7 @@ delay; identify any separately substituted EDID.
     ["claim.nikon-hold-callback-missing","depends_on","claim.nikon-hold-drain"],
     ["claim.nikon-hold-hpd-phase","depends_on","claim.nikon-hold-drain"],
     ["question.nikon-hold-25p","depends_on","claim.nikon-hold-drain"],
+    ["question.nikon-hold-25p","depends_on","claim.nikon-hold-25p-vic"],
     ["question.nikon-hold-iip-owner","depends_on","claim.nikon-hold-iip-gate"]
   ]
 }

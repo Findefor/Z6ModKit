@@ -6,7 +6,9 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
-from check_nikon_hold_drain import check_recording, compare_inputs, gates  # noqa: E402
+from check_nikon_hold_drain import check_recording, compare_inputs, gates, sink_payload  # noqa: E402
+from check_nikon_joint import edid  # noqa: E402
+from run_nikon_hold_drain import BINARY, CTA_BINARIES  # noqa: E402
 from check_nikon_lane import Event  # noqa: E402
 
 
@@ -61,6 +63,24 @@ class HoldDrainTest(unittest.TestCase):
         lines[3] = 'HD write 4 2608 0'
         with self.assertRaisesRegex(ValueError, 'last MMIO write'):
             gates(lines, iip, stored, 7)
+
+    def test_cta_relink_is_a_separate_control(self):
+        baseline = dict(self.input, build='C1.70', binary=BINARY, settings=[[0xc02, 5], [0x126d, 0]])
+        reference = dict(baseline, binary=CTA_BINARIES[34])
+        changed = dict(baseline, binary=CTA_BINARIES[33])
+        compare_inputs(baseline, reference, 'relink')
+        compare_inputs(changed, reference, 'cta')
+        for mode in ('cta', 'observer', 'relink'):
+            with self.assertRaisesRegex(ValueError, 'different matched ELF pair'):
+                compare_inputs(changed, baseline, mode)
+
+    def test_cta_changes_only_vic_and_checksum(self):
+        old, new = sink_payload(34), sink_payload(33)
+        self.assertEqual(old, edid(True))
+        self.assertEqual([i for i in range(256) if old[i] != new[i]], [133, 255])
+        self.assertEqual((new[133], sum(new[128:]) % 256), (33, 0))
+        with self.assertRaisesRegex(ValueError, 'unexpected sink control'):
+            sink_payload(32)
 
 
 if __name__ == '__main__':
