@@ -18,7 +18,25 @@ def digest(data):
     return sha256(data).hexdigest()
 
 
-def check_slice(nal, index, y):
+def planar_chroma(nv12):
+    if len(nv12) != C_SIZE:
+        raise ValueError('expected one 1920x540 interleaved chroma plane')
+    if nv12 is CHROMA:
+        return CHROMA
+    return nv12[::2] + nv12[1::2]
+
+
+def pcm_chroma(nv12, row, column):
+    # I_PCM writes 8x8 Cb then 8x8 Cr; replicate the last active line.
+    if nv12 is CHROMA:
+        return bytes([128]) * 128
+    start = column * 16
+    pairs = b''.join(nv12[pos:pos+16] for pos in
+                     (min(row*8+i, HEIGHT//2-1)*PITCH+start for i in range(8)))
+    return pairs[::2] + pairs[1::2]
+
+
+def check_slice(nal, index, y, chroma=CHROMA):
     """Parse just the pinned SPS/PPS's slice syntax, not arbitrary AVC."""
     idr_id, frame = divmod(index, GOP)
     assert nal[0] == (0x01 if frame else 0x65)
@@ -52,7 +70,7 @@ def check_slice(nal, index, y):
 
     assert ue() == 25 and bits(-pos % 8) == 0  # first I_PCM macroblock
     cursor = pos // 8
-    neutral = bytes([128]) * 128
+    assert len(chroma) == C_SIZE
     for block in range(120 * 68):
         if block:
             assert rbsp[cursor:cursor + 2] == b'\x0d\x00'  # ue(25) then zero alignment
@@ -62,7 +80,7 @@ def check_slice(nal, index, y):
             start = min(row * 16 + line, HEIGHT - 1) * PITCH + column * 16
             assert rbsp[cursor:cursor + 16] == y[start:start + 16]
             cursor += 16
-        assert rbsp[cursor:cursor + 128] == neutral
+        assert rbsp[cursor:cursor + 128] == pcm_chroma(chroma, row, column)
         cursor += 128
     assert rbsp[cursor:] == b'\x80'
     return poc
@@ -99,6 +117,7 @@ def luma(variant):
 
 
 class Planes:
+    expected_c = CHROMA  # constant within a guest, opt-in non-neutral chart
     gop = GOP
     order = (1, 2, 3, 4, 5, 6)
 
@@ -184,7 +203,7 @@ class Planes:
             pair = tuple(m.inputs[slot:slot + 2])
             ya, ca = self.pair(generation)
             assert k < len(self.inputs) and pair == (ya, ca), (k, slot, pair, (ya, ca))
-            expected = [('read', ya, y), ('read', ca, CHROMA)]
+            expected = [('read', ya, y), ('read', ca, self.expected_c)]
         start, at, rec = len(m.events), self.bank + m.bank_off, self.ring + m.ring_off
         m.fire()
         status = 0x1080 | ((0x20000 if k // 3 % 2 else 0x10000) if k % 3 == 2 else 0)
@@ -205,7 +224,7 @@ class Planes:
             expected.append(('write', rec + 8 * i, raw))
         assert [(v['direction'], v['address'], v['size'], v['sha256']) for v in dma] == [
             (op, addr, len(payload), digest(payload)) for op, addr, payload in expected]
-        poc = check_slice(data[descriptors[-1][2] - at + 4:], k, y)
+        poc = check_slice(data[descriptors[-1][2] - at + 4:], k, y, self.expected_c)
         self.units.append(data)
         self.records.append(descriptors)
         row = dict(index=k, poc=poc, status=status, generation=None if y is None else generation,
@@ -226,6 +245,6 @@ class Planes:
         for generation, y in self.idr_y.items():
             ya, ca = self.pair(generation)
             assert bytes(cpu.mem_read(ya, ca - ya)) == y + POISON * (ca - ya - Y_SIZE)
-            assert bytes(cpu.mem_read(ca, C_SIZE)) == CHROMA
+            assert bytes(cpu.mem_read(ca, C_SIZE)) == self.expected_c
             assert bytes(cpu.mem_read(ca + C_SIZE, 4 * PITCH)) == POISON * (4 * PITCH)
         return dict(bank_bytes=m.bank_off, ring_bytes=m.ring_off, checked_through=self.window)

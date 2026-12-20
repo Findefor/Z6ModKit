@@ -15,7 +15,7 @@ import numpy as np
 
 from analyze_frame_producer import BUILDS, load_master
 from avc_pixel_model import library
-from avc_pixel_planes import CHROMA, digest
+from avc_pixel_planes import CHROMA, digest, planar_chroma
 from avc_w8_mipu import BASE as MIPU_BASE, FILL
 from check_avc_pixels import execute
 from check_nikon_joint import require_equal
@@ -35,13 +35,13 @@ def register_image(read):
     return b''.join(pack('<I', read(offset)) for offset in range(0, REGISTER_BYTES, 4))
 
 
-def install_tables(lib, tables):
+def install_tables(lib, tables, extra=()):
     require_equal('uploader register image size', len(tables), REGISTER_BYTES)
     before = register_image(lib.w8_read)
     expected = bytearray(before)
-    for offset in RGB:
-        payload = tables[offset:offset + WINDOW_BYTES]
-        expected[offset:offset + WINDOW_BYTES] = payload
+    for offset, size in (*((off, WINDOW_BYTES) for off in RGB), *extra):
+        payload = tables[offset:offset + size]
+        expected[offset:offset + size] = payload
         for i, (word,) in enumerate(iter_unpack('<I', payload)):
             lib.w8_write(offset + i * 4, word)
     after = register_image(lib.w8_read)
@@ -51,6 +51,9 @@ def install_tables(lib, tables):
 
 
 class ToneMipu(JoinedMipu):
+    extra = ()
+    neutral = True
+
     def __init__(self, producer, registers):
         self.registers_input = registers
         self.active_y = None
@@ -61,7 +64,7 @@ class ToneMipu(JoinedMipu):
         if self.writes[-1] == (self.go, 8, 1):
             # Native START has armed the job, but the model callback has not
             # yet consumed the windows. This is the only intervention.
-            self.initial_registers = install_tables(self.lib, self.registers_input)
+            self.initial_registers = install_tables(self.lib, self.registers_input, self.extra)
 
     def surfaces(self, variant, *, first_only=False):
         assert variant == 'A'
@@ -76,35 +79,44 @@ class ToneMipu(JoinedMipu):
             if self.active_y is None:
                 self.active_y = active
                 self.card_y = y[:1080, :1920].tobytes()
+                self.active_c = c[:, :self.width].tobytes()
+                self.card_c = c[:540, :1920].tobytes()
+                if self.neutral:
+                    assert self.card_c == CHROMA and np.all(c[:, :self.width] == 128)
             untouched = first_only and i != 0
             assert active == (FILL * len(active) if untouched else self.active_y)
-            assert np.all(c[:, :self.width] == (FILL[0] if untouched else 128))
+            assert c[:, :self.width].tobytes() == (FILL * len(self.active_c) if untouched else self.active_c)
             results.append(dict(pair=pair, y=digest(active), c=digest(c[:, :self.width].tobytes())))
         return results
 
 
 class TonePlanes(Developed):
+    source_type = ToneMipu
+
     def __init__(self, service, model, build, variant, case, registers):
         super().__init__(service, model, build, variant, case)
         self.registers_input = registers
 
     def bind_source(self, stack):
-        self.up = self.r.upstream = ToneMipu(self.r, self.registers_input)
+        self.up = self.r.upstream = self.source_type(self.r, self.registers_input)
         stack.callback(self.r.dev.lib.probe_peer, None)
 
     def start_source(self):
         super().start_source()
         # Snapshot expectations upstream, before the first IIP transfer.
         self.idr_y = {3: self.up.card_y}
+        self.expected_c = CHROMA if self.up.neutral else self.up.card_c
 
 
 class ToneMovie(DevelopedMovie):
+    planes_type = TonePlanes
+
     def __init__(self, image, profile, registers):
         super().__init__(image, profile)
         self.registers_input = registers
 
     def connect(self, service, model, build, variant):
-        self.planes = TonePlanes(service, model, build, variant, self.case, self.registers_input)
+        self.planes = self.planes_type(service, model, build, variant, self.case, self.registers_input)
         return self.planes
 
     def expected_y(self, variant):
@@ -112,8 +124,8 @@ class ToneMovie(DevelopedMovie):
         return self.planes.idr_y[3]
 
 
-def run_arm(image, build, lib, profile, tables, path):
-    movie = ToneMovie(image, profile, tables)
+def run_arm(image, build, lib, profile, tables, path, *, movie_type=ToneMovie):
+    movie = movie_type(image, profile, tables)
     row = execute(image, build, lib, 'A', path, producer=movie, fhd30=True,
                   target=movie.expected_y)
     records, inputs, info = row['results'], row['inputs'], row['file']
@@ -132,7 +144,8 @@ def run_arm(image, build, lib, profile, tables, path):
     assert {row['y_sha256'] for row in inputs} == {digest(y)}
     assert [read['address'] for read in records[0]['reads']] == [third['y'], third['c']]
     assert [read['sha256'] for read in records[0]['reads']] == [third['y_sha256'], third['c_sha256']]
-    assert info['decoded_sha256'] == digest(y + CHROMA)
+    assert {row['c_sha256'] for row in inputs} == {digest(planes.expected_c)}
+    assert info['decoded_sha256'] == digest(y + planar_chroma(planes.expected_c))
     first_fe, = planes.up.generations
     assert first_fe['generation'] == 1
     native_tone = [(pc, offset, value) for pc, offset, value in planes.up.writes

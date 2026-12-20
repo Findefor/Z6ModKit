@@ -352,10 +352,11 @@ def transfers(pair, source=SOURCE, *, pitch=2016, gap=GAP):
             yield ('write', dest + 1920 * row, 1920)
 
 
-def fresh_output(transactions, pair, expected_y, y, c, source=SOURCE, *, pitch=2016, gap=GAP):
+def fresh_output(transactions, pair, expected_y, y, c, source=SOURCE, *, pitch=2016, gap=GAP,
+                 expected_c=CHROMA):
     # Old bytes that happen to match, or writes from the wrong row, are
     # not a new generation. Compare the ordered bus log as well as payloads.
-    return transactions == list(transfers(pair, source, pitch=pitch, gap=gap)) and y == expected_y and c == CHROMA
+    return transactions == list(transfers(pair, source, pitch=pitch, gap=gap)) and y == expected_y and c == expected_c
 
 
 class Produced(Planes):
@@ -464,7 +465,7 @@ class Produced(Planes):
             desc = r.src.get('source_descriptor')
             layout = {} if desc is None else dict(pitch=desc['pitch'][0],
                 gap=desc['planes'][1] - desc['planes'][0])
-            fresh = fresh_output(io, pair, y, active, chroma, source, **layout)
+            fresh = fresh_output(io, pair, y, active, chroma, source, expected_c=self.expected_c, **layout)
             self.inputs.append(dict(
                 generation=n, y=ya, c=ca, y_sha256=digest(active), fresh=fresh,
                 previous=prev, slot=slot, source_sha256=source_hash, c_sha256=digest(chroma),

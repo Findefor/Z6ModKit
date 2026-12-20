@@ -10,7 +10,7 @@ if __name__ == '__main__' and not __debug__:
 from unicorn import UC_HOOK_CODE
 from unicorn.arm_const import (UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_R0, UC_ARM_REG_R1,
                                UC_ARM_REG_R2, UC_ARM_REG_R4, UC_ARM_REG_R5, UC_ARM_REG_R6,
-                               UC_ARM_REG_R7, UC_ARM_REG_R8)
+                               UC_ARM_REG_R7, UC_ARM_REG_R8, UC_ARM_REG_R9, UC_ARM_REG_R11)
 
 from analyze_frame_producer import ARG, BUILDS, C162_PACKAGE, CFG, CTX, JOB, OBJ, PATH, STACK, load_master
 from trace_card_format import IRQ_NAME_LOOKUP, ensure_page
@@ -123,7 +123,7 @@ class ReaderTrace(ProfileTrace):
             super().memory_helper(cpu, address, size, unused)
 
 
-def run_case(trace, version, mode, enum, field_change=None, narrow_flag=1):
+def reader_inputs(trace, version, mode, enum, field_change=None, narrow_flag=1):
     s, old = SITES_READERS[version], SITES[version]
     d = DRIVER[version]
     cpu = trace.cpu
@@ -145,7 +145,14 @@ def run_case(trace, version, mode, enum, field_change=None, narrow_flag=1):
         trace.put(STACK+0x24, 'I', 0)
     trace.run(s.narrow_flag, stop=s.narrow_flag+10,
               regs=((UC_ARM_REG_R4, record), (UC_ARM_REG_R6, STACK+0x1c)))
-    trace.put(record+0x57, 'B', enum)
+    if enum is None:
+        # Derive the narrow selector from the supplied original snapshot.
+        trace.put(CTX+0x144, 'I', CFG)
+        trace.run(old.first_record, stop=old.first_record+0x2c, regs=(
+            (UC_ARM_REG_R4, record+0x4c), (UC_ARM_REG_R5, CTX), (UC_ARM_REG_R8, 0),
+            (UC_ARM_REG_R9, 1), (UC_ARM_REG_R11, 1)))
+    else:
+        trace.put(record+0x57, 'B', enum)
     trace.put(record+0x61, 'B', 1)
     trace.put(record+0x52, 'H', 288)  # Fixed interior sample of the control range.
     trace.put(CTX, 'I', record)
@@ -192,7 +199,7 @@ def run_case(trace, version, mode, enum, field_change=None, narrow_flag=1):
     trace.run(s.mode_switch, stop=s.mode_switch+0xde,
               regs=((UC_ARM_REG_R4, CTX), (UC_ARM_REG_R6, 1), (UC_ARM_REG_R7, 0)))
     assert trace.unpack(STACK+0x20, 'II') == (output, work+0xfc)
-    assert trace.unpack(STACK+0x2c, 'I') == (1,)
+    reuse, = trace.unpack(STACK+0x2c, 'I')
     trace.run(s.mode_switch+0xde, stop=s.mode_switch+0xf4,
               regs=((UC_ARM_REG_R4, CTX), (UC_ARM_REG_R5, work)))
     trace.run(d.output_args, stop=d.output_args+0xc,
@@ -204,6 +211,14 @@ def run_case(trace, version, mode, enum, field_change=None, narrow_flag=1):
               regs=((UC_ARM_REG_R4, wide_record), (UC_ARM_REG_R6, wide_args),
                     (UC_ARM_REG_R7, STACK+0x1c), (UC_ARM_REG_R8, 0)))
     trace.put(JOB, 'I', wide_record)
+    return reuse, early, triplet, table, output, parameters, wide_record, wide_args
+
+
+def run_case(trace, version, mode, enum, field_change=None, narrow_flag=1):
+    s = SITES_READERS[version]
+    reuse, early, triplet, table, output, parameters, wide_record, wide_args = reader_inputs(
+        trace, version, mode, enum, field_change, narrow_flag)
+    assert reuse == 1
     trace.run(s.reuse, stop=s.reuse+0x38, regs=((UC_ARM_REG_R4, JOB), (UC_ARM_REG_R5, wide_args)))
     assert trace.unpack(JOB+0x148, 'I') == (output,)
     trace.put(wide_record+0x94, 'B', 1)

@@ -444,3 +444,8 @@ camera_*
 !/scripts/nikon_differentials.py
 !/tests/test_nikon_differentials.py
 !/docs/nikon/peers.json
+!/scripts/check_nikon_ramp.py
+!/tests/test_nikon_ramp.py
+!/scripts/check_nikon_bank_index.py
+!/tests/test_nikon_bank_index.py
+!/scripts/check_nikon_rgb_route.py

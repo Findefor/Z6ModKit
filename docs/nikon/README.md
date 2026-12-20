@@ -331,3 +331,16 @@ witness is not original execution of every premise and consequence.
 `REVIEWED_JOINS` requires a build, full rule fingerprint and independently
 reviewed, supported original-execution graph claim. Do not populate it
 from IDs, output equality or run status alone.
+
+## RGB and pixel controls
+
+Use the [snapshot and color replay](../experiments/nikon-documented-behavior.md#nikon-ramp)
+with the pinned local masters, vendor sources and FFmpeg. `check_nikon_bank_index.py`
+isolates the Off selector. `check_nikon_ramp.py` runs the DDC snapshot,
+reader, serializer, refresh and upload fragments, then separate movie
+guests. Compare `profiles` with `colors.*.source_route` for the upstream
+source, and `colors.*.picture` for the actual lower guest. Do not equate
+them. `movie.decoded_sha256` hashes a single planar picture checked
+against every decoded frame; `movie.sha256` hashes the whole container.
+`bit0_changed` counts unequal even–odd triples, not effective precision.
+The graph links these controls to documentary questions, not confirmations.

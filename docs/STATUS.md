@@ -4,6 +4,14 @@ Updated 20 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Separate Nikon documentation track
 
+[Snapshot → RGB and decoded color](experiments/nikon-documented-behavior.md#nikon-ramp):
+C1.70 and C1.62 PASS with explicit host transfers. Different normalized
+STANDARD/NEUTRAL triples give identical RGB windows and decoded samples.
+N-Log and HLG select different override arrays. In separate mode 7 Off
+movies, 114 / 94 / 109 of 2048 adjacent RAW12 pairs differ at decoded
+8-bit Y/C (ordinary / N-Log / HLG RGB). Not native log recording. Next
+join active refresh, gains and matrix to the same recorded generation.
+
 [Generated contrasts](experiments/nikon-documented-behavior.md#nikon-differentials):
 C1.70 / C1.62: 56 / 55 rules mapped to graph peers, **zero** exact
 execution confirmations. 384 / 382 single-input alternatives, 75 on
@@ -15,7 +23,7 @@ timing to a profile. Run `differentials` and `verify-peers` offline.
 [DDC](experiments/nikon-documented-behavior.md#nikon-ddc): both builds PASS.
 W8 and HDMI widen both strides. Channel 8 commits a separate format bit;
 physical packing unknown. With a fixed RAW and separate stock-table
-bridge, bank 0 changes decoded Y, bank 1 alone does not. No native
+bridge, bank 0 changes decoded Y, bank 1 alone does not. No uninterrupted
 preset → bank join. Register-driven EDID reaches classification. All 12
 FHD/UHD30 requests reject **without** storage; no HDMI-specific verdict.
 [Cold combined run](experiments/nikon-documented-behavior.md#nikon-board)

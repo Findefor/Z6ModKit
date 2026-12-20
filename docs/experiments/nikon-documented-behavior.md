@@ -435,6 +435,7 @@ recording. Trace the UI resource and follow the same frame at both taps.
     ["claim.nikon-wide-tail","depends_on","claim.nikon-wide"],
     ["claim.nikon-assist","depends_on","object.nikon-assist"],
     ["claim.nikon-assist","depends_on","claim.nikon-report"],
+    ["question.nikon-wide","depends_on","claim.nikon-ramp"],
     ["question.nikon-wide","depends_on","claim.nikon-lowbits"],
     ["question.nikon-wide","depends_on","claim.nikon-packing"],
     ["question.nikon-wide","depends_on","claim.nikon-mipu"],
@@ -846,6 +847,7 @@ sources, EDID captures, card images or movies are committed.
     ["claim.nikon-banks","limited_by","condition.nikon-bridged"],
     ["claim.nikon-banks","depends_on","claim.nikon-developed"],
     ["claim.nikon-banks","depends_on","claim.mipu-tone-bank0-pixels"],
+    ["question.nikon-uploader","depends_on","question.nikon-live-refresh"],
     ["question.nikon-uploader","depends_on","claim.nikon-banks"],
     ["question.nikon-uploader","depends_on","claim.nikon-pc-pixels"],
     ["question.nikon-uploader","depends_on","claim.nikon-ordinary"]
@@ -992,6 +994,158 @@ the presence of an observer as proof of neutrality.
     ["question.nikon-vr","depends_on","question.imu-clip-clock"],
     ["question.nikon-vr","depends_on","claim.imu-movfs-strings"],
     ["question.nikon-vr","depends_on","claim.avc-w8-crop"]
+  ]
+}
+```
+</details>
+
+<a id="nikon-ramp"></a>
+## Which profile fields actually reach the RGB tables?
+
+**PASS C1.70 / C1.62, bounded emulation.** If the ordinary preset triple
+directly identified the RGB bank, the two presets should select different
+tables. They do not here. This extends [the fixed-table
+experiment](#nikon-tables), not a claim about a live recording.
+
+All code/data addresses below are runtime hex, load base 10020000.
+Use the [DDC](#nikon-ddc) driver and capture the FHD30 snapshot
+(format 0/1/4, flags 4, job 9). Off uses the ordinary output batch and
+saved preset; the overrides supply STANDARD then saved C01/C02. Not a
+single-switch trial. Move 2CE6 bytes to a clean instance of the same
+master. Run original reader fragments with narrow +52=288 decimal,
++61=1, zero auxiliary records and supplied arguments. Mode switch
+10268438 / 102682FC generates the reuse bit. The decision at
+102D4BA4 / 102D47F0 selects a new JOB+24 record for 7 and the cached
+narrow result for 21/25. Replacing just the cache triple with 19/21/23
+changes only the latter two normalized results.
+
+| Snapshot | Mode | Converted | Normalized +E | Serialized +8 / +52 |
+|---|---:|---|---|---|
+| Off STANDARD | 7 | 140/136/132 | 24/20/24 | 0 / 1 |
+| Off NEUTRAL | 7 | 136/132/130 | 20/20/22 | 0 / 1 |
+| N-Log override | 21 | 128/128/128 | 12/20/20 | 1 / 0 |
+| HLG override | 25 | 132/130/130 | 16/22/22 | 2 / 0 |
+
+Run the wide curve and serializer, poisoning both destinations before
+serialization. JOB+604 supplies +52. Changing only normalized +6 from 0
+to 1 in Off preserves the triple but changes +52 to 0 and only bank 1.
+For Off, producer read 1036254E / 10361A76 selects bank 1 at
+11AD965A / 11AC0CCA + 410 decimal × min(uint8(x+1),6); bank 0 stays
+at the base. Ten cases: 0…6, FE, FF and poisoned neighbors +51/+53.
+Input 1 vs 0 changes 122/410 bytes (63/205 samples) per channel;
+different addresses can alias in content. FF wraps before saturation.
+The overrides select by +8, **not** by +52. Check the original pointer
+at context+3DC4 and six consecutive arrays against ROM:
+11C164AE / 11BFDB1E (N-Log), 11C19094 / 11C00704 (HLG).
+Refresh supplied as 0 leaves all six poisoned windows untouched; with 1,
+invoke the stock chooser separately and check all 618 word stores.
+
+<a id="nikon-color"></a>
+## Do adjacent RAW12 inputs remain distinguishable in a color MOV?
+
+Use the [color bench](color-bench.md) and its **663416a2** revision,
+not a fitted transfer. Preserve the 960-step gradient and twelve patches.
+Insert all 4096 codes at quad rows 500…507, columns 0…511. Cross-check
+the Bayer bytes and original code order before quantization (even
+4 → 5 can be invisible after quantization). Fixed packed RAW SHA-256
+`ecc89132dd2e00bf7ea8f734646d07140f333dceb4c539c976bade4c85521e2c`.
+
+Seven fresh color guests per build. At modeled START transfer the six
+RGB windows, fixed ordinary Q9 coefficients and four gain windows. No
+other register changes. **All movie guests use lower OPEN, mode 7 Off**;
+the NEUTRAL guest uses that preset, all others STANDARD. Overrides are
+RGB transplants only. No native MIPU0 RGB writes here. Compare the
+independent numeric chart and standalone C output with W8 (2014 active
+bytes at pitch 3024), modeled IIP prefix, 3240 ordered transfers per W1
+submission, IDR reads from submission 3, I_PCM Y/Cb/Cr including the
+padded last row, then all 15 decoded 30000/1001 pictures. One generation,
+one IDR plus 14 skips. Maximum component error 0/0/0 for each color arm.
+A swapped Cb/Cr expectation fails. This is 8-bit model output.
+
+| Source of RGB only | Different Y/C triples / 2048 even–odd pairs | Decoded planar SHA-256 |
+|---|---:|---|
+| STANDARD, NEUTRAL or Off bank-1 index 1 | 114 | `ba3ca26551a5f06e3d52ae21e97cc1fc0654c5a1e03d23383a4d694a9396bf3b` |
+| N-Log | 94 | `3d3fd34fd83bfd667ef95c6ca9184c57f31adc6598585d9e5e62176a19546601` |
+| HLG | 109 | `359f95622399964d7e0d27d9e03064dcd6fa1fa89417f8af8264b15c814d2413` |
+
+Both overrides change all twelve patch triples. Swapping RAW red and blue
+preserves the gradient but changes ten patches. XOR bit 0 changes 52/960
+gradient Y and seven patches. Three further Y=R controls: ordinary and
+reference give 188/193 distinct Y levels, 89/76 changed pairs. Inverting
+only G and B reproduces the ordinary MOV. Sensitivity is not bit retention.
+
+```sh
+for check in bank_index ramp; do
+  "$py" "scripts/check_nikon_$check.py" --master-170 "$m170" --master-162 "$m162"
+done
+"$py" scripts/trace_profile_readers.py "$m162" --master-170 "$m170"
+```
+
+Shared-path regressions passed on both: pixel replay (one and two GOPs),
+AVC producer, W8, admission, RAW companion (same blocked F12 lane),
+fixed-table movie and legacy readers. No revision-independent color,
+uninterrupted preset → upload, actual extra-byte consumption or upper
+admission follows. Next compare the active worker's refresh, matrix and
+gain writes against the same recorded generation, without the bridges.
+
+<details>
+<summary>Evidence graph · Conditional snapshot to RGB and RAW12 to decoded planar color</summary>
+
+<!-- research-graph -->
+```json
+{
+  "id":"exp.nikon-ramp",
+  "label":"Conditional snapshot to RGB and RAW12 to decoded planar color",
+  "anchor":"nikon-ramp",
+  "runs":{"C1.70":{"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"},"C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"}},
+  "scripts":[
+    "scripts/check_nikon_ramp.py",
+    "scripts/check_nikon_rgb_route.py",
+    "scripts/check_nikon_bank_index.py",
+    "scripts/check_nikon_tone.py",
+    "scripts/trace_profile_readers.py",
+    "scripts/check_nikon_ddc.py",
+    "scripts/check_tone_bank_pixels.py",
+    "scripts/check_avc_pixels.py",
+    "scripts/avc_pixel_planes.py",
+    "scripts/avc_producer_stream.py",
+    "scripts/color_chart.py",
+    "scripts/color_bench.py",
+    "scripts/nikon_behavior.py"
+  ],
+  "conditions":"Separate original fragments on each master, forced refresh control, six RGB windows over a fixed color fixture, one synthetic scene in separate Off guests.",
+  "limits":"Does not demonstrate native capture binding, physical packing, full profile rendering, ten-bit video or recording admission.",
+  "nodes":[
+    {"id":"condition.nikon-routed","label":"Host snapshot, synthetic auxiliaries, direct fragment calls and table bridge. No native RGB store in the lower guest."},
+    {"id":"object.nikon-rgb-copy","label":"Ordinary RGB producer","space":"runtime-code","addresses":{"C1.70":"0x1036235E","C1.62":"0x10361886"}},
+    {"id":"object.nikon-wide-curve","label":"Wide curve builder","space":"runtime-code","addresses":{"C1.70":"0x1038243E","C1.62":"0x10381A96"}},
+    {"id":"object.nikon-serialize","label":"Serialize processing settings","space":"runtime-code","addresses":{"C1.70":"0x102D4930","C1.62":"0x102D457C"}},
+    {"id":"object.nikon-refresh","label":"Refresh table context","space":"runtime-code","addresses":{"C1.70":"0x10362802","C1.62":"0x10361D2A"}},
+    {"id":"claim.nikon-index","label":"For Off the serialized byte +52 selects a capped ROM index for bank 1 after byte increment, not bank 0.","evidence":["emulated"],"hypothesis":"supported"},
+    {"id":"claim.nikon-route","label":"Mode 7 rebuilds distinct normalized triplets with identical RGB uploads. Modes 21 and 25 reuse the cache and select distinct override blocks.","evidence":["emulated"],"hypothesis":"supported"},
+    {"id":"claim.nikon-color","label":"The conditioned STANDARD and NEUTRAL RGB runs decode identically. Each override changes all twelve patch triples at fixed matrix and gains.","anchor":"nikon-color","evidence":["emulated"],"hypothesis":"supported"},
+    {"id":"claim.nikon-ramp","label":"114, 94 and 109 adjacent even/odd RAW12 pairs differ at decoded 8-bit Y/C for ordinary, N-Log and HLG RGB respectively.","anchor":"nikon-color","evidence":["emulated"],"hypothesis":"supported"},
+    {"id":"question.nikon-live-refresh","label":"Does the active recording worker request refresh and commit these exact RGB, matrix and gain windows for the generation read by AVC?","evidence":["unverified"],"hypothesis":"open"}
+  ],
+  "edges":[
+    ["claim.nikon-index","depends_on","object.nikon-rgb-copy"],
+    ["claim.nikon-index","limited_by","condition.nikon-routed"],
+    ["claim.nikon-route","depends_on","claim.nikon-index"],
+    ["claim.nikon-route","depends_on","claim.nikon-matrix"],
+    ["claim.nikon-route","depends_on","claim.nikon-ordinary"],
+    ["claim.nikon-route","depends_on","object.nikon-wide-curve"],
+    ["claim.nikon-route","depends_on","object.nikon-serialize"],
+    ["claim.nikon-route","depends_on","object.nikon-refresh"],
+    ["claim.nikon-route","limited_by","condition.nikon-routed"],
+    ["claim.nikon-color","depends_on","claim.nikon-route"],
+    ["claim.nikon-color","depends_on","claim.nikon-banks"],
+    ["claim.nikon-color","limited_by","condition.nikon-routed"],
+    ["claim.nikon-ramp","depends_on","claim.nikon-color"],
+    ["claim.nikon-ramp","depends_on","claim.nikon-lowbits"],
+    ["claim.nikon-ramp","limited_by","condition.nikon-routed"],
+    ["question.nikon-live-refresh","depends_on","claim.nikon-route"],
+    ["question.nikon-live-refresh","depends_on","claim.nikon-ramp"],
+    ["question.nikon-live-refresh","depends_on","question.nikon-mounted"]
   ]
 }
 ```

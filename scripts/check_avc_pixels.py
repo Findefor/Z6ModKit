@@ -13,7 +13,7 @@ from unicorn import UC_HOOK_MEM_READ
 from analyze_frame_producer import BASE, load_master
 from avc_output_source import SITES, START_CODE, _map_span
 from avc_pixel_model import MODEL_SHA256, Model, library
-from avc_pixel_planes import CHROMA, GOP, Planes, addresses, digest, luma
+from avc_pixel_planes import CHROMA, GOP, Planes, addresses, digest, luma, planar_chroma
 from avc_pixel_request import DRIVER_FLAG, PixelRequests, descriptor_bytes
 from check_avc_output import counts, encode, resume_outer, session
 from check_movie_file import (ALIGNMENT, LIMIT, FileFlow, Live, Recording, finalization,
@@ -396,7 +396,8 @@ def execute(data, build, lib, variant, path, *, zero_limit=False, producer=None,
         assert not any(e.get('origin') == 'host' for e in model.events)
         if after_stop is not None:
             after_stop(p, model, movie, alarm, planes, flow, outcome)
-    info = verify(path, planes.units, pixels=tuple(target(v) + CHROMA for v in variant), fhd30=fhd30)
+    planar = planar_chroma(planes.expected_c)
+    info = verify(path, planes.units, pixels=tuple(target(v) + planar for v in variant), fhd30=fhd30)
     validate(rows, info, path, group=group)
     writes = [(e['offset'], e['value']) for e in model.events
               if e['kind'] == 'mmio' and e['direction'] == 'write']
