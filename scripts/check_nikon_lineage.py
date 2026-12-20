@@ -151,7 +151,18 @@ def bind_output(prior, writer, call, job, deadline):
     writer.update(destination=hex(y), path=path, pass_candidate=job['raw'])
 
 
-def observe(data, row, lines, ledger, completed, jobs):
+def upstream_pass(writer, w1, w3):
+    """Context of a prior output, not a byte-to-RAW inversion or an extra confirmed IDR."""
+    bus = w1['bus']
+    require((w1['develop'], bus['turn'], w1['time'], w1['raw_candidate']) ==
+            (writer['develop'], writer['turn'], writer['time_ns'], writer['pass_candidate'])
+            and bus['cached'] and w3[1:3] == (0, 0) and w3[3].endswith('w8')
+            and '2d<' in w3[3] and bus['consumers'][3] >= sum(bus['bytes'][:7]) > 0,
+            'different or unobserved prior IIP evaluation')
+    writer.update(pass_scope=w1['status'], pass_w8=bus['base'], pass_marker=w1['marker'])
+
+
+def observe(data, row, lines, ledger, completed, jobs, passes):
     dev, turn, base = row['develop'], row['iip_turn'], int(row['w8_base'], 16)
     match = data['dev'] == dev
     idx = np.flatnonzero(match & (data['kind'] < SEAL))
@@ -183,6 +194,7 @@ def observe(data, row, lines, ledger, completed, jobs):
         if not g or not win.startswith('W'):
             continue
         bind_output(data[:idx[0]], writer, completed[g, t, int(win[1:])], jobs[g], row['w1_ns'])
+        upstream_pass(writer, passes[g], completed[g, t, 3])
     if row['generation'] is not None:
         require(len(proof['writers']) == 1 and proof['writers'][0]['develop'] == dev
                 and proof['writers'][0]['window'] == 'MIPU', 'not a unique current developer')
@@ -225,6 +237,7 @@ def join(directory, report, *, rows=False):
     data = sealed(directory, seals)
     completed = producer_calls(lines)
     jobs, writes, reads, _ = fidelity.traffic(lines, False, unbound=[], long_session=True)
+    passes = {w['develop']: w for w in writes}
     require({d for d, _, _ in seals} == {w['develop'] for w in writes if w['develop'] in ROW_DEV},
             'different W1 coverage')
     published = [r for r in report['evidence'] if r['published']]
@@ -239,7 +252,7 @@ def join(directory, report, *, rows=False):
                 (job['raw'], dev) in {(r['raw'], r['develop']) for r in report['developer']},
                 'missing candidate replay')
         hashes[sample] = fidelity.digest((directory/('w1-%d.bin' % dev)).read_bytes())
-        row.update(observe(data, row, lines, ledger, completed, jobs),
+        row.update(observe(data, row, lines, ledger, completed, jobs, passes),
                    hashes=job['hashes'], registers=job['registers'],
                    nv12=hashes[sample], latest_raw=read['latest_raw'],
                    latest_w1_selected=read['writer'] == read['write_index'],

@@ -92,6 +92,21 @@ class Lineage(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     lineage.decoded('a.mov', samples, hashes)
 
+    def test_prior_output_context_may_itself_have_no_current_store(self):
+        source = dict(develop=91, turn=89, time_ns=8, pass_candidate=89)
+        bus = dict(turn=89, base='ed636c00', cached=True, bytes=[0, 0, 43, 0, 0, 0, 0, 5, 0],
+                   consumers=[0, 5, 0, 43, 0])
+        w1 = dict(develop=91, time=8, raw_candidate=89, bus=bus, marker=None,
+                  status='no_same_develop_store')
+        w3 = (1000, 0, 0, 'w3<14<2d<w8')
+        lineage.upstream_pass(source, w1, w3)
+        self.assertEqual(source['pass_scope'], 'no_same_develop_store')
+        self.assertIsNone(source['pass_marker'])
+        for bad in (dict(w1, develop=92), dict(w1, time=9), dict(w1, bus=dict(bus, cached=False)),
+                    dict(w1, bus=dict(bus, consumers=[0, 48, 0, 0, 0]))):
+            with self.assertRaisesRegex(ValueError, 'prior IIP evaluation'):
+                lineage.upstream_pass(source, bad, w3)
+
     def test_matrix_records_partial_provenance_without_granting_permission(self):
         for build in behavior.BUILDS:
             entries = [r for r in behavior.matrix(behavior.load(), build)

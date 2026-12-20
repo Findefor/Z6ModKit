@@ -78,6 +78,23 @@ transformed pixel. Equal values cannot exclude uninstrumented same-byte
 writes. The first unproven link here is **current MIPU output → actual
 IIP input**, not W1 → AVC or container decode.
 
+### One step further back
+
+Join the marked last writers to the W3 execution and cached W1
+evaluation **of that earlier pass**, by developer, turn, time and FE
+candidate. At C1.70 lever 20 IDR31 the six marked passes account
+for 4,621,159 reads. Their W1 evaluations carry matching scoped
+markers 136/143/144 (W3), 7/5 (W4) and 13 (W2). In contrast,
+C1.70 lever 22 IDR46's W2 contributions from T89/94/90 total
+3,325,802 reads and **all three prior passes themselves lack a
+same-developer store**. The W4 T98 context matches (828,727).
+On C1.62 lever 22 IDR46 the corresponding split is 1,498,532
+without that store and 1,791,045 with matching context.
+The host report retains the earlier base and marker, never promotes
+a neighboring W1 marker into an earlier W2/W3/W4 pixel value,
+and does not impute generations at unmarked turns. The 16/24
+IDR result is unchanged.
+
 ### Two cache mechanisms
 
 The callback is observed while rendering W3 for 23/24 IDRs;
@@ -156,11 +173,13 @@ picture. A checksum binds bytes, not the completeness of instrumentation.
     {"id":"claim.nikon-lineage-decoded","label":"All coded pictures decode to the loaded W1 or its P_SKIP reference in each of four late guests.","hypothesis":"supported","evidence":["emulated"]},
     {"id":"claim.nikon-lineage-single","anchor":"nikon-lineage-rows","label":"Every published IDR has one contemporaneous matching MIPU generation at the observed input reads.","hypothesis":"refuted","evidence":["emulated"]},
     {"id":"claim.nikon-lineage-fe55","builds":["C1.62"],"label":"An intact pre-START FE55 W1 pair is selected for IDR31 with W1 144 ready in the lever-20 regression.","hypothesis":"supported","evidence":["emulated"]},
+    {"id":"claim.nikon-lineage-prior","label":"Even an identified prior IIP output can come from an evaluation with no same-developer store in the simultaneous IDR46 input history.","hypothesis":"supported","evidence":["emulated"]},
     {"id":"question.nikon-lineage-unseen","label":"Which unmarked or unobserved writers change the partial input footprints, especially D00D6600?","hypothesis":"open","evidence":["unverified"]}
   ],
   "edges":[["exp.nikon-lineage","depends_on","exp.nikon-late-rec"],
            ["claim.nikon-lineage-single","depends_on","claim.nikon-late-all-idrs"],
            ["claim.nikon-lineage-fe55","depends_on","claim.nikon-lineage-decoded"],
+           ["claim.nikon-lineage-prior","depends_on","claim.nikon-lineage-single"],
            ["question.nikon-lineage-unseen","depends_on","claim.nikon-lineage-single"]]
 }
 ```
