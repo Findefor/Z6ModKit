@@ -166,6 +166,9 @@ does not change file evidence. The affected channel cannot certify absence.
 Comparing first close with positive count alone accepted a gate at
 31.910 s, close at 31.920 and count at 31.943367. Require strictly
 STOP < first close < first active gate < first positive count.
+On the 32.1 s control also check both negative observations separately.
+A synthetic final active gate at 47.993154976 s with no subsequent count
+formerly passed on both builds; now rejected without changing MOV/AVC.
 Missing or equal times cannot certify the restart, independently of
 MOV structure or AVC coverage. C1.70 (six controls) and C1.62
 (four controls), including the matching #80 paths, replay unchanged.
@@ -234,7 +237,7 @@ were rechecked with their original inputs and the updated shared parser.
   "conditions":"Cold QEMU FHD 30000/1001 Off 10-bit requests. Original second REC at 38 s and run to 48 s. Separate first REC, HPD and one timed Ex MCU push contrasts. Read-only gate PC/LR/operand witness and the existing upper STOP observation.",
   "limits":"Timed pushes are host-scheduled synthetic inputs. A moved push is not a measured physical timeout. No receiver-to-queue handoff or lower AVC end-withholding condition proved. No hardware run.",
   "nodes":[
-    {"id":"claim.nikon-hold-restart-order","label":"Original HPD 22.5 and push 31.6: first close precedes the active gate and then the first positive IIP count on each build.","anchor":"nikon-hold-coverage","evidence":["emulated"],"hypothesis":"supported"},
+    {"id":"claim.nikon-hold-restart-order","label":"Original HPD 22.5 and push 31.6: first close precedes the active gate and then the first positive IIP count on each build. Neither recovery observation at 32.1 through 48 s.","anchor":"nikon-hold-coverage","evidence":["emulated"],"hypothesis":"supported"},
     {"id":"claim.nikon-hold-coverage","label":"The four original late-HPD logs lack independent arm and sync totals; MOV closure can be checked but AVC end absence cannot.","anchor":"nikon-hold-coverage","evidence":["emulated"],"hypothesis":"supported"},
     {"id":"object.nikon-hold-aux-ch-start","label":"Stock AUX worker CH_START clear store","anchor":"nikon-hold-origin-writers","space":"runtime-code","addresses":{"C1.70":"0x103BF7D8","C1.62":"0x103BEA3C"}},
     {"id":"object.nikon-hold-aux-in-mode","label":"Stock AUX worker IN_MODE clear store","anchor":"nikon-hold-origin-writers","space":"runtime-code","addresses":{"C1.70":"0x103BF9D2","C1.62":"0x103BEC36"}},

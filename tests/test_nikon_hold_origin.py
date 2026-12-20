@@ -72,6 +72,12 @@ class HoldOriginTest(unittest.TestCase):
                 confirm_late_hpd(ref)
             self.assertEqual(phase['close']['mov']['samples'], 150)
 
+    def test_delayed_push_rejects_terminal_active_gate_without_positive_count(self):
+        ref, delayed = self.late_hpd_pair()
+        delayed['hpd_phase']['first_active_gate'] = (47_993_154_976, 0, 1, 3)
+        with self.assertRaisesRegex(ValueError, 'different late-HPD closure or IIP recovery'):
+            confirm_late_hpd_pair(ref, delayed)
+
     def test_expanding_periodic_push_moves_only_one_delivery(self):
         with TemporaryDirectory() as folder:
             path = Path(folder) / 'block.bin'

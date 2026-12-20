@@ -429,7 +429,8 @@ def confirm_late_hpd_pair(reference, control):
     require(31_600_000_000 < reference['result']['stop_ns'] < 32_100_000_000
             and 0 < control['result']['stop_ns']-32_100_000_000 < 5_000_000,
             'late-HPD STOP timing does not match the recorded phase interaction')
-    require(not b['close']['mov'] and not b['close']['stages'] and not b['iip_after_cutoff']
+    require(not b['close']['mov'] and not b['close']['stages']
+            and not b['first_active_gate'] and not b['iip_after_cutoff']
             and [pitch for _, pitch in b['fhd_commits']] == [2016],
             'different late-HPD closure or IIP recovery')
 
