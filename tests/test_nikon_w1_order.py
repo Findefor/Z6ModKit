@@ -11,49 +11,58 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import check_nikon_w1_order as w1
 
 
-def pair():
-    timeline, frames, residences = [], [], []
+def pair(*, partial=False):
+    timeline, banks, writes, reads, nals = [], [], [], {}, []
+    for group in range(29):
+        bank = []
+        for j, rank in enumerate(w1.RANK):
+            i = group * 3 + j
+            y = (i + 1) << 24
+            first = (40 if group == 0 else (60 if group == 1 else 300 * (group - 1) + 10)) + j * 2
+            bank.append(dict(group=group, slot=w1.SLOTS[i % 6], enqueue=group * 3 + rank,
+                             pair=(f"{y:x}", f"{y + 0x1ffe00:x}"), program_ns=[first, first + 1],
+                             bank_ack_ns=None))
+        banks.append(bank)
+    if partial:
+        # Touch only the end of C; this must not become a complete generation.
+        y = 0x1000000 + 0x1ffe00 + 1036800 - 128
+        writes.append(dict(time=80, develop=100, pair=[f"{y:x}", f"{y + 0x1ffe00:x}"]))
     for i in range(81):
-        ns = 100 + i * 10
+        ns = 100 + i * 100
         sample = i + 1
-        slot = w1.SLOTS[i % 6]
-        group = i // 3
-        dev = group * 3 + w1.RANK[i % 3]
-        addresses = ["%x" % (sample << 24), "%x" % ((sample << 24) + 0x1ffe00)]
-        position = dict(slot=slot, group=group, enqueue=dev, pair=addresses, dev=dev, writer=i,
-                        program_ns=[ns - 5, ns - 4], last_overlap_ns=ns - 1, age_ns=1,
-                        next_overlap_ns=None, scoped_fe=None, state="w1")
-        positions = [position if j == slot else {"slot": j} for j in w1.SLOTS]
-        is_idr = i % 15 == 0
-        frames.append(dict(ns=ns, sample=sample, published=True, potential_slot=slot,
-                           positions=positions, kind="IDR" if is_idr else "P_SKIP",
-                           actual_slot=slot if is_idr else None, latest_w1_dev=dev,
-                           diagnostic_binding="equal_w1", diagnostic_sha256="b" * 64,
-                           target=dict(result="target_wrote", ns=ns-1)))
+        entry = banks[i // 3][i % 3]
+        dev = entry["enqueue"]
+        writes.append(dict(time=ns - 1, develop=dev, pair=entry["pair"],
+                           raw_candidate=dev, status="synthetic"))
+        nals.append((ns, None))
+        if i % 15 == 0:
+            reads[i] = dict(time=ns, slot=entry["slot"], writer=len(writes) - 1, pair=entry["pair"],
+                            programmed=[(t, int(a, 16)) for t, a in zip(entry["program_ns"], entry["pair"])])
         timeline.append(dict(sample=sample, sync_ns=ns, pts_30000=i * 1001, presented=i != 0,
-                             stock="b" * 64, diagnostic="b" * 64, slot=slot, latest_w1_dev=dev,
+                             stock="b" * 64, diagnostic="b" * 64, slot=entry["slot"], latest_w1_dev=dev,
                              binding="equal_w1", dev=dev, age_ns=1, scoped_fe=None))
-        residences.extend([
-            dict(group=group, slot=slot, start_ns=ns-4, until_ns=ns-1, pair=addresses,
-                 writer=None, dev=None, next_overlap_ns=ns-1, end="overwritten", actual_samples=[]),
-            dict(group=group, slot=slot, start_ns=ns-1, until_ns=ns+1, pair=addresses,
-                 writer=i, dev=dev, next_overlap_ns=None, end="reprogrammed",
-                 actual_samples=[sample] if is_idr else []),
-        ])
+    ending = 8210
+    frames = w1.inputs.reconstruct(banks, writes, reads, nals)
+    for frame in frames:
+        frame.update(published=True, diagnostic_binding="equal_w1", diagnostic_sha256="b" * 64,
+                     target=dict(result="target_wrote", ns=frame["ns"] - 1))
+    residences = w1.inputs.lifetime(banks, ending, writes, reads)
     identity = dict(build="C1.70", schedule="after_wide", guest="a" * 64)
     report = dict(identity, timeline=timeline, decoded=81, diagnostic_media=dict(samples=81),
                   stock_media=dict(coded=81, status="FAIL"), unpublished_tail=0,
                   readiness={"dev": {"current": 81, "older": 0}},
                   diagnostic=dict(dev_reversals=27, unknown=0))
-    ledger = dict(identity, frames=frames, residences=residences, ending_ns=911,
+    ledger = dict(identity, frames=frames, residences=residences, ending_ns=ending,
+                  last_programs=banks[-2:],
                   stats=dict(samples=81, syncs=81, actual=6, skip=75, target={"target_wrote": 81}))
-    return report, ledger
+    # Round-trip the reports, as the real CLI does.
+    return json.loads(json.dumps(report)), json.loads(json.dumps(ledger)), (banks, ending, writes, reads, nals)
 
 
 class TestW1Order(unittest.TestCase):
     def test_rotation_labels_and_zero_retained(self):
-        report, ledger = pair()
-        result = w1.summarize(report, ledger)
+        report, ledger, guest = pair()
+        result = w1.summarize(report, ledger, guest)
         self.assertEqual(result["reversals_without_retained"], 27)
         self.assertEqual(result["stock_status"], "FAIL")
         within, _, across = (result["edges"][label] for label in w1.EDGE_KINDS)
@@ -69,7 +78,7 @@ class TestW1Order(unittest.TestCase):
         self.assertEqual(sum(c["adjacent"] for c in w1.transitions([rows[0], rows[2]]).values()), 0)
 
     def test_join_controls(self):
-        report, ledger = pair()
+        report, ledger, guest = pair()
         cases = [
             ("foreign guest", lambda r, l: l.update(guest="c" * 64)),
             ("coverage", lambda r, l: (r["timeline"].pop(), l["frames"].pop())),
@@ -79,14 +88,14 @@ class TestW1Order(unittest.TestCase):
             ("W1/DI identity mismatch", lambda r, l: r["timeline"][1].update(diagnostic="c" * 64)),
             ("native read mismatch", lambda r, l: l["frames"][1].update(actual_slot=4)),
             ("residence W1 conflict", lambda r, l: l["residences"][1].update(writer=2)),
-            ("missing terminal", lambda r, l: l.update(ending_ns=900)),
+            ("terminal boundary", lambda r, l: l.update(ending_ns=900)),
         ]
         for error, mutate in cases:
             with self.subTest(error=error):
                 r, l = deepcopy((report, ledger))
                 mutate(r, l)
                 with self.assertRaisesRegex(ValueError, error):
-                    w1.summarize(r, l)
+                    w1.summarize(r, l, guest)
 
     def test_residence_native_read_controls(self):
         def remove_reads(ledger):
@@ -97,15 +106,15 @@ class TestW1Order(unittest.TestCase):
             ledger["residences"][1]["actual_samples"].remove(1)
             ledger["residences"][0]["actual_samples"].append(1)
 
-        report, ledger = pair()
+        report, ledger, guest = pair()
         cases = [
-            ("active residence native read mismatch", remove_reads),
-            ("active residence native read mismatch", move_read),
-            ("active residence native read mismatch",
+            ("residence native read history mismatch", remove_reads),
+            ("residence native read history mismatch", move_read),
+            ("residence native read history mismatch",
              lambda l: l["residences"][3]["actual_samples"].append(2)),
-            ("residence native read coverage mismatch",
+            ("residence native read history mismatch",
              lambda l: l["residences"][0]["actual_samples"].append(1)),
-            ("residence native read coverage mismatch",
+            ("residence native read history mismatch",
              lambda l: l["residences"][1]["actual_samples"].append(1)),
         ]
         for error, mutate in cases:
@@ -113,15 +122,66 @@ class TestW1Order(unittest.TestCase):
                 changed = deepcopy(ledger)
                 mutate(changed)
                 with self.assertRaisesRegex(ValueError, error):
-                    w1.summarize(report, changed)
+                    w1.summarize(report, changed, guest)
+
+    def test_partial_overlap_and_all_residence_boundaries(self):
+        report, ledger, guest = pair(partial=True)
+        first, partial, first_bound = ledger["residences"][:3]
+        self.assertEqual((first["until_ns"], partial["start_ns"], partial["until_ns"]), (80, 80, 99))
+        self.assertEqual((partial["writer"], partial["dev"], partial["next_overlap_ns"]), (None, None, 99))
+        self.assertIsNotNone(first_bound["writer"])
+        self.assertEqual(w1.summarize(report, ledger, guest)["status"], "PASS")
+        cases = [
+            ("invented writer", "W1 conflict", lambda r: r[0].update(writer=123456)),
+            ("invented pair", "W1 conflict", lambda r: r[1].update(writer=0, dev=100)),
+            ("writer out of range", "W1 conflict", lambda r: r[2].update(writer=123456, dev=3)),
+            ("fake generation", "W1 conflict", lambda r: r[2].update(dev=4)),
+            ("program gap", "boundary", lambda r: r[0].update(until_ns=79)),
+            ("false next overlap", "W1 conflict", lambda r: r[0].update(next_overlap_ns=81)),
+            ("missing partial split", "missing residence boundary",
+             lambda r: r.pop(1)),
+            ("extra residence", "unexpected or repeated", lambda r: r.append(dict(r[-1]))),
+            ("retimed terminal", "boundary", lambda r: r[-1].update(until_ns=8209)),
+            ("fake terminal cause", "boundary", lambda r: r[-1].update(end="reprogrammed")),
+            ("wrong future Y/C", "boundary", lambda r: r[-1].update(pair=r[0]["pair"])),
+            ("missing future program", "missing residence boundary", lambda r: r.pop()),
+        ]
+        for label, error, mutate in cases:
+            with self.subTest(label=label):
+                changed = deepcopy(ledger)
+                mutate(changed["residences"])
+                with self.assertRaisesRegex(ValueError, error):
+                    w1.summarize(report, changed, guest)
+
+    def test_nonselected_position_conflicts_with_history(self):
+        report, ledger, guest = pair()
+        ledger["frames"][0]["positions"][1]["next_overlap_ns"] += 1
+        with self.assertRaisesRegex(ValueError, "position W1 history mismatch"):
+            w1.summarize(report, ledger, guest)
+
+    def test_foreign_or_interrupted_guest_fails_without_result(self):
+        report, ledger, _ = pair()
+        with tempfile.TemporaryDirectory() as tmp:
+            left, right, capture = (Path(tmp) / name for name in ("frame.json", "input.json", "tap"))
+            right.write_text(json.dumps(ledger))
+            log = capture.with_suffix(".log")
+            log.write_text("partial TP event")
+            for expected, guest in (("foreign guest log", report["guest"]),
+                                    ("fixture.json", w1.sha256(log.read_bytes()).hexdigest())):
+                report["guest"] = guest
+                left.write_text(json.dumps(report))
+                result = subprocess.run([sys.executable, "-B", w1.__file__, "--pair", left, right, capture],
+                                        capture_output=True, text=True)
+                self.assertEqual((result.returncode, result.stdout), (2, ""))
+                self.assertIn(expected, result.stderr)
 
     def test_interrupted_json_fails_without_result(self):
-        report, ledger = pair()
+        report, ledger, guest = pair()
         with tempfile.TemporaryDirectory() as tmp:
             left, right = Path(tmp) / "frame.json", Path(tmp) / "input.json"
             left.write_text(json.dumps(report))
             right.write_text(json.dumps(ledger)[:-40])
-            result = subprocess.run([sys.executable, w1.__file__, "--pair", left, right],
+            result = subprocess.run([sys.executable, w1.__file__, "--pair", left, right, Path(tmp) / "tap"],
                                     capture_output=True, text=True)
         self.assertEqual(result.returncode, 2)
         self.assertEqual(result.stdout, "")

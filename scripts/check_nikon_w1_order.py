@@ -1,4 +1,4 @@
-"""Join existing #85/#83 reports and measure W1 reversals without running a guest."""
+"""Validate #85/#83 reports against the recorded guest and measure W1 reversals."""
 import argparse
 from collections import Counter, defaultdict
 from hashlib import sha256
@@ -6,6 +6,9 @@ import json
 from pathlib import Path
 import re
 import sys
+
+import check_nikon_avc_inputs as inputs
+import check_nikon_fidelity as fidelity
 
 
 SLOTS = (0, 4, 8, 32, 36, 40)
@@ -42,19 +45,48 @@ def plane_pair(value):
 
 def records(path):
     data = path.read_bytes()
-    return json.loads(data), sha256(data).hexdigest()
+    report = json.loads(data)
+    require(isinstance(report, dict), "expected a JSON report object")
+    return report, sha256(data).hexdigest()
 
 
-def residence_index(ledger):
+def recorded_guest(capture, report):
+    log = capture.with_suffix(".log")
+    require(digest(report["guest"]) and sha256(log.read_bytes()).hexdigest() == report["guest"],
+            "foreign guest log")
+    cfg, folder, lines = fidelity.envelope(capture / "replay", log)
+    require(cfg["binary"] == inputs.late.INPUT_ELF and
+            (cfg["build"], cfg["schedule"]) == (report["build"], report["schedule"]),
+            "wrong recorded guest configuration")
+    _, writes, reads, nals = fidelity.traffic(lines, False, unbound=[], long_session=True)
+    events = [json.loads(line) for line in (folder / "events.jsonl").read_text().splitlines()]
+    banks, end = inputs.batches(lines, cfg["build"], events, nals, monitored=True)
+    return banks, end, writes, reads, nals
+
+
+def same_record(observed, expected):
+    """Compare JSON fields without Python's bool/int or float/int coercion."""
+    return json.dumps(observed, sort_keys=True) == json.dumps(expected, sort_keys=True)
+
+
+def residence_index(ledger, expected):
     by_slot = defaultdict(list)
+    remaining = {(row["group"], row["slot"], row["start_ns"]): row for row in expected}
     for row in ledger["residences"]:
+        key = row["group"], row["slot"], row["start_ns"]
+        replayed = remaining.pop(key, None)
+        require(replayed is not None, "unexpected or repeated residence boundary")
+        for field in ("writer", "dev", "next_overlap_ns"):
+            require(same_record(row[field], replayed[field]), f"residence W1 conflict: {field}")
+        require(all(same_record(row[field], replayed[field]) for field in
+                    ("group", "slot", "pair", "start_ns", "until_ns", "end", "bank_ack_ns")),
+                "residence pair or boundary conflict")
+        require(same_record(row["actual_samples"], replayed["actual_samples"]),
+                "residence native read history mismatch")
         by_slot[row["group"], row["slot"]].append(row)
+    require(not remaining, "missing residence boundary")
     for segments in by_slot.values():
-        require(all(integer(s["start_ns"]) and integer(s["until_ns"], s["start_ns"] + 1)
-                    for s in segments), "invalid residence interval")
-        require(all(a["until_ns"] == b["start_ns"] and a["end"] == "overwritten"
-                    for a, b in zip(segments, segments[1:])), "broken residence continuity")
-        require(segments[-1]["end"] in {"reprogrammed", "end_bound"}, "truncated residence")
+        segments.sort(key=lambda row: row["start_ns"])
     return by_slot
 
 
@@ -77,7 +109,7 @@ def select_residence(segments, position, frame):
     return segment, i > 0, i > 0 and segments[i - 1]["writer"] is not None
 
 
-def matching_rows(report, ledger):
+def matching_rows(report, ledger, guest):
     """Fail closed: exactly one row in both parents for every expected sync."""
     key = report["build"], report["schedule"]
     require(key in COUNTS and key == (ledger["build"], ledger["schedule"]), "wrong build/schedule")
@@ -89,13 +121,13 @@ def matching_rows(report, ledger):
             == report["diagnostic_media"]["samples"] == total
             and stats["samples"] == report["stock_media"]["coded"] == coded
             and report["unpublished_tail"] == total - coded, "incomplete sync/publication coverage")
-    by_slot = residence_index(ledger)
-    residence_reads = []
-    for segment in ledger["residences"]:
-        reads = segment["actual_samples"]
-        require(isinstance(reads, list) and all(integer(sample, 1) for sample in reads),
-                "invalid residence native read list")
-        residence_reads.extend(reads)
+    banks, end, writes, reads, nals = guest
+    require(integer(ledger["ending_ns"], 1) and ledger["ending_ns"] == end,
+            "missing or conflicting terminal boundary")
+    require(len(nals) == total, "incomplete recorded sync coverage")
+    require(same_record(ledger["last_programs"], banks[-2:]), "terminal program conflict")
+    by_slot = residence_index(ledger, inputs.lifetime(banks, end, writes, reads))
+    replayed = inputs.reconstruct(banks, writes, reads, nals)
     joined = []
     previous_ns = 0
     for i, (row, frame) in enumerate(zip(timeline, frames)):
@@ -119,6 +151,9 @@ def matching_rows(report, ledger):
         require(frame["kind"] == ("IDR" if i % 15 == 0 else "P_SKIP")
                 and frame["actual_slot"] == (slot if i % 15 == 0 else None),
                 f"native read mismatch at {sample}")
+        require(all(same_record(frame[field], replayed[i][field])
+                    for field in ("ns", "positions", "latest_w1_dev")),
+                f"position W1 history mismatch at {sample}")
         latest = frame["latest_w1_dev"]
         binding = frame["diagnostic_binding"]
         dev = row["dev"]
@@ -153,17 +188,13 @@ def matching_rows(report, ledger):
         require(len(program) == 2 and integer(program[0], 1) and integer(program[1], program[0] + 1)
                 and program[1] < ns, f"invalid pair program clock at {sample}")
         segment, after_program, replaced = select_residence(by_slot[group, slot], position, frame)
-        require((sample in segment["actual_samples"]) == native_read,
-                f"active residence native read mismatch at {sample}")
         joined.append(dict(sample=sample, ns=ns, dev=dev, latest=latest, freshness=freshness,
                            target=outcome, bank=group % 2, position=i % 3 + 1, rank=rank,
                            pair=position["pair"], next_overlap_ns=position["next_overlap_ns"],
                            after_program=after_program, replaced=replaced, residence_end=segment["end"],
                            native_read=native_read))
-    require(integer(ledger["ending_ns"], previous_ns + 1), "missing terminal boundary")
-    native_samples = [r["sample"] for r in joined if r["native_read"]]
-    require(sorted(residence_reads) == native_samples, "residence native read coverage mismatch")
-    require(len(native_samples) == stats["actual"]
+    require(end > previous_ns, "missing terminal boundary")
+    require(len(reads) == stats["actual"]
             and total - stats["actual"] == stats["skip"]
             and Counter(r["target"] for r in joined) == stats["target"], "ledger summary mismatch")
     return joined, coded
@@ -198,8 +229,8 @@ def transitions(rows):
     return groups
 
 
-def summarize(report, ledger):
-    rows, coded = matching_rows(report, ledger)
+def summarize(report, ledger, guest):
+    rows, coded = matching_rows(report, ledger, guest)
     prefix = rows[:coded]
     edges = transitions(prefix)
     freshness = Counter(r["freshness"] for r in prefix)
@@ -234,18 +265,20 @@ def combine(runs):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--pair", nargs=2, action="append", required=True, type=Path,
-                        metavar=("FRAME_REPORT", "INPUT_REPORT"), help="#85 then #83 (repeat by run)")
+    parser.add_argument("--pair", nargs=3, action="append", required=True, type=Path,
+                        metavar=("FRAME_REPORT", "INPUT_REPORT", "CAPTURE"),
+                        help="#85, #83, and its capture directory with sibling .log (repeat by run)")
     args = parser.parse_args()
     try:
         runs = []
-        for frame_path, input_path in args.pair:
+        for frame_path, input_path, capture in args.pair:
             try:
                 frame, frame_sha = records(frame_path)
                 ledger, ledger_sha = records(input_path)
-                runs.append(dict(summarize(frame, ledger), frame_report_sha256=frame_sha,
+                guest = recorded_guest(capture, frame)
+                runs.append(dict(summarize(frame, ledger, guest), frame_report_sha256=frame_sha,
                                  input_report_sha256=ledger_sha))
-            except (OSError, ValueError, KeyError, TypeError, IndexError) as error:
+            except (OSError, ValueError, KeyError, TypeError, IndexError, ImportError, StopIteration) as error:
                 raise ValueError(f"{frame_path.name} / {input_path.name}: {error}") from error
         output = combine(runs)
     except ValueError as error:
