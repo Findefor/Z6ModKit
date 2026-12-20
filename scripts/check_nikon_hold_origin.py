@@ -303,8 +303,8 @@ def capture(directory, master, arm, *, binary=OBSERVER_ELF, grid_deadline=None):
         require(binary == OBSERVER_ELF or (binary in PROBES.values() and arm.startswith('hpd-late')),
                 'wrong HPD probe')
     else:
-        from run_nikon_stage_grid import FINE, GRID_ELF, WAIT_ELF
-        require(arm == 'hpd-late' and grid_deadline in FINE and binary in (GRID_ELF, WAIT_ELF),
+        from run_nikon_stage_grid import FINE, ELF
+        require(arm == 'hpd-late' and grid_deadline in FINE and binary in ELF.values(),
                 'wrong timer grid probe')
         deadline = grid_deadline
     exploratory_hpd = arm.startswith('hpd-')

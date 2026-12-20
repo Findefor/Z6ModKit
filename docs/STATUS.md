@@ -76,6 +76,11 @@ cannot directly witness dequeue. No camera timing threshold inferred.
 resume precedes CPU1 posting but event 8 still reads 6→6; no MOV by 48 s.
 The empty timer changes CPU budgets, not the paired closure outcome.
 
+[Movie notice and flag service](experiments/nikon-ready-source.md):
+sender timing is common. In C the delivery task is busy on A6.80;
+it answers the movie task after delivery. D/F25 reply early, instant
+on 170 but actually parked on 162. F25 still fails to close by 48 s.
+
 [Dense guest](experiments/nikon-fidelity.md#nikon-fields) STANDARD
 confirmed live, but C1.70 sample 31 has mixed input, C1.62 sample 16
 has zero planes without an observed prior writer. Dense host QMP quit FAIL.

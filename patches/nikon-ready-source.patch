@@ -1,0 +1,147 @@
+--- a/target/arm/tcg/translate.c
++++ b/target/arm/tcg/translate.c
+@@ -7912,4 +7912,41 @@
+         case 0x101111ec:
+                 gen_helper_nikon_lane(tcg_env, tcg_constant_i32(pc | 0x80000000u));
++                break;
++            }
++        }
++        if (getenv("Z6_GRID_WATCH")) {
++            const char *build = getenv("LAB_LANE_DELAY");
++            switch (pc) {
++            case 0x101111bc:
++            case 0x101111c8:
++            case 0x1011121c:
++            case 0x10111220:
++            case 0x101113ec:
++            case 0x101113f8:
++            case 0x10111608:
++            case 0x10111640:
++            case 0x101116a4:
++            case 0x101116a8:
++            case 0x1011e7a8:
++            case 0x1011e80c:
++                if (build && !strcmp(build, "170")) {
++                    gen_helper_nikon_lane(tcg_env, tcg_constant_i32(pc | 0x40000000u));
++                }
++                break;
++            case 0x10111188:
++            case 0x10111194:
++            case 0x101111e8:
++            case 0x101111ec:
++            case 0x101113b8:
++            case 0x101113c4:
++            case 0x101115d4:
++            case 0x1011160c:
++            case 0x10111670:
++            case 0x10111674:
++            case 0x1011e774:
++            case 0x1011e7d8:
++                if (build && !strcmp(build, "162")) {
++                    gen_helper_nikon_lane(tcg_env, tcg_constant_i32(pc | 0x40000000u));
++                }
+                 break;
+             }
+@@ -8063,4 +8100,45 @@
+     }
+
++    if (getenv("Z6_GRID_WATCH")) {
++        const char *build = getenv("LAB_LANE_DELAY");
++        switch (dc->pc_curr) {
++        case 0x10488f1a:
++        case 0x10489202:
++        case 0x10489216:
++        case 0x10580b36:
++        case 0x104924f0:
++        case 0x10488e4c:
++        case 0x10488e50:
++        case 0x10390c62:
++        case 0x1045c306:
++        case 0x1035d374:
++        case 0x1035d37a:
++        case 0x1035d398:
++        case 0x1035d39c:
++        case 0x1035d39e:
++            if (build && !strcmp(build, "170")) {
++                gen_helper_nikon_lane(tcg_env, tcg_constant_i32(dc->pc_curr | 0x40000000u));
++            }
++            break;
++        case 0x1048804a:
++        case 0x10488332:
++        case 0x10488346:
++        case 0x1057b356:
++        case 0x10491620:
++        case 0x10487f7c:
++        case 0x10487f80:
++        case 0x1038ff4e:
++        case 0x1045b432:
++        case 0x1035c41c:
++        case 0x1035c422:
++        case 0x1035c440:
++        case 0x1035c444:
++        case 0x1035c446:
++            if (build && !strcmp(build, "162")) {
++                gen_helper_nikon_lane(tcg_env, tcg_constant_i32(dc->pc_curr | 0x40000000u));
++            }
++            break;
++        }
++    }
+     /* Read-only probes for the lane-delay experiment, not stops or hooks. */
+     const char *delay_build = getenv("LAB_LANE_DELAY");
+--- a/target/arm/tcg/op_helper.c
++++ b/target/arm/tcg/op_helper.c
+@@ -39,5 +39,5 @@
+ }
+
+-unsigned xp_count, grid_obs;
++unsigned xp_count, grid_obs, rk_count;
+ extern bool grid_active;
+ extern unsigned grid_rr;
+@@ -50,4 +50,33 @@
+ #define RD(addr) lane_word(cpu, addr)
+ #define LN(tag, format, ...) fprintf(stderr, "LN " tag " %x " format "\n", cpu->cpu_index, __VA_ARGS__)
++    /* RR bounds only. No timer reads, exits or guest modifications. */
++    if ((site >> 30) == 1) {
++        if (grid_active) {
++            const bool newer = !strcmp(getenv("LAB_LANE_DELAY"), "170");
++            uint32_t pc = site & 0x3fffffffu;
++            uint32_t curr = newer ? 0xc2b2a934 : 0xc2b27c74;
++            uint32_t t = RD(curr + 4 * cpu->cpu_index);
++            uint32_t flags = newer ? 0xc18aec38 : 0xc18ac1b8;
++            uint32_t first = RD(flags + 4), obj = r[4];
++            uint32_t f = obj >= first && obj < first + RD(flags) * 32 &&
++                         (obj - first) % 32 == 0 ? obj : 0;
++            uint32_t target = pc == (newer ? 0x1011121c : 0x101111e8) ? a : t;
++            uint32_t words[] = {
++                pc, cpu->cpu_index, t, t ? RD(t+8) : 0,
++                a, b, r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[12], r[13], r[14],
++                first, RD(flags), f ? RD(f+8) : 0, f ? RD(f+20) : 0,
++                target ? RD(target+40) >> 24 : 0, target ? RD(target+52) : 0,
++                target ? RD(target+68) : 0, target ? RD(target+72) : 0,
++                RD(r[13]), RD(r[13]+4),
++                pc == (newer ? 0x10489216 : 0x10488346) ? RD(r[4]) & 255 : 0
++            };
++            fprintf(stderr, "RK %u %u", rk_count++, grid_rr-1);
++            for (unsigned j = 0; j < ARRAY_SIZE(words); j++) {
++                fprintf(stderr, " %x", words[j]);
++            }
++            fprintf(stderr, "\n");
++        }
++        return;
++    }
+     if (site >= 0x10020000u) {
+         bool grid_only = site >> 31;
+--- a/hw/arm/z6ii.c
++++ b/hw/arm/z6ii.c
+@@ -169,9 +169,10 @@
+ extern unsigned hc_arm, hc_sync, hc_cmd, hc_end;
+ extern unsigned xq_count, xp_count;
+-extern unsigned grid_rr, grid_obs;
++extern unsigned grid_rr, grid_obs, rk_count;
+
+ static void z6ii_pause_at_cb(void *opaque)
+ {
+     QEMUTimer *t = opaque;
++    fprintf(stderr, "RT %u\n", rk_count);
+     fprintf(stderr, "GT %u %u\n", grid_rr, grid_obs);
+     fprintf(stderr, "XQ total %u %u\n", xq_count, xp_count);

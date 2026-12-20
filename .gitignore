@@ -482,6 +482,10 @@ camera_*
 !/patches/nikon-stage-waits.patch
 !/scripts/run_nikon_stage_grid.py
 !/scripts/check_nikon_stage_grid.py
+!/patches/nikon-ready-source.patch
+!/scripts/check_nikon_ready_source.py
+!/tests/test_nikon_ready_source.py
+!/docs/experiments/nikon-ready-source.md
 !/tests/test_nikon_stage_grid.py
 !/docs/experiments/nikon-stage-grid.md
 !/patches/nikon-hold-origin.patch

@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import check_nikon_exmcu_phase as phase
 from check_nikon_cold import require
-from run_nikon_stage_grid import ARMS, FINE, GRID_ELF, WAIT_ELF
+from run_nikon_stage_grid import ARMS, FINE, ELF
 
 
 LO, HI = 31_400_000_000, 32_400_000_000
@@ -33,7 +33,7 @@ def clocks(lines, plan, level):
     """GR..GE are execution intervals, not timestamps inside a translated block."""
     rr, probes, arms, fires, totals = [], [], [], [], []
     active = None
-    fields = FIELDS + (EXTRA if level == 'waits' else [])
+    fields = FIELDS + (EXTRA if level in ('waits', 'source') else [])
     end = LO
     for i, line in enumerate(lines):
         if not line.startswith(('GR ', 'GE ', 'GP ', 'GT ', 'GA ', 'GF ')):
@@ -196,7 +196,7 @@ def delivery(trace, rr, probes, queued, call, level):
     steps = dict(submit=q, linked=post, signal=signal, wake=wake, ready=ready, wait_return=run,
                  loop=loop, extract=take, enter=enter, pop=pop, removed=out, deliver=invoke)
     phase.ordered(*(p.line for p in steps.values()))
-    task_identity(probes[q.seq:invoke.seq+1], level == 'waits')
+    task_identity(probes[q.seq:invoke.seq+1], level in ('waits', 'source'))
     same_waker(wake, ready)
     require(q.line+1 == queued.line and invoke.line+1 == call.line and q.r0 == queued.r0
             and q.r1 == q.r4 == queued.r4 and q.r5 == invoke.r0 == call.r0 and q.r7 == 5
@@ -223,7 +223,7 @@ def delivery(trace, rr, probes, queued, call, level):
                             and p.code == q.r5 and p.cb == q.r6 for p in probes[post.seq:pop.seq+1])
             and out.r0 == q.r4 and out.qcount == out.head == out.tail == 0,
             'broken node, payload or removal')
-    waits = nested_waits(probes[out.seq+1:invoke.seq], s, q.waiter, q.flag, rr) if level == 'waits' else None
+    waits = nested_waits(probes[out.seq+1:invoke.seq], s, q.waiter, q.flag, rr) if level in ('waits', 'source') else None
     return dict(queue=q.r0, generation=[post.seq, post.r0, q.r4], tcb=q.waiter, task_id=q.tid,
                 flag_id=q.id, wake_mask=wake.r1, wait_mask=wake.mask, nested_id=waits[0]['flag_id'] if waits else None,
                 steps={k: dict(line=p.line, rr=p.run, ns=span(rr, p), current=p.current,
@@ -276,7 +276,7 @@ def timeline(cap, lines, rr, probes, level, image, due):
     resume = phase.exchange(tr, tx, packet, following, lo, stop, True)
     # Parent requires the next *original* line after TP to be XP.
     cursor = stop+1
-    while lines[cursor].startswith(('GR ', 'GE ', 'GP ')):
+    while lines[cursor].startswith(('GR ', 'GE ', 'GP ', 'RK ')):
         cursor += 1
     route = phase.stages(tr, tx, rx, resume, cursor-1, hi)
     six = route['stage6']
@@ -321,7 +321,7 @@ def timeline(cap, lines, rr, probes, level, image, due):
     states = [dict(line=r.line, event=r.r1, old=r.r7, new=r.r0,
                    ns=span(rr, snapshots[r.line]) if probes else None) for r in order]
     try:
-        original = [s for s in lines if not s.startswith(('GP ', 'GT ', 'GR ', 'GE ', 'GA ', 'GF '))]
+        original = [s for s in lines if not s.startswith(('RK ', 'RT ', 'GP ', 'GT ', 'GR ', 'GE ', 'GA ', 'GF '))]
         legacy_data = phase.ledger(original, cap['inputs']['timed_exmcu'])
         phase.native(original, legacy_data, due, cap, True, image=image)
         legacy = 'PASS'
@@ -399,7 +399,7 @@ def findings(run, build):
 
 def observe(directory, master, arm, level):
     due, _ = ARMS[arm]
-    binary = WAIT_ELF if level == 'waits' else GRID_ELF
+    binary = ELF[level]
     cap = phase.origin.capture(directory, master, 'hpd-late', binary=binary, grid_deadline=due)
     require(cap['host'] == 'PASS' and 'hpd_phase' in cap, 'unmatched run')
     plan = schedule(cap['inputs']['timer_grid'], arm, level)
@@ -421,11 +421,11 @@ def observe(directory, master, arm, level):
 
 
 def key(arm, build, level):
-    return {'tasks': '', 'minimal': 'm', 'waits': 'w'}[level]+arm+build.replace('C1.', '1')
+    return {'tasks': '', 'minimal': 'm', 'waits': 'w', 'source': 's'}[level]+arm+build.replace('C1.', '1')
 
 
 def projection(lines, scheduler):
-    tags = ('GP ', 'GT ', '{"arm"') + (() if scheduler else ('GR ', 'GE ', 'GA ', 'GF '))
+    tags = ('RK ', 'RT ', 'GP ', 'GT ', '{"arm"') + (() if scheduler else ('GR ', 'GE ', 'GA ', 'GF '))
     return [s for s in lines if not s.startswith(tags) and ' of wall time for ' not in s]
 
 

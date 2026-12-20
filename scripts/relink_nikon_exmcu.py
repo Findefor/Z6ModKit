@@ -14,18 +14,20 @@ def relink(scope):
     units = ('hw/arm/expeed6_iip.c', 'hw/arm/expeed6_h264.c', 'hw/arm/expeed6_sio.c',
              'hw/arm/z6ii.c', 'hw/arm/z6ii_exmcu.c', 'target/arm/tcg/op_helper.c',
              'target/arm/tcg/translate.c')
-    if scope in ('grid', 'waits'):
+    if scope in ('grid', 'waits', 'source'):
         units += ('accel/tcg/tcg-accel-ops-rr.c',)
     for name in units:
         (out/name).parent.mkdir(exist_ok=True, parents=True)
         shutil.copyfile(Path('..') / name, out/name)
     patches = ['hold-drain', 'hold-origin', 'exmcu-phase']
-    if scope in ('depth', 'grid', 'waits'):
+    if scope in ('depth', 'grid', 'waits', 'source'):
         patches.append('exmcu-depth')
-    if scope in ('grid', 'waits'):
+    if scope in ('grid', 'waits', 'source'):
         patches.append('stage-grid')
-    if scope == 'waits':
+    if scope in ('waits', 'source'):
         patches.append('stage-waits')
+    if scope == 'source':
+        patches.append('ready-source')
     for patch in patches:
         subprocess.run(['patch', '--batch', '-F0', '-p1', '-i', f'/patch/nikon-{patch}.patch'],
                        cwd=out, check=True)
@@ -56,5 +58,5 @@ def relink(scope):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('scope', choices=('full', 'depth', 'grid', 'waits'))
+    parser.add_argument('scope', choices=('full', 'depth', 'grid', 'waits', 'source'))
     relink(parser.parse_args().scope)
