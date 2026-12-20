@@ -62,6 +62,9 @@ four initial CPU0 transfer slots (stride 0x68), constructor returns
 and the active channel commit. Ring 0 is EDB82C00 and ring 1
 EF5A6A00 in the 35/38 and 35/37.8 guests. This checks the selected
 descriptor epoch, not physical allocation or a lifetime guarantee.
+All four distinct constructor objects must trace to the current
+copy and relocation trail. Moving ring 1's equal gate/descriptor
+before that copy or reversing store times across a commit fails.
 `independent_ring_jobs` is separate from the pitch outcome; null
 means no full late-pair test. Replaying both builds did not change
 the recorded pitch, clocks or IDR conclusions.

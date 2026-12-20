@@ -139,6 +139,29 @@ class LateRec(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     late.profiles([start, *middle, stop], build, 100, 200, expected_jobs=1)
 
+    def test_second_ring_cannot_borrow_equal_descriptor_from_before_copy(self):
+        for build in late.lane.CALLERS:
+            rows = late.lane.events(fixture(build, recording=False))
+            k = next(i for i, r in enumerate(rows) if r.tag == 'transfer')
+            gate, desc, transfer = rows[k-2:k+1]
+            pairs, transfers = [], []
+            for i in range(4):
+                obj = gate.args[0]+i*0x100
+                y, c = [a+(i%2)*0x700000 for a in desc.args[-2:]]
+                pairs += [gate._replace(args=(obj, *gate.args[1:])),
+                          desc._replace(args=(17, obj+24, *desc.args[2:-2], y, c))]
+                transfers.append(transfer._replace(args=(21, obj, 0x7000+i*0x68,
+                                                         *transfer.args[3:-2], y, c)))
+            full = rows[:k-2]+pairs+transfers+rows[k+1:]
+            store = dict(y='100000', c=hex(0x100000+1130*3024), pitch=3024, rows=[1130, 565], time_ns=190)
+            _, (commit,) = late.channels(full, build, 0, [store])
+            self.assertEqual(len(late.staged_rings(full, build, commit)), 2)
+            cut = commit['copy']
+            stale = full[:cut]+pairs[2:4]+full[cut:k]+full[k+2:]
+            _, (commit,) = late.channels(stale, build, 0, [store])
+            with self.assertRaises(ValueError):
+                late.staged_rings(stale, build, commit)
+
     def test_closed_late_requires_both_rings_on_every_developer(self):
         jobs = [dict(develop=i, time_ns=120+i, pitch=3024) for i in range(2)]
         planes = [(y, y+3024*1130) for y in (0x100000, 0x800000)]
@@ -147,6 +170,9 @@ class LateRec(unittest.TestCase):
         self.assertEqual(late.paired_stores(jobs, stores, 100, 200), 2)
         desc = dict(bus_ns=90, pitch=3024, rings=planes)
         self.assertEqual(late.paired_stores(jobs, stores, 100, 200, [desc]), 2)
+        with self.assertRaises(ValueError):
+            late.paired_stores(jobs[:1], [dict(stores[0], time_ns=135), dict(stores[1], time_ns=125)],
+                               100, 200, [desc, dict(desc, bus_ns=130)])
         for bad in (dict(desc, bus_ns=121), dict(desc, rings=planes[::-1]), dict(desc, pitch=2016)):
             with self.assertRaises(ValueError):
                 late.paired_stores(jobs, stores, 100, 200, [bad])

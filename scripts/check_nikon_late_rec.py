@@ -59,7 +59,7 @@ def channels(rows, build, depth, stores):
             epoch = p['cleared_again']
         flags = 5 if epoch == p['stored'] else 1
         ch = lane.channel(rows, i, build, flags, depth, previous_bus=previous)
-        copy, gate = ch.pop('copy'), ch.pop('gate')
+        copy, gate = ch['copy'], ch.pop('gate')
         # These are initial channel commits of distinct reconfigurations,
         # not the pipelined per-frame refills. Never consume a staged
         # descriptor twice just because the next bus payload is equal.
@@ -133,6 +133,7 @@ def staged_rings(rows, build, commit):
             'incomplete staged ring list')
     pitch = commit['pitch']
     first = int(commit['staged'], 16)
+    require(len({t.args[1] for t in transfers}) == 4, 'reused ring constructor object')
     rings = []
     for k, transfer in enumerate(transfers):
         _, obj, _, _, word, y, c = transfer.args
@@ -145,6 +146,11 @@ def staged_rings(rows, build, commit):
                 and rows[n-1].tag == 'gate' and rows[n-1].args ==
                 (obj, 26, int(commit['trail'][-1], 16), 0, commit['flags'], commit['depth'], 0x4040104),
                 'different ring descriptor')
+        cfg = rows[n-1].args[2]
+        signature = (commit['flags'], 0, commit['depth'], 0x4040104, 1080)
+        copy, trail = lane.source(rows, n-1, cfg, signature, lane.SITES[build].template)
+        require(copy == commit['copy'] and list(map(hex, trail)) == commit['trail'],
+                'different ring configuration epoch')
         rings.append((y, c))
     require(rings[:2] == rings[2:] and rings[0] == (int(commit['y'], 16), int(commit['c'], 16)),
             'ring list differs from commit')
@@ -179,6 +185,7 @@ def paired_stores(jobs, stores, start, stop, descriptors=None):
     layouts = set()
     for dev, pair in pairs.items():
         job = active[dev]
+        require(pair[0]['time_ns'] <= pair[1]['time_ns'], 'reversed ring store times')
         planes = tuple((int(s['y'], 16), int(s['c'], 16)) for s in pair)
         if descriptors is not None:
             epoch = next((e for e in reversed(descriptors) if e['bus_ns'] <= job['time_ns']), None)
