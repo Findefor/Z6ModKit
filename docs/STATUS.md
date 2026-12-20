@@ -30,7 +30,11 @@ give a fixed shift in widening; the 32 s hold reaches STOP early and
 never covers the baseline wide-job time. Separate cold probes on both:
 FHD pool modes 10 then 11, config +AC 1→5 at unchanged depth 0.
 Changing bit 2 alone widens the original W8 constructor in isolated
-replay. Upstream writer and physical packing remain open.
+replay. [Native lane origin](experiments/nikon-lane.md): both builds
+issue mask 2 after a call spanning START/STOP. Template 1→5 reaches
+W8 and IIP via two full config copies. The same change without REC
+or without a card refutes STOP necessity; 8-bit stays narrow at 5.
+The long call's internal gate and physical packing remain open.
 [Dense guest](experiments/nikon-fidelity.md#nikon-fields) STANDARD
 confirmed live, but C1.70 sample 31 has mixed input, C1.62 sample 16
 has zero planes without an observed prior writer. Dense host QMP quit FAIL.

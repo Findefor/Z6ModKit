@@ -226,6 +226,10 @@ constructor, and when is that choice committed to the original IIP
 channel-8 word? No hardware packing, sensor mode or internal 10-bit
 AVC established.
 
+[Follow-up: native lane origin](nikon-lane.md#nikon-lane-origin) now
+identifies the writer and channel-8 commits in separate cold guests.
+The blocking condition inside the long call remains open.
+
 ## Replay privately
 
 Use the [fidelity capture recipe](nikon-fidelity.md#nikon-replay).

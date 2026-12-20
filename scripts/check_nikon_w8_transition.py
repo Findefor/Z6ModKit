@@ -15,6 +15,7 @@ from run_nikon_ddc import SCHEDULES, W8_GATE, W8_SITES, request
 
 OBSERVED = ('handler', 'selector', 'accepted', 'finished', 'fields', 'pool', 'w8_gate', 'w8')
 PITCHES = (2016, 3024)
+LANE_ELF = '39beb5d40a4694132bcf0611b7cbed626b2dc9ea43f3d3c128fb681332187f5f'
 BINARIES = {
     'bf7d0e2dd8a624f0c53dbf3acff18011e93f180e7bbe999e3fcdcf283a8de5ae',  # fidelity
     '0253a5b0ee4d5f69d61d7eec00344284656ae07f198a932c1ed0b27e41d61e29',  # site census
@@ -242,7 +243,9 @@ def capture(directory, master):
     config, folder, lines = envelope(directory/'replay', directory.with_suffix('.log'))
     build = config['build']
     cold.require(digest(master.read_bytes()) == cold.MASTERS[build], 'wrong master input')
-    cold.require(config['binary'] in BINARIES and config['arm'] == 'late', 'unexpected model or HPD arm')
+    expected = (config['binary'] in BINARIES if 'lane' not in config else
+                config['binary'] == LANE_ELF and config['lane'] == {'C1.70': '170', 'C1.62': '162'}[build])
+    cold.require(expected and config['arm'] == 'late', 'unexpected model or HPD arm')
     expected_keys = SCHEDULES[config['schedule']]
     run = json.loads((folder/'run.json').read_text())
     cold.require(run['keys'] == expected_keys, 'wrong recorded key schedule')

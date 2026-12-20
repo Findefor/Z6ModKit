@@ -44,7 +44,7 @@ W8_SITES = {'pool': (0x10266d00, 0x10266bc4), 'w8': (0x10308a46, 0x1030820e)}
 
 
 SCHEDULES = dict(normal=full.RECORD, before='v@23,r@25,r@28', stop_32='v@20,r@25,r@32',
-                 rec_first='v@18,r@21,r@28',
+                 rec_first='v@18,r@21,r@28', preview='v@20',
                  lever_21='v@21,r@25,r@28', before_late='v@23,r@26,r@29',
                  stop_12='v@20,r@25,r@28.12', stop_23='v@20,r@25,r@28.23',
                  stop_17='v@20,r@25,r@28.17', stop_33='v@20,r@25,r@28.33',
@@ -256,7 +256,7 @@ def launch(build, master, upstream, output, arm, medium, inputs, preflight=False
            observer='ddc', schedule='normal', end_at=34):
     case_name = observer_case(medium, observer)
     # Keep the original state probes for the one-variable W8 STOP controls.
-    delayed_state = schedule in ('half', 'stop_32') and observer == 'state'
+    delayed_state = schedule in ('half', 'stop_32', 'preview') and observer == 'state'
     if schedule != 'normal' and observer not in ('rec', 'decision') and not delayed_state:
         raise ValueError('schedule requires REC observer')
     index = int(build == 'C1.62')
@@ -309,6 +309,11 @@ def launch(build, master, upstream, output, arm, medium, inputs, preflight=False
     if sys.platform != 'linux' or not os.getenv('QEMU'):
         raise ValueError('requires the isolated Linux runner and explicit QEMU path')
     config['binary'] = sha256(Path(os.environ['QEMU']).read_bytes()).hexdigest()
+
+    if 'LAB_LANE' in os.environ:
+        if os.environ['LAB_LANE'] != build.replace('C', '').replace('.', ''):
+            raise ValueError('wrong lane probe build')
+        config['lane'] = os.environ['LAB_LANE']
 
     def saved(*_):
         return drive, st, layout, settings, frames

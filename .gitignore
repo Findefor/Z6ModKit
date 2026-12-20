@@ -459,6 +459,10 @@ camera_*
 !/scripts/check_nikon_w8_transition.py
 !/tests/test_nikon_w8_transition.py
 !/docs/experiments/nikon-active-w8.md
+!/patches/nikon-lane.patch
+!/scripts/check_nikon_lane.py
+!/tests/test_nikon_lane.py
+!/docs/experiments/nikon-lane.md
 !/tests/test_nikon_cold.py
 !/patches/nikon-fidelity.patch
 !/patches/zrv-a75fcf9-pcm-timeline.patch
