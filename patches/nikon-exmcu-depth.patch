@@ -1,0 +1,101 @@
+--- a/target/arm/tcg/op_helper.c
++++ b/target/arm/tcg/op_helper.c
+@@ -49,5 +49,5 @@
+ #define LN(tag, format, ...) fprintf(stderr, "LN " tag " %x " format "\n", cpu->cpu_index, __VA_ARGS__)
+     if (site >= 0x10020000u) {
+-        uint32_t cb = 0, arg = 0;
++        uint32_t cb = r[10], arg = r[8];
+         if (site == 0x1035c98c || site == 0x1035ba38) {
+             if (a != 0xc296e230 && a != 0xc296b570 && a != 0xc2b2352c &&
+--- a/target/arm/tcg/translate.c
++++ b/target/arm/tcg/translate.c
+@@ -8145,4 +8145,44 @@
+         case 0x1045c35a:
+         case 0x1045c35c:
++        case 0x10397e82:
++        case 0x10397e90:
++        case 0x10397e94:
++        case 0x10397ebc:
++        case 0x10397ec4:
++        case 0x1039c5fc:
++        case 0x10326e4a:
++        case 0x10326e56:
++        case 0x10326e72:
++        case 0x1031f668:
++        case 0x1031f676:
++        case 0x1031f684:
++        case 0x1031f68c:
++        case 0x1031f9b8:
++        case 0x1031f9c4:
++        case 0x1031f9ca:
++        case 0x1031fa02:
++        case 0x1031f30e:
++        case 0x1031f31c:
++        case 0x1031f322:
++        case 0x1031f328:
++        case 0x1031f394:
++        case 0x10390c3c:
++        case 0x10390c22:
++        case 0x10390be4:
++        case 0x10390b66:
++        case 0x10322016:
++        case 0x10321fc6:
++        case 0x10390792:
++        case 0x1031dfe4:
++        case 0x1031eb48:
++        case 0x1032702e:
++        case 0x1031eb20:
++        case 0x10436360:
++        case 0x10436376:
++        case 0x104363de:
++        case 0x104363f0:
++        case 0x1020552a:
++        case 0x10205532:
++        case 0x10205698:
+             gen_helper_nikon_lane(tcg_env, tcg_constant_i32(dc->pc_curr));
+             break;
+@@ -8239,4 +8279,44 @@
+         case 0x1045b486:
+         case 0x1045b488:
++        case 0x1039716e:
++        case 0x1039717c:
++        case 0x10397180:
++        case 0x103971a8:
++        case 0x103971b0:
++        case 0x1039b8e8:
++        case 0x103264d6:
++        case 0x103264e2:
++        case 0x103264fe:
++        case 0x1031ecf4:
++        case 0x1031ed02:
++        case 0x1031ed10:
++        case 0x1031ed18:
++        case 0x1031f044:
++        case 0x1031f050:
++        case 0x1031f056:
++        case 0x1031f08e:
++        case 0x1031e99a:
++        case 0x1031e9a8:
++        case 0x1031e9ae:
++        case 0x1031e9b4:
++        case 0x1031ea20:
++        case 0x1038ff28:
++        case 0x1038ff0e:
++        case 0x1038fed0:
++        case 0x1038fe52:
++        case 0x103216a2:
++        case 0x10321652:
++        case 0x1038fa7e:
++        case 0x1031d670:
++        case 0x1031e1d4:
++        case 0x103266ba:
++        case 0x1031e1ac:
++        case 0x10435478:
++        case 0x1043548e:
++        case 0x104354f6:
++        case 0x10435508:
++        case 0x1020552a:
++        case 0x10205532:
++        case 0x10205698:
+             gen_helper_nikon_lane(tcg_env, tcg_constant_i32(dc->pc_curr));
+             break;

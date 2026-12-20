@@ -60,6 +60,16 @@ precedes the first positive IIP count by a turn. Moving just that packet by 500 
 moves STOP by about 268 ms and neither file closes by 48 s.
 HPD 21.5 on C1.70 lacks a matching first START.
 
+[Ex MCU and early STOP](experiments/nikon-exmcu-phase.md) · C1.70 and C1.62 PASS.
+At HPD 22.5 the scheduled packet reaches SIO within 117 µs in all arms.
+CPU0 resumes a mask-4 wait; CPU1 separately queues a prerequisite.
+With the packet at 31.8 s, delivery of 0x04190042 precedes stage 6
+(event 8: 9→14, MOV closes); at 31.9 s delivery follows stage 6
+(6→6, no close by 48 s). All 2,264 observed transition-table visits match stock ROM.
+New counted probes: no AVC end command or terminal sync, including
+the closed 150 coded / 149 presented / 5.005 s PCM clips at 31.6 and 31.8.
+This does not upgrade the old logs or establish a camera timing threshold.
+
 [Dense guest](experiments/nikon-fidelity.md#nikon-fields) STANDARD
 confirmed live, but C1.70 sample 31 has mixed input, C1.62 sample 16
 has zero planes without an observed prior writer. Dense host QMP quit FAIL.

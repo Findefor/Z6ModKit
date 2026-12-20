@@ -10,7 +10,7 @@ from capstone import Cs, CS_ARCH_ARM, CS_MODE_ARM, CS_MODE_THUMB, CS_OP_MEM, CS_
 import check_nikon_hold_drain as hold
 from check_nikon_cold import exactly, require
 from run_nikon_ddc import request
-from run_nikon_hold_origin import ARMS, OBSERVER_ELF, PUSH_ID
+from run_nikon_hold_origin import ARMS, OBSERVER_ELF, PROBES, PUSH_ID
 
 
 LOAD = 0x10020000
@@ -297,11 +297,13 @@ def hpd_observations(lines, events, ddc, movies, second, timeline, *, counted=Fa
                 ending_syncs=avc['sync']['endings'])
 
 
-def capture(directory, master, arm):
+def capture(directory, master, arm, *, binary=OBSERVER_ELF):
+    require(binary == OBSERVER_ELF or (binary in PROBES.values() and arm.startswith('hpd-late')),
+            'wrong HPD probe')
     keys, hpd, deadline = ARMS[arm]
     exploratory_hpd = arm.startswith('hpd-')
     config, manifest, lines, events, ddc, movies, digest = hold.read_capture(
-        directory, master, expected_keys=keys, expected_hpd=hpd, observer_elf=OBSERVER_ELF,
+        directory, master, expected_keys=keys, expected_hpd=hpd, observer_elf=binary,
         verify_recording_live=not exploratory_hpd)
     require('timed_exmcu' in manifest, 'missing timed Ex MCU launch ledger')
     checked_pushes(manifest['timed_exmcu'], deadline)
@@ -311,7 +313,8 @@ def capture(directory, master, arm):
     if exploratory_hpd:
         _, second = hold.rec_key_ns(keys)
         timeline = rec_timeline(lines, config, ddc)
-        phase = hpd_observations(lines, events, ddc, movies, second, timeline)
+        phase = hpd_observations(lines, events, ddc, movies, second, timeline,
+                                 counted=binary != OBSERVER_ELF)
         times = dict(phase['first_key_path'])
         if not {'accepted', 'finished'} <= times.keys():
             return dict(evidence, unmatched=phase)
@@ -356,7 +359,7 @@ def compare(reference, control, arm):
     """Compare only the declared driver with the observer present in both guests."""
     baseline, altered = (row['inputs'] for row in (reference, control))
     keys, edge, deadline = ARMS[arm]
-    reference_arm = 'hpd-late' if arm == 'hpd-late-push-late' else 'reference'
+    reference_arm = 'hpd-late' if arm in ('hpd-late-push-late', 'hpd-late-318', 'hpd-late-319') else 'reference'
     original_keys, original_hpd, original_deadline = ARMS[reference_arm]
     require(baseline == dict(altered, keys=original_keys, hpd_ms=original_hpd,
                              timed_exmcu=baseline['timed_exmcu'])

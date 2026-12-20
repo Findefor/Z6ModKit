@@ -12,11 +12,16 @@ ARMS = {
     'rec-late': ('v@20,r@25.500,r@38', 22000, 31600),
     'hpd-early': (hold.KEYS, 21500, 31600),
     'hpd-late': (hold.KEYS, 22500, 31600),
+    'hpd-late-318': (hold.KEYS, 22500, 31800),
+    'hpd-late-319': (hold.KEYS, 22500, 31900),
     'hpd-late-push-late': (hold.KEYS, 22500, 32100),
     'push-late': (hold.KEYS, 22000, 32100),
 }
 # Kept separate from the #80 ELF. Verified by the replay runner and analyzer.
 OBSERVER_ELF = 'e068f2fd995ba6d848ac1a165dafd5474740fe670a78ec37f80765745904ea53'
+PHASE_ELF = 'fdcbd17495f340ff638976cfa02aa262a06ae3dcc5eb397f87603df7ed4992ad'
+DEPTH_ELF = 'a017a644451b038d03274cadab3cc43782c6885733922ac6f0cac89a630dc79e'
+PROBES = {'control': OBSERVER_ELF, 'phase': PHASE_ELF, 'depth': DEPTH_ELF}
 PUSH_ID = (9, 2, 3)  # command, class, subtype in a 256-byte Ex MCU block
 
 
@@ -61,10 +66,13 @@ def main():
     for name in ('master', 'upstream', 'output', 'factory'):
         parser.add_argument(name, type=lambda s: Path(s).resolve())
     parser.add_argument('arm', choices=ARMS)
+    parser.add_argument('--probe', choices=PROBES, default='control')
     args = parser.parse_args()
+    if args.probe != 'control' and not args.arm.startswith('hpd-late'):
+        parser.error('Ex MCU probes require HPD 22500')
     keys, hpd, deadline = ARMS[args.arm]
     hold.capture(args.build, args.master, args.upstream, args.output, args.factory,
-                 30, 10, hpd, True, keys=keys, observer_elf=OBSERVER_ELF, stop_link=True,
+                 30, 10, hpd, True, keys=keys, observer_elf=PROBES[args.probe], stop_link=True,
                  timed_pushes=lambda spec: time_push(spec, deadline))
 
 

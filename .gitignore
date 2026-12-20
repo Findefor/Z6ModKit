@@ -470,6 +470,14 @@ camera_*
 !/scripts/check_nikon_hold_drain.py
 !/scripts/check_nikon_hold_origin.py
 !/scripts/run_nikon_hold_origin.py
+!/scripts/nikon_exmcu_fifo.py
+!/tests/test_nikon_exmcu_fifo.py
+!/scripts/check_nikon_exmcu_phase.py
+!/tests/test_nikon_exmcu_phase.py
+!/docs/experiments/nikon-exmcu-phase.md
+!/patches/nikon-exmcu-phase.patch
+!/patches/nikon-exmcu-depth.patch
+!/scripts/relink_nikon_exmcu.py
 !/patches/nikon-hold-origin.patch
 !/tests/test_nikon_hold_origin.py
 !/docs/experiments/nikon-hold-origin.md
