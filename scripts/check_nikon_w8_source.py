@@ -26,41 +26,76 @@ TRAJECTORY = ('build', 'observer', 'inverse', 'initial', 'movie', 'jobs', 'write
 def publication(lines, build, turn, *, require_allocator=False):
     _, shadow_pc, copy_pc, callback, _, mmio_pc = SITES[build]
     builder, publish = BATCH[build]
-    offset = 0x2220 + 0x40 * turn['row']
-    copied, shadow, writes = {}, {}, []
+    row_offsets = range(0x2220, 0x2400, 0x40)
+    offset = row_offsets[turn['row']]
+    selected = (str(turn['w8_set']), f'{offset:x}')
+    ns, addr = selected
+    for prefix in (f'RP {ns} {addr} ', f'RS set {ns} {addr} '):
+        require(sum(line.startswith(prefix) for line in lines) == 1, 'missing or duplicated selected MMIO store')
+    batches, publishers, shadow, writes = {}, {}, {}, []
     for i, line in enumerate(lines):
         if line.startswith('RU error'):
             raise ValueError('producer register unavailable')
-        if line.startswith(f'RU {builder:08x} '):
-            copied.clear()
-        elif line.startswith(f'RU {publish:08x} '):
-            shadow.clear()
-        elif line.startswith(f'RU {copy_pc:08x} '):
-            r = [int(field, 16) for field in line.split()[2:]]
-            require(len(r) == 15, 'incomplete descriptor copy')
-            if r[2] == callback:
-                copied[r[1]] = (r[0], r[4], i)
-        elif line.startswith(f'RU {shadow_pc:08x} '):
-            r = [int(field, 16) for field in line.split()[2:]]
-            require(len(r) == 15 and r[4] >= 1, 'incomplete packed W8 store')
-            if r[0] == 8:
-                staged = r[1] + (r[4] - 1) * 0x68
-                shadow[r[5] + 0x20] = (r[6], staged, copied.get(staged), i)
+        if line.startswith('RU '):
+            pc, *r = [int(field, 16) for field in line.split()[1:]]
+            require(len(r) == 15, 'incomplete producer registers')
+            if pc == builder:
+                job = r[2]-4
+                batches[job] = {}
+                # A rebuild may overwrite staging, not shadow already captured.
+                active = publishers.get(job)
+                if active is not None:
+                    active[1].clear()
+            elif pc == copy_pc and r[2] == callback:
+                copied = batches.get(r[8])
+                if copied is not None:
+                    copied[r[1]] = (r[0], r[4], i)
+            elif pc == publish and r[0] == 9:
+                job = r[3]
+                publishers[job] = (int(bool(r[1])), batches.pop(job, {}))
+                # The builder may start the next batch before these stores drain.
+                shadow = {address: item for address, item in shadow.items() if item[0] != job}
+            elif pc == shadow_pc and r[0] == 8:
+                job = r[1]-0x18
+                mirror = r[5]+0x20
+                shadow.pop(mirror, None)
+                active = publishers.get(job)
+                if active is not None and 1 <= r[4] <= 4 and r[5] == r[3]+0x40*(r[4]-1):
+                    bank, copies = active
+                    staged = r[1] + (r[4]-1)*0x68
+                    shadow[mirror] = (job, bank, r[6], staged, copies.pop(staged, None), i)
         elif line.startswith('RW '):
             core, pc, address, width = line.split()[1:]
             writes.append((i, int(core), int(pc, 16), int(address, 16), int(width)))
-        if not line.startswith(f'RP {turn["w8_set"]} {offset:x} '):
+        if line.startswith('RS set '):
+            _, _, ns, addr, size, val = line.split()
+            if int(addr, 16) in row_offsets:
+                require(size == '4' and i > 0 and
+                        lines[i-1].split()[:4] == ['RP', ns, addr, f'{int(val, 16):08x}'],
+                        'unpaired W8 row programming')
+        if not line.startswith('RP '):
             continue
-        value, pc, *r = [int(field, 16) for field in line.split()[3:]]
-        require(len(r) == 15 and pc == mmio_pc and value == r[5] == turn['w8'], 'wrong W8 MMIO writer')
-        row = turn['row'] % 4
-        require((r[0], r[1], r[3], r[4], r[6]) == (8, row, 0x20100000 + offset, r[2] + 0x40*row, 9),
-                'not the job-9 W8 row')
-        require(lines[i+1] == f'RS set {turn["w8_set"]} {offset:x} 4 {value:x}', 'unpaired MMIO')
-        prior = shadow.get(r[4] + 0x20)
-        require(prior is not None and prior[0] == value and prior[2] is not None,
-                'no matching upstream copy and shadow store')
-        _, staged, (original, pool, copied_at), stored_at = prior
+        _, ns, addr, word, instruction, *regs = line.split()
+        if int(addr, 16) not in row_offsets:
+            continue
+        value, pc = int(word, 16), int(instruction, 16)
+        r = [int(field, 16) for field in regs]
+        if pc != mmio_pc and (ns, addr) != selected:
+            continue
+        require(len(r) == 15 and pc == mmio_pc and value == r[5], 'wrong W8 MMIO writer')
+        prior = shadow.pop(r[4]+0x20, None)
+        active = publishers.get(r[7])
+        if active is not None and active[0] == (int(addr, 16)-0x2220)//0x100:
+            active[1].pop(r[7]+0x18+0x68*r[1], None)
+        if (ns, addr) != selected:
+            continue
+        row, bank = turn['row'] % 4, turn['row'] // 4
+        require(value == turn['w8'] and (r[0], r[1], r[3], r[4], r[6]) ==
+                (8, row, 0x20100000 + offset, r[2] + 0x40*row, 9), 'not the job-9 W8 row')
+        require(i+1 < len(lines) and lines[i+1] == f'RS set {ns} {offset:x} 4 {value:x}', 'unpaired MMIO')
+        require(prior is not None and prior[:3] == (r[7], bank, value) and prior[4] is not None,
+                'no matching upstream copy and shadow store in this publication')
+        _, _, _, staged, (original, pool, copied_at), stored_at = prior
         require(copied_at < stored_at < i, 'out-of-order publication')
         field = original + 0x2c
         prior_writes = [w for w in writes if w[0] < copied_at and w[3] < field + 4 and field < w[3] + w[4]]
@@ -88,9 +123,11 @@ def publication(lines, build, turn, *, require_allocator=False):
 
 
 def replay(capture, baseline, *, require_allocator=False):
+    require(capture.resolve() != baseline.resolve(), 'baseline is the same capture path')
     arm, owner = check(capture, require_reason=True)
     require(owner['host'] == 'PASS', 'host quit failed')
     old = fidelity.capture(baseline)
+    require(arm['log_sha256'] != old['log_sha256'], 'baseline is the same capture log')
     require(all(arm[key] == old[key] for key in TRAJECTORY), 'observer changed trajectory')
     config, _, lines = fidelity.envelope(capture/'replay', capture.with_suffix('.log'))
     selection = turns([line.split() for line in lines if line.startswith('RS ')],

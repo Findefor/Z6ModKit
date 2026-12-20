@@ -137,6 +137,23 @@ reordered publication, a writer from the other build, and a later
 partial writer. The packed-only C1.62 capture is rejected with
 `--require-allocator` because it lacks both source-word watches.
 
+### Analyzer acceptance correction
+
+Equal values are not proof of the same publication. The old checker
+could return the previous descriptor when the next builder copied a
+different descriptor but the next publisher entry and packed store were
+missing. The checker now binds copies to their builder's job, binds the
+packed store to that job's publisher and bank, and consumes the shadow
+witness on the corresponding MMIO write even for unselected turns. A
+later builder can overlap a previously captured shadow, not replace the
+earlier staging evidence before it is read. An older copy, an unpaired
+row write and a log without the current publication do not qualify.
+
+Both distinct original capture/control pairs still pass. The analyzer
+rejects identical resolved paths and identical log digests, including a
+renamed copy. The boundary deletions and valid interleavings are
+synthetic analyzer tests, not new guest runs or a changed hardware claim.
+
 **First missing transition:** how the list still obtains each original
 descriptor after the overlap: whether an older retained descriptor, a reinserted
 or differently typed list member, or another lifetime path. The exact
@@ -155,7 +172,7 @@ supports a firmware modification. Hardware NO-GO.
   "anchor":"nikon-w8-source",
   "runs":{"C1.70":{"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"},"C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"}},
   "scripts":["scripts/check_nikon_w8_source.py","scripts/check_nikon_owner.py","scripts/check_nikon_fidelity.py","scripts/run_nikon_ddc.py"],
-  "conditions":"Matched cold state direct, separate per-build control, exact CPU store watches for three selected failures with no extra guest stops.",
+  "conditions":"Matched cold state direct, separate per-build control, exact CPU store watches for three selected failures with no extra guest stops. Rechecked against distinct capture/control logs and publication-boundary controls.",
   "limits":"Only the three selected failures have allocator watches. No DMA trace, exact lifetime history, physical failure or hardware authorization.",
   "nodes":[
     {"id":"claim.nikon-w8-packed-origin","label":"The packed descriptor +2C word is propagated unchanged to the selected W8 row, with aligned neighbors writing W1.","hypothesis":"supported","evidence":["static","emulated"]},
