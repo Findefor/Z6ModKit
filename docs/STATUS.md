@@ -23,6 +23,11 @@ strict 4/4 published IDR polarity and developer coverage. C1.70 state
 and C1.62 alternate dump pairs PASS. First C1.62 dump set correctly
 rejected for replay. Fields joins remain partial; no change to REC scope.
 
+[Simultaneous PCM](experiments/nikon-pcm-simultaneous.md) · both builds.
+Lever=HPD at 22 s, STOP 37.8: 72 coded, 71 presented, 115312 stereo
+frames; −3.2, not zero. The 19216-frame tail agrees with #69's
+conditional prediction. Only lever 20 at this STOP gives exact PCM.
+
 [Video Pipeline Fidelity & State Transitions](experiments/nikon-fidelity.md#nikon-fidelity)
 · C1.70 primary, C1.62 regression · **Hardware NO-GO**.
 Cold FHD30, 10-bit request, Off: state direct/inverse PASS on both.

@@ -434,6 +434,9 @@ camera_*
 !/scripts/check_nikon_tone.py
 !/tests/test_nikon_tone.py
 !/scripts/check_nikon_ddc.py
+!/scripts/check_nikon_pcm_simultaneous.py
+!/tests/test_nikon_pcm_simultaneous.py
+!/docs/experiments/nikon-pcm-simultaneous.md
 !/tests/test_nikon_ddc.py
 !/scripts/check_nikon_lowbits.py
 !/tests/test_nikon_lowbits.py

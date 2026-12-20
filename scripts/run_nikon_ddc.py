@@ -55,6 +55,7 @@ SCHEDULES = dict(normal=full.RECORD, before='v@23,r@25,r@28', stop_32='v@20,r@25
                  cycle_stop='v@16,v@18,v@20,r@25,r@29', rec_21='v@20,r@21,r@28',
                  rec_late='v@20,r@26,r@29', cycle='v@16,v@18,v@20,r@25,r@28')
 LONG_KEYS = dict(after_wide='v@20,r@35,r@38', hold_wide='v@20,r@25,r@38',
+                 simultaneous_short='v@22,r@35,r@37.8',
                  simultaneous='v@22,r@35,r@38', simultaneous_early='v@22,r@25,r@28',
                  simultaneous_hold='v@22,r@25,r@38', simultaneous_preview='v@22',
                  late_short='v@20,r@35,r@37.8', simultaneous_third='v@22,r@25,r@38,r@41')

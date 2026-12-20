@@ -15,7 +15,7 @@ from run_nikon_ddc import LONG_KEYS, PATH_SITES, full
 PROFILE_ELF = '02c7a61a58dcd266907faab8cf06c26fa192210769b514061808978c63b41066'
 DUMP_ELF = 'db585a7c29f67814b2e55c74473e92233f0e276ebc8c7e4b94e92353c8fd50e0'
 EDGES = ('intent', 'before_request', 'admit', 'accepted', 'finished')
-LATE = ('after_wide', 'simultaneous', 'late_short')
+LATE = ('after_wide', 'simultaneous', 'late_short', 'simultaneous_short')
 PREVIEW = ('preview', 'simultaneous_preview')
 
 
