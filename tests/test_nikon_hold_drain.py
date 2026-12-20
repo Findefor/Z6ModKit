@@ -64,6 +64,23 @@ class HoldDrainTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'last MMIO write'):
             gates(lines, iip, stored, 7)
 
+    def test_equal_tick_order_and_terminal_gate(self):
+        stored = Event('stored', (0x1234, 5), 1, 2)
+        lines = ['HD write 1 2000 1', 'HD write 2 2608 3',
+                 'HD gate 2 0 1 3', 'HD write 2 2000 0', 'HD gate 3 1 0 3']
+        iip = [(2, 0, 1), (3, 1, 0)]
+        terminal, = gates(lines, iip, stored, 4)['cutoffs']
+        self.assertEqual(terminal['last_ch_start'], (2, 0x2000, 0))
+        self.assertIsNone(terminal['next_counter'])
+        for bad in (lines[:1]+[lines[2], lines[1]]+lines[3:],
+                    lines[:2]+[lines[3], lines[2], lines[4]],
+                    lines[:-1]+['HD gate 3 1 1 3'],
+                    lines[:-1]+['HD gate 3 1 0 0']):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, 'last MMIO write'):
+                gates(bad, iip, stored, 4)
+        with self.assertRaisesRegex(ValueError, 'next counter'):
+            gates(lines[:-1]+['HD gate 3 2 0 3'], [iip[0], (3, 2, 0)], stored, 4)
+
     def test_cta_relink_is_a_separate_control(self):
         baseline = dict(self.input, build='C1.70', binary=BINARY, settings=[[0xc02, 5], [0x126d, 0]])
         reference = dict(baseline, binary=CTA_BINARIES[34])

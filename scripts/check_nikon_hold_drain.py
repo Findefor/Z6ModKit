@@ -310,39 +310,41 @@ def reporter(config, manifest, lines, events, ddc, movies):
 
 
 def gates(lines, iip, stored, stop):
-    observed, writes = [], []
+    observed, mismatches = [], []
+    last = {}
+    previous_ns = -1
+    expected = None
+    # Consume MMIO in file order. A later write at the same clock tick
+    # must not supply (or replace) the register state seen by this gate.
     for line in lines:
         if not line.startswith('HD '):
             continue
         _, name, ns, *args = line.split()
         time = int(ns)
-        if name == 'gate':
-            observed.append((time, *map(int, args)))
-        elif name == 'write':
-            writes.append((time, *[int(word, 16) for word in args]))
-        else:
+        cold.require(time >= previous_ns, 'out-of-order gate observer')
+        previous_ns = time
+        if name == 'write':
+            off, value = (int(word, 16) for word in args)
+            cold.require(off in (0x2000, 0x2608), 'invalid tracked MMIO register')
+            last[off] = (time, off, value)
+            continue
+        if name != 'gate':
             raise ValueError('unknown gate observer event')
-    cold.require([(row[0], row[1]) for row in observed] == [(row[0], row[1]) for row in iip],
-                 'misjoined IIP clock or pre-increment counter')
-    cold.require(all(off in (0x2000, 0x2608) for _, off, _ in writes)
-                 and all(a[0] <= b[0] for a, b in zip(writes, writes[1:])), 'invalid tracked MMIO register')
-    mismatches = []
-    pending = iter(writes)
-    write = next(pending, None)
-    last = {}
-    for gate, following in zip(observed, observed[1:]):
-        time, count, start, mode = gate
-        while write and write[0] <= time:
-            _, off, value = write
-            last[off] = write
-            write = next(pending, None)
+        count, start, mode = map(int, args)
+        gate = (time, count, start, mode)
+        observed.append(gate)
         cold.require(start == last.get(0x2000, (0, 0, 0))[2] & 1
                      and mode == last.get(0x2608, (0, 0, 0))[2] & 0xff
-                     and following[1] == (count + 1 if start and mode else 0),
+                     and (expected is None or count == expected),
                      'IIP gate/last MMIO write or next counter mismatch')
+        expected = count + 1 if start and mode else 0
+        if mismatches and mismatches[-1]['next_counter'] is None:
+            mismatches[-1]['next_counter'] = gate[:2]
         if count and not (start and mode) and stored.high <= time < stop:
-            mismatches.append(dict(gate=gate, next_counter=following[:2],
+            mismatches.append(dict(gate=gate, next_counter=None,
                                    last_ch_start=last.get(0x2000), last_in_mode=last.get(0x2608)))
+    cold.require([row[:2] for row in observed] == [row[:2] for row in iip],
+                 'misjoined IIP clock or pre-increment counter')
     overlap = [row for row in observed if stored.high <= row[0] < stop]
     cold.require(overlap, 'no IIP gate probe after mask publication')
     return dict(cutoffs=mismatches, interval_ns=(overlap[0][0], overlap[-1][0]),

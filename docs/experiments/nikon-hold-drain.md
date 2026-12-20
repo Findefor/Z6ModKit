@@ -64,6 +64,17 @@ must fail even when the return PCs and gate trace are unchanged.
    hashes and the measured callback, config, clocks, STOP and drain
    witnesses. Both gate inputs change; no independent one-register
    intervention was run.
+
+   **#80 acceptance correction.** Timestamp-only joins admitted a later
+   same-tick MMIO write as a prior cause and skipped the terminal gate.
+   Replay consumes the log in order, validates the register pair even
+   on the final gate, and checks the predicted counter only on receipt
+   of a successor. A terminal cutoff without a successor has no observed
+   next counter and cannot prove the first zero. Swapped equal-time
+   events, wrong terminal state and wrong next count fail. All nine
+   original comparisons (three observer, depth, rate, both HPD, relink
+   and CTA) pass again; no measured times or conclusions change.
+
 4. **No terminal drain command.** The 10-bit holds never write AVC
    model MMIO 0xC00←0x2000, which sets ending, clears input
    addresses and arms a 1 ms one-shot. Both have 492 further
@@ -210,7 +221,7 @@ delay; identify any separately substituted EDID.
   "anchor":"nikon-hold-drain",
   "runs":{"C1.70":{"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"},"C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"}},
   "scripts":["scripts/run_nikon_hold_drain.py","scripts/check_nikon_hold_drain.py","scripts/check_nikon_lane_delay.py","scripts/check_nikon_lane.py"],
-  "conditions":"Independent cold offline QEMU guests. FHD Off, lever at 20 s and REC keys at 25/38 s. Modeled late HPD, identical FAT and scene, distinct depth/rate/edge perturbations. State observer plus one-variable IIP-gate overlay.",
+  "conditions":"Independent cold offline QEMU guests. FHD Off, lever at 20 s and REC keys at 25/38 s. Modeled late HPD, identical FAT and scene, distinct depth/rate/edge perturbations. State observer plus one-variable IIP-gate overlay. Equal-time MMIO follows log order; terminal gate state checked, successor counter only when present.",
   "limits":"The IIP phase observer tracks two model inputs, not the native owner issuing the writes. Codec end command absent, not a tested cause of non-closure. C1.70 25p in this fixture has no observed upper request; matched START/STOP delay unavailable. Hardware NO-GO.",
   "nodes":[
     {"id":"claim.nikon-hold-drain","label":"The matching 0x40 callback returns and config publishes 1 to 5; IIP activity ceases before early upper STOP, with no end command, ending sync or MOV closure by 48 s in the tested 10-bit requests.","anchor":"nikon-hold-drain-order","evidence":["static","emulated"],"hypothesis":"supported"},

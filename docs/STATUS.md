@@ -46,6 +46,8 @@ IIP service. STOP returns without an AVC end command or closed MOV
 by 48 s. C1.70 8-bit closes; 25p lacks a matched START. HPD +16 ms
 does not move the first zero by a fixed interval. At 25p, VIC 33
 instead of 34 changes preview commit time but still yields no request.
+Gate replay now enforces equal-time log order and terminal state;
+all nine comparison pairs still pass.
 
 [Dense guest](experiments/nikon-fidelity.md#nikon-fields) STANDARD
 confirmed live, but C1.70 sample 31 has mixed input, C1.62 sample 16
