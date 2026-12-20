@@ -81,16 +81,20 @@ class Inputs(unittest.TestCase):
             inputs.verify_timers(lines[:-1]+[lines[1]])
 
     def test_invalid_last_target_is_not_a_current_write(self):
-        lines = ['RS set 2 2204 4 90000000', 'RS set 3 2220 4 c2d201b9',
+        regs = ' 0'*15
+        lines = ['RP 2 2204 90000000 103bf8d4'+regs, 'RS set 2 2204 4 90000000',
+                 'RP 3 2220 c2d201b9 103bf8d4'+regs, 'RS set 3 2220 4 c2d201b9',
                  'RS take 4 0 17 0 90000000 0 0 0 c2d201b9', 'TP 5 sync 0 0 0 8207']
         position = dict(pair=pair(0), writer=None)
         frame = dict(ns=5, positions=[position])
         self.assertEqual(inputs.target_rows(lines, [frame], []), {'no_prior_pair': 1})
         position.update(writer=0, last_overlap_ns=1)
         self.assertEqual(inputs.target_rows(lines, [frame], []), {'retained': 1})
-        with self.assertRaisesRegex(ValueError, 'duplicate'):
-            inputs.target_rows(lines[:2]+[lines[2]]+lines[2:], [frame], [])
-        with self.assertRaisesRegex(ValueError, 'wrong target row'):
+        with self.assertRaisesRegex(ValueError, 'repeated take'):
+            inputs.target_rows(lines[:4]+[lines[4]]+lines[4:], [frame], [])
+        with self.assertRaisesRegex(ValueError, 'programmed words'):
+            inputs.target_rows(lines[:4]+[lines[4].replace('90000000', '80abc000')]+lines[5:], [frame], [])
+        with self.assertRaisesRegex(ValueError, 'wrong row'):
             inputs.target_rows([s.replace('17 0 ', '17 7 ') for s in lines], [frame], [])
         with self.assertRaisesRegex(ValueError, 'eligible target'):
             inputs.target_rows([s.replace('c2d201b9', 'edb82c00') for s in lines], [frame], [])

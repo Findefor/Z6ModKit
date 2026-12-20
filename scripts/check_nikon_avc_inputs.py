@@ -15,6 +15,8 @@ from run_w8_full_movie import PC
 SLOTS = (0, 4, 8, 32, 36, 40)
 ORDER = (3, 1, 2)
 SIZE = 1920*1080
+RING_BASE, ROW_SIZE, ROW_COUNT = 0x2200, 0x40, 8
+WINDOWS = (1, 3, 4, 6, 8)
 
 
 def spans(pair):
@@ -198,6 +200,47 @@ def reconstruct(banks, writes, reads, nals):
     return frames
 
 
+def row_sources(lines):
+    """Bind the selected word to the last preceding native MMIO write, in trace order."""
+    regs, takes = {}, {}
+    latest = None
+    clock = -1
+    for pos, line in enumerate(lines):
+        if line.startswith('RS set '):
+            require(pos and lines[pos-1].startswith('RP '), 'missing RP before row-register set')
+        if line.startswith('RP '):
+            fields = line.split()
+            require(len(fields) == 20, 'incomplete store PC/register capture')
+            ns = int(fields[1])
+            addr, value, pc, *cpu = map(lambda s: int(s, 16), fields[2:])
+            require(RING_BASE <= addr < RING_BASE+ROW_COUNT*ROW_SIZE and addr % 4 == 0
+                    and 0 < ns and ns >= clock and pos+1 < len(lines)
+                    and lines[pos+1] == f'RS set {ns} {addr:x} 4 {value:x}',
+                    'unpaired MMIO store')
+            # The paired RS record is consumed by the next iteration.
+            row, slot = divmod((addr-RING_BASE)//4, ROW_SIZE//4)
+            regs[row, slot] = dict(ns=ns, value=value, offset=addr, pc=pc, cpu=cpu, row=row)
+            if slot == 8:
+                latest = regs[row, slot]
+            clock = ns
+        if line.startswith('RS take '):
+            fields = line.split()
+            require(len(fields) == 11, 'incomplete take')
+            ns, ch, turn, row = map(int, fields[2:6])
+            if ch != 0:
+                continue
+            require(0 < ns and ns >= clock and ns not in takes and turn > 0 and row == (turn-1) % ROW_COUNT,
+                    'wrong row or repeated take')
+            words = [regs.get((row, win)) for win in WINDOWS]
+            require([w['value'] if w else 0 for w in words] ==
+                    list(map(lambda x: int(x, 16), fields[6:])), 'selected row differs from programmed words')
+            peers = [regs[r, 8]['value'] if (r, 8) in regs else 0 for r in range(ROW_COUNT)]
+            takes[ns] = dict(turn=turn, row=row, W1=words[0], W8=words[-1], latest_w8=latest, peers=peers)
+            clock = ns
+    require(takes, 'no row takes')
+    return takes
+
+
 def verify_timers(lines):
     """The next TP count independently witnesses whether a take was omitted."""
     tick = None
@@ -220,45 +263,42 @@ def verify_timers(lines):
 
 def target_rows(lines, frames, writes):
     """Distinguish no prior W1 from retained older bytes after an invalid W8 target."""
-    from check_w8_row_selection import program, select
-    regs, active, result = {}, {}, Counter()
-    previous = previous_take = 0
+    # Verify *every* channel-0 take before using Y as an index. A forged
+    # non-matching Y would otherwise silently fall back to a previous take.
+    takes = row_sources(lines)
+    active, result = {}, Counter()
     i = 0
     for line in lines:
-        if line.startswith('RS '):
+        if line.startswith('RS take '):
             row = line.split()
-            t = int(row[2])
-            require(0 < t and previous <= t, 'reversed RS clock')
-            if row[1] == 'set':
-                program(regs, row)
-            elif row[1] == 'take' and int(row[3]) == 0:
-                require(t != previous_take, 'duplicate channel-0 take')
-                previous_take = t
-                active[row[6]] = (t, row, regs.copy())
-            previous = t
+            if int(row[3]) == 0:
+                t = int(row[2])
+                selected = takes[t]
+                if selected['W1']:
+                    active[selected['W1']['value']] = (t, selected)
         if not line.startswith('TP ') or line.split()[2] != 'sync' or line.split()[4] == '1':
             continue
         frame = frames[i]
         p = frame['positions'][i % 6]
         i += 1
-        require(p['pair'][0] in active and previous < frame['ns'], 'missing or future target')
-        t, row, snapshot = active[p['pair'][0]]
-        turn = int(row[4])
-        require(turn > 0 and int(row[5]) == (turn-1) % 8, 'wrong target row')
-        selected = select(snapshot, row, turn)
-        b = int(selected['W8'], 16)
+        y = int(p['pair'][0], 16)
+        require(y in active and active[y][0] < frame['ns'], 'missing or future target')
+        t, selected = active[y]
+        turn = selected['turn']
+        require(selected['W8'] is not None, 'missing W8 target')
+        b = selected['W8']['value']
         require(b & 0xfff00000 != 0x80000000, 'stream-page control is not a DRAM target')
         valid = b >= 0x80000000 and not b % 128
         if valid:
             require(p['writer'] is not None and p['last_overlap_ns'] == t
-                    and writes[p['writer']]['bus']['base'] == selected['W8']
+                    and int(writes[p['writer']]['bus']['base'], 16) == b
                     and writes[p['writer']]['bus']['turn'] == turn, 'unbound eligible target')
             reason = 'target_wrote'
         else:
             require(p.get('last_overlap_ns', 0) < t, 'write despite invalid target')
             reason = 'retained' if p['writer'] is not None else 'no_prior_pair'
-        frame['target'] = dict(turn=turn, row=selected['row'], ns=t, w8=selected['W8'],
-                               programmed=selected['set_ns'], result=reason)
+        frame['target'] = dict(turn=turn, row=selected['row'], ns=t, w8=f'{b:x}',
+                               programmed=selected['W8']['ns'], result=reason)
         result[reason] += 1
     require(i == len(frames), 'missing target observation')
     return dict(result)

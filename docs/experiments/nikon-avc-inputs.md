@@ -114,6 +114,12 @@ PYTHONPATH="$pr73/scripts" "$py" scripts/check_nikon_avc_inputs.py "$capture" \
 "$py" -m unittest discover -s tests -p test_nikon_avc_inputs.py
 ```
 
+Review correction: changing just the Y of the last take for C1.70
+sample 28 or C1.62 sample 31 used to hide a retained pair by falling
+back to the earlier matching address. Match every take to its complete
+row and paired RP/RS stores **before** indexing by Y. Both mutations
+now fail; measured counts do not change.
+
 Negative controls: swapped slot, late refill, altered terminal sync,
 partial alias, equal-tick ambiguity, missing diagnostic, invented skip
 read and different IDR owner. Next: identify the stock producer of the 28 invalid W8 words and
@@ -144,7 +150,7 @@ distinguish descriptor reuse from an unintended template value.
     "scripts/check_nikon_lineage.py",
     "scripts/check_nikon_fidelity.py"
   ],
-  "conditions": "Cold FHD30 Off 10-bit request, lever 20 or 22, HPD 22, REC 35/38. Original and extended boots, separate by build and timing.",
+  "conditions": "Cold FHD30 Off 10-bit request, lever 20 or 22, HPD 22, REC 35/38. Original and extended boots, separate by build and timing. Validate all row words before indexing by Y.",
   "limits": "Bank W1C is not an owner return. DI is a host observation, not PX, physical AVC, or RAW lineage.",
   "nodes": [
     {
