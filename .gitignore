@@ -475,3 +475,8 @@ camera_*
 !/scripts/check_nikon_rec.py
 !/tests/test_nikon_rec.py
 !/patches/nikon-read-scope.patch
+!/patches/nikon-owner.patch
+!/patches/nikon-owner-reason.patch
+!/scripts/check_nikon_owner.py
+!/tests/test_nikon_owner.py
+!/docs/experiments/nikon-owner.md

@@ -15,6 +15,11 @@ rejected for replay. Fields joins remain partial; no change to REC scope.
 Cold FHD30, 10-bit request, Off: state direct/inverse PASS on both.
 C1.70 published IDRs use **11,26,4,48**; latest W1 **11,26,40,56**.
 C1.62 uses 13,20,43,58. 56 P_SKIP per MOV, no new plane reads.
+[Queue and bank ownership](experiments/nikon-owner.md#nikon-owner-lifetime):
+C1.70 sample 31 reuses input 4 as 33; W8 rejected at turn 41, no refresh.
+Sample 46 reads input 48; turn 56 wrote elsewhere. No missing bank response
+on either build. Not a physical last-use guarantee.
+
 Selected state pairs replay same-run RAW/registers → developed Y/C for
 all four published IDRs on each build. Observer effect: C1.70 plain changes the sequence; C1.62
 plain has no marked activity or extracted movie. Call-site controls
