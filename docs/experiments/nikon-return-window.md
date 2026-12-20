@@ -35,6 +35,11 @@ queue visit, a same-address descriptor, or a later write can happen
 without that witness. To distinguish these, bind each publication to
 its exact `+0x70` queue visit, and search all measured plane writes for
 the first byte-interval intersection, including partial Y/C aliases.
+At the first overlap, require exactly one channel-0 `RS take` at the
+write time. Its row is `(local turn - 1) % 8`, including after the
+turn counter restarts. Replay the row registers up to that take:
+W1 must match the measured Y destination, while W8 must match the
+take and the write's `BY mem` input base.
 
 ## Observed window
 
@@ -59,6 +64,7 @@ read fresh pixels ([control](avc-skip-model.md#skip-bench)).
 | Actual return of this AVC generation | Not observed | Not observed |
 | Publication supplying first overlap | 32221992144; `C2D15318`, different descriptor | 28519528328; `C2D0DA78`, same descriptor, new queue visit |
 | First observed overlapping W1 write | 32415396848; preview local T17/row 0 | 31915290752; preview local T7/row 6 |
+| W8 register / take / bus input base | `ED0EAC00` | `EDB82C00` |
 | Provenance of first overlap | develop 96, no matching same-develop store, no marker | develop 90, marker 87 but partial/different reader |
 
 The first overlaps follow the AVC end fence; both Y and C digests
@@ -93,7 +99,7 @@ Same substitutions as the linked cards: model FE marker/develop,
 IIP/AVC transfers, virtual XQD, and model timing. The original Thumb
 queue and row path runs in that model. The replay verifies embedded
 EG master bytes, unchanged private scene/factory/EXMCU files, final
-ledgers/MOV and W1 plane dumps. Initial writable flash/card hashes and
+ledgers/MOV and W1 plane dumps.
 The validator pins the queue/reason QEMU ELF pair (5a752e40… /
 4df1371e…) from the launcher envelopes. A matching trajectory on
 the older 38c5419a… observer is not the specified control. The initial
@@ -112,13 +118,23 @@ a source of missing event or pixel evidence.
 "$py" -m unittest discover -s tests -p test_nikon_return_window.py
 ```
 
-Both original replays pass. Six synthetic analyzer controls pass:
-ignore a disjoint write, reject an earlier partial overlap, reject a
-later overlapping read in the selected epoch, reject a same-time or
-one-plane-only digest change, reject missing/duplicated/out-of-window
-W1C even if the same bank signals later, and reject a false drain join
-(same address but wrong node, CPU, stack, insertion or caller). The
-synthetic mutations test analyzer acceptance, not the guest response.
+Both original replays and all 12 unit tests pass. Controls include
+disjoint and partial overlaps, later reads, unchanged planes, false
+bank and drain joins, wrong observer, and restart-local row selection.
+The row check rejects missing, truncated or duplicate takes and
+rejects W8 disagreements with either the programmed register or the
+bus input base.
+
+Two in-memory C1.70 trace mutations reproduced the #79 false
+acceptances without mocking the publication resolver. Relabeling
+the prior T48/row 7 take and its bus turn as T17 made the old check
+resolve descriptor `C2D15CA0` for the impossible T17/row 7. Moving
+the earlier T17/row 0 take from `26509507424` to the preview T17
+write time left two takes for the same Y address, but each resolved
+to a different descriptor in isolation (`C2D15CA0` vs `C2D15318`).
+The old check accepted the first; the new check rejects both
+mutations. These controls test analyzer acceptance, not guest
+behavior.
 
 **First missing transition:** from the observed bank receipt to an
 explicit same-generation AVC owner return or a witnessed final-owner
@@ -139,7 +155,7 @@ Hardware remains NO-GO.
   "anchor":"nikon-return-window",
   "runs":{"C1.70":{"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"},"C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"}},
   "scripts":["scripts/check_nikon_return_window.py","scripts/check_nikon_w1_next.py","scripts/check_nikon_owner.py","scripts/check_nikon_fidelity.py"],
-  "conditions":"Original cold state-direct W1 queue capture and unchanged same-build reason control. One selected IDR per build; all measured writes checked for the first overlapping W1 planes.",
+  "conditions":"Original cold state-direct W1 queue capture and unchanged same-build reason control. One selected IDR per build; all measured writes checked for first overlap. Unique channel-0 take at the write time, restart-local row and W1/W8 register-to-traffic agreement.",
   "limits":"Only model-instrumented reads and W1 writes. Group W1C and a source-pool helper entry do not establish an AVC owner mutation. The exact return remains open.",
   "nodes":[
     {"id":"claim.nikon-return-window-overwrite","label":"The observed old W1-backed AVC pair is read before bank W1C and first overwritten in later preview, through a fresh +0x70 visit on both builds.","hypothesis":"supported","evidence":["static","emulated"]},

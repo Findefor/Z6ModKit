@@ -67,6 +67,60 @@ class ReturnWindowTest(unittest.TestCase):
             with self.subTest(fields=fields), self.assertRaises(ValueError):
                 drain_observation(changed, 0x200, 0x300, 0x801, 5, 15)
 
+    def test_publication_uses_restart_local_turn_and_channel(self):
+        take = 'RS take 40 0 17 0 88000000 0 0 0 ed0eac00'
+        lines = ['RS set 2 2204 4 89000000', 'RS set 3 2220 4 ed0eac00',
+                 'RS take 10 0 17 0 89000000 0 0 0 ed0eac00',
+                 'RS set 35 2204 4 88000000', take,
+                 'RS take 40 1 17 0 89000000 0 0 0 ed0eac00']
+        write = dict(self.overwrite, bus=dict(turn=17, base='ed0eac00'))
+        with patch.object(window, 'publication', return_value={'descriptor': 0x100}) as publication:
+            self.assertEqual(window.publication_at_write(lines, [s.split() for s in lines], 'C1.70', write),
+                             (4, {'descriptor': 0x100}))
+            publication.assert_called_once_with(
+                lines, 'C1.70', dict(turn=17, row=0, programmed=35, y=0x88000000), include_pop_index=True)
+
+    def test_publication_rejects_t17_row_seven_even_if_w1_and_w8_match(self):
+        lines = ['RS set 35 23c4 4 88000000', 'RS set 36 23e0 4 ed0eac00',
+                 'RS take 40 0 17 7 88000000 0 0 0 ed0eac00']
+        write = dict(self.overwrite, bus=dict(turn=17, base='ed0eac00'))
+        with patch.object(window, 'publication') as publication:
+            with self.assertRaisesRegex(ValueError, 'row'):
+                window.publication_at_write(lines, [s.split() for s in lines], 'C1.70', write)
+            publication.assert_not_called()
+
+    def test_publication_rejects_conflicting_same_time_channel_takes(self):
+        take = 'RS take 40 0 17 0 88000000 0 0 0 ed0eac00'
+        lines = ['RS set 32 2220 4 ed0eac00', 'RS set 35 2204 4 88000000', take,
+                 'RS set 40 2204 4 88000000', take]
+        write = dict(self.overwrite, bus=dict(turn=17, base='ed0eac00'))
+        # Both takes claim the same W1 Y, but their publication epochs can
+        # correspond to different descriptors.
+        reports = [{'descriptor': 0x100}, {'descriptor': 0x200}]
+        with patch.object(window, 'publication', side_effect=reports) as publication:
+            with self.assertRaisesRegex(ValueError, 'ambiguous'):
+                window.publication_at_write(lines, [s.split() for s in lines], 'C1.70', write)
+            publication.assert_not_called()
+
+    def test_publication_rejects_w8_register_or_bus_disagreement(self):
+        write = dict(self.overwrite, bus=dict(turn=17, base='ed0eac00'))
+        prefix = 'RS take 40 0 17 0 88000000 0 0 0'
+        for register, take in [('edb82c00', 'ed0eac00'), ('edb82c00', 'edb82c00')]:
+            lines = ['RS set 35 2204 4 88000000', f'RS set 36 2220 4 {register}', f'{prefix} {take}']
+            with self.subTest(register=register, take=take), patch.object(window, 'publication') as publication:
+                with self.assertRaisesRegex(ValueError, 'W8'):
+                    window.publication_at_write(lines, [s.split() for s in lines], 'C1.70', write)
+                publication.assert_not_called()
+
+    def test_publication_rejects_missing_or_interrupted_take(self):
+        write = dict(self.overwrite, bus=dict(turn=17, base='ed0eac00'))
+        for tail in ([], ['RS take 40 0 17 0 88000000']):
+            lines = ['RS set 35 2204 4 88000000', 'RS set 36 2220 4 ed0eac00', *tail]
+            with self.subTest(tail=tail), patch.object(window, 'publication') as publication:
+                with self.assertRaisesRegex(ValueError, 'take'):
+                    window.publication_at_write(lines, [s.split() for s in lines], 'C1.70', write)
+                publication.assert_not_called()
+
 
 if __name__ == '__main__':
     unittest.main()

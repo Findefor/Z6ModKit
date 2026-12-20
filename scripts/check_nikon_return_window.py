@@ -78,20 +78,29 @@ def drain_observation(events, source, descriptor, lr, after, before):
 
 def publication_at_write(lines, rows, build, write):
     """Replay the current row on this local epoch (the turn counter can restart)."""
+    key = ['RS', 'take', str(write['time']), '0']
+    takes = [(i, row) for i, row in enumerate(rows) if row[:4] == key]
+    require(takes, 'missing row take for first subsequent write')
+    require(len(takes) == 1, 'ambiguous row takes for first subsequent write')
+    (i, take), = takes
+    require(len(take) == 11, 'incomplete row take for first subsequent write')
+    turn, slot = map(int, take[4:6])
+    require(turn > 0 and turn == write['bus']['turn'] and slot == (turn-1) % 8,
+            'later W1 output disagrees with local turn or row')
     regs = {}
-    for i, row in enumerate(rows):
+    for row in rows[:i]:
         if row[:2] == ['RS', 'set']:
             program(regs, row)
-        if row[:4] == ['RS', 'take', str(write['time']), '0']:
-            turn, slot = map(int, row[4:6])
-            y = int(write['pair'][0], 16)
-            programmed, word = regs[slot, 1]
-            require(turn == write['bus']['turn'] and int(word, 16) == int(row[6], 16) == y,
-                    'later W1 output disagrees with active row')
-            report = publication(lines, build, dict(turn=turn, row=slot, programmed=programmed, y=y),
-                                 include_pop_index=True)
-            return i, report
-    raise ValueError('missing row take for first subsequent write')
+    y = int(write['pair'][0], 16)
+    require((slot, 1) in regs and int(regs[slot, 1][1], 16) == int(take[6], 16) == y,
+            'later W1 output disagrees with active row')
+    require((slot, 8) in regs and
+            int(regs[slot, 8][1], 16) == int(take[10], 16) == int(write['bus']['base'], 16),
+            'later W8 input disagrees with active row or bus')
+    programmed, _ = regs[slot, 1]
+    report = publication(lines, build, dict(turn=turn, row=slot, programmed=programmed, y=y),
+                         include_pop_index=True)
+    return i, report
 
 
 def verify_inputs(capture):
