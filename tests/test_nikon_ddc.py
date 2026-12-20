@@ -2,11 +2,12 @@ from hashlib import sha256
 from pathlib import Path
 import sys
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 from check_nikon_ddc import Controller, Input, edid, responder, verify_request
 from check_nikon_joint import Replay, SITES
-from run_nikon_ddc import SINK, observer_case, merge_settings, request
+from run_nikon_ddc import SINK, observer_case, merge_settings, request, preflight_grid
 from test_nikon_admission import delivered
 
 
@@ -50,6 +51,26 @@ class DdcTest(unittest.TestCase):
             self.assertEqual(observer_case(medium, 'ddc'), medium)
             with self.assertRaises(ValueError):
                 observer_case(medium, 'plain')
+
+    def test_preflight_grid_distinguishes_saved_requests_from_boot(self):
+        def fake(build, master, upstream, output, arm, medium, inputs, **options):
+            self.assertTrue(options['preflight'])
+            self.assertIsNone(output)
+            return dict(settings=inputs, journal=dict(records=94, sha256=sha256(repr(inputs).encode()).hexdigest()))
+
+        with patch('run_nikon_ddc.launch', side_effect=fake):
+            result = preflight_grid('C1.70', None, None, Path(__file__))
+        self.assertEqual(result['cold_run'], 'not_attempted')
+        self.assertEqual(len(result['journals']), 12)
+        for row in result['journals']:
+            size, depth, tone = row['request']
+            cells = dict(row['settings'])
+            self.assertEqual([cells[k] for k in (0xc01, 0xc02, 0x126d, 0x126e, 0x12a4)],
+                             [size, 4, depth, int(tone == 'nlog'), int(tone == 'hlg')])
+            self.assertEqual(row['menu_negative'], bool(depth and tone != 'off'))
+        alias = dict(settings=[], journal=dict(records=94, sha256='same'))
+        with patch('run_nikon_ddc.launch', return_value=alias), self.assertRaisesRegex(ValueError, 'aliased'):
+            preflight_grid('C1.62', None, None, Path(__file__))
 
     def test_replace_not_append(self):
         inputs = request(2, 8, 'hlg')

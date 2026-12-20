@@ -197,3 +197,63 @@ class NikonDifferentials(unittest.TestCase):
                 self.assertEqual(cases['state']['inputs']['state'], 'idle')
             pinned = [tuple(row) for row in behavior.relations(self.rules, build) if row[1] == 'compare_pinned']
             self.assertEqual(len(set(pinned)), len(pinned))
+
+    def test_paired_intents_are_not_movie_processing(self):
+        for build in behavior.BUILDS:
+            def view(**state):
+                return reconcile_effective(self.rules, state, build)['effects']
+
+            for preset, intent in (('standard', 'balanced'),
+                                   ('neutral', 'natural_minimal_processing')):
+                with self.subTest(build=build, preset=preset):
+                    photo = view(mode='photo', photo_picture_control=preset)
+                    self.assertEqual(photo['photo_pc_documented_intent'], intent)
+                    self.assertNotIn('movie_pc_reference_intent', photo)
+                    movie = view(mode='movie', frame_mode='1080p30', pc_request=preset,
+                                 hdmi='active', depth='10', tone='off')
+                    self.assertEqual(movie['movie_pc_reference_intent'], intent)
+                    self.assertEqual(movie['movie_pc_reference_scope'], 'still_image_picture_control')
+                    for field in ('pc_applied', 'card_movie', 'photo_pc_documented_intent'):
+                        self.assertNotIn(field, movie)
+                    self.assertEqual(movie['movie_pc_quick_sharp_reference'],
+                                     'sharpening_midrange_clarity')
+                    self.assertEqual(movie['movie_pc_contrast_reference'],
+                                     'separate_contrast_adjustment')
+            self.assertNotIn('movie_pc_reference_intent', view(mode='movie'))
+            self.assertNotIn('movie_pc_reference_intent', view(mode='movie', pc_request='__invalid__'))
+            inherited = view(mode='movie', movie_pc_setting='photo', photo_picture_control='neutral')
+            self.assertEqual(inherited['movie_pc_source'], 'photo_setting')
+            self.assertNotIn('movie_pc_reference_intent', inherited)
+            self.assertNotIn('pc_applied', inherited)
+
+    def test_quick_sharp_reference_does_not_override_format_or_log(self):
+        for build in behavior.BUILDS:
+            def view(**state):
+                return reconcile_effective(self.rules, dict(mode='movie', pc_request='neutral',
+                                                           **state), build)['effects']
+
+            for frame, quality, expected in (('1080p30', 'normal', 'not_met'),
+                                             ('1080p30', 'high', 'met'),
+                                             ('2160p60', 'normal', 'met')):
+                effects = view(frame_mode=frame, quality=quality)
+                self.assertEqual(effects['movie_midrange_sharpening_format_condition'], expected)
+                self.assertEqual(effects['movie_pc_quick_sharp_reference'],
+                                 'sharpening_midrange_clarity')
+            adl = view(movie_adl_setting='photo', active_d_lighting='auto')
+            self.assertEqual(adl['inherited_adl'], 'normal')
+            self.assertNotIn('movie_adl', adl)
+            log = view(hdmi='active', depth='10', tone='nlog', active_tone='nlog')
+            self.assertEqual(log['picture_control'], 'unavailable')
+            self.assertEqual(log['movie_adl'], 'off')
+            self.assertEqual(log['movie_pc_reference_intent'], 'natural_minimal_processing')
+            self.assertNotIn('pc_applied', log)
+
+    def test_ordinary_preset_controls_precede_custom_categories(self):
+        for build in behavior.BUILDS:
+            for preset, alternative in (('standard', 'neutral'), ('neutral', 'standard')):
+                row = self.rows[build]['movie.pc-'+preset+'-reference']
+                self.assertTrue(row['urls'][1].endswith('/ru/still_images_34.html#set_picture_control'))
+                ctrl = next(c for c in row['controls'] if c['field'] == 'pc_request')
+                self.assertEqual(ctrl['alternative']['inputs']['pc_request'], alternative)
+                self.assertEqual(ctrl['effective_changes'], ['pc_request'])
+                self.assertFalse(ctrl['alternative_retains_premise'])

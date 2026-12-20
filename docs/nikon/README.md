@@ -19,7 +19,8 @@ python3 scripts/nikon_behavior.py query lens=pz save_zoom=on event=power_off --b
 python3 scripts/nikon_behavior.py query mode=photo af_area_mode=auto_area_af_people
 ```
 
-The first query predicts monitor selection, not card permission. The second
+The first query includes monitor selection and the requested preset's
+reference intent, not applied color processing or card permission. The second
 withholds the generic recording transition: `joint_card_admission`. Change
 the frame mode to `2160p30` to see the explicit card block. The third ends
 recording, not a claim that the file was finalized successfully. The two
@@ -344,3 +345,10 @@ them. `movie.decoded_sha256` hashes a single planar picture checked
 against every decoded frame; `movie.sha256` hashes the whole container.
 `bit0_changed` counts unequal even–odd triples, not effective precision.
 The graph links these controls to documentary questions, not confirmations.
+
+For [View Assist](../experiments/nikon-documented-behavior.md#nikon-assist-banks),
+use `check_nikon_assist.py --ddc --json` with the same two master options.
+Each `ddc` row records the saved tuple, resolver vectors, snapshot prefix
+delta, local selector and bank hashes, the separate HDMI HLG field and
+packet hashes. Only FHD ten-bit settings exercise the conditional
+`rgb_route`. Zero uploads on the supplied path are not a cache readback.

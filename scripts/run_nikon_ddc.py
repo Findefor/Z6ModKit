@@ -179,6 +179,27 @@ def launch(build, master, upstream, output, arm, medium, inputs, preflight=False
     return config
 
 
+def preflight_grid(build, master, upstream, factory):
+    """Check all saved journal contrasts, not boot success or effective live state."""
+    from nikon_behavior import load
+    from nikon_differentials import transport_cases
+    rows = []
+    for case in transport_cases(load(), build):
+        dimension, depth_bit, tone = case['request']
+        inputs = request(dimension, 8 if depth_bit else 10, tone)
+        config = launch(build, master, upstream, None, 'full', 'record', inputs,
+                        preflight=True, factory=factory)
+        audit = config['journal']
+        if audit['records'] != 94:
+            raise ValueError('unexpected settings record count')
+        rows.append(dict(request=case['request'], menu_negative=case['menu_negative'],
+                         settings=config['settings'], journal=audit))
+    if len(rows) != 12 or len({row['journal']['sha256'] for row in rows}) != 12:
+        raise ValueError('missing or aliased journal')
+    return dict(build=build, pin=full.PIN, master=full.MASTERS[build], journals=rows,
+                factory_sha256=sha256(factory.read_bytes()).hexdigest(), cold_run='not_attempted')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     paths = lambda p: Path(p).resolve()
@@ -186,11 +207,14 @@ def main():
     board = sub.add_parser('board')
     board.add_argument('upstream', type=paths)
     board.add_argument('dest', type=paths)
-    for action in ('preflight','capture'):
+    for action in ('preflight', 'preflight-grid', 'capture'):
         run = sub.add_parser(action)
         run.add_argument('build', choices=full.MASTERS)
         run.add_argument('master', type=paths)
         run.add_argument('upstream', type=paths)
+        if action == 'preflight-grid':
+            run.add_argument('--factory', type=paths, required=True)
+            continue
         if action == 'capture':
             run.add_argument('output', type=paths)
         else:
@@ -204,6 +228,8 @@ def main():
     args = parser.parse_args()
     if args.action == 'board':
         result = prepare_board(args.upstream, args.dest)
+    elif args.action == 'preflight-grid':
+        result = preflight_grid(args.build, args.master, args.upstream, args.factory)
     else:
         inputs = request(1 if args.size == '1080' else 2, args.depth, args.tone)
         result = launch(args.build, args.master, args.upstream, getattr(args,'output',None),

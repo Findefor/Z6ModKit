@@ -137,7 +137,7 @@ def matrix(build, image, lib):
                    saved=saved, parsed=g.parsed, report=g.reports, sink=g.reported_class, **row)
 
 
-def verify_request(build, row):
+def verify_output(build, row):
     dimension, depth, tone = row['request']
     requested = [depth, int(tone == 'nlog'), int(tone == 'hlg')]
     require_equal('settings readback', row['saved'], requested)
@@ -162,6 +162,10 @@ def verify_request(build, row):
     else:
         require_equal('override pointer', picture['preset_pointer'],
                       {'C1.70': 0x119ee338, 'C1.62': 0x119d59e8}[build])
+
+
+def verify_request(build, row):
+    verify_output(build, row)
     upper.validate_admission(build, 'delivered', row)
 
 

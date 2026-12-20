@@ -49,6 +49,13 @@ def choices(value):
     return value if isinstance(value, list) else [value]
 
 
+PC_ANCHORS = {
+    '07_the_i_menu_02.html#photo_set_picture_control': 'still_images_34.html#set_picture_control',
+    '07_the_i_menu_02.html#picture_control_settings': 'still_images_34.html#picture_control_settings',
+    '07_the_i_menu_03.html#movie_set_picture_control': 'movies_35.html#set_picture_control',
+}
+
+
 def resolve(meta, pages, rule):
     page, _, section = rule['source'].partition('#')
     if not section and not _:
@@ -60,6 +67,11 @@ def resolve(meta, pages, rule):
         return [url + ('#' + section if section.startswith('page=') else '')]
     graph.require(section in pages['en/'+page]['anchors'], 'unknown anchor: ' + rule['source'])
     urls = [meta['manual']+'en/'+rule['source']]
+    if rule['source'] in PC_ANCHORS:
+        localized = PC_ANCHORS[rule['source']]
+        file, anchor = localized.split('#')
+        graph.require(anchor in pages['ru/'+file]['anchors'], 'missing Russian Picture Control section')
+        urls.append(meta['manual']+'ru/'+localized)
     if page == HDMI and section in PARALLEL:
         anchor = '3840x2160_60p50p' if rule.get('id') == 'hdmi.high-setting' else PARALLEL[section]
         graph.require(anchor in pages['ru/'+RU]['anchors'], 'missing Russian section')
@@ -377,6 +389,9 @@ def relations(rules, build):
         'claim.nikon-route': 'movie.sync-pc hdmi.log hdmi.hlg nlog.curve',
         'claim.nikon-color': 'movie.sync-pc hdmi.log hdmi.hlg movie.codec',
         'claim.nikon-ramp': 'nlog.curve movie.codec hdmi.depth',
+        'claim.nikon-assist-rgb': 'hdmi.view hdmi.preview nlog.assist',
+        'claim.nikon-assist-banks': 'hdmi.view hdmi.preview nlog.assist hdmi.hlg',
+        'question.nikon-pc-render': 'movie.pc-standard-reference movie.pc-neutral-reference movie.pc-parameter-reference movie.pc-preset-reference-scope',
         'question.nikon-live-refresh': 'movie.sync-pc movie.codec hdmi.log hdmi.hlg hdmi.view',
         'question.nikon-uploader': 'movie.sync-pc movie.portrait-pc nlog.gamut nlog.curve hdmi.view',
         'question.nikon-resolution': 'movie.monitor-rate-uhd movie.monitor-rate-fast-fhd hdmi.high movie.fast-fhd',

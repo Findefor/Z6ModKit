@@ -247,12 +247,14 @@ all U-bank contents, accessory menus or the physical camera.
     ["question.nikon-resume","limited_by","condition.nikon-sequences"],
     ["question.nikon-resume","depends_on","claim.nikon-report"],
     ["question.nikon-resume","depends_on","question.nikon-ack"],
+    ["question.nikon-standard","depends_on","question.nikon-pc-render"],
     ["question.nikon-standard","depends_on","question.nikon-uploader"],
     ["question.nikon-standard","depends_on","question.nikon-ack"],
     ["question.nikon-standard","depends_on","claim.nikon-pc-pixels"],
     ["question.nikon-standard","depends_on","claim.nikon-lower"],
     ["question.nikon-standard","depends_on","claim.avc-w8-full-start"],
     ["question.nikon-standard","depends_on","question.nikon-wide"],
+    ["question.nikon-assist","depends_on","claim.nikon-assist-banks"],
     ["question.nikon-assist","depends_on","claim.nikon-assist"],
     ["question.nikon-assist","depends_on","claim.avc-w8-display-hold"],
     ["question.nikon-assist","depends_on","claim.avc-w8-source"],
@@ -919,6 +921,7 @@ sources, EDID captures, card images or movies are committed.
     {"id":"question.nikon-mounted","label":"Does the full board deliver the same IRQ and sink class, admit START with mounted media and close a 30p MOV?","evidence":["unverified"],"hypothesis":"open"}
   ],
   "edges":[
+    ["question.nikon-mounted","limited_by","condition.nikon-grid"],
     ["question.nikon-mounted","depends_on","claim.nikon-ddc"],
     ["question.nikon-mounted","depends_on","claim.nikon-matrix"],
     ["question.nikon-mounted","depends_on","claim.avc-w8-full-start"],
@@ -1146,6 +1149,123 @@ gain writes against the same recorded generation, without the bridges.
     ["question.nikon-live-refresh","depends_on","claim.nikon-route"],
     ["question.nikon-live-refresh","depends_on","claim.nikon-ramp"],
     ["question.nikon-live-refresh","depends_on","question.nikon-mounted"]
+  ]
+}
+```
+</details>
+
+<a id="nikon-assist-banks"></a>
+## Does the candidate assist gate change local display banks or both outputs?
+
+**PASS C1.70 and C1.62, bounded.** Repeat the [original four
+controls](#nikon-assist) and use the generated twelve saved 30p contrasts
+per build. A common output switch would change both serialized packets;
+a tone-independent local switch would select the same banks.
+
+```sh
+"$py" scripts/check_nikon_assist.py --master-170 "$m170" --master-162 "$m162" --ddc --json
+"$py" scripts/check_nikon_ddc.py --master-170 "$m170" --master-162 "$m162" --json
+```
+
+Per contrast one CPU: register DDC, lane request, then saved 126F=0/1/0.
+Check the callback vector, 1689 and snapshot prefix [0,3000 hex) **before**
+supplying the same FHD rectangle and allocation to each packet constructor.
+This tests UHD *settings*, not UHD display geometry. The first reuse trial
+also changed +1864. A 0/0/1/0 control on C1.70 Off showed 12/24/36/48
+(hex) there, even on a repeated 0. With the tested prefix cleared before
+each original bulk read the four values are all 12. On both masters,
+only +470 changes in the four positives; the tested prefix restores exactly.
+No size or invariance claim for the rest of the firmware structure.
+
+| Saved tone and depth, each size | Local +2B → +A8 | HDMI +64 → +E8 | Local uploads across toggle |
+|---|---|---|---|
+| 10 N-Log | 0/1/0 | 0/0/0 | 0/2/0 |
+| 10 HLG | 0/2/0 | 1/1/1 | 0/2/0 |
+| 10 Off or any 8 request | 0/0/0 | 0/0/0 | 0/0/0 |
+
+HLG refutes treating the local selector as the gate bit: +470 is 1
+but the local value is 2. Compare the entire 112-byte record and 252-byte
+packet per outlet. No other local changes, no HDMI byte changes within a
+toggle. The HDMI HLG field distinguishes the profiles, not the toggle.
+Replay those local packets through the existing
+[display consumer](../../scripts/trace_display_curves.py) on the same
+CPU after the sequence, explicitly entering its cache-miss path.
+At 24040100 and 24042100 each active upload is 48 word stores equal to
+96 ROM halfwords. First SHA-256 prefix 63351cd71fa9 in both; second
+779dbeb961b7 for N-Log vs 2480dadd051a for HLG. Windows start clear each
+time. Zero uploads **do not** prove restoration of old hardware contents.
+
+For the three ten-bit FHD cases only, send the first 2CE6 bytes through
+the [separate RGB bridge](#nikon-ramp). Within a toggle the normalized
+record summary, serialized pair and six RGB hashes agree. No shared frame
+identity, recorded pixels, actual screen type or menu resource binding.
+Next follow the local and recorded taps for one generation without
+supplying cache state.
+
+### Saved-state grid before boot
+
+```sh
+"$py" scripts/run_nikon_ddc.py preflight-grid C1.70 "$m170" "$vendor" --factory "$old170/defaults/factory.bin"
+"$py" scripts/run_nikon_ddc.py preflight-grid C1.62 "$m162" "$vendor" --factory "$old162/defaults/factory.bin"
+```
+
+Per build: all twelve requests produced distinct first-bank journals.
+Read back 94 records and seven requested values in each. Four deliberate
+8-bit override controls per build remain documentary menu negatives.
+This checks the host fixture, **not** guest acceptance. The combined
+[cold result](#nikon-board) remains BLOCKED.
+
+### Picture Control documentation contrast
+
+The EN and RU movie sections refer to the still-image descriptions.
+Six rules distinguish **reference intent** from applied processing.
+Quick sharp groups sharpening, mid-range sharpening and clarity;
+contrast is a separate adjustment. The ordinary-preset differential
+changes STANDARD ↔ NEUTRAL before crossing into a custom category.
+Neither the descriptions nor the conditional RGB equality predict
+relative recorded contrast. In particular, keep the reference visible
+as metadata when N-Log makes the actual Picture Control unavailable.
+
+<details>
+<summary>Evidence graph · Register-driven assist contrasts and local lookup uploads</summary>
+
+<!-- research-graph -->
+```json
+{
+  "id":"exp.nikon-assist-banks",
+  "label":"Register-driven assist contrasts and local lookup uploads",
+  "anchor":"nikon-assist-banks",
+  "runs":{"C1.70":{"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"},"C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"}},
+  "scripts":[
+    "scripts/check_nikon_assist.py",
+    "scripts/check_nikon_ddc.py",
+    "scripts/run_nikon_ddc.py",
+    "scripts/trace_display_curves.py",
+    "scripts/compare_hdmi_card.py",
+    "scripts/check_nikon_rgb_route.py",
+    "scripts/nikon_behavior.py",
+    "scripts/nikon_differentials.py"
+  ],
+  "conditions":"Toggle candidate 126F over twelve saved contrasts per master. Fixed FHD geometry, local cache miss and separate conditional RGB reader.",
+  "limits":"Not a menu binding, physical link, matched preview/recorded pixel pair or unconditional bank restoration.",
+  "nodes":[
+    {"id":"condition.nikon-grid","label":"Twelve distinct 94-record settings journals read back per build on the host. No guest launch."},
+    {"id":"condition.nikon-local-cache","label":"Supplied geometry, explicit local cache miss, table windows cleared per packet and no hardware pixel measurement."},
+    {"id":"object.nikon-local-select","label":"Local display lookup selector","space":"runtime-code","addresses":{"C1.70":"0x1044A3A2","C1.62":"0x104494E2"}},
+    {"id":"claim.nikon-assist-banks","label":"N-Log and HLG gates select 1 and 2 locally with the same first and distinct second display uploads. HDMI packets stay unchanged across the toggle.","evidence":["emulated"],"hypothesis":"supported"},
+    {"id":"claim.nikon-assist-rgb","label":"Three FHD ten-bit snapshot bridges per build retain the RGB route across the toggle.","evidence":["emulated"],"hypothesis":"supported"},
+    {"id":"question.nikon-pc-render","label":"Where do ordinary presets diverge beyond the tested RGB pair in a matched scene with the same ADL, detail and contrast settings?","evidence":["unverified"],"hypothesis":"open"}
+  ],
+  "edges":[
+    ["claim.nikon-assist-banks","depends_on","claim.nikon-assist"],
+    ["claim.nikon-assist-banks","depends_on","claim.nikon-matrix"],
+    ["claim.nikon-assist-banks","depends_on","object.nikon-local-select"],
+    ["claim.nikon-assist-banks","limited_by","condition.nikon-local-cache"],
+    ["claim.nikon-assist-rgb","depends_on","claim.nikon-route"],
+    ["claim.nikon-assist-rgb","depends_on","claim.nikon-assist-banks"],
+    ["claim.nikon-assist-rgb","limited_by","condition.nikon-routed"],
+    ["question.nikon-pc-render","depends_on","claim.nikon-color"],
+    ["question.nikon-pc-render","depends_on","question.nikon-live-refresh"]
   ]
 }
 ```

@@ -210,5 +210,11 @@
   {"id": "movie.monitor-rate-fast-fhd", "source": "07_the_i_menu_03.html#frame_size_rate", "when": {"size": "1080", "fps": ["100", "120"]}, "then": {"monitor_fps_matches_selected": "no"}},
   {"id": "movie.card-rec-indicator", "source": "04_basic_photography_and_playback_02.html#shooting_movies_auto_mode", "when": {"mode": "movie", "exposure": "auto", "state": "recording", "target": "card"}, "then": {"movie_recording_indicator": "shown", "movie_card_time_remaining": "estimate"}},
   {"id": "movie.card-access-lamp", "source": "04_basic_photography_and_playback_02.html#caution_movie_memory_card_access_lamp", "when": {"mode": "movie", "state": "recording", "target": "card"}, "then": {"movie_card_access_lamp": "lit"}},
-  {"id": "movie.mic-off-clip-icon", "source": "09_menu_guide_04_23.html#caution_movies_without_sound", "when": {"clip_mic_at_recording": "off"}, "then": {"movie_mic_off_clip_icon": "shown"}}
+  {"id": "movie.mic-off-clip-icon", "source": "09_menu_guide_04_23.html#caution_movies_without_sound", "when": {"clip_mic_at_recording": "off"}, "then": {"movie_mic_off_clip_icon": "shown"}},
+  {"id": "photo.pc-standard-intent", "source": "07_the_i_menu_02.html#photo_set_picture_control", "when": {"mode": "photo", "photo_picture_control": "standard"}, "then": {"photo_pc_documented_intent": "balanced"}},
+  {"id": "photo.pc-neutral-intent", "source": "07_the_i_menu_02.html#photo_set_picture_control", "when": {"mode": "photo", "photo_picture_control": "neutral"}, "then": {"photo_pc_documented_intent": "natural_minimal_processing"}},
+  {"id": "movie.pc-standard-reference", "source": "07_the_i_menu_02.html#photo_set_picture_control", "when": {"mode": "movie", "pc_request": "standard"}, "then": {"movie_pc_reference_intent": "balanced"}},
+  {"id": "movie.pc-neutral-reference", "source": "07_the_i_menu_02.html#photo_set_picture_control", "when": {"mode": "movie", "pc_request": "neutral"}, "then": {"movie_pc_reference_intent": "natural_minimal_processing"}},
+  {"id": "movie.pc-preset-reference-scope", "source": "07_the_i_menu_03.html#movie_set_picture_control", "when": {"mode": "movie", "pc_request": ["standard", "neutral"]}, "then": {"movie_pc_reference_scope": "still_image_picture_control"}},
+  {"id": "movie.pc-parameter-reference", "source": "07_the_i_menu_02.html#picture_control_settings", "when": {"mode": "movie", "pc_request": ["standard", "neutral"]}, "then": {"movie_pc_quick_sharp_reference": "sharpening_midrange_clarity", "movie_pc_contrast_reference": "separate_contrast_adjustment"}}
 ]

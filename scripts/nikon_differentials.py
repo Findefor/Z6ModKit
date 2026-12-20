@@ -41,7 +41,7 @@ def topic(rule):
             return 'recording'
         return 'sensor'
     if (fields & {'tone', 'active_tone', 'pc_request', 'picture_control', 'preview_pc',
-                  'movie_pc_setting', 'movie_wb_setting', 'view_assist'}
+                  'movie_pc_setting', 'photo_picture_control', 'movie_wb_setting', 'view_assist'}
             or source.startswith(('log#', 'spec#'))):
         return 'color'
     if (rid.startswith(('movie.', 'hdmi.'))
@@ -200,6 +200,13 @@ def report(rules, build, roadmap):
             # Prefer a boundary. If the rule spans the entire documented
             # domain (e.g. MOV/MP4 codec), test invariance instead.
             outside = sorted(domains[field] - accepted)
+            if field in ('pc_request', 'photo_picture_control'):
+                # Contrast the two ordinary presets before crossing into a
+                # creative/custom category with other constraints.
+                other_pc = {'standard': 'neutral', 'neutral': 'standard'}.get(state[field])
+                if other_pc in outside:
+                    outside.remove(other_pc)
+                    outside.insert(0, other_pc)
             if field == 'state' and 'idle' in outside:
                 outside.remove('idle')
                 outside.insert(0, 'idle')

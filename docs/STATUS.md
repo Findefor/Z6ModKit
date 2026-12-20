@@ -4,6 +4,13 @@ Updated 20 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Separate Nikon documentation track
 
+[Candidate View Assist](experiments/nikon-documented-behavior.md#nikon-assist-banks):
+both builds PASS on twelve DDC settings plus four original controls.
+10-bit N-Log / HLG select local 1 / 2 and upload different second
+display banks; no toggle delta in HDMI packets or in three conditional
+FHD RGB routes. Fixed FHD rectangle, cache miss; preview and recorded
+pixels still unpaired. The menu binding is not proven.
+
 [Snapshot → RGB and decoded color](experiments/nikon-documented-behavior.md#nikon-ramp):
 C1.70 and C1.62 PASS with explicit host transfers. Different normalized
 STANDARD/NEUTRAL triples give identical RGB windows and decoded samples.
@@ -13,8 +20,8 @@ movies, 114 / 94 / 109 of 2048 adjacent RAW12 pairs differ at decoded
 join active refresh, gains and matrix to the same recorded generation.
 
 [Generated contrasts](experiments/nikon-documented-behavior.md#nikon-differentials):
-C1.70 / C1.62: 56 / 55 rules mapped to graph peers, **zero** exact
-execution confirmations. 384 / 382 single-input alternatives, 75 on
+C1.70 / C1.62: 60 / 59 rules mapped to graph peers, **zero** exact
+execution confirmations. 403 / 401 single-input alternatives, 75 on
 each build also change other effective inputs. The same saved grid now
 drives the DDC test. Compare plain/stock/ddc observers before attributing
 timing to a profile. Run `differentials` and `verify-peers` offline.
@@ -28,7 +35,7 @@ preset → bank join. Register-driven EDID reaches classification. All 12
 FHD/UHD30 requests reject **without** storage; no HDMI-specific verdict.
 [Cold combined run](experiments/nikon-documented-behavior.md#nikon-board)
 BLOCKED on both: Linux runtime/build dependencies missing offline. Old
-mounted 25p controls and new journal readback pass separately.
+mounted 25p controls and all twelve new journal readbacks per build pass separately.
 
 [HDMI controls and FHD constructor](experiments/nikon-documented-behavior.md):
 C1.70 PASS, C1.62 PASS. Explicit 10-bit input with flags 00 still yields
@@ -42,7 +49,7 @@ is not an upper START, packed conversion, real HDMI or profile pixel test.
 [Documentary model and replay](nikon/README.md): 576 indexed EN/RU
 pages; 180 baseline menu items per locale. The [semantic audit](experiments/nikon-documented-behavior.md#nikon-semantic)
 classifies 532/532 EN candidates and 46/46 controls. Only seven became
-enumerations. C1.70 PASS (1,066 rules), C1.62 PASS (1,057); 9,051
+enumerations. C1.70 PASS (1,072 rules), C1.62 PASS (1,063); 9,091
 predicate checks per build, no formal conflicting overlaps. The
 [temporal sweep](experiments/nikon-documented-behavior.md#nikon-consequences)
 checks 164 rows per build (117 annotated rule/effect pairs). Standby
