@@ -468,6 +468,11 @@ camera_*
 !/scripts/check_nikon_lane.py
 !/scripts/run_nikon_hold_drain.py
 !/scripts/check_nikon_hold_drain.py
+!/scripts/check_nikon_hold_origin.py
+!/scripts/run_nikon_hold_origin.py
+!/patches/nikon-hold-origin.patch
+!/tests/test_nikon_hold_origin.py
+!/docs/experiments/nikon-hold-origin.md
 !/tests/test_nikon_hold_drain.py
 !/patches/nikon-hold-drain.patch
 !/docs/experiments/nikon-hold-drain.md

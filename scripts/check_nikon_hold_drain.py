@@ -1,6 +1,7 @@
 """Audit the native early-hold trajectory without borrowing witnesses from another boot."""
 
 import argparse
+from decimal import Decimal
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -36,13 +37,21 @@ def sink_payload(vic):
     return bytes(payload)
 
 
-def read_capture(directory, master):
+def rec_key_ns(keys):
+    match = re.fullmatch(r'v@20,r@(\d+(?:\.\d{1,3})?),r@38', keys)
+    cold.require(match, 'not a supported held REC schedule')
+    return int(Decimal(match[1]) * 10**9), 38 * 10**9
+
+
+def read_capture(directory, master, *, expected_keys=KEYS, expected_hpd=None,
+                 observer_elf=None, verify_recording_live=True):
     root, log = directory / 'replay', directory.with_suffix('.log')
     folder = root / 'record'
     config, manifest, run = (json_file(path) for path in
                              (root / 'fixture.json', root / 'hold-drain-inputs.json', folder / 'run.json'))
     build = config['build']
-    cold.require(config['binary'] == manifest['binary'] in (BINARY, GATES_BINARY, *CTA_BINARIES.values())
+    binaries = (observer_elf,) if observer_elf else (BINARY, GATES_BINARY, *CTA_BINARIES.values())
+    cold.require(config['binary'] == manifest['binary'] in binaries
                  and config['pin'] == run['pin'] == manifest['pin'] == PIN
                  and config['master'] == run['master'] == manifest['master'] == MASTERS[build] == checksum(master)
                  and config['build'] == run['build'] == manifest['build'],
@@ -51,7 +60,7 @@ def read_capture(directory, master):
     cold.require(config['observer'] == 'state' and config['arm'] == 'late'
                  and config['case'] == run['case'] == 'record' and config['settings'] == manifest['settings']
                  and config['lane'] == build.removeprefix('C').replace('.', '')
-                 and run['keys'] == manifest['keys'] == KEYS and manifest['end_at'] == END,
+                 and run['keys'] == manifest['keys'] == expected_keys and manifest['end_at'] == END,
                  'wrong observers, settings or input schedule')
     expected_inputs = {'flash.img', 'card.img', '../scene.bin', '../defaults/factory.bin',
                        *(f'exmcu/{name}.bin' for name in ('0101', '0106', '0202', '0205', '0207', '0208'))}
@@ -83,12 +92,13 @@ def read_capture(directory, master):
                  'mixed or incomplete guest')
     lines = lines[lines.index(markers[1])+1:]
     edge = manifest['hpd_ms']
-    cold.require(21980 <= edge <= 22020 and [l for l in lines if l.startswith('LAB-HPD ')] ==
+    cold.require((edge == expected_hpd if expected_hpd is not None else 21980 <= edge <= 22020)
+                 and [l for l in lines if l.startswith('LAB-HPD ')] ==
                  [f'LAB-HPD 1 {edge}'], 'unexpected model HPD input')
     keys = [line for line in lines if line.startswith('expeed6.keys: movie-record ')]
-    cold.require(keys == [f'expeed6.keys: movie-record {state} at {clock} s'
-                          for state, clock in (('down', '25.000'), ('up', '25.100'),
-                                               ('down', '38.000'), ('up', '38.100'))],
+    key_clocks = rec_key_ns(expected_keys)
+    cold.require(keys == [f'expeed6.keys: movie-record {state} at {Decimal(t+delay)/10**9:.3f} s'
+                          for t in key_clocks for state, delay in (('down', 0), ('up', 100_000_000))],
                  'unmatched delivered REC key')
     ddc = json_lines(folder / 'ddc.jsonl')
     saved = dict(manifest['settings'])
@@ -104,7 +114,7 @@ def read_capture(directory, master):
                  and [saved[k] for k in (0xc01, 0xc1e, 0xc1f, 0x126e, 0x12a4)] == [1, 1, 0, 0, 0]
                  and saved[0xc02] in RATE.values() and saved[0x126d] in (0, 1),
                  'not the matched Off/FHD/rate/depth fixture')
-    if saved[0xc02] == RATE[30]:
+    if saved[0xc02] == RATE[30] and verify_recording_live:
         request = cold.exactly(events, 'request')
         cold.verify_live(ddc, build, 'late', 'state', manifest['settings'], request[1])
     return config, manifest, lines, events, ddc, movies, checksum(log)
@@ -127,7 +137,7 @@ def traffic(lines):
     return observed
 
 
-def file_progress(lines, events, movies, build, start):
+def file_progress(lines, events, movies, build, start, *, include_audio=False):
     close_tags = ('fs_close', 'switch', 'moov', 'join', 'joined', 'close')
     index = int(build == 'C1.62')
     by_pc = {PC[tag][index]: tag for tag in close_tags}
@@ -149,9 +159,13 @@ def file_progress(lines, events, movies, build, start):
     cold.require(ledger[:len(expected)] == expected
                  and all(row == ('close', 0) for row in ledger[len(expected):]), 'incomplete native closure')
     video = movie['video']
-    return dict(stages=stamps, mov=dict(sha256=movie['sha256'], samples=video['sample_count'],
-                                      presented=video['presented_count'], timescale=video['timescale'],
-                                      stts=video['stts']))
+    tracks = dict(sha256=movie['sha256'], samples=video['sample_count'],
+                  presented=video['presented_count'], timescale=video['timescale'], stts=video['stts'])
+    if include_audio:
+        audio = movie['audio']
+        tracks['pcm'] = {field: audio[field] for field in ('channels', 'depth', 'sample_rate',
+                                                          'sample_count', 'duration')} if audio else None
+    return dict(stages=stamps, mov=tracks)
 
 
 def bounded(lines):
@@ -225,7 +239,7 @@ def check_recording(events, ddc, movies):
     cold.require(classification(events, ddc) == expected, 'wrong upper recording path')
 
 
-def reporter(config, manifest, lines, events, ddc, movies):
+def reporter(config, manifest, lines, events, ddc, movies, *, observer_elf=None):
     if dict(manifest['settings'])[0xc02] == RATE[25]:
         return rate_preview(config, lines, events, ddc, movies)
     check_recording(events, ddc, movies)
@@ -236,8 +250,9 @@ def reporter(config, manifest, lines, events, ddc, movies):
     cold.require(set(stops) == {'accepted', 'finished'} and
                  all(row['state']['0x16a5'] == depth for row in stops.values()), 'wrong START/STOP')
     start, stop = (stops[tag]['time_ns'] for tag in ('accepted', 'finished'))
-    cold.require(start > 25_000_000_000 and stop > start and ('stop', 0) in map(tuple, events),
-                 'missing successful upper START/STOP')
+    first_key, second_key = rec_key_ns(manifest['keys'])
+    cold.require(start > first_key and stop > start and ('stop', 0) in map(tuple, events),
+                 'missing successful START or zero-argument upper STOP notification')
     tp = traffic(lines)
     closure = file_progress(lines, events, movies, build, start)
     sync = tp['sync']
@@ -285,7 +300,7 @@ def reporter(config, manifest, lines, events, ddc, movies):
         result['first_reconfig'] = dict(working=hex(copied_cfg), incoming=hex(incoming), ns=first_copy[-1][2:])
         cold.require(stored.high <= active_turn[0] < stop
                      and all(r.args[4] == 2016 and r.low < active_turn[0] for r in commits)
-                     and not closure['stages'] and stop < 38_000_000_000,
+                     and not closure['stages'] and stop < second_key,
                      'not the recognized unclosed-reconfiguration trajectory')
         iip = [r for r in tp['iip'] if r[0] >= active_turn[0]]
         cold.require(iip[0][1] > 0 and not any(r[1] for r in iip[1:])
@@ -297,7 +312,7 @@ def reporter(config, manifest, lines, events, ddc, movies):
         result.update(first_zero_iip=iip[1], preceding_sif=clocks[0],
                       changed_sif=clocks[1], last_sif=clocks[-1],
                       preceding_tg=[r for r in tp['tg'] if iip[0][0] < r[0] < iip[1][0]])
-    if config['binary'] == GATES_BINARY:
+    if config['binary'] in (GATES_BINARY, observer_elf):
         result['gate'] = gates(lines, tp['iip'], stored, stop)
         cutoffs = result['gate']['cutoffs']
         if not ending:

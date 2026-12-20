@@ -23,9 +23,10 @@ CTA_BINARIES = {
 }
 
 
-def capture(build, master, upstream, output, factory, rate, depth, hpd_ms, gates, cta=None):
+def capture(build, master, upstream, output, factory, rate, depth, hpd_ms, gates, cta=None,
+            *, keys=KEYS, observer_elf=None, stop_link=False, timed_pushes=None):
     binary = Path(os.environ['QEMU'])
-    binary_sha = GATES_BINARY if gates else BINARY
+    binary_sha = (observer_elf or GATES_BINARY) if gates else BINARY
     if cta is not None:
         if (build, rate, depth, hpd_ms, gates) != ('C1.70', 25, 10, 22000, False):
             raise ValueError('relinked CTA controls are 25p C1.70 only')
@@ -49,19 +50,42 @@ def capture(build, master, upstream, output, factory, rate, depth, hpd_ms, gates
                 shutil.copyfile(factory, 'factory.bin')
                 return 0
             settle = sys.argv.index('--settle') + 1
-            if sys.argv[settle] != '24' or os.environ['Z6II_KEYS'] != KEYS:
+            if sys.argv[settle] != '24' or os.environ['Z6II_KEYS'] != keys:
                 raise ValueError('unexpected pinned hold fixture')
             sys.argv[settle] = str(END - 10)
+            if stop_link:
+                original = '                print(json.dumps([self.tag, r0, state]), file=log)'
+                if drive.MASTER_GDB.count(original) != 1:
+                    raise ValueError('unexpected state observer source')
+                drive.MASTER_GDB = drive.MASTER_GDB.replace(original, '\n'.join([
+                    "                if self.tag == 'finished':",
+                    "                    state['lr'] = reg(14)",
+                    "                    state['sp'] = reg(13)",
+                    original,
+                ]))
             inputs = [Path('flash.img'), Path('card.img'), Path('../scene.bin'),
                       Path('../defaults/factory.bin'), *sorted(Path('exmcu').glob('*'))]
             manifest = {
                 'build': build, 'master': ddc.full.MASTERS[build], 'binary': binary_sha,
-                'pin': ddc.full.PIN, 'settings': settings, 'keys': KEYS,
+                'pin': ddc.full.PIN, 'settings': settings, 'keys': keys,
                 'hpd_ms': hpd_ms, 'end_at': END,
                 'files': {str(f): checksum(f) for f in inputs}
             }
-            Path('../hold-drain-inputs.json').write_text(json.dumps(manifest, indent=2) + '\n')
-            return original_main()
+            ledger = Path('../hold-drain-inputs.json')
+            if timed_pushes is None:
+                ledger.write_text(json.dumps(manifest, indent=2) + '\n')
+                return original_main()
+            popen = drive.subprocess.Popen
+
+            def observed_launch(cmd, *args, **kwargs):
+                if cmd[0] == drive.QEMU:
+                    env = kwargs['env']
+                    env['Z6II_EXMCU_PUSH'], manifest['timed_exmcu'] = timed_pushes(env['Z6II_EXMCU_PUSH'])
+                    ledger.write_text(json.dumps(manifest, indent=2) + '\n')
+                return popen(cmd, *args, **kwargs)
+
+            with patch.object(drive.subprocess, 'Popen', observed_launch):
+                return original_main()
 
         drive.main = main
         return drive, *fixture
@@ -69,7 +93,7 @@ def capture(build, master, upstream, output, factory, rate, depth, hpd_ms, gates
     code = build.removeprefix('C').replace('.', '')
     with (
         patch.object(ddc.full, 'prepare', witnessed_prepare),
-        patch.dict(ddc.SCHEDULES, normal=KEYS),
+        patch.dict(ddc.SCHEDULES, normal=keys),
         patch.dict(os.environ, LAB_LANE=code, LAB_LANE_DELAY=code, LAB_LANE_HPD_MS=str(hpd_ms)),
     ):
         config = ddc.launch(build, master, upstream, output, 'late', 'record',

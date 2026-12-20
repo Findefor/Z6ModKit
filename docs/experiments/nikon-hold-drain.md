@@ -15,17 +15,23 @@ independently. **Hardware NO-GO.**
 observation; held 10-bit clip not closed.** The route wake arrives,
 then native mask-2 publication and the first configuration copy run.
 The next modeled IIP live-view channel-0 service does not run with the
-gates off. Upper STOP still returns 0; no AVC end command or post-START
+gates off. Upper STOP is notified with argument 0; no AVC end command or post-START
 closure sequence is observed. The C1.62 regression and independent
 C1.70 phase capture both give direct gate register witnesses.
 
 <a id="nikon-hold-drain-order"></a>
 ## First divergence
 
-The 30p validator joins the native upper return sites to the typed
+The 30p validator joins the native upper observation sites to the typed
 request, admission, successful matching START and STOP event sequence.
-Removing START or substituting a different request or failed status
-must fail even when the return PCs and gate trace are unchanged.
+Removing START or substituting a different request or failed START
+must fail even when the probe PCs and gate trace are unchanged.
+
+**STOP probe correction:** `1045B990` (C1.70) and `1045AABC` (C1.62)
+are entry PCs, not return PCs. Each stub sets mask `0x20` through a
+tail branch to the native flag setter. The probe reads incoming R0
+before it is replaced by the flag-object address. Zero is the
+observed notification argument, not a return status or drain result.
 
 1. **The callback is late, not missing.** The index-0 send-B stack
    message C53F1514, set object C18107DC, mask 0x40, wait handle
@@ -208,8 +214,9 @@ or plane dumps were enabled for these guests. Initial file hashes,
 settings and masters match the corresponding #74 hold controls on
 each build; the ELF/observers differ.
 
-**Next:** bind the native writer issuing the IIP gate writes and
-native scheduling from upper STOP to the missing codec command.
+**Next:** follow what drives the [native AUX gate writers](nikon-hold-origin.md#nikon-hold-origin-writers)
+and native scheduling from the upper STOP notification to the missing
+codec command.
 Obtain a truly accepted 25p control before comparing stop/drain
 delay; identify any separately substituted EDID.
 
@@ -224,13 +231,13 @@ delay; identify any separately substituted EDID.
   "conditions":"Independent cold offline QEMU guests. FHD Off, lever at 20 s and REC keys at 25/38 s. Modeled late HPD, identical FAT and scene, distinct depth/rate/edge perturbations. State observer plus one-variable IIP-gate overlay. Equal-time MMIO follows log order; terminal gate state checked, successor counter only when present.",
   "limits":"The IIP phase observer tracks two model inputs, not the native owner issuing the writes. Codec end command absent, not a tested cause of non-closure. C1.70 25p in this fixture has no observed upper request; matched START/STOP delay unavailable. Hardware NO-GO.",
   "nodes":[
-    {"id":"claim.nikon-hold-drain","label":"The matching 0x40 callback returns and config publishes 1 to 5; IIP activity ceases before early upper STOP, with no end command, ending sync or MOV closure by 48 s in the tested 10-bit requests.","anchor":"nikon-hold-drain-order","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.nikon-hold-drain","label":"The matching 0x40 callback wakes its waiter and config publishes 1 to 5; IIP service stops before the early upper STOP notification, with no AVC end command, ending sync or MOV closure by 48 s in the tested 10-bit requests.","anchor":"nikon-hold-drain-order","evidence":["static","emulated"],"hypothesis":"supported"},
     {"id":"claim.nikon-hold-iip-gate","label":"In the direct phase holds on both builds, CH_START bit 0 clears and IN_MODE becomes zero before the first IIP callback that skips active channel-0 service.","anchor":"nikon-hold-drain-order","evidence":["static","emulated"],"hypothesis":"supported"},
     {"id":"claim.nikon-hold-callback-missing","label":"The early hold fails because the route-0 mask-0x40 callback never wakes its caller, or because an already-armed codec terminal pulse is lost.","anchor":"nikon-hold-drain-order","evidence":["emulated"],"hypothesis":"refuted"},
     {"id":"claim.nikon-hold-hpd-phase","label":"A 16 ms HPD shift moves the first logged IIP zero by roughly one IIP tick on C1.70 and not on C1.62; neither shifted guest reaches an end command, and their upper STOP times barely move.","anchor":"nikon-hold-drain-controls","evidence":["emulated"],"hypothesis":"supported"},
     {"id":"claim.nikon-hold-25p-vic","label":"Replacing VIC 34 with VIC 33 alone restores the upper 25p REC request on this fixture.","anchor":"nikon-hold-drain-controls","builds":["C1.70"],"evidence":["emulated"],"hypothesis":"refuted"},
     {"id":"question.nikon-hold-25p","label":"How does the accepted-REC delay vary with rate when the fixture admits and starts recording at both rates?","anchor":"nikon-hold-drain-controls","builds":["C1.70"],"evidence":["unverified"],"hypothesis":"open"},
-    {"id":"question.nikon-hold-iip-owner","label":"Which native caller clears the two IIP gates during REC and what condition prevents submission of the AVC end command?","anchor":"nikon-hold-drain-order","evidence":["unverified"],"hypothesis":"open"}
+    {"id":"question.nikon-hold-iip-owner","label":"What upstream request drives the native AUX gate clears during REC, and what condition prevents submission of the AVC end command?","anchor":"nikon-hold-drain-order","evidence":["unverified"],"hypothesis":"open"}
   ],
   "edges":[
     ["claim.nikon-hold-drain","depends_on","claim.nikon-lane-route-gap"],

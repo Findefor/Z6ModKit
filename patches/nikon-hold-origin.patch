@@ -1,0 +1,29 @@
+--- a/hw/arm/expeed6_iip.c
++++ b/hw/arm/expeed6_iip.c
+@@ -14,6 +14,8 @@
+ #include "qemu/error-report.h"
+ #include "qemu/timer.h"
+ #include "exec/address-spaces.h"
++#include "hw/core/cpu.h"
++#include "target/arm/cpu.h"
+ #include "hw/irq.h"
+ #include "expeed6.h"
+ #include "hw/qdev-properties.h"
+@@ -421,6 +423,17 @@
+             fprintf(stderr, "HD write %lld %x %x\n",
+                     (long long)qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL),
+                     (unsigned)off, (unsigned)val);
++            if (current_cpu) {
++                CPUARMState *env = &ARM_CPU(current_cpu)->env;
++                fprintf(stderr, "HO write %lld %x %x %d %u %08x %08x %08x",
++                        (long long)qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL),
++                        (unsigned)off, (unsigned)val, current_cpu->cpu_index,
++                        env->thumb, env->regs[15], env->regs[14], env->regs[13]);
++                for (int reg = 0; reg < 13; reg++) {
++                    fprintf(stderr, " %08x", env->regs[reg]);
++                }
++                fputc('\n', stderr);
++            }
+         }
+         for (int ch = 0; ch < 2; ch++) {
+             if (off == IIP_CH_START_REG + ch * IIP_CH_START_STRIDE && !(val & (1u << IIP_CH_START_SHIFT))) {
