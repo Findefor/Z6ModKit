@@ -17,6 +17,11 @@ stock loads; 18 potential inputs lack a measured W1. Two C1.62 syncs
 are outside the movie. Both builds PASS paired observation: 106 bank
 receipts, 28 invalid W8 targets (18 zero and 10 older inputs).
 
+[Mixed IIP inputs](experiments/nikon-iip-mix.md) · eight alternate W8
+rows are stock-programmed, not inferred from current rings. D00D6600
+changes are chroma only. C1.62 +8 rerouting to a new W1 pair is
+distinct from T145 targeting old FE55 with an unaligned W8 word.
+
 [Late REC](experiments/nikon-late-rec.md#nikon-late-rec) · 48 s
 cold sessions, both builds. At 35 s after settled 3024 Y/C, stock
 START succeeds, STANDARD observed, 80/80 active jobs **stay 3024**.

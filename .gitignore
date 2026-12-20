@@ -481,6 +481,9 @@ camera_*
 !/scripts/check_nikon_fidelity.py
 !/scripts/check_nikon_lineage.py
 !/scripts/check_nikon_avc_inputs.py
+!/scripts/check_nikon_iip_mix.py
+!/tests/test_nikon_iip_mix.py
+!/docs/experiments/nikon-iip-mix.md
 !/scripts/relink_nikon_inputs.py
 !/patches/nikon-avc-inputs.patch
 !/tests/test_nikon_avc_inputs.py
