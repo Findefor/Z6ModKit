@@ -59,6 +59,10 @@ Both fixed formulas reproduce all 144 upper knots per channel, but both
 miss at x=544 (ROM 13186 vs 13185 and 13184); 576 and 672 match only F1.
 The ROM comparison does not establish physical exposure normalization.
 
+[Affine input test](experiments/nikon-nlog-affine.md) · C1.70/C1.62 PASS.
+Knots 544, 6400, 29440 rule out both affine-input rescues at ±0.5.
+G−R reaches −394 at x=8 and vanishes by 544, where R/B still miss.
+
 [N-Log ROM shape](experiments/nikon-nlog-octaves.md) · C1.70 and C1.62
 PASS. Above the documentary join code, 55 real octave triples per
 channel give a rounded invariant compatible with `150 ln(2) × 32`.

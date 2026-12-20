@@ -470,6 +470,9 @@ camera_*
 !/scripts/check_nikon_nlog_octaves.py
 !/tests/test_nikon_nlog_octaves.py
 !/scripts/check_nikon_nlog_toe.py
+!/scripts/check_nikon_nlog_affine.py
+!/tests/test_nikon_nlog_affine.py
+!/docs/experiments/nikon-nlog-affine.md
 !/tests/test_nikon_nlog_toe.py
 !/docs/experiments/nikon-nlog-toe.md
 !/tests/test_nikon_color_fidelity.py
