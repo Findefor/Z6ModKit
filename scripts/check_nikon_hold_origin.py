@@ -194,20 +194,107 @@ def rec_timeline(lines, config, ddc):
     return steps
 
 
-def hpd_observations(lines, events, ddc, movies, second, timeline):
-    lanes = hold.lane.events(hold.bounded(lines))
+def avc_channels(lines, *, counted=False):
+    """Observe positive edges independently. Only a counted observer can bound absence."""
+    rows = {'arm': [], 'sync': []}
+    faults = {key: set() for key in rows}
+    seq = {key: [] for key in rows}
+    totals, pauses, other = [], [], []
+    for i, line in enumerate(lines):
+        if line.startswith('HC '):
+            words = line.split()
+            if len(words) == 6 and words[1] == 'total' and all(v.isdecimal() for v in words[2:]):
+                totals.append((i, *map(int, words[2:])))
+            elif len(words) == 3 and words[1] in rows and words[2].isdecimal():
+                seq[words[1]].append((i, int(words[2])))
+            elif len(words) > 1 and words[1] in rows:
+                faults[words[1]].add('ordinal')
+            else:
+                other.append(i)
+        if line == f'z6ii: EMU_PAUSE_AT: pausing at virtual {hold.END * 1000} ms':
+            pauses.append(i)
+        if not line.startswith('TP '):
+            continue
+        parts = line.split()
+        if len(parts) < 3 or parts[2] not in rows:
+            continue
+        channel = parts[2]
+        data = rows[channel]
+        if (len(parts) != (6 if channel == 'arm' else 7)
+                or not all(re.fullmatch(r'-?[0-9]{1,20}', v) for v in parts[1:2]+parts[3:])):
+            faults[channel].add('schema')
+            continue
+        ns, *args = map(int, parts[1:2]+parts[3:])
+        if not 0 <= ns <= hold.END*10**9 or (data and ns < data[-1][1]):
+            faults[channel].add('clock')
+        if channel == 'arm':
+            off, value, deadline = args
+            if off not in (0x440, 0x454, 0xc00) or not 0 <= value < 2**32 or not -1 <= deadline < 2**63:
+                faults[channel].add('schema')
+                continue
+            terminal = (off, value) == (0xc00, 0x2000)
+        else:
+            index, end, y, status = args
+            if end not in (0, 1) or not (0 <= y < 2**32 and 0 <= status < 2**32):
+                faults[channel].add('schema')
+                continue
+            if index != len(data) or (data and (ns == data[-1][1] or data[-1][-1])):
+                faults[channel].add('sequence')
+            terminal = bool(end)
+        data.append((i, ns, args, terminal))
+
+    # The pinned fixture also pauses at 10 s, before any AVC activity.
+    # Totals are cumulative; this checkpoint is never the terminal witness.
+    checkpoint = 'z6ii: EMU_PAUSE_AT: pausing at virtual 10000 ms'
+    if checkpoint in lines:
+        if (lines.count(checkpoint) == 1 and totals
+                and totals[0] == (lines.index(checkpoint)-1, 0, 0, 0, 0)
+                and not any(i <= totals[0][0] for data in rows.values() for i, *_ in data)):
+            totals.pop(0)
+        else:
+            other.append('bad checkpoint')
+    report = {}
+    for j, (channel, data) in enumerate(rows.items()):
+        errors = faults[channel]
+        endings = [(ns, *args) for _, ns, args, end in data if end]
+        if not data:
+            errors.add('empty')
+        if not counted or len(totals) != 1 or other or pauses != [totals[0][0]+1]:
+            errors.add('no trusted final counters')
+        else:
+            total = totals[0]
+            if (total[1+j] != len(data) or total[3+j] != len(endings)
+                    or any(i >= total[0] for i, *_ in data)):
+                errors.add('total')
+            if seq[channel] != [(i-1, n) for n, (i, *_) in enumerate(data)]:
+                errors.add('ordinal')
+        report[channel] = dict(rows=len(data), endings=endings, issues=sorted(errors),
+                               coverage='INCOMPLETE' if errors else 'COMPLETE',
+                               end='observed' if endings else ('not_registered' if errors else 'absent'))
+    return report
+
+
+def hpd_observations(lines, events, ddc, movies, second, timeline, *, counted=False):
+    # AVC telemetry is not an authoritative clock for the native closure path.
+    markers = [line for line in lines if not re.match(r'^TP +[^ ]+ +(arm|sync)\b', line)]
+    lanes = hold.lane.events(hold.bounded(markers))
     stored = hold.one([row for row in lanes if row.tag == 'stored' and row.args[1] == 5], 'stored')
     commits = [(r.low, r.args[4]) for r in lanes if r.tag == 'bus' and r.args[8] == 0x046a07de]
     require(commits, 'no FHD preview commits in the changed HPD trajectory')
     first_epoch = [(tag, t) for tag, t in timeline if t < second]
-    tp = hold.traffic(lines)
+    avc = avc_channels(lines, counted=counted)
+    tp = hold.traffic([line for line in lines if re.match(r'^TP [0-9]+ iip ', line)])
     gate = hold.gates(lines, tp['iip'], stored, second)
-    return dict(first_key_path=first_epoch, upper=timeline, stored_ns=stored[2:], fhd_commits=commits,
+    cutoff_ns = gate['cutoffs'][0]['gate'][0] if gate['cutoffs'] else None
+    active = next((tuple(map(int, line.split()[2:])) for line in lines if line.startswith('HD gate ')
+                   and cutoff_ns is not None and int(line.split()[2]) > cutoff_ns
+                   and all(map(int, line.split()[4:]))), None)
+    return dict(avc=avc, first_active_gate=active, first_key_path=first_epoch, upper=timeline, stored_ns=stored[2:], fhd_commits=commits,
                 record_status=hold.classification(events, ddc), movies=len(movies),
                 iip=gate, iip_after_cutoff=next((row[:2] for row in tp['iip']
                     if gate['cutoffs'] and row[1] and row[0] > gate['cutoffs'][0]['gate'][0]), None),
-                ending_commands=[row for row in tp.get('arm', []) if row[1:3] == (0xc00, 0x2000)],
-                ending_syncs=[row for row in tp.get('sync', []) if row[2]])
+                ending_commands=avc['arm']['endings'],
+                ending_syncs=avc['sync']['endings'])
 
 
 def capture(directory, master, arm):
@@ -323,9 +410,8 @@ def confirm_late_hpd(reference):
             'different coded, edited or PCM timeline at late HPD')
     first_close = next((ns for tag, ns in close['stages'] if tag == 'close'), None)
     require(first_close and resumed and reference['result']['stop_ns'] < first_close < resumed[0]
-            and not phase['ending_commands'] and not phase['ending_syncs']
             and any(pitch == 3024 for _, pitch in phase['fhd_commits']),
-            'unconfirmed native close before IIP restart without AVC ending')
+            'unconfirmed native close before IIP restart')
 
 
 def confirm_late_hpd_pair(reference, control):
@@ -340,9 +426,8 @@ def confirm_late_hpd_pair(reference, control):
             and 0 < control['result']['stop_ns']-32_100_000_000 < 5_000_000,
             'late-HPD STOP timing does not match the recorded phase interaction')
     require(not b['close']['mov'] and not b['close']['stages'] and not b['iip_after_cutoff']
-            and [pitch for _, pitch in b['fhd_commits']] == [2016]
-            and not b['ending_commands'] and not b['ending_syncs'],
-            'late-HPD pair did not separate file closure from AVC ending')
+            and [pitch for _, pitch in b['fhd_commits']] == [2016],
+            'different late-HPD closure or IIP recovery')
 
 
 def main():

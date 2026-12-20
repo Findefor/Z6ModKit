@@ -12,7 +12,7 @@ from run_nikon_hold_origin import ARMS, time_push  # noqa: E402
 
 
 class HoldOriginTest(unittest.TestCase):
-    def test_close_without_end_is_not_equivalent_to_no_close(self):
+    def test_close_is_independent_of_avc_telemetry(self):
         pcm = dict(channels=2, depth=16, sample_rate=48000, sample_count=240240, duration=240240)
         mov = dict(samples=150, presented=149, timescale=30000, stts=[(150, 1001)], pcm=pcm)
         phase = dict(stored_ns=[1, 2], iip={'cutoffs': [3]}, iip_after_cutoff=(32_200_000_000, 1),
@@ -30,8 +30,12 @@ class HoldOriginTest(unittest.TestCase):
             for idx in (0, 1):
                 pair = deepcopy((ref, delayed))
                 pair[idx]['hpd_phase'][field] = value
-                with self.subTest(field=field, idx=idx), self.assertRaises(ValueError):
-                    confirm_late_hpd_pair(*pair)
+                with self.subTest(field=field, idx=idx):
+                    if field == 'iip_after_cutoff':
+                        with self.assertRaises(ValueError):
+                            confirm_late_hpd_pair(*pair)
+                    else:
+                        confirm_late_hpd_pair(*pair)
         for key, value in (('samples', 149), ('presented', 150), ('stts', [(150, 1000)]),
                            ('pcm', dict(pcm, duration=240239))):
             bad = deepcopy(ref)
@@ -115,6 +119,35 @@ class HoldOriginTest(unittest.TestCase):
                        unmatched={'first_key_path': []})
         self.assertEqual(compare(reference, control, 'hpd-early'),
                          {'matched_first_rec': False, 'matched_early_stop': False, 'hpd_delta_ns': -500_000_000})
+
+
+class ChannelTest(unittest.TestCase):
+    def test_isolated_channel_loss_and_last_event(self):
+        from check_nikon_hold_origin import avc_channels
+        lines = ['HC arm 0', 'TP 10 arm 3072 2048 -1', 'HC arm 1', 'TP 12 arm 1088 1 50',
+                 'HC sync 0', 'TP 50 sync 0 0 32 8207', 'HC sync 1', 'TP 60 sync 1 0 32 8207',
+                 'HC total 2 2 0 0', 'z6ii: EMU_PAUSE_AT: pausing at virtual 48000 ms']
+        for key in ('arm', 'sync'):
+            self.assertEqual(avc_channels(lines)[key]['end'], 'not_registered')
+            self.assertEqual(avc_channels(lines, counted=True)[key]['end'], 'absent')
+            pre = ['HC total 0 0 0 0', 'z6ii: EMU_PAUSE_AT: pausing at virtual 10000 ms']
+            self.assertEqual(avc_channels(pre + lines, counted=True)[key]['end'], 'absent')
+            self.assertEqual(avc_channels(pre + lines[:-2], counted=True)[key]['coverage'], 'INCOMPLETE')
+            for bad in (lines[:-2], lines[:-2]+lines[-2:]*2):
+                self.assertEqual(avc_channels(bad, counted=True)[key]['coverage'], 'INCOMPLETE')
+        for key, bad in [('arm', lines[4:]), ('sync', lines[:4]+lines[8:]),
+                         ('arm', lines[:1]+['TP 10 arm 3072']+lines[2:]),
+                         ('sync', lines[:7]+['TP 60 sync 2 0 32 8207']+lines[8:]),
+                         ('sync', lines[:6]+lines[8:]), ('arm', lines[:2]+lines[4:]),
+                         ('arm', ['HC arm 1']+lines[1:]), ('sync', lines[:5]+lines[6:])]:
+            with self.subTest(key=key, bad=bad):
+                out = avc_channels(bad, counted=True)
+                self.assertEqual(out[key]['coverage'], 'INCOMPLETE')
+                self.assertEqual(out[key]['end'], 'not_registered')
+                self.assertEqual(out['sync' if key == 'arm' else 'arm']['coverage'], 'COMPLETE')
+        lines[3], lines[7], lines[8] = 'TP 12 arm 3072 8192 50', 'TP 60 sync 1 1 0 8207', 'HC total 2 2 1 1'
+        for record in avc_channels(lines, counted=True).values():
+            self.assertEqual((record['coverage'], record['end']), ('COMPLETE', 'observed'))
 
 
 if __name__ == '__main__':

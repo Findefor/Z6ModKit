@@ -83,7 +83,7 @@ are ordinary; no command is observed that would arm a terminal IRQ.
 STOP moves +500.176264 ms on C1.70 and +500.259736 ms on C1.62.
 Each pair reaches 48 s (host PASS). Both builds have 492 ordinary
 post-STOP syncs in the reference and 477 after shifting the packet.
-No ending command, ending sync, closure stages, or extracted MOV in
+No registered ending command or ending sync, closure stages, or extracted MOV in
 any of these four runs.
 
 The receiver chain from the Ex MCU block to the queued callback and
@@ -140,13 +140,33 @@ closure. The first 3024 commit is at 32.110152928 / 31.823138624 s:
 on C1.62 this precedes notification, so pitch alone is not a STOP
 marker. Neither
 capture contains `AVC 0xC00 ← 0x2000` or an ending sync.
-**Missing AVC end is not a proof of missing MOV closure.**
+**The original logs do not establish AVC end absence.**
+
+<a id="nikon-hold-coverage"></a>
+### Acceptance correction to #86 (ee7376bd67a85ccb0162e2e8ee7b4398efb68c37)
+
+The original 22.5 s HPD logs each register six arm rows and 650 / 651
+sync rows (scheduled 31.6 / 32.1). They lack independent final counters:
+both channels **INCOMPLETE**, end **not registered**, regardless of MOV.
+No stock closure stage, sample count or audio outcome is inferred from
+AVC telemetry. For a counted observer, each channel separately needs
+typed rows and consecutive zero-based ordinals, monotone times, a final
+row count and a terminal-event count immediately before the 48 s pause.
+An ending sync must be last. Counters separate dropped log records from
+an instrumented zero, not from behavior outside the observer.
+
+Replayed both original pairs: C1.70 / C1.62 PASS for file outcomes.
+After the cutoff at HPD 22.5, 31.6 push, the **first active gate** is
+32.182120192 / 32.215477136 s at count zero; **first positive count**
+is 32.215477136 / 32.248847136 s. Neither appears in either 32.1 arm.
+Removing either channel, its last row or truncating an arm after 3072
+does not change file evidence. The affected channel cannot certify absence.
 
 At the same 22.500 s HPD, changing **only** the 09:03 push to 32.1
 moves STOP by +267.561984 / +267.822264 ms (C1.70 / C1.62) while
 leaving START and both exact AUX stores unchanged per build. Neither IIP
 restart nor 3024 commit nor native file-close stage appears by
-48 s. No end command, ending sync, or MOV. All four late-HPD guests and
+48 s. No registered end command or ending sync; no MOV. All four late-HPD guests and
 hosts PASS for observation. The timing and closure therefore depend
 on the combination of HPD phase and the modeled push; they do not
 follow one fixed post-push delay across the tested arms. This does
@@ -190,7 +210,7 @@ with equivalent zero-padded hex) cannot replace the bound last
 write; the HO row must be adjacent to the unique numeric HD event
 that last precedes the matched skip. The late-HPD contrast checks
 the coded, edited and PCM timelines, order of close and IIP restart,
-and absence of terminal syncs and commands in each guest. All nine comparisons from #80
+independently of terminal sync and command coverage. All nine comparisons from #80
 were rechecked with their original inputs and the updated shared parser.
 
 <!-- research-graph -->
@@ -204,19 +224,21 @@ were rechecked with their original inputs and the updated shared parser.
   "conditions":"Cold QEMU FHD 30000/1001 Off 10-bit requests. Original second REC at 38 s and run to 48 s. Separate first REC, HPD and one timed Ex MCU push contrasts. Read-only gate PC/LR/operand witness and the existing upper STOP observation.",
   "limits":"Timed pushes are host-scheduled synthetic inputs. A moved push is not a measured physical timeout. No receiver-to-queue handoff or lower AVC end-withholding condition proved. No hardware run.",
   "nodes":[
+    {"id":"claim.nikon-hold-coverage","label":"The four original late-HPD logs lack independent arm and sync totals; MOV closure can be checked but AVC end absence cannot.","anchor":"nikon-hold-coverage","evidence":["emulated"],"hypothesis":"supported"},
     {"id":"object.nikon-hold-aux-ch-start","label":"Stock AUX worker CH_START clear store","anchor":"nikon-hold-origin-writers","space":"runtime-code","addresses":{"C1.70":"0x103BF7D8","C1.62":"0x103BEA3C"}},
     {"id":"object.nikon-hold-aux-in-mode","label":"Stock AUX worker IN_MODE clear store","anchor":"nikon-hold-origin-writers","space":"runtime-code","addresses":{"C1.70":"0x103BF9D2","C1.62":"0x103BEC36"}},
     {"id":"object.nikon-hold-stop-notification","label":"Upper STOP mask-0x20 notification entry","anchor":"nikon-hold-origin-writers","space":"runtime-code","addresses":{"C1.70":"0x1045B990","C1.62":"0x1045AABC"}},
     {"id":"claim.nikon-hold-aux-writers","label":"CPU1's AUX worker calls the paired stock stores, clearing CH_START and IN_MODE before the next unserviced channel-0 turn.","anchor":"nikon-hold-origin-writers","evidence":["static","emulated"],"hypothesis":"supported"},
     {"id":"claim.nikon-hold-stop-is-notification","label":"The old STOP PC observes a zero argument at a mask-0x20 notification, not an upper STOP return value. The LR identifies the CPU0 queue dispatcher.","anchor":"nikon-hold-origin-writers","evidence":["static","emulated"],"hypothesis":"supported"},
-    {"id":"claim.nikon-hold-stop-model-push","label":"Shifting only the 31.6 s 09:03 push by 500 ms moves the same early STOP notification by about 500 ms without moving either AUX gate clear or reaching AVC end.","anchor":"nikon-hold-origin-clock","evidence":["emulated"],"hypothesis":"supported"},
+    {"id":"claim.nikon-hold-stop-model-push","label":"Shifting only the 31.6 s 09:03 push by 500 ms moves the same early STOP notification by about 500 ms without moving either AUX gate clear or registering AVC end.","anchor":"nikon-hold-origin-clock","evidence":["emulated"],"hypothesis":"supported"},
     {"id":"claim.nikon-hold-stop-key-anchor","label":"In the matched C1.70 first REC shift, early STOP follows the first key or accepted START by a fixed elapsed interval.","anchor":"nikon-hold-origin-clock","builds":["C1.70"],"evidence":["emulated"],"hypothesis":"refuted"},
     {"id":"claim.nikon-hold-origin-early-hpd","label":"C1.70 HPD moved 500 ms earlier does not yield a first-key upper intent or START. Preview widens before the second key becomes START. There is no matched first-REC STOP to time in that arm.","anchor":"nikon-hold-origin-clock","builds":["C1.70"],"evidence":["emulated"],"hypothesis":"supported"},
     {"id":"claim.nikon-hold-origin-close-without-end","label":"With HPD 500 ms later, both builds close a structurally valid 150-picture MOV with stereo PCM despite no observed AVC end command or ending sync.","anchor":"nikon-hold-origin-clock","evidence":["emulated"],"hypothesis":"supported"},
     {"id":"claim.nikon-hold-origin-phase-push","label":"At HPD 22.5 s on both builds, shifting only the 09:03 push moves STOP by about 268 ms with identical earlier AUX cutoff and eliminates the observed IIP restart, wide commit and MOV closure by 48 s.","anchor":"nikon-hold-origin-clock","evidence":["emulated"],"hypothesis":"supported"},
-    {"id":"question.nikon-hold-stop-to-avc-end","label":"Which receiver posts the stage-4 callback, and which native branch after notification distinguishes file closure from the still-open hold when neither trace has an AVC end command?","anchor":"nikon-hold-origin-clock","evidence":["unverified"],"hypothesis":"open"}
+    {"id":"question.nikon-hold-stop-to-avc-end","label":"Which receiver posts the stage-4 callback, and which native branch after notification distinguishes file closure from the still-open hold when neither original trace registers AVC end (incomplete coverage)?","anchor":"nikon-hold-origin-clock","evidence":["unverified"],"hypothesis":"open"}
   ],
   "edges":[
+    ["claim.nikon-hold-coverage","depends_on","exp.nikon-hold-origin"],
     ["claim.nikon-hold-aux-writers","depends_on","claim.nikon-hold-iip-gate"],
     ["claim.nikon-hold-aux-writers","depends_on","object.nikon-hold-aux-ch-start"],
     ["claim.nikon-hold-aux-writers","depends_on","object.nikon-hold-aux-in-mode"],
