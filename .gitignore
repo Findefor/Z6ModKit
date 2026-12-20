@@ -459,6 +459,11 @@ camera_*
 !/scripts/check_nikon_w8_transition.py
 !/tests/test_nikon_w8_transition.py
 !/docs/experiments/nikon-active-w8.md
+!/patches/nikon-lane-delay.patch
+!/scripts/run_nikon_lane_delay.py
+!/scripts/check_nikon_lane_delay.py
+!/tests/test_nikon_lane_delay.py
+!/docs/experiments/nikon-lane-delay.md
 !/patches/nikon-lane.patch
 !/scripts/check_nikon_lane.py
 !/tests/test_nikon_lane.py

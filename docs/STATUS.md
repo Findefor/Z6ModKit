@@ -34,7 +34,11 @@ replay. [Native lane origin](experiments/nikon-lane.md): both builds
 issue mask 2 after a call spanning START/STOP. Template 1→5 reaches
 W8 and IIP via two full config copies. The same change without REC
 or without a card refutes STOP necessity; 8-bit stays narrow at 5.
-The long call's internal gate and physical packing remain open.
+[Lane delay](experiments/nikon-lane-delay.md): shifting modeled HPD
+21→23 s shifts the original call's return by 1.840–1.902 s on C1.70;
+sham has no class-1 report or enable. On both builds the ~8.7 s gap is
+inside the route-0 mask-0x40 wait, after rebuild and before mask-2
+issue. Same-message callback observed; its scheduling is unresolved.
 [Dense guest](experiments/nikon-fidelity.md#nikon-fields) STANDARD
 confirmed live, but C1.70 sample 31 has mixed input, C1.62 sample 16
 has zero planes without an observed prior writer. Dense host QMP quit FAIL.
