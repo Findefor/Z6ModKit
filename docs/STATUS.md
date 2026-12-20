@@ -54,6 +54,11 @@ before RAW12; equal nominal gains split across stages agree before
 clipping but give white-patch Y201 / 228 / 255. No same-generation live
 N-Log exposure, basis and register commit.
 
+[N-Log toe](experiments/nikon-nlog-toe.md) · C1.70 and C1.62 PASS.
+Both fixed formulas reproduce all 144 upper knots per channel, but both
+miss at x=544 (ROM 13186 vs 13185 and 13184); 576 and 672 match only F1.
+The ROM comparison does not establish physical exposure normalization.
+
 [N-Log ROM shape](experiments/nikon-nlog-octaves.md) · C1.70 and C1.62
 PASS. Above the documentary join code, 55 real octave triples per
 channel give a rounded invariant compatible with `150 ln(2) × 32`.

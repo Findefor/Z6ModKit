@@ -482,5 +482,8 @@ camera_*
 !/tests/test_nikon_consumer.py
 !/docs/experiments/nikon-consumer.md
 !/scripts/check_nikon_rec.py
+!/scripts/check_nikon_nlog_toe.py
+!/tests/test_nikon_nlog_toe.py
+!/docs/experiments/nikon-nlog-toe.md
 !/tests/test_nikon_rec.py
 !/patches/nikon-read-scope.patch
