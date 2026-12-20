@@ -456,6 +456,9 @@ camera_*
 !/scripts/nikon-linux.Dockerfile
 !/patches/hdmi-663416a2-edge.patch
 !/scripts/check_nikon_cold.py
+!/scripts/check_nikon_w8_transition.py
+!/tests/test_nikon_w8_transition.py
+!/docs/experiments/nikon-active-w8.md
 !/tests/test_nikon_cold.py
 !/patches/nikon-fidelity.patch
 !/patches/zrv-a75fcf9-pcm-timeline.patch

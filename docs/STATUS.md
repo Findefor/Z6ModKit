@@ -21,6 +21,16 @@ plain has no marked activity or extracted movie. Call-site controls
 separate pixel reads from 164,696 control bytes. Extended stride only
 after STOP in the marked state run. [W8](experiments/nikon-consumer.md):
 two model consumers do not resolve physical packing.
+[Active W8 transition](experiments/nikon-active-w8.md): on both builds
+normal 10/Off recordings keep W8 at 2016 despite selector 0; after the
+ending sync, W8 widens to 3024 and IIP output 2 to 2880, while W1
+stays 1920. C1.70 8/Off stays narrow after STOP; no-card 10/Off
+produces wide stores without START or STOP. Delaying STOP does not
+give a fixed shift in widening; the 32 s hold reaches STOP early and
+never covers the baseline wide-job time. Separate cold probes on both:
+FHD pool modes 10 then 11, config +AC 1→5 at unchanged depth 0.
+Changing bit 2 alone widens the original W8 constructor in isolated
+replay. Upstream writer and physical packing remain open.
 [Dense guest](experiments/nikon-fidelity.md#nikon-fields) STANDARD
 confirmed live, but C1.70 sample 31 has mixed input, C1.62 sample 16
 has zero planes without an observed prior writer. Dense host QMP quit FAIL.
