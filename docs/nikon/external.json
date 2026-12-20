@@ -213,5 +213,23 @@
       "movie.stop"
     ],
     "discriminator": "External HDMI RAW is not internal ZRV. Compare source ordinals, repeated payload digests, decoded frames and an independent PCM cue before assigning missing exposures."
+  },
+  {
+    "repo": "n510z/z50-qemu-emulator",
+    "branch": "main",
+    "sha": "328e9b3b7a3f1d886d122ba3f71717b3dee3c202",
+    "utc": "2026-12-17T05:36:44Z",
+    "license": "GPL-2.0-or-later (model headers; see README and per-file terms)",
+    "license_path": "COPYING",
+    "license_blob": "dd78202346c017cdbf67f9415d9960683993d113",
+    "locator": "patches/models-2026-12-15/nikon-z50-h264.h#L414-L450",
+    "evidence": "author_model",
+    "delta": "S189 host AVC: index both banks on every picture, validate NV12 against IIP. Related qemu-expeed lineage; not independent hardware evidence.",
+    "comparison": null,
+    "focus": "claim.nikon-input-positions",
+    "rules": [
+      "movie.area-1080-fx"
+    ],
+    "discriminator": "Compare every sync pair with queue order, W1, actual IDR load and separate diagnostic RAM. P_SKIP without a load must not confirm a new input."
   }
 ]

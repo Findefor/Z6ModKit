@@ -1,0 +1,28 @@
+--- a/hw/arm/expeed6_h264.c
++++ b/hw/arm/expeed6_h264.c
+@@ -274,4 +274,25 @@
+     bool idr = (s->frames % gop) == 0;
+     uint32_t k = s->frames % gop;
++    /* Read-only counterfactual input. Never pass these planes to the
++     * stock bitstream writer, or represent a diagnostic read as PX. */
++    if (getenv("LAB_INPUTS")) {
++        unsigned pos = ((s->frames / 3) & 1) * 32 + 4 * (s->frames % 3);
++        uint32_t ya = s->in_addr[pos], ca = s->in_addr[pos+1];
++        size_t size = 1920 * 1080;
++        g_autofree uint8_t *frame = g_malloc(size * 3 / 2);
++        g_autofree char *file = g_strdup_printf("/out/input-%u.bin", s->frames);
++        if (ya < 0x80000000u || ya > 0xafe00000u || ca != ya + 0x1ffe00 ||
++            address_space_read(s->as, ya, MEMTXATTRS_UNSPECIFIED, frame, size) != MEMTX_OK ||
++            address_space_read(s->as, ca, MEMTXATTRS_UNSPECIFIED, frame + size, size / 2) != MEMTX_OK ||
++            g_file_test(file, G_FILE_TEST_EXISTS) ||
++            !g_file_set_contents(file, (const char *)frame, size * 3 / 2, NULL)) {
++            error_report("incomplete FHD diagnostic input");
++            exit(1);
++        }
++        g_autofree char *sum = g_compute_checksum_for_data(G_CHECKSUM_SHA256, frame, size * 3 / 2);
++        fprintf(stderr, "DI %lld %u %u %x %x %s\n",
++                (long long)qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL),
++                s->frames, pos, ya, ca, sum);
++    }
+     g_autoptr(GByteArray) au = g_byte_array_new();
+     struct {

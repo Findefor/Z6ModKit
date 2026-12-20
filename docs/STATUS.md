@@ -11,6 +11,12 @@ W1 144 ready. Eight other IDRs read mixed footprints; no blanket
 freshness or complete unmarked-writer claim. Some marked prior outputs
 in simultaneous IDR46 are themselves from evaluations without matching stores.
 
+[AVC input ledger](experiments/nikon-avc-inputs.md) · 320 picture syncs
+in the four original late boots, six resident positions each. Only 24
+stock loads; 18 potential inputs lack a measured W1. Two C1.62 syncs
+are outside the movie. Both builds PASS paired observation: 106 bank
+receipts, 28 invalid W8 targets (18 zero and 10 older inputs).
+
 [Late REC](experiments/nikon-late-rec.md#nikon-late-rec) · 48 s
 cold sessions, both builds. At 35 s after settled 3024 Y/C, stock
 START succeeds, STANDARD observed, 80/80 active jobs **stay 3024**.

@@ -14,6 +14,7 @@ from run_nikon_ddc import LONG_KEYS, PATH_SITES, full
 
 PROFILE_ELF = '02c7a61a58dcd266907faab8cf06c26fa192210769b514061808978c63b41066'
 DUMP_ELF = 'db585a7c29f67814b2e55c74473e92233f0e276ebc8c7e4b94e92353c8fd50e0'
+INPUT_ELF = 'f71d53cc78dea91e132f5a2928911177c25816ce8355f1ba5888bebcac48ba61'
 ROW_ELF = 'e5544d171e522f6a27751c879c17253cf46c3adaa51108aaaee1dcbf15c92760'
 ROW_FE = [48, 55, 56, 71, 86, 101, 108, 115, 116, 130, 131, 145, 160, 175, 190]
 EDGES = ('intent', 'before_request', 'admit', 'accepted', 'finished')
@@ -234,26 +235,37 @@ def profiles(lines, build, start, stop, *, expected_jobs=None):
     return dict(pointers)
 
 
-def compare(config, lines, baseline, master):
+def compare(config, lines, baseline, master, folder=None):
     """Only BY mem's attribution buckets may change with the wider observer."""
-    journal = config['binary'] == ROW_ELF
+    monitor = config['binary'] == INPUT_ELF
+    journal = monitor or config['binary'] == ROW_ELF
     expected = PROFILE_ELF if journal else transition.LANE_ELF
+    if monitor:
+        expected = ROW_ELF
     control = transition.capture(baseline, master, lane_elf=expected)
-    cfg, _, old = fidelity.envelope(baseline/'replay', baseline.with_suffix('.log'))
+    cfg, original, old = fidelity.envelope(baseline/'replay', baseline.with_suffix('.log'))
     require(not config.get('quit_resets') and control['host'] == 'PASS'
-            and config['binary'] in (PROFILE_ELF, DUMP_ELF, ROW_ELF) and control['binary'] == expected
+            and config['binary'] in (PROFILE_ELF, DUMP_ELF, ROW_ELF, INPUT_ELF) and control['binary'] == expected
             and any(s.startswith('LT ') for s in old) == journal, 'need distinct observer builds')
     for k in ('build', 'arm', 'observer', 'medium', 'case', 'initial', 'settings', 'sites', 'schedule',
               'end_at', 'bars', 'dump_w1', 'lane'):
         require(config[k] == cfg[k], 'different baseline '+k)
     for k in ('events.jsonl', 'ddc.jsonl'):
+        if monitor and k == 'events.jsonl':
+            rows = [json.loads(s) for s in (folder/k).read_text().splitlines()]
+            control_rows = [json.loads(s) for s in (original/k).read_text().splitlines()]
+            require(any(e[0] == 'owner' for e in rows) and
+                    [e for e in rows if e[0] != 'owner'] == control_rows, 'changed enqueue control')
+            continue
         require(config['final'][k] == cfg['final'][k], 'changed '+k)
     movies = lambda c: {k: v for k, v in c['final'].items() if k.endswith('.MOV')}
     require(movies(config) == movies(cfg), 'different movie')
 
     def trajectory(seq):
         for line in seq:
-            if journal and line.startswith(('BY mem ', 'LT ')):
+            if monitor and line.startswith('JR '):
+                yield line
+            elif journal and line.startswith(('BY mem ', 'LT ')):
                 yield line
             elif line.startswith('BY mem '):
                 row = line.split()
@@ -310,9 +322,9 @@ def pixels(folder, lines, state, directory, developer):
     if developer is not None:
         from tempfile import TemporaryDirectory
         from check_nikon_color_fidelity import cold_replay
-        require(state['binary'] in (DUMP_ELF, ROW_ELF) and state['movie'], 'need the late dump guest')
+        require(state['binary'] in (DUMP_ELF, ROW_ELF, INPUT_ELF) and state['movie'], 'need the late dump guest')
         paths = sorted(directory.glob('develop-*.bin'))
-        target = ROW_FE if state['binary'] == ROW_ELF else [55, 115, 130, 145, 160, 175, 190]
+        target = ROW_FE if state['binary'] in (ROW_ELF, INPUT_ELF) else [55, 115, 130, 145, 160, 175, 190]
         require(sorted(int(p.stem[8:]) for p in paths) == target,
                 'different late dump coverage')
         with TemporaryDirectory() as tmp:
@@ -332,7 +344,7 @@ def pixels(folder, lines, state, directory, developer):
 def capture(directory, master, baseline=None, developer=None):
     config, folder, lines = fidelity.envelope(directory/'replay', directory.with_suffix('.log'))
     build, binary, schedule = (config[k] for k in ('build', 'binary', 'schedule'))
-    require(binary in (PROFILE_ELF, DUMP_ELF, ROW_ELF, transition.LANE_ELF) and config['end_at'] == 48
+    require(binary in (PROFILE_ELF, DUMP_ELF, ROW_ELF, INPUT_ELF, transition.LANE_ELF) and config['end_at'] == 48
             and config.get('lane') and config['observer'] == 'state' and config['medium'] == 'record'
             and config['bars'] == '1' and config['dump_w1'] and schedule in (*LONG_KEYS, 'normal', 'preview'),
             'not the matched 48 s guest')
@@ -382,11 +394,11 @@ def capture(directory, master, baseline=None, developer=None):
         epochs = [dict(c, rings=staged_rings(rows, build, c)) for c in commits if c['bus_ns'] < stop]
         expected = paired_stores(jobs, stores, start, stop, epochs)
     details = pixels(folder, lines, state, directory, developer)
-    if binary in (PROFILE_ELF, DUMP_ELF, ROW_ELF) and state['start']:
+    if binary in (PROFILE_ELF, DUMP_ELF, ROW_ELF, INPUT_ELF) and state['start']:
         details['standard_records'] = profiles(lines, build, state['start']['time_ns'],
                                                state['stop'] and state['stop']['time_ns'], expected_jobs=expected)
     if baseline:
-        details['control_sha256'] = compare(config, lines, baseline, master)
+        details['control_sha256'] = compare(config, lines, baseline, master, folder)
     return dict(build=build, binary=binary, schedule=schedule, depth=8 if depth else 10,
                 log_sha256=state['log_sha256'], host=state['host'], stage=stage, outcome=result,
                 keys_ns=keys, edges_ns={e['tag']: e['time_ns'] for e in edges}, producer_ns=bounds,

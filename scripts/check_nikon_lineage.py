@@ -224,7 +224,7 @@ def decoded(path, samples, hashes):
 
 
 def join(directory, report, *, rows=False):
-    require(report['binary'] == late.ROW_ELF and report['host'] == 'PASS'
+    require(report['binary'] in (late.ROW_ELF, late.INPUT_ELF) and report['host'] == 'PASS'
             and report['stage'] == 'closed' and report['outcome'] == 'retained_3024'
             and report['schedule'] in ('after_wide', 'simultaneous') and report['depth'] == 10
             and report['independent_ring_jobs'] == 80 and report['control_sha256'] != report['log_sha256'],

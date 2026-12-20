@@ -480,6 +480,11 @@ camera_*
 !/docs/experiments/nikon-codec.md
 !/scripts/check_nikon_fidelity.py
 !/scripts/check_nikon_lineage.py
+!/scripts/check_nikon_avc_inputs.py
+!/scripts/relink_nikon_inputs.py
+!/patches/nikon-avc-inputs.patch
+!/tests/test_nikon_avc_inputs.py
+!/docs/experiments/nikon-avc-inputs.md
 !/tests/test_nikon_lineage.py
 !/patches/nikon-lineage.patch
 !/docs/experiments/nikon-lineage.md
