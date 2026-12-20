@@ -466,6 +466,11 @@ camera_*
 !/docs/experiments/nikon-lane-delay.md
 !/patches/nikon-lane.patch
 !/scripts/check_nikon_lane.py
+!/scripts/run_nikon_hold_drain.py
+!/scripts/check_nikon_hold_drain.py
+!/tests/test_nikon_hold_drain.py
+!/patches/nikon-hold-drain.patch
+!/docs/experiments/nikon-hold-drain.md
 !/tests/test_nikon_lane.py
 !/docs/experiments/nikon-lane.md
 !/tests/test_nikon_cold.py

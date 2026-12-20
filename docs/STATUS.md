@@ -39,6 +39,13 @@ or without a card refutes STOP necessity; 8-bit stays narrow at 5.
 sham has no class-1 report or enable. On both builds the ~8.7 s gap is
 inside the route-0 mask-0x40 wait, after rebuild and before mask-2
 issue. Same-message callback observed; its scheduling is unresolved.
+
+[Held REC](experiments/nikon-hold-drain.md) · both builds, 10-bit request:
+mask 0x40 wakes, then CH_START and IN_MODE clear before the next
+IIP service. STOP returns without an AVC end command or closed MOV
+by 48 s. C1.70 8-bit closes; 25p lacks a matched START. HPD +16 ms
+does not move the first zero by a fixed interval.
+
 [Dense guest](experiments/nikon-fidelity.md#nikon-fields) STANDARD
 confirmed live, but C1.70 sample 31 has mixed input, C1.62 sample 16
 has zero planes without an observed prior writer. Dense host QMP quit FAIL.

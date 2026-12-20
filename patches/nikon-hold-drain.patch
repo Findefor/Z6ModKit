@@ -1,0 +1,27 @@
+--- a/hw/arm/expeed6_iip.c
++++ b/hw/arm/expeed6_iip.c
+@@ -328,6 +328,12 @@
+     uint32_t outs = 0;
+     for (int ch = 0; ch < 2; ch++) {
+         bits |= 0x114u << ch;
++        if (ch == 0) {
++            fprintf(stderr, "HD gate %lld %u %u %u\n",
++                    (long long)qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL),
++                    s->lv_frames[ch], IIP_GETI(s->reg, CH_START, ch),
++                    IIP_GETI(s->reg, IN_MODE, ch));
++        }
+         if (!IIP_GETI(s->reg, CH_START, ch) || !IIP_GETI(s->reg, IN_MODE, ch)) {
+             s->lv_frames[ch] = 0;
+             iip_ch_row_clear(s, ch);
+@@ -411,6 +417,11 @@
+             }
+             fputc('\n', stderr);
+         }
++        if (off == IIP_CH_START_REG || off == IIP_IN_MODE_REG) {
++            fprintf(stderr, "HD write %lld %x %x\n",
++                    (long long)qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL),
++                    (unsigned)off, (unsigned)val);
++        }
+         for (int ch = 0; ch < 2; ch++) {
+             if (off == IIP_CH_START_REG + ch * IIP_CH_START_STRIDE && !(val & (1u << IIP_CH_START_SHIFT))) {
+                 iip_ch_row_clear(s, ch);

@@ -1,0 +1,376 @@
+"""Audit the native early-hold trajectory without borrowing witnesses from another boot."""
+
+import argparse
+import json
+from pathlib import Path
+import re
+from unittest.mock import patch
+
+import check_nikon_cold as cold
+from check_nikon_rec import classification
+import check_nikon_lane as lane
+from check_nikon_lane_delay import CALLBACK, completion, continued_call, one, subcalls
+from check_nikon_w8_transition import STOP, correlate_stops
+from run_nikon_hold_drain import BINARY, END, GATES_BINARY, KEYS, RATE
+from run_nikon_lane_delay import checksum
+from run_w8_full_movie import MASTERS, PC, PIN
+from w8_recorded_mov import inspect_structure
+
+
+def json_file(path):
+    return json.loads(path.read_text())
+
+
+def json_lines(path):
+    return [json.loads(line) for line in path.read_text().splitlines()]
+
+
+def read_capture(directory, master):
+    root, log = directory / 'replay', directory.with_suffix('.log')
+    folder = root / 'record'
+    config, manifest, run = (json_file(path) for path in
+                             (root / 'fixture.json', root / 'hold-drain-inputs.json', folder / 'run.json'))
+    build = config['build']
+    cold.require(config['binary'] == manifest['binary'] in (BINARY, GATES_BINARY) and config['pin'] == run['pin'] == manifest['pin'] == PIN
+                 and config['master'] == run['master'] == manifest['master'] == MASTERS[build] == checksum(master)
+                 and config['build'] == run['build'] == manifest['build'],
+                 'wrong build, master or board pin')
+    cold.require(config['quit_resets'] in ([], ['record']), 'unexpected host quit ledger')
+    cold.require(config['observer'] == 'state' and config['arm'] == 'late'
+                 and config['case'] == run['case'] == 'record' and config['settings'] == manifest['settings']
+                 and config['lane'] == build.removeprefix('C').replace('.', '')
+                 and run['keys'] == manifest['keys'] == KEYS and manifest['end_at'] == END,
+                 'wrong observers, settings or input schedule')
+    expected_inputs = {'flash.img', 'card.img', '../scene.bin', '../defaults/factory.bin',
+                       *(f'exmcu/{name}.bin' for name in ('0101', '0106', '0202', '0205', '0207', '0208'))}
+    initial = manifest['files']
+    cold.require(initial.keys() == expected_inputs
+                 and all(re.fullmatch(r'[0-9a-f]{64}', value) for value in initial.values()),
+                 'wrong input fingerprint coverage')
+    for file in sorted(expected_inputs - {'flash.img', 'card.img'}):
+        cold.require(checksum(folder / file) == initial[file], f'changed immutable input: {file}')
+    with (folder / 'flash.img').open('rb') as flash:
+        flash.seek(0x20000)
+        cold.require(flash.read(master.stat().st_size) == master.read_bytes(), 'wrong embedded master')
+
+    events = json_lines(folder / 'events.jsonl')
+    cold.require(run['events'] == events and not any(row[0] == 'probe_error' for row in events),
+                 'wrong guest event ledger')
+    movies = sorted(folder.glob('*.MOV'))
+    cold.require(run['files'] == [[file.name, file.stat().st_size] for file in movies], 'wrong MOV list')
+    outputs = [root / 'fixture.json', *(p for p in folder.iterdir() if p.suffix in ('.MOV', '.json', '.jsonl'))]
+    cold.require(json_file(root / 'hold-drain-outputs.json') ==
+                 {str(file.relative_to(root)): checksum(file) for file in outputs}, 'changed capture outputs')
+
+    lines = log.read_text().splitlines()
+    markers = [line for line in lines if line.startswith('Case: ')]
+    cold.require(markers == [f'Case: {build} defaults', f'Case: {build} record']
+                 and lines.count('  VTIME-END') == 1 and lines.count(f'  VTIME-AT {END}') == 1
+                 and not any('VTIME-ERROR' in line for line in lines)
+                 and [json.loads(line) for line in lines if line.startswith('{"arm"')] == [config],
+                 'mixed or incomplete guest')
+    lines = lines[lines.index(markers[1])+1:]
+    edge = manifest['hpd_ms']
+    cold.require(21980 <= edge <= 22020 and [l for l in lines if l.startswith('LAB-HPD ')] ==
+                 [f'LAB-HPD 1 {edge}'], 'unexpected model HPD input')
+    keys = [line for line in lines if line.startswith('expeed6.keys: movie-record ')]
+    cold.require(keys == [f'expeed6.keys: movie-record {state} at {clock} s'
+                          for state, clock in (('down', '25.000'), ('up', '25.100'),
+                                               ('down', '38.000'), ('up', '38.100'))],
+                 'unmatched delivered REC key')
+    ddc = json_lines(folder / 'ddc.jsonl')
+    cold.verify_transport(ddc)
+    saved = dict(manifest['settings'])
+    cold.require(saved.keys() == {0xc01, 0xc02, 0xc1e, 0xc1f, 0x126d, 0x126e, 0x12a4}
+                 and [saved[k] for k in (0xc01, 0xc1e, 0xc1f, 0x126e, 0x12a4)] == [1, 1, 0, 0, 0]
+                 and saved[0xc02] in RATE.values() and saved[0x126d] in (0, 1),
+                 'not the matched Off/FHD/rate/depth fixture')
+    if saved[0xc02] == RATE[30]:
+        request = cold.exactly(events, 'request')
+        cold.verify_live(ddc, build, 'late', 'state', manifest['settings'], request[1])
+    return config, manifest, lines, events, ddc, movies, checksum(log)
+
+
+def traffic(lines):
+    observed = {}
+    for line in lines:
+        if not line.startswith('TP '):
+            continue
+        _, ns, name, *args = line.split()
+        observed.setdefault(name, []).append((int(ns), *map(int, args)))
+    for tag in ('iip', 'sif', 'sync', 'tg'):
+        rows = observed.get(tag, [])
+        cold.require(all(a[0] < b[0] for a, b in zip(rows, rows[1:])), 'bad clock for ' + tag)
+    sync = observed.get('sync', [])
+    cold.require([index for _, index, *rest in sync] == list(range(len(sync)))
+                 and [end for _, _, end, *rest in sync if end] in ([], [1])
+                 and not any(end for _, _, end, *rest in sync[:-1]), 'bad sync/end ordering')
+    return observed
+
+
+def file_progress(lines, events, movies, build, start):
+    close_tags = ('fs_close', 'switch', 'moov', 'join', 'joined', 'close')
+    index = int(build == 'C1.62')
+    by_pc = {PC[tag][index]: tag for tag in close_tags}
+    stamps = []
+    for line in lines:
+        stop = STOP.fullmatch(line)
+        if stop and int(stop[3]) in by_pc:
+            stamps.append((by_pc[int(stop[3])], int(stop[1])))
+    ledger = [tuple(row) for row in events if row[0] in close_tags]
+    cold.require([tag for tag, _ in stamps] == [row[0] for row in ledger], 'unbound native closure PCs')
+    relevant = [(stamp, row) for stamp, row in zip(stamps, ledger) if stamp[1] > start]
+    stamps = [stamp for stamp, _ in relevant]
+    ledger = [row for _, row in relevant]
+    cold.require(len(movies) <= 1, 'extra MOV')
+    if not movies:
+        return dict(stages=stamps, mov=None)
+    movie = inspect_structure(movies[0].read_bytes())
+    expected = [(tag, 0) if tag in ('joined', 'close') else (tag,) for tag in close_tags]
+    cold.require(ledger[:len(expected)] == expected
+                 and all(row == ('close', 0) for row in ledger[len(expected):]), 'incomplete native closure')
+    video = movie['video']
+    return dict(stages=stamps, mov=dict(sha256=movie['sha256'], samples=video['sample_count'],
+                                      presented=video['presented_count'], timescale=video['timescale'],
+                                      stts=video['stts']))
+
+
+def bounded(lines):
+    marker = f'z6ii: EMU_PAUSE_AT: pausing at virtual {END * 1000} ms'
+    cold.require(lines.count(marker) == 1, 'missing exact model pause')
+    return [f'TP {END * 10**9}' if line == marker else line for line in lines]
+
+
+def route_path(lines, build):
+    rows = subcalls(bounded(lines))
+    route = continued_call(rows, build)
+    first, following = (
+        next(row for row in rows if row.tag == tag and row.args[4] == index and row[2:] == route[bound])
+        for tag, index, bound in (('post-ret', 0, 'post0'), ('try', 1, 'route1'))
+    )
+    selected = rows[rows.index(first)+1:rows.index(following)]
+    callback = [row for row in selected if row.tag == 'route-signal' and row.args[1] & 0x40]
+    cold.require(len(callback) == 1, 'missing or competing route signal')
+    signal = callback[0]
+    wait_caller, _, _, _ = CALLBACK[build]
+    frame = first.args[6] - 0xa8 - 16
+    wait = one([row for row in selected if row.args[6] == frame and row.args[7] == wait_caller],
+               'wait-api')
+    done = one([row for row in selected if row.args[6] == frame], 'wait-done')
+    cold.require(selected.index(wait) < selected.index(signal) < selected.index(done)
+                 and signal.high <= done.high, 'route callback not ordered before return')
+    # The preview checker additionally requires equal clock brackets.
+    # A clock witness can split callback and resumed wait without changing
+    # their identity. Use the enclosing interval for that reused check,
+    # then report both original brackets (never their union as timing).
+    bracket = (signal.low, done.high)
+    joined = [row._replace(low=bracket[0], high=bracket[1]) if row in (signal, done) else row
+              for row in selected]
+    route['completion'] = completion(joined, build, first.args[6])
+    route['completion'].update(signal_ns=signal[2:], resumed_ns=done[2:],
+                               elapsed_ns=(done.low - wait.high, done.high - wait.low))
+    return route
+
+
+def rate_preview(config, lines, events, ddc, movies):
+    """The saved 25p substitution has a different cold admission trajectory."""
+    cold.require(config['build'] == 'C1.70' and not movies and
+                 not set(row[0] for row in ddc) &
+                 {'probe_error', 'trigger', 'intent', 'transition', 'before_request',
+                  'admit', 'accepted', 'finished'} and
+                 not set(row[0] for row in events) & {'request', 'start', 'stop', 'moov', 'join'},
+                 'not the observed 25p no-REC arm')
+    selectors = [state['value'] for tag, _, state in ddc if tag == 'selector']
+    _, _, state = cold.exactly(ddc, 'handler')
+    cold.require(selectors and set(selectors) == {1} and state['0xc02'] == state['0x1620'] == 5
+                 and state['0x126d'] == 0 and state['0x16a5'] == 1, 'wrong 25p live input')
+    tp = traffic(lines)
+    cold.require('sync' not in tp and any(row[-1] == 40_002_222 for row in tp['sif']),
+                 'wrong 25p model clock or unexpected AVC')
+    # Separate stock outer caller at BL 0x10541560; the same index-0
+    # matching/wait validation still applies. Never relabel it as 29.97p.
+    with patch.dict(lane.CALLERS, {'C1.70': (0x10541565, lane.CALLERS['C1.70'][1])}):
+        route = route_path(lines, 'C1.70')
+    lanes = lane.events(bounded(lines))
+    fhd = [(r.low, r.args[4]) for r in lanes if r.tag == 'bus' and r.args[8] == 0x046a07de]
+    peak = next(r for r in lanes if r.tag == 'stored' and r.args[1] == 5)
+    cold.require(route and fhd and all(pitch == 2016 and t > peak.high for t, pitch in fhd),
+                 'wrong 25p preview transition')
+    return dict(start_ns=None, stop_ns=None, ending_command=None, ending_sync=None,
+                route=route['completion'], stored_ns=peak[2:], fhd_commits=fhd,
+                selector=selectors[-1], no_record_reason='no upper request observed')
+
+
+def check_recording(events, ddc, movies):
+    expected = 'closed' if movies else 'completion_unobserved'
+    cold.require(classification(events, ddc) == expected, 'wrong upper recording path')
+
+
+def reporter(config, manifest, lines, events, ddc, movies):
+    if dict(manifest['settings'])[0xc02] == RATE[25]:
+        return rate_preview(config, lines, events, ddc, movies)
+    check_recording(events, ddc, movies)
+    build = config['build']
+    depth = dict(manifest['settings'])[0x126d]
+    span = correlate_stops(lines, ddc, config['sites'])
+    stops = {row['tag']: row for row in span if row['tag'] in ('accepted', 'finished')}
+    cold.require(set(stops) == {'accepted', 'finished'} and
+                 all(row['state']['0x16a5'] == depth for row in stops.values()), 'wrong START/STOP')
+    start, stop = (stops[tag]['time_ns'] for tag in ('accepted', 'finished'))
+    cold.require(start > 25_000_000_000 and stop > start and ('stop', 0) in map(tuple, events),
+                 'missing successful upper START/STOP')
+    tp = traffic(lines)
+    closure = file_progress(lines, events, movies, build, start)
+    sync = tp['sync']
+    ending = sync[-1] if sync[-1][2] else None
+    commands = [(t, deadline) for t, off, value, deadline in tp['arm'] if (off, value) == (0xc00, 0x2000)]
+    cold.require(bool(closure['mov']) == bool(ending), 'AVC end/MOV disagreement')
+    if ending:
+        cold.require(len(commands) == 1 and stop < commands[0][0] < ending[0]
+                     and commands[0][1] == commands[0][0] + 1_000_000 == ending[0],
+                     'ending pulse not tied to H264_CMD 0x2000')
+    else:
+        cold.require(not commands, 'codec was commanded to end but produced no terminal pulse')
+    lane_rows = lane.events(bounded(lines))
+    lanes = lane.producer(lane_rows, build)
+    stored = lane_rows[lanes['stored']]
+    ld = route_path(lines, build)
+    cold.require(ld and ld['outer-1c'][1] <= stored.high and ld['completion']['signal_ns'][0] < stored.high,
+                 'unbound route wake or publication')
+    commits = [r for r in lane_rows if r.tag == 'bus' and r.args[8] == 0x046a07de]
+    cold.require(commits and all(r.args[4:6] in ((2016, 2016), (3024, 3024)) for r in commits),
+                 'missing FHD channel 8 bus')
+    active_turn = [r for r in tp['iip'] if r[1] and start < r[0] < stop][-1]
+    result = dict(start_ns=start, stop_ns=stop, last_nonzero_iip=active_turn,
+                  later_nonzero_iip=sum(t > stop and turn > 0 for t, turn, *_ in tp['iip']),
+                  post_stop_syncs=sum(t > stop and not end for t, _, end, *_ in sync),
+                  ending_sync=ending, ending_command=commands[0] if commands else None, close=closure,
+                  route=ld['completion'], stored_ns=stored[2:],
+                  fhd_commits=[(r.low, r.args[4]) for r in commits])
+    if not closure['mov']:
+        signature = (5, 0, depth, 0x4040104, 1080)
+        first_copy = lane_rows[lanes['stored'] + 1:lanes['stored'] + 7]
+        cold.require(len(first_copy) == 6 and
+                     [row.tag for row in first_copy] ==
+                     ['copy', 'copied', 'snapshot', 'snapshot', 'bridge', 'bridge'],
+                     'missing reconfiguration handoff after flag store')
+        copied_cfg = first_copy[3].args[1]
+        incoming = first_copy[-1].args[2]
+        cold.require(first_copy[0].args == (copied_cfg + 0xac, stored.args[0], 0x428, 5)
+                     and first_copy[1].args == (copied_cfg + 0xac, 5)
+                     and [row.args for row in first_copy[2:4]] ==
+                     [(13, copied_cfg, *signature), (14, copied_cfg, *signature)]
+                     and first_copy[4].args == (29, copied_cfg, incoming, 0x2f90, *signature)
+                     and first_copy[5].args == (30, copied_cfg, incoming, first_copy[5].args[3], *signature),
+                     'unbound full configuration propagation')
+        result['first_reconfig'] = dict(working=hex(copied_cfg), incoming=hex(incoming), ns=first_copy[-1][2:])
+        cold.require(stored.high <= active_turn[0] < stop
+                     and all(r.args[4] == 2016 and r.low < active_turn[0] for r in commits)
+                     and not closure['stages'] and stop < 38_000_000_000,
+                     'not the recognized unclosed-reconfiguration trajectory')
+        iip = [r for r in tp['iip'] if r[0] >= active_turn[0]]
+        cold.require(iip[0][1] > 0 and not any(r[1] for r in iip[1:])
+                     and iip[0][0] < iip[1][0] < stop, 'no IIP producer cutoff')
+        clocks = [r for r in tp['sif'] if r[0] >= active_turn[0]]
+        cold.require(len(clocks) == len(iip) and [r[0] for r in clocks] == [r[0] for r in iip]
+                     and all(r[1] for r in clocks) and clocks[-1][0] > 47_000_000_000,
+                     'sensor schedule not preserved after cutoff')
+        result.update(first_zero_iip=iip[1], preceding_sif=clocks[0],
+                      changed_sif=clocks[1], last_sif=clocks[-1],
+                      preceding_tg=[r for r in tp['tg'] if iip[0][0] < r[0] < iip[1][0]])
+    if config['binary'] == GATES_BINARY:
+        result['gate'] = gates(lines, tp['iip'], stored, stop)
+        cutoffs = result['gate']['cutoffs']
+        if not ending:
+            cold.require(len(cutoffs) == 1 and cutoffs[0]['gate'][0] == result['last_nonzero_iip'][0]
+                         and cutoffs[0]['next_counter'] == result['first_zero_iip'][:2],
+                         'unbound first gate cutoff')
+    else:
+        cold.require(not any(line.startswith('HD ') for line in lines), 'unexpected gate observer')
+    return result
+
+
+def gates(lines, iip, stored, stop):
+    observed, writes = [], []
+    for line in lines:
+        if not line.startswith('HD '):
+            continue
+        _, name, ns, *args = line.split()
+        time = int(ns)
+        if name == 'gate':
+            observed.append((time, *map(int, args)))
+        elif name == 'write':
+            writes.append((time, *[int(word, 16) for word in args]))
+        else:
+            raise ValueError('unknown gate observer event')
+    cold.require([(row[0], row[1]) for row in observed] == [(row[0], row[1]) for row in iip],
+                 'misjoined IIP clock or pre-increment counter')
+    cold.require(all(off in (0x2000, 0x2608) for _, off, _ in writes)
+                 and all(a[0] <= b[0] for a, b in zip(writes, writes[1:])), 'invalid tracked MMIO register')
+    mismatches = []
+    pending = iter(writes)
+    write = next(pending, None)
+    last = {}
+    for gate, following in zip(observed, observed[1:]):
+        time, count, start, mode = gate
+        while write and write[0] <= time:
+            _, off, value = write
+            last[off] = write
+            write = next(pending, None)
+        cold.require(start == last.get(0x2000, (0, 0, 0))[2] & 1
+                     and mode == last.get(0x2608, (0, 0, 0))[2] & 0xff
+                     and following[1] == (count + 1 if start and mode else 0),
+                     'IIP gate/last MMIO write or next counter mismatch')
+        if count and not (start and mode) and stored.high <= time < stop:
+            mismatches.append(dict(gate=gate, next_counter=following[:2],
+                                   last_ch_start=last.get(0x2000), last_in_mode=last.get(0x2608)))
+    overlap = [row for row in observed if stored.high <= row[0] < stop]
+    cold.require(overlap, 'no IIP gate probe after mask publication')
+    return dict(cutoffs=mismatches, interval_ns=(overlap[0][0], overlap[-1][0]),
+                selected=len(overlap), enabled=sum(bool(row[2] and row[3]) for row in overlap))
+
+
+def compare_inputs(left, right, perturbation):
+    for field in ('build', 'master', 'pin', 'keys', 'end_at'):
+        cold.require(left[field] == right[field], f'changed {field}')
+    changes_elf = perturbation == 'observer'
+    cold.require((left['binary'] != right['binary']) == changes_elf, 'wrong observer contrast')
+    expected = {'depth': 0x126d, 'rate': 0xc02, 'hpd': None, 'observer': None}[perturbation]
+    a, b = map(lambda arm: dict(arm['settings']), (left, right))
+    cold.require(a.keys() == b.keys() and {key for key, value in a.items() if b[key] != value} ==
+                 ({expected} if expected else set()), 'unexpected substituted saved setting')
+    cold.require((left['hpd_ms'] != right['hpd_ms']) == (perturbation == 'hpd'), 'wrong HPD contrast')
+    changed = {key for key, value in left['files'].items() if right['files'][key] != value}
+    cold.require(left['files'].keys() == right['files'].keys() and
+                 changed == ({'flash.img'} if expected else set()), 'different capture input bytes')
+
+
+def capture(directory, master):
+    config, manifest, lines, events, ddc, movies, digest = read_capture(directory, master)
+    result = reporter(config, manifest, lines, events, ddc, movies)
+    return dict(log=digest, inputs=manifest, host='FAIL' if config['quit_resets'] else 'PASS', result=result)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('capture', type=Path)
+    parser.add_argument('--master', required=True, type=Path)
+    parser.add_argument('--control', type=Path)
+    parser.add_argument('--perturbation', choices=('depth', 'rate', 'hpd', 'observer'))
+    args = parser.parse_args()
+    if bool(args.control) != bool(args.perturbation):
+        parser.error('--control and --perturbation must be supplied together')
+    result = capture(args.capture, args.master)
+    if args.control:
+        other = capture(args.control, args.master)
+        compare_inputs(result['inputs'], other['inputs'], args.perturbation)
+        if args.perturbation == 'observer':
+            a, b = (capture['result'] for capture in (result, other))
+            cold.require({k: v for k, v in a.items() if k != 'gate'} ==
+                         {k: v for k, v in b.items() if k != 'gate'}, 'observer changed measured path')
+        result = dict(reference=result, control=other, perturbation=args.perturbation)
+    print(json.dumps(result, indent=2, sort_keys=True))
+
+
+if __name__ == '__main__':
+    main()

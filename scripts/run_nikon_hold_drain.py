@@ -1,0 +1,94 @@
+"""Replay a private early-REC hold using the pinned #71 offline board."""
+
+import argparse
+import json
+import os
+from pathlib import Path
+import shutil
+import sys
+from unittest.mock import patch
+
+import run_nikon_ddc as ddc
+from run_nikon_lane_delay import checksum
+
+
+RATE = {25: 5, 30: 4}  # 30 denotes 30000/1001, not exact 30.
+KEYS = 'v@20,r@25,r@38'
+END = 48
+BINARY = 'dc0555efd60b72efe4e0d96ab67347013202137ec721f0895576c47f24e187da'
+GATES_BINARY = '75af7a581ae747da08a229d96087f7fa27724ec2e5f1620cd58e49a291a028ca'
+
+
+def capture(build, master, upstream, output, factory, rate, depth, hpd_ms, gates):
+    binary = Path(os.environ['QEMU'])
+    binary_sha = GATES_BINARY if gates else BINARY
+    if checksum(binary) != binary_sha:
+        raise ValueError('wrong lane-delay ELF')
+    if any(key.startswith('LAB_') for key in os.environ):
+        raise ValueError('start without inherited LAB_ options')
+    if factory.stat().st_size != 0x6c000:
+        raise ValueError('wrong factory capture size')
+    settings = [(key, RATE[rate] if key == 0xc02 else value)
+                for key, value in ddc.request(1, depth, 'off')]
+    prepare = ddc.full.prepare
+
+    def witnessed_prepare(*args):
+        drive, *fixture = prepare(*args)
+        original_main = drive.main
+
+        def main():
+            if Path.cwd().name == 'defaults':
+                shutil.copyfile(factory, 'factory.bin')
+                return 0
+            settle = sys.argv.index('--settle') + 1
+            if sys.argv[settle] != '24' or os.environ['Z6II_KEYS'] != KEYS:
+                raise ValueError('unexpected pinned hold fixture')
+            sys.argv[settle] = str(END - 10)
+            inputs = [Path('flash.img'), Path('card.img'), Path('../scene.bin'),
+                      Path('../defaults/factory.bin'), *sorted(Path('exmcu').glob('*'))]
+            manifest = {
+                'build': build, 'master': ddc.full.MASTERS[build], 'binary': binary_sha,
+                'pin': ddc.full.PIN, 'settings': settings, 'keys': KEYS,
+                'hpd_ms': hpd_ms, 'end_at': END,
+                'files': {str(f): checksum(f) for f in inputs}
+            }
+            Path('../hold-drain-inputs.json').write_text(json.dumps(manifest, indent=2) + '\n')
+            return original_main()
+
+        drive.main = main
+        return drive, *fixture
+
+    code = build.removeprefix('C').replace('.', '')
+    with (
+        patch.object(ddc.full, 'prepare', witnessed_prepare),
+        patch.dict(ddc.SCHEDULES, normal=KEYS),
+        patch.dict(os.environ, LAB_LANE=code, LAB_LANE_DELAY=code, LAB_LANE_HPD_MS=str(hpd_ms)),
+    ):
+        config = ddc.launch(build, master, upstream, output, 'late', 'record',
+                            settings, observer='state')
+
+    outputs = {str(f.relative_to(output)): checksum(f)
+               for f in sorted((output / 'record').iterdir())
+               if f.suffix in ('.MOV', '.json', '.jsonl')}
+    outputs['fixture.json'] = checksum(output / 'fixture.json')
+    (output / 'hold-drain-outputs.json').write_text(json.dumps(outputs, indent=2) + '\n')
+    print(json.dumps(config, sort_keys=True))
+    if config['quit_resets']:
+        raise SystemExit('host FAIL: QMP quit reset (guest status reported separately)')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('build', choices=ddc.full.MASTERS)
+    for name in ('master', 'upstream', 'output', 'factory'):
+        parser.add_argument(name, type=lambda s: Path(s).resolve())
+    parser.add_argument('--rate', choices=RATE, type=int, default=30)
+    parser.add_argument('--depth', choices=(8, 10), type=int, default=10)
+    parser.add_argument('--hpd-ms', choices=range(21980, 22021), metavar='21980..22020',
+                        type=int, default=22000)
+    parser.add_argument('--gates', action='store_true', help='use the read-only IIP gate observer ELF')
+    capture(**vars(parser.parse_args()))
+
+
+if __name__ == '__main__':
+    main()
