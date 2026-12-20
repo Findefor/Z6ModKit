@@ -160,6 +160,17 @@ def switch(writes, read, timer, takes, build):
                 last_tick_row=target)
 
 
+def check_t145_witness(old):
+    require(old and old['last_tick_turn'] == 145 and not old['last_tick_wrote']
+            and old['last_tick_row'] is not None, 'missing T145 refresh witness')
+    word = old['last_tick_row']['W8']['value']
+    # ev_window takes a uint32_t slot, with a special stream-page path
+    # before the DRAM lower bound and alignment checks.
+    require(0x80000000 <= word < 0x100000000 and (word & 0xFFF00000) != 0x80000000
+            and word % 128 != 0 and word == 0xC2D201B9,
+            'expected T145 W8 0xC2D201B9 in model DRAM and misaligned to 128 bytes')
+
+
 def analyze(capture, master, control=None, reference=None, observer_hash=None):
     log = capture.with_suffix('.log')
     config, folder, lines = fidelity.envelope(capture/'replay', log)
@@ -240,6 +251,8 @@ def analyze(capture, master, control=None, reference=None, observer_hash=None):
         if takes:
             result['take'] = chosen_row(takes, w, key[0])
         old = switch(writes, read, timer, takes, key[0])
+        if takes is not None and key == ('C1.62', 'after_wide') and sample == 31:
+            check_t145_witness(old)
         if old:
             older[sample] = tuple(old['FE'])
             old['pre_start'] = w['time'] < state['start']['time_ns']

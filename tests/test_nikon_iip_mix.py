@@ -10,15 +10,15 @@ import check_nikon_iip_mix as mix
 from check_nikon_lineage import CHANGED, EVENT, STORE
 
 
-def store(ns, offset, value, *, pc=0x103BF8D4, r5=None):
+def store(ns, offset, value, *, build='C1.70', r5=None):
     registers = [0]*15
     registers[0] = (offset % 64)//4
     registers[1] = ((offset-0x2200)//64) % 4
-    registers[2] = 0xc237815c
+    registers[2] = mix.SHADOW_BASE[build]
     registers[4] = registers[2]+64*registers[1]
     registers[3] = 0x20100000+offset
     registers[5] = value if r5 is None else r5
-    return [' '.join(['RP', str(ns), f'{offset:x}', f'{value:x}', f'{pc:x}',
+    return [' '.join(['RP', str(ns), f'{offset:x}', f'{value:x}', f'{mix.PUBLISH_PC[build]:x}',
                       *[f'{r:x}' for r in registers]]),
             f'RS set {ns} {offset:x} 4 {value:x}']
 
@@ -90,6 +90,42 @@ class TestIipMix(unittest.TestCase):
         self.assertTrue(out['last_tick_wrote'])
         with self.assertRaisesRegex(ValueError, 'eight-row'):
             mix.switch([old, new], read, timer | {19: 57}, None, 'C1.62')
+
+    def test_t145_needs_the_exact_misaligned_dram_word(self):
+        build = 'C1.62'
+        old = dict(time=10, raw_candidate=55, pair=['8e359000', '8e558e00'], status='matched_scope',
+                   bus=dict(turn=55, base='ef5a6a00'))
+        new = dict(time=18, raw_candidate=144, pair=['94000000', '941ffe00'], status='matched_scope',
+                   bus=dict(turn=144, base='ef5a6a00'))
+        read = dict(writer=0, write_index=1, pair=old['pair'], time=20, age_ns=10, programmed=[])
+        timer = {10: 55, 18: 144, 19: 145}
+        before_t145 = [
+            *store(15, 0x23c4, 0x94000000, build=build),
+            *store(16, 0x23e0, 0xef5a6a00, build=build),
+            'RS take 18 0 144 7 94000000 0 0 0 ef5a6a00',
+        ]
+
+        def replay(word):
+            lines = [
+                *before_t145,
+                *store(18, 0x2204, 0x8e359000, build=build),
+                *store(18, 0x2220, word, build=build),
+                f'RS take 19 0 145 0 8e359000 0 0 0 {word:x}',
+            ]
+            return mix.switch([old, new], read, timer, mix.row_sources(lines), build)
+
+        mix.check_t145_witness(replay(0xC2D201B9))
+        for word in (0, 0x40000000, 0xC2D201BA):
+            with self.subTest(word=hex(word)):
+                # All are invalid in the generic gate; none is the T145 witness.
+                refused = replay(word)
+                self.assertFalse(refused['last_tick_wrote'])
+                with self.assertRaisesRegex(ValueError, 'expected T145 W8'):
+                    mix.check_t145_witness(refused)
+        with self.assertRaisesRegex(ValueError, 'valid W8'):
+            replay(0xC2D20180)
+        with self.assertRaisesRegex(ValueError, 'failed turn not traced'):
+            mix.switch([old, new], read, timer, mix.row_sources(before_t145), build)
 
 
 if __name__ == '__main__':

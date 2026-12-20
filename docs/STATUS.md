@@ -20,7 +20,9 @@ receipts, 28 invalid W8 targets (18 zero and 10 older inputs).
 [Mixed IIP inputs](experiments/nikon-iip-mix.md) · eight alternate W8
 rows are stock-programmed, not inferred from current rings. D00D6600
 changes are chroma only. C1.62 +8 rerouting to a new W1 pair is
-distinct from T145 targeting old FE55 with an unaligned W8 word.
+distinct from T145 targeting old FE55. On C1.62 lever 20 the replay now
+requires W8 C2D201B9 (model DRAM class, remainder 0x39 modulo 128);
+an arbitrary refused W8 does not establish a misalignment cause.
 
 [Late REC](experiments/nikon-late-rec.md#nikon-late-rec) · 48 s
 cold sessions, both builds. At 35 s after settled 3024 Y/C, stock

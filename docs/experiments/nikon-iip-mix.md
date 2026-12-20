@@ -165,12 +165,25 @@ In C1.62/20, IDR31 uses pre-START FE55/T55 (row 6) at
 targets the **same W1 Y** `8E359000` but takes unaligned W8
 `C2D201B9` supplied by publisher `103BEB38` from RAM
 `C23754FC` into `20102220` at 36.561212872 s.
-That word fails the modeled `ev_window` 128-byte alignment gate;
+The strict T145 witness requires that exact word and that it is
+within the [`ev_window` model's DRAM address class](https://github.com/abaeyens/qemu-expeed/blob/663416a2eebf9ea67c6e4fd3bfe5e05606525975/qemu/iip_model.c#L628-L658):
+a 32-bit slot at or above `0x80000000`, excluding its special stream
+page `0x80000000–0x800FFFFF`. This is a base-address classification,
+not a proof of mapped backing or a plane's full extent. The observed
+word fails the 128-byte alignment gate (`W8 % 128 == 0x39`);
 no W1 write is observed for T145 before AVC loads the intact old pair,
 3.008542808 s after the old write. The reason for the invalid native
 shadow word remains open; resemblance to an allocator link is not a
 writer witness. This is a missed refresh of the queued destination,
 not the successful redirected writes seen at +8 turns.
+
+The host regression keeps the generic invalid-W8 check separate from
+the case-specific witness. Substituting either `0` or `0x40000000`
+still gives a generic invalid W8 but cannot establish a misaligned DRAM
+address. Other misaligned DRAM words (e.g. `0xC2D201BA`) also fail the
+exact witness. The aligned `0xC2D20180` fails the generic refusal
+check, and an omitted T145 take fails the trace binding. These
+substitutions exercise the host checker, not the guest or physical IIP.
 
 ## Reproduction and limits
 
@@ -207,6 +220,14 @@ RP, RS, or store witness.
 
 All four original logs match their published SHA-256 values; the host
 rechecks 318 coded pictures (81 + 81 + 78 + 78) per capture set.
+After tightening the T145 witness, both builds passed the original
+and extended host replays at both lever positions; all eight JSON
+outputs were byte-identical to their pre-change reports. In a separate
+in-memory mutation of the C1.62 lever-20 recording trace, the matching
+RP, RS set, and RS take words were changed together for each
+substitution above. The original word passed, all four replacements
+failed, and dropping only the T145 take failed the independent IIP
+timer check.
 Negative checks also reject a master from the other build or a report
 from the other lever. Neither the MOV clock failures nor the limited
 writer census are relaxed. Input bars and DMA callbacks are modeled;
@@ -226,7 +247,7 @@ no camera validation. Hardware NO-GO.
     {"id":"claim.nikon-iip-mix-word","anchor":"nikon-iip-selected-word","label":"The selected native row word supplies the alternate W8 base; the IIP evaluator does not create that base or take the latest global W8 word.","hypothesis":"supported","evidence":["static","emulated"]},
     {"id":"claim.nikon-iip-mix-cache","label":"Cross-frame 2d reuse is necessary to produce the W3/W5 mixture.","builds":["C1.70"],"hypothesis":"refuted","evidence":["static","emulated"]},
     {"id":"claim.nikon-iip-mix-old-row","anchor":"nikon-iip-old-w1","label":"FE48 and FE108 are each one IIP row revolution earlier than the completed W1 at a different destination, unlike FE55.","builds":["C1.62"],"hypothesis":"supported","evidence":["emulated"]},
-    {"id":"claim.nikon-iip-mix-fe55-refused","anchor":"nikon-iip-old-w1","label":"T145 would refresh the queued FE55 W1 destination, but the selected unaligned W8 word is refused and FE55 remains intact at the AVC read.","builds":["C1.62"],"hypothesis":"supported","evidence":["static","emulated"]},
+    {"id":"claim.nikon-iip-mix-fe55-refused","anchor":"nikon-iip-old-w1","label":"C1.62 lever 20 T145 targets the queued FE55 W1 destination; its exact W8 word 0xC2D201B9 is in the modeled DRAM address class but fails 128-byte alignment. No T145 W1 write is observed before the AVC read of intact FE55.","builds":["C1.62"],"hypothesis":"supported","evidence":["static","emulated"]},
     {"id":"claim.nikon-iip-mix-changed-c","label":"All changed access sites at D00D6600 in simultaneous IDR46 are chroma and retain no valid last-writer attribution.","builds":["C1.70"],"hypothesis":"supported","evidence":["emulated"]},
     {"id":"question.nikon-iip-mix-shadow","label":"Which concrete object and write supplied each alternate W8 word before the native publisher's shadow load?","hypothesis":"open","evidence":["unverified"]},
     {"id":"object.nikon-iip-mix-publisher","label":"Thumb STR r5,[r3] publishing a tapped IIP row slot","space":"runtime-code","addresses":{"C1.70":"0x103BF8D4","C1.62":"0x103BEB38"}}
