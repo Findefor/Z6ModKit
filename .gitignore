@@ -487,3 +487,8 @@ camera_*
 !/scripts/check_nikon_w8_source.py
 !/tests/test_nikon_w8_source.py
 !/docs/experiments/nikon-w8-source.md
+
+!/scripts/nikon_pool_witness.c
+!/scripts/check_nikon_w8_lifetime.py
+!/tests/test_nikon_w8_lifetime.py
+!/docs/experiments/nikon-w8-lifetime.md

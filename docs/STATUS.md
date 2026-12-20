@@ -23,8 +23,12 @@ FE markers even without developer replay. Not a physical last-use guarantee.
 
 [W8 source](experiments/nikon-w8-source.md#nikon-w8-source): C1.70 T41
 and C1.62 T37/T69 read their exact allocator-link words through packed
-descriptor copies. Both replays pass with fresh publication witnesses;
-pool lifetime remains unproven.
+descriptor copies. Both replays pass with fresh publication witnesses.
+[W8 pool lifetime](experiments/nikon-w8-lifetime.md#nikon-w8-lifetime):
+C1.70 and C1.62 PASS. The same enrolled node spans the frame-slot
+release-path call and allocator overlap, then supplies the selected
+row at T41 / T37 and T69. The releasing frame pointer and free return
+remain unobserved. Hardware NO-GO.
 
 Selected state pairs replay same-run RAW/registers → developed Y/C for
 all four published IDRs on each build. Observer effect: C1.70 plain changes the sequence; C1.62
