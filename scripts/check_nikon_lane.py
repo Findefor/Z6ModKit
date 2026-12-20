@@ -30,8 +30,9 @@ def events(lines):
     """Bracket TCG helpers with guest clocks. Only the bus callback has exact time."""
     rows, clock, pending = [], 0, []
     for line in lines:
-        if line == 'z6ii: EMU_PAUSE_AT: pausing at virtual 34000 ms':
-            line = 'TP 34000000000'
+        if line in ('z6ii: EMU_PAUSE_AT: pausing at virtual 34000 ms',
+                    'z6ii: EMU_PAUSE_AT: pausing at virtual 48000 ms'):
+            line = 'TP '+line.split()[-2]+'000000'
         if not line.startswith(('LN ', 'TP ')):
             continue
         parts = line.split()
@@ -119,7 +120,7 @@ def source(rows, end, cfg, signature, address):
     return i-3, list(reversed(trail))
 
 
-def channel(rows, i, build, flags, depth):
+def channel(rows, i, build, flags, depth, *, previous_bus=None):
     """Walk one channel-8 write backwards, including the native descriptor-list staging."""
     words = rows[i].args
     wide = flags == 5 and depth == 0
@@ -155,6 +156,15 @@ def channel(rows, i, build, flags, depth):
     require(len(trail) == 3, 'missing a config relocation')
     if copy < pool:
         require(rows[pool].args[2:] == (cfg, flags, depth, 0x4040104), 'missing pool config handoff')
+    elif previous_bus is not None and pool < previous_bus < copy and rows[pool].args[3] == flags:
+        # A pool belongs to its original configuration. The new snapshot
+        # may live in a different slot, with a separately verified gate.
+        original = channel(rows, previous_bus, build, flags, depth)
+        require(original['copy'] < pool < original['gate']
+                and rows[previous_bus].tag == 'bus' and rows[previous_bus].args == words
+                and (cfg == rows[pool].args[2] or
+                     (original['y'], original['c']) == (hex(y), hex(c))),
+                'different pool or commit format')
     else:
         require(flags == 5 and depth == 1 and rows[pool].args[2:] == (cfg, 1, 1, 0x4040104),
                 'only the 8-bit control may reuse a narrow pool')

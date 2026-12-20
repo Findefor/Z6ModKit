@@ -167,8 +167,17 @@ def matrix(rules, build):
                      hdmi='active', sink_10bit='yes', preselected='yes', pc_request='standard')
         result = evaluate(rules, state, build)
         v = result['effects']
+        # A modeled counterexample is neither a manual effect nor physical permission.
+        compare = []
+        if (size, fps, tone) == ('1080', '30', 'off'):
+            if depth == '10':
+                compare = ['claim.nikon-late-retain', 'claim.nikon-late-hold']
+            elif build == 'C1.70':
+                compare = ['claim.nikon-late-eight']
+            compare.append('claim.nikon-late-simultaneous')
         yield dict(build=build, **state, combination=v.get('combination','unknown'),
                    card_movie=v.get('card_movie','unknown'), pc_applied=v.get('pc_applied','unknown'),
+                   model_compare_only=compare,
                    conflicts=result['conflicts'], rules=sorted({r for m in result['reasons'].values()
                                                                for ids in m.values() for r in ids}))
 
@@ -462,7 +471,19 @@ def relations(rules, build, *, knowledge=None, external=None):
         if version == build:
             links.setdefault(rid, []).append(binding['claim'])
     links['movie.stop'].extend(['claim.nikon-cycle-exact', 'question.nikon-cycle-clock'])
+    links['hdmi.depth'].append('claim.nikon-late-retain')
+    links['hdmi.depth'].append('claim.nikon-late-simultaneous')
+    links['movie.start'].append('claim.nikon-late-retain')
+    links['movie.stop'].append('claim.nikon-late-hold')
+    # Optional sibling experiments may not yet be present in this checkout.
+    for rid, peer in (('hdmi.depth', 'claim.nikon-lane-route-gap'),
+                      ('movie.codec', 'claim.nikon-w8-retained-node'),
+                      ('movie.codec', 'claim.nikon-w1-next-fifo'),
+                      ('nlog.record', 'claim.nikon-nlog-octaves-linear')):
+        if peer in knowledge.nodes and build in knowledge.nodes[peer]['runs']:
+            links[rid].append(peer)
     if build == 'C1.70':
+        links['hdmi.depth'].append('claim.nikon-late-eight')
         links['raw.output'].extend(['question.nikon-raw-clock', 'question.safety-zrv'])
     # The nearly-full FAT control is not a two-build result.
     if build in knowledge.nodes['claim.avc-w8-full-space']['runs']:

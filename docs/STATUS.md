@@ -4,6 +4,17 @@ Updated 20 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Separate Nikon documentation track
 
+[Late REC](experiments/nikon-late-rec.md#nikon-late-rec) · 48 s
+cold sessions, both builds. At 35 s after settled 3024 Y/C, stock
+START succeeds, STANDARD observed, 80/80 active jobs **stay 3024**.
+Lever and HPD at 22 s: 35/38 closes, 78 coded, 77 presented, PCM
+−4.8 frames (clock FAIL); 8-bit control stays 2016. Lever at 20 s,
+HPD at 22 s: 81 coded, 80 presented, PCM −1.6 frames; 35/37.8 gives
+75 coded and exact PCM on both. Scoped source attribution only
+3/6 and 4/6 IDRs for lever 20, keys 35/38. A held early 10-bit
+request reaches STOP at 31.601 s but no closure by 48 s. C1.70
+8-bit hold closes. No physical encoding inference. Hardware NO-GO.
+
 [Acceptance correction](experiments/nikon-fidelity.md#nikon-acceptance)
 · Rechecked original captures against typed per-press REC returns and
 strict 4/4 published IDR polarity and developer coverage. C1.70 state

@@ -24,17 +24,17 @@ STOP = re.compile(r'^TP (\d+) stop (\d+) (\d+) 0$')
 SHA = re.compile(r'[0-9a-f]{64}')
 
 
-def correlate_stops(lines, ddc, sites):
+def correlate_stops(lines, ddc, sites, observed=OBSERVED):
     """Match the full ordered PC trace, including CPU 0; exclude single step."""
-    tagged = {sites[tag]: tag for tag in OBSERVED if tag in sites}
-    cold.require(len(tagged) == sum(tag in sites for tag in OBSERVED), 'overlapping observation sites')
+    tagged = {sites[tag]: tag for tag in observed if tag in sites}
+    cold.require(len(tagged) == sum(tag in sites for tag in observed), 'overlapping observation sites')
     stops = []
     for line in lines:
         hit = STOP.fullmatch(line)
         if hit and int(hit[3]) in tagged:
             time, cpu, pc = map(int, hit.groups())
             stops.append((tagged[pc], time, cpu, pc))
-    rows = [r for r in ddc if r[0] in OBSERVED]
+    rows = [r for r in ddc if r[0] in observed]
     cold.require([r[0] for r in rows] == [s[0] for s in stops], 'probe timestamp coverage/order')
     cold.require(all(a[1] <= b[1] for a, b in zip(stops, stops[1:])), 'nonmonotonic probe clock')
     return [dict(tag=tag, time_ns=t, cpu=cpu, pc=hex(pc), state=state)
@@ -239,12 +239,12 @@ def constructor_controls(image, build):
     return rows
 
 
-def capture(directory, master):
+def capture(directory, master, *, lane_elf=LANE_ELF):
     config, folder, lines = envelope(directory/'replay', directory.with_suffix('.log'))
     build = config['build']
     cold.require(digest(master.read_bytes()) == cold.MASTERS[build], 'wrong master input')
     expected = (config['binary'] in BINARIES if 'lane' not in config else
-                config['binary'] == LANE_ELF and config['lane'] == {'C1.70': '170', 'C1.62': '162'}[build])
+                config['binary'] == lane_elf and config['lane'] == {'C1.70': '170', 'C1.62': '162'}[build])
     cold.require(expected and config['arm'] == 'late', 'unexpected model or HPD arm')
     expected_keys = SCHEDULES[config['schedule']]
     run = json.loads((folder/'run.json').read_text())

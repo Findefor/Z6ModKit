@@ -463,6 +463,11 @@ camera_*
 !/scripts/check_nikon_lane.py
 !/tests/test_nikon_lane.py
 !/docs/experiments/nikon-lane.md
+!/scripts/check_nikon_late_rec.py
+!/tests/test_nikon_late_rec.py
+!/patches/nikon-late-rec.patch
+!/patches/nikon-late-dumps.patch
+!/docs/experiments/nikon-late-rec.md
 !/tests/test_nikon_cold.py
 !/patches/nikon-fidelity.patch
 !/patches/zrv-a75fcf9-pcm-timeline.patch
