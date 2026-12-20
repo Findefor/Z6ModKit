@@ -69,6 +69,26 @@
     "discriminator": "At fixed coded output compare tracked top and bottom scene marks, raw rows, scale, preview and track aspect. Use metadata-only and crop-only negatives."
   },
   {
+    "repo": "JKWTCN/z7ii-extensions",
+    "branch": "main",
+    "sha": "c2a4dd9cdf68d87ae8db3d231aa7b94e89b1fa9c",
+    "utc": "2026-12-20T13:49:48Z",
+    "license": "MIT",
+    "license_path": "LICENSE",
+    "license_blob": "011f20405c5d74de6edc0e65d1372a55277c2b13",
+    "locator": "extensions/plugins/movie_open_gate/open_gate_native_record.h#L285-L318",
+    "evidence": "source",
+    "delta": "v0.39.3: retain native plane references before completion, track paired/secondary Raster completion separately from release. Method only.",
+    "comparison": {
+      "base": "bacc13c0b4c025827201fbbb94c47d93f064ae93",
+      "ahead": 1,
+      "changed_paths": 38
+    },
+    "focus": "question.nikon-w1-avc-lease",
+    "rules": ["movie.codec", "movie.stop"],
+    "discriminator": "For a single Z6 II guest and generation, compare the pre-completion Y/C tuple, last actual reads, receipt, notification, return and first overlapping writes. A later descriptor or a bank acknowledgement alone cannot witness the return."
+  },
+  {
     "repo": "WonderLantern/wonder-lantern-z30",
     "branch": "main",
     "sha": "dc8792aede8234be52189d1c43a9d39da5304ddc",

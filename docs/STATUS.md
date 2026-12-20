@@ -39,6 +39,12 @@ The +50 companion now requires uninterrupted all-CPU queue
 membership and consistent counts. Both original replays are unchanged.
 The AVC pair's release condition remains open.
 
+[W1 return window](experiments/nikon-return-window.md) · both builds:
+last observed read precedes bank W1C and preview overwrite. C1.62
+reuses the descriptor before the source drain call; C1.70 rewrites
+the same planes via another descriptor. Neither identifies a release.
+JKWTCN v0.39.3 supplies a method only.
+
 Selected state pairs replay same-run RAW/registers → developed Y/C for
 all four published IDRs on each build. Observer effect: C1.70 plain changes the sequence; C1.62
 plain has no marked activity or extracted movie. Call-site controls
