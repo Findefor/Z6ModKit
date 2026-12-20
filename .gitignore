@@ -441,3 +441,6 @@ camera_*
 !/scripts/nikon_ddc_probe.c
 !/scripts/run_nikon_ddc.py
 !/patches/hdmi-663416a2-ddc.patch
+!/scripts/nikon_differentials.py
+!/tests/test_nikon_differentials.py
+!/docs/nikon/peers.json

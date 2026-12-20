@@ -6,7 +6,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 from check_nikon_ddc import Controller, Input, edid, responder, verify_request
 from check_nikon_joint import Replay, SITES
-from run_nikon_ddc import SINK, merge_settings, request
+from run_nikon_ddc import SINK, observer_case, merge_settings, request
 from test_nikon_admission import delivered
 
 
@@ -42,6 +42,14 @@ class DdcTest(unittest.TestCase):
 
     def test_runner_observes_same_sink_cells_without_unicorn_dependency(self):
         self.assertEqual(SINK, tuple(SITES[b].sink_class for b in ('C1.70', 'C1.62')))
+
+    def test_observer_controls_do_not_silently_change_media(self):
+        self.assertEqual(observer_case('record', 'plain'), 'plain')
+        self.assertEqual(observer_case('record', 'stock'), 'record')
+        for medium in ('absent', 'unformatted', 'full'):
+            self.assertEqual(observer_case(medium, 'ddc'), medium)
+            with self.assertRaises(ValueError):
+                observer_case(medium, 'plain')
 
     def test_replace_not_append(self):
         inputs = request(2, 8, 'hlg')

@@ -120,7 +120,19 @@ def audit_journal(st, layout, image, factory, settings, inputs):
     return dict(records=index+1, sha256=sha256(blob).hexdigest())
 
 
-def launch(build, master, upstream, output, arm, medium, inputs, preflight=False, factory=None):
+def observer_case(medium, observer):
+    # #59: stops alone can change the observed producer phase. Reuse plain
+    # (same keys and FAT as record) for the no-extra-breakpoints contrast.
+    if observer == 'plain' and medium == 'record' and full.KEYS['plain'] == full.KEYS['record']:
+        return 'plain'
+    if observer not in ('stock', 'ddc'):
+        raise ValueError('plain observation requires record medium and identical timed inputs')
+    return medium
+
+
+def launch(build, master, upstream, output, arm, medium, inputs, preflight=False, factory=None,
+           observer='ddc'):
+    case_name = observer_case(medium, observer)
     index = int(build == 'C1.62')
     prepare, card = full.prepare, full.card
     image = master.read_bytes()
@@ -141,8 +153,9 @@ def launch(build, master, upstream, output, arm, medium, inputs, preflight=False
     sink, snapshot = SINK[index], full.CELLS[index][2]
     script = inspect.getsource(observe_ddc) + f'\nobserve_ddc({sites!r}, {cells!r}, {sink}, {snapshot})\n'
     compile(script, 'ddc-gdb', 'exec')
-    config = dict(build=build, pin=full.PIN, master=full.MASTERS[build], arm=arm,
-                  medium=medium, settings=inputs, cells=cells, sites=sites, sink=sink, snapshot=snapshot)
+    config = dict(build=build, case=case_name, observer=observer, pin=full.PIN, master=full.MASTERS[build], arm=arm,
+                  medium=medium, settings=inputs, cells=cells, sites=sites if observer == 'ddc' else {},
+                  sink=sink, snapshot=snapshot)
     if preflight:
         if factory:
             config['journal'] = audit_journal(st, layout, image, factory, settings, inputs)
@@ -157,10 +170,11 @@ def launch(build, master, upstream, output, arm, medium, inputs, preflight=False
     def media(case):
         card(case)
         # full.run restores the defaults script for every cold guest.
-        drive.MASTER_GDB += '\n' + script
+        if observer == 'ddc':
+            drive.MASTER_GDB += '\n' + script
 
     with patch.dict(os.environ, LAB_DDC=arm), patch.multiple(full, prepare=saved, card=media):
-        full.run(build, master, upstream, output, [medium])
+        full.run(build, master, upstream, output, [case_name])
     (output/'fixture.json').write_text(json.dumps(config, indent=2)+'\n')
     return config
 
@@ -182,6 +196,7 @@ def main():
         else:
             run.add_argument('--factory', type=paths, help='previous local defaults store for journal readback only')
         run.add_argument('--medium', choices=('record', 'absent', 'unformatted', 'full'), default='record')
+        run.add_argument('--observer', choices=('ddc', 'stock', 'plain'), default='ddc')
         run.add_argument('--arm', choices=ARMS, default='full')
         run.add_argument('--size', choices=('1080','2160'), default='1080')
         run.add_argument('--depth', type=int, choices=(8,10), default=10)
@@ -192,7 +207,8 @@ def main():
     else:
         inputs = request(1 if args.size == '1080' else 2, args.depth, args.tone)
         result = launch(args.build, args.master, args.upstream, getattr(args,'output',None),
-                        args.arm, args.medium, inputs, args.action == 'preflight', getattr(args, 'factory', None))
+                        args.arm, args.medium, inputs, args.action == 'preflight', getattr(args, 'factory', None),
+                        args.observer)
     print(json.dumps(result, sort_keys=True))
 
 

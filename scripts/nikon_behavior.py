@@ -127,9 +127,24 @@ def evaluate(rules, state, build):
         if matches(rule, state, build):
             for key, val in rule['then'].items():
                 outputs[key][val].append(rule['id'])
-    return dict(build=build, inputs=state, evidence='documented',
-                effects={k: next(iter(v)) for k, v in outputs.items() if len(v) == 1},
-                conflicts={k: v for k, v in outputs.items() if len(v) > 1}, reasons=outputs)
+    result = dict(build=build, inputs=state, evidence='documented',
+                  effects={k: next(iter(v)) for k, v in outputs.items() if len(v) == 1},
+                  conflicts={k: v for k, v in outputs.items() if len(v) > 1}, reasons=outputs)
+    # The card icon and access lamp describe actual card recording.
+    # A self-contradictory observation is not permission, nor a STOP edge.
+    exclusions = []
+    effects = result['effects']
+    if state.get('cards') == 'none' or effects.get('camera_no_card_error') == 'shown':
+        exclusions.append('missing_target_card')
+    if effects.get('card_movie') == 'blocked':
+        exclusions.append('card_movie')
+    if exclusions:
+        for field in ('movie_recording_indicator', 'movie_card_time_remaining', 'movie_card_access_lamp'):
+            if field in effects:
+                del effects[field]
+                result.setdefault('withheld_indicators', {})[field] = dict(
+                    blocked_by=exclusions, reasons=outputs.pop(field))
+    return result
 
 
 def matrix(rules, build):
@@ -347,6 +362,29 @@ def relations(rules, build):
         'movie.codec': ['claim.nikon-developed','claim.nikon-wide-tail', 'claim.avc-w8-source', 'claim.avc-w8-fresh'],
         'raw.output': ['question.frontend-slot-owner'],
     }
+    # Mapping is a place to investigate, never an assertion of implementation.
+    for peer, ids in {
+        'claim.nikon-ddc': 'hdmi.sink nlog.sink hdmi.range-auto-policy',
+        'claim.nikon-matrix': 'hdmi.menu hdmi.config hdmi.invalid hdmi.log hdmi.hlg hdmi.depth hdmi.uhd movie.start',
+        'question.nikon-observer': 'movie.fps-30 movie.codec movie.start',
+        'question.nikon-vr': 'movie.evr movie.no-evr-uhd movie.no-evr-fhd',
+        'question.nikon-mounted': 'movie.start hdmi.no-card hdmi.log hdmi.uhd movie.uhd-card movie.slot',
+        'claim.nikon-rate': 'movie.fps-30 movie.fps-25 movie.base-uhd',
+        'claim.nikon-packing': 'movie.area-1080-fx hdmi.depth hdmi.uhd movie.codec',
+        'claim.nikon-lowbits': 'nlog.curve',
+        'claim.nikon-banks': 'movie.sync-pc movie.codec nlog.curve',
+        'question.nikon-uploader': 'movie.sync-pc movie.portrait-pc nlog.gamut nlog.curve hdmi.view',
+        'question.nikon-resolution': 'movie.monitor-rate-uhd movie.monitor-rate-fast-fhd hdmi.high movie.fast-fhd',
+        'claim.avc-w8-crop': 'movie.evr movie.area-1080-dx',
+        'question.frontend-slot-owner': 'movie.slow-read-30 movie.slow-read-25 movie.slow-read-24',
+        'question.imu-clip-clock': 'movie.evr movie.ibis movie.no-evr-uhd movie.no-evr-fhd movie.sync-vr',
+        'claim.imu-movfs-strings': 'movie.ibis movie.stop',
+        'claim.avc-w8-full-closure': 'movie.card-access-lamp movie.segment-fhd movie.mov',
+        'claim.avc-w8-full-start': 'movie.card-rec-indicator movie.fps-25',
+        'claim.avc-w8-full-fresh': 'movie.codec',
+    }.items():
+        for rid in ids.split():
+            links.setdefault(rid, []).append(peer)
     # The nearly-full FAT control is not a two-build result.
     if build in knowledge.nodes['claim.avc-w8-full-space']['runs']:
         links['movie.slot'].append('claim.avc-w8-full-space')
@@ -375,6 +413,14 @@ def relations(rules, build):
                     yield [field+previous, rid, field+value]
         for peer in links.get(rid, []):
             yield [rid, 'compare_only', peer]
+    from nikon_differentials import comparisons as pinned_comparisons
+    emitted = set()
+    for comparison in pinned_comparisons(rules, build):
+        key = 'pinned:' + comparison['peer']
+        yield [comparison['rule'], 'compare_pinned', key]
+        if key not in emitted:
+            yield [key, 'compared_at', comparison['source']]
+            emitted.add(key)
     # The independent track predates these IDs. Never invent a local graph
     # result in a checkout that only has the pinned public comparison.
     yield ['claim.nikon-depth-alone', 'compared_at', NOTICE_SOURCE]
@@ -625,7 +671,9 @@ def roadmap(rules, build, observations=None):
     for source in sorted(missing):
         priorities.append(dict(priority=3, kind='triage_unlinked_section', source=source,
                                rules=sorted(missing[source])))
-    return dict(coverage=coverage(rules, build), evidence_scope='comparison only; no hardware inference',
+    from nikon_differentials import comparisons as pinned_comparisons
+    pins = list(pinned_comparisons(rules, build))
+    return dict(coverage=coverage(rules, build), pinned_comparisons=pins, evidence_scope='comparison only; no hardware inference',
                 reviewed=Counter(row['kind'] for row in cohort),
                 firmware_evidence=evidence, witnesses=comparisons,
                 transition_coverage=Counter(kind for _, _, kind, _ in handlers),
@@ -840,7 +888,7 @@ def transition(rules, state, build):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=['snapshot','changes','check','query','matrix','capture',
-                                            'rules','tasks','graph','cases','compare','notice','settings','scan','review','coverage','step','sequence','sequence-cases','roadmap','audit','assist'])
+                                            'rules','tasks','graph','cases','compare','notice','settings','scan','review','coverage','step','sequence','sequence-cases','roadmap','differentials','verify-peers','audit','assist'])
     parser.add_argument('inputs', nargs='*', metavar='field=value')
     parser.add_argument('--build', choices=BUILDS, default=BUILDS[0])
     parser.add_argument('--root', type=Path, default=Path('work/nikon'))
@@ -867,10 +915,19 @@ def main():
                                                  object_pairs_hook=graph.unique_keys))
     if action == 'assist':
         return list(assist(rules, build))
-    if action == 'roadmap':
+    if action == 'verify-peers':
+        from nikon_differentials import pin_cards
+        pins = read('peers.json')
+        graph.require(pin_cards(pins['commit']) == pins, 'pinned comparisons differ from the original cards')
+        return dict(commit=pins['commit'], verified=len(pins['peers']))
+    if action in ('roadmap', 'differentials'):
         observations = (json.loads(args.observations.read_text(encoding='utf-8'),
                                    object_pairs_hook=graph.unique_keys) if args.observations else None)
-        return roadmap(rules, build, observations)
+        plan = roadmap(rules, build, observations)
+        if action == 'differentials':
+            from nikon_differentials import report
+            return report(rules, build, plan)
+        return plan
     if action == 'audit':
         return audit_passages(args.root, rules, build)
     if action == 'scan':

@@ -20,6 +20,10 @@ class NikonPackingTest(unittest.TestCase):
         expected = (0x09000001, *live[1:])
         verify_iip_words(live, expected, 0, 0x09000001)
         verify_iip_words(live, live, None, None)
+        shifted = (*live[:10], 0x342620, 0, 0)
+        verify_iip_words(live, shifted, 10, 0x342620)
+        with self.assertRaises(AssertionError):
+            verify_iip_words(live, shifted, None, None)
         for observed in ((0x09000201, *live[1:]), (*expected[:4], 2016, *expected[5:]), expected[:-1]):
             with self.subTest(observed=observed), self.assertRaises(AssertionError):
                 verify_iip_words(live, observed, 0, 0x09000001)

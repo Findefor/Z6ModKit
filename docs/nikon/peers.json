@@ -1,0 +1,190 @@
+{
+  "commit": "b07f9469bc64d0ab92126c3760d50a9f463cfefd",
+  "peers": [
+    {
+      "peer": "claim.avc-profile-publish",
+      "card": "docs/experiments/avc-profile-state.md",
+      "anchor": "state-result",
+      "sha256": "083601cec4684900d19302e36ce4b8da7cbd354b881b33ea577b5815da948357",
+      "label": "With HDMI identifier, CTA 4:2:2, depth zero and movie state, changed gate 40000113 places the rule in a 19-entry pass. The original batch writes 1688=1, selector 2. Removal reverses it.",
+      "hypothesis": "supported",
+      "evidence": [
+        "emulated"
+      ],
+      "builds": {
+        "C1.70": "PASS",
+        "C1.62": "PASS"
+      },
+      "rules": [
+        "hdmi.menu",
+        "hdmi.log"
+      ]
+    },
+    {
+      "peer": "claim.avc-profile-insufficient",
+      "card": "docs/experiments/avc-profile-state.md",
+      "anchor": "state-result",
+      "sha256": "083601cec4684900d19302e36ce4b8da7cbd354b881b33ea577b5815da948357",
+      "label": "State 1 alone suffices to admit a requested profile in the movie fallback.",
+      "hypothesis": "refuted",
+      "evidence": [
+        "emulated"
+      ],
+      "builds": {
+        "C1.70": "PASS",
+        "C1.62": "PASS"
+      },
+      "rules": [
+        "hdmi.sink"
+      ]
+    },
+    {
+      "peer": "claim.avc-profile-guest",
+      "card": "docs/experiments/avc-profile-state.md",
+      "anchor": "state-guest",
+      "sha256": "083601cec4684900d19302e36ce4b8da7cbd354b881b33ea577b5815da948357",
+      "label": "Both saved depths leave the unchanged board at +2D4=2 and selector zero. Guest trace and FAT readback pass; both hosts fail after the endpoint.",
+      "hypothesis": "supported",
+      "evidence": [
+        "static",
+        "emulated"
+      ],
+      "builds": {
+        "C1.70": "PASS"
+      },
+      "rules": [
+        "hdmi.log",
+        "movie.start"
+      ]
+    },
+    {
+      "peer": "claim.avc-display-alone",
+      "card": "docs/experiments/avc-display-notice.md",
+      "anchor": "notice-contrast",
+      "sha256": "daa020465c761585b4db0253b071d909b8857ce78b8beb46b8d49c3dd3b5152b",
+      "label": "The actual 3300 packet alone queues the profile rule in the isolated resolver pass.",
+      "hypothesis": "refuted",
+      "evidence": [
+        "emulated"
+      ],
+      "builds": {
+        "C1.70": "PASS",
+        "C1.62": "PASS"
+      },
+      "rules": [
+        "hdmi.depth"
+      ]
+    },
+    {
+      "peer": "claim.avc-display-fallback",
+      "card": "docs/experiments/avc-display-notice.md",
+      "anchor": "notice-contrast",
+      "sha256": "daa020465c761585b4db0253b071d909b8857ce78b8beb46b8d49c3dd3b5152b",
+      "label": "With 3300=1 the second byte is read as zero and execution still reaches fallback. With 3300=0 the read is skipped.",
+      "hypothesis": "supported",
+      "evidence": [
+        "static",
+        "emulated"
+      ],
+      "builds": {
+        "C1.70": "PASS",
+        "C1.62": "PASS"
+      },
+      "rules": [
+        "hdmi.log",
+        "hdmi.menu"
+      ]
+    },
+    {
+      "peer": "claim.avc-observer-watch",
+      "card": "docs/experiments/avc-observer-phase.md",
+      "anchor": "phase-order",
+      "sha256": "e7989c275c0bbad88ac125f0d7465bcfc17ff2a0c1f64d1bee34237264207811",
+      "label": "Adding only the status watch changes which turn is ready in two contrasts. Removing value logging with the same stops does not remove that effect.",
+      "hypothesis": "supported",
+      "evidence": [
+        "emulated"
+      ],
+      "builds": {
+        "C1.70": "PASS"
+      },
+      "rules": [
+        "movie.codec",
+        "movie.fps-25"
+      ]
+    },
+    {
+      "peer": "claim.avc-observer-older",
+      "card": "docs/experiments/avc-observer-phase.md",
+      "anchor": "phase-result",
+      "sha256": "e7989c275c0bbad88ac125f0d7465bcfc17ff2a0c1f64d1bee34237264207811",
+      "label": "Minimal and status-only observations read earlier W1 pairs seven turns behind; predicate stops instead give one earlier pair and four blanks.",
+      "hypothesis": "supported",
+      "evidence": [
+        "emulated"
+      ],
+      "builds": {
+        "C1.62": "PASS"
+      },
+      "rules": [
+        "movie.codec",
+        "movie.fps-25"
+      ]
+    },
+    {
+      "peer": "claim.avc-observer-clock",
+      "card": "docs/experiments/avc-observer-phase.md",
+      "anchor": "phase-clock",
+      "sha256": "e7989c275c0bbad88ac125f0d7465bcfc17ff2a0c1f64d1bee34237264207811",
+      "label": "The model arms on +440 with a 40002222 ns FE period, then codes on 51 ticks spaced 40002224 ns. The ending tick does not code.",
+      "hypothesis": "supported",
+      "evidence": [
+        "static",
+        "emulated"
+      ],
+      "builds": {
+        "C1.70": "PASS",
+        "C1.62": "PASS"
+      },
+      "rules": [
+        "movie.fps-25"
+      ]
+    },
+    {
+      "peer": "claim.avc-hdmi-hpd-only",
+      "card": "docs/experiments/avc-hdmi-hpd.md",
+      "anchor": "hpd-result",
+      "sha256": "d704dcfb34f7964368339d4af15624d3c6a6fb289f5530c1db5a0d551639ecf2",
+      "label": "An asserted pin alone produces a sink report and makes the saved request effective on this board.",
+      "hypothesis": "refuted",
+      "evidence": [
+        "emulated"
+      ],
+      "builds": {
+        "C1.70": "PASS"
+      },
+      "rules": [
+        "hdmi.sink"
+      ]
+    },
+    {
+      "peer": "claim.avc-hdmi-wait",
+      "card": "docs/experiments/avc-hdmi-hpd.md",
+      "anchor": "hpd-result",
+      "sha256": "d704dcfb34f7964368339d4af15624d3c6a6fb289f5530c1db5a0d551639ecf2",
+      "label": "Repeated high starts setup. In the separate detailed arm the first block wait returns zero on completed attempts, before classification and report dispatch.",
+      "hypothesis": "supported",
+      "evidence": [
+        "static",
+        "emulated"
+      ],
+      "builds": {
+        "C1.70": "PASS"
+      },
+      "rules": [
+        "hdmi.sink",
+        "hdmi.log"
+      ]
+    }
+  ]
+}

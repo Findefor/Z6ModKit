@@ -3,7 +3,6 @@ import argparse
 from contextlib import contextmanager
 import ctypes as ct
 from hashlib import sha256
-from itertools import product
 import json
 from pathlib import Path
 import subprocess
@@ -119,7 +118,10 @@ def transport(build, image, lib):
 
 
 def matrix(build, image, lib):
-    for dimension, depth, tone in product((1, 2), (0, 1), ('off','nlog','hlg')):
+    from nikon_behavior import load
+    from nikon_differentials import transport_cases
+    for case in transport_cases(load(), build):
+        dimension, depth, tone = case['request']
         devices = []
 
         def factory(version, raw, cpu):

@@ -199,5 +199,16 @@
   {"id": "ccp.wb-fluorescent", "source": "ccp2#White Balance", "when": {"ccp": "connected", "ccp_movie_wb": "fluorescent"}, "then": {"ccp_wb_submenu": "bulb_types"}},
   {"id": "ccp.wb-protect", "source": "ccp2#Protect", "when": {"ccp": "connected", "ccp_movie_wb": "preset", "ccp_protect": "on"}, "then": {"ccp_selected_preset": "protected"}},
   {"id": "ccp.wb-comment", "source": "ccp2#Comment", "when": {"ccp": "connected", "ccp_movie_wb": "preset", "ccp_action": "edit_comment"}, "then": {"ccp_preset_comment_max_chars": "36"}},
-  {"id": "ccp.pc-edit", "source": "ccp2#Picture Control", "when": {"ccp": "connected", "ccp_action": "edit_picture_control"}, "then": {"ccp_picture_control_editor": "picture_control_utility_2"}}
+  {"id": "ccp.pc-edit", "source": "ccp2#Picture Control", "when": {"ccp": "connected", "ccp_action": "edit_picture_control"}, "then": {"ccp_picture_control_editor": "picture_control_utility_2"}},
+  {"id": "movie.evr-request-icon", "source": "07_the_i_menu_03.html#movie_electronic_vr", "when": {"mode": "movie", "evr": "on"}, "then": {"movie_evr_selection_icon": "shown"}},
+  {"id": "movie.photo-pc-icon", "source": "07_the_i_menu_03.html#same_as_photo_settings", "when": {"movie_pc_setting": "photo"}, "then": {"movie_pc_photo_link_icon": "shown"}},
+  {"id": "movie.photo-wb-icon", "source": "07_the_i_menu_03.html#same_as_photo_settings", "when": {"movie_wb_setting": "photo"}, "then": {"movie_wb_photo_link_icon": "shown"}},
+  {"id": "movie.photo-adl-icon", "source": "07_the_i_menu_03.html#same_as_photo_settings", "when": {"movie_adl_setting": "photo"}, "then": {"movie_adl_photo_link_icon": "shown"}},
+  {"id": "movie.photo-vr-icon", "source": "07_the_i_menu_03.html#same_as_photo_settings", "when": {"movie_vr_setting": "photo"}, "then": {"movie_vr_photo_link_icon": "shown"}},
+  {"id": "hdmi.range-auto-policy", "source": "11_connecting_to_computers_and_hdmi_devices_02.html#output_range", "when": {"rgb_range": "auto"}, "then": {"hdmi_rgb_range_policy": "match_device"}},
+  {"id": "movie.monitor-rate-uhd", "source": "07_the_i_menu_03.html#frame_size_rate", "when": {"size": "2160", "fps": ["50", "60"]}, "then": {"monitor_fps_matches_selected": "no"}, "since": "C1.10"},
+  {"id": "movie.monitor-rate-fast-fhd", "source": "07_the_i_menu_03.html#frame_size_rate", "when": {"size": "1080", "fps": ["100", "120"]}, "then": {"monitor_fps_matches_selected": "no"}},
+  {"id": "movie.card-rec-indicator", "source": "04_basic_photography_and_playback_02.html#shooting_movies_auto_mode", "when": {"mode": "movie", "exposure": "auto", "state": "recording", "target": "card"}, "then": {"movie_recording_indicator": "shown", "movie_card_time_remaining": "estimate"}},
+  {"id": "movie.card-access-lamp", "source": "04_basic_photography_and_playback_02.html#caution_movie_memory_card_access_lamp", "when": {"mode": "movie", "state": "recording", "target": "card"}, "then": {"movie_card_access_lamp": "lit"}},
+  {"id": "movie.mic-off-clip-icon", "source": "09_menu_guide_04_23.html#caution_movies_without_sound", "when": {"clip_mic_at_recording": "off"}, "then": {"movie_mic_off_clip_icon": "shown"}}
 ]

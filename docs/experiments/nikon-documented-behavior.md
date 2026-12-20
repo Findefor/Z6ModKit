@@ -667,10 +667,15 @@ above, little-endian Thumb, runtime hexadecimal, file offset = PC −
 * Four native IIP input records match the two alternating MIPU plane
   pairs. Mode 6 → 7 changes channel 8 word 0 from 09000201 to 09010001,
   both strides and C offset; extent remains 2014×1130. Channel 1 stays
-  09000201 at pitch 1920, not the HDMI descriptor. Seven rebuilds with
+  09000201 at pitch 1920, not the HDMI descriptor. Nine rebuilds with
   poisoned destination fields: at fixed wide pitches, format 2 → 0
-  alone gives 09000001; tag 1 → 2 alone gives 09010201. Pitch, extent,
-  plane gap and ignored crop are tested separately. The original consumer
+  alone gives 09000001; tag 1 → 2 alone gives 09010201. Y/C pitch, width
+  and crop X are separate controls. Correction to stage 9: the first seven
+  cases checked C−Y in live ports, not by independent substitution. Two
+  additional controls move C by 512 bytes: changing the absolute source
+  pointer alone has no effect in this isolated builder; changing the
+  pre-normalized window +14 changes **only** word 10 by 512. This does
+  not trace the earlier producer of that relative address. The original consumer
   **programs** the format independently of pitch. No DMA in this test.
 * Eight groups of differences in the MIPU store sequences include
   +404/408/410/42C/E14: (1,1,1,3,0) → (2,0,0,2,1). The pinned
@@ -772,8 +777,8 @@ The [adapter](../../patches/hdmi-663416a2-ddc.patch) replaces, not stacks
 on, the HPD patch. Export the exact upstream git pin, apply with zero fuzz,
 build in the isolated environment above. The GIC SPI 84−32 and interrupt
 timing are hypotheses. The host runner reuses the original cold defaults,
-timed keys, XQD device, FAT, START/STOP and observers. Only the seven
-saved inputs change (replace C02, never append twice). Both cached defaults
+timed keys, XQD device, FAT, START/STOP and observers. Seven saved
+inputs are supplied (replace C02, never append twice). Both cached defaults
 passed 94-record journal readback; crossed factories rejected. A clean
 source export and stubbed adapter tests **are not a Linux board run**.
 Inspect ddc.jsonl alongside events.jsonl; compare pin, silent, partial,
@@ -916,6 +921,77 @@ sources, EDID captures, card images or movies are committed.
     ["question.nikon-mounted","depends_on","claim.nikon-matrix"],
     ["question.nikon-mounted","depends_on","claim.avc-w8-full-start"],
     ["question.nikon-mounted","depends_on","claim.avc-w8-full-closure"]
+  ]
+}
+```
+</details>
+
+<a id="nikon-differentials"></a>
+## Can a documentary comparison be promoted to an execution result?
+
+**No automatic promotion.** Host checks PASS against both scoped rule
+sets. [Reproduction and contracts](../nikon/README.md#differential-experiments).
+Eleven additions cover Nikon's
+[movie i menu](https://onlinemanual.nikonimglib.com/z7II_z6II/en/07_the_i_menu_03.html#frame_size_rate),
+[RGB matching policy](https://onlinemanual.nikonimglib.com/z7II_z6II/en/11_connecting_to_computers_and_hdmi_devices_02.html#output_range),
+[recording indicators](https://onlinemanual.nikonimglib.com/z7II_z6II/en/04_basic_photography_and_playback_02.html#shooting_movies_auto_mode)
+and [silent clip mark](https://onlinemanual.nikonimglib.com/z7II_z6II/en/09_menu_guide_04_23.html#caution_movies_without_sound).
+Do not infer eVR actuation from its selection icon, a wire range from
+Auto, an exact monitor clock from note 3, or an earlier clip's mic setting
+from the current one. Contradicted card indicators are withheld, not STOPs.
+
+| Scope | C1.70 | C1.62 |
+| --- | ---: | ---: |
+| Active documentary rules | 1066 | 1057 |
+| Mapped to local comparison peers | 56 | 55 |
+| Reviewed exact original-execution joins | 0 | 0 |
+| Focused witnesses, including three negative baselines | 211 | 210 |
+| Missing-premise controls | 487 | 484 |
+| Alternatives / no single alternative found | 384 / 103 | 382 / 102 |
+| Alternatives changing multiple effective inputs | 75 | 75 |
+
+9,051 predicate controls and 164 temporal cases per build; no formal
+overlaps with conflicting effects. The two lower MOV witnesses each
+match file rate and codec. Three other rules lack comparable observations.
+An unknown setting or timing is not a contradiction. Replaying all 12
+generated saved requests per build gave byte-identical result JSON to
+the separate fixed matrix, including four deliberately invalid menu
+pairs. The retained upper refusal is not evidence of an HDMI ban.
+
+[Ten pinned claims](../nikon/peers.json) from #55, #58, #59 and #60
+were parsed from the local main revision, not reimplemented. Compare
+saved vs live state, notice vs dispatch, and HPD vs EDID. The HPD-only
+result is C1.70 only. #59's observer sensitivity is build-specific:
+repeat the same record input with `--observer plain` (no additional
+observers), `stock` (original card probes) and `ddc` (also transport).
+All six journal preflights pass. Do not stitch different guests or treat
+the presence of an observer as proof of neutrality.
+
+<details>
+<summary>Evidence graph · documentary contrasts, not firmware findings</summary>
+
+<!-- research-graph -->
+```json
+{
+  "id":"exp.nikon-contrasts",
+  "label":"Host documentary contrasts with versioned stock comparisons",
+  "anchor":"nikon-differentials",
+  "runs":{"C1.70":{"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"},"C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"}},
+  "scripts":["scripts/nikon_behavior.py","scripts/nikon_sequence.py","scripts/nikon_differentials.py","scripts/check_nikon_ddc.py","scripts/run_nikon_ddc.py"],
+  "conditions":"Versioned documentary rules, separate graph peers and one-input controls. Replay the generated 30p saved grid in the bounded DDC fixture.",
+  "limits":"Only the transport matrix executes firmware. No new mounted replay, sensor observation or exact documentary confirmation.",
+  "nodes":[
+    {"id":"question.nikon-observer","label":"With identical saved settings and media, which live rate, sink and picture observations survive removal of transport and card stops?","evidence":["unverified"],"hypothesis":"open"},
+    {"id":"question.nikon-vr","label":"Can an effective stabilization state be joined to the original timed crop rather than an icon or a BVR string?","evidence":["unverified"],"hypothesis":"open"}
+  ],
+  "edges":[
+    ["question.nikon-observer","depends_on","question.nikon-mounted"],
+    ["question.nikon-observer","depends_on","claim.nikon-rate"],
+    ["question.nikon-observer","depends_on","claim.nikon-matrix"],
+    ["question.nikon-observer","depends_on","question.nikon-uploader"],
+    ["question.nikon-vr","depends_on","question.imu-clip-clock"],
+    ["question.nikon-vr","depends_on","claim.imu-movfs-strings"],
+    ["question.nikon-vr","depends_on","claim.avc-w8-crop"]
   ]
 }
 ```

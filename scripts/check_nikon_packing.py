@@ -209,6 +209,10 @@ def replay_iip_fields(image, build, live):
         ('pitch_c', (4, 'H', 3088), 5, 3088),
         ('width', (0x0a, 'H', 2000), 8, 1130 << 16 | 2000),
         ('crop_x_ignored', (0x0e, 'H', 18), None, None),
+        # Contrast moving absolute C in the source with moving only the
+        # normalized C offset in the live builder's independent input.
+        ('absolute_c', (0x18, 'I', unpack('<I', original[24:28])[0]+512), None, None),
+        ('window_gap', (0x14, 'I', live['words'][10]+512), 10, live['words'][10]+512),
     )
     rows = {}
     for name, substitute, changed, expected in cases:
@@ -222,13 +226,15 @@ def replay_iip_fields(image, build, live):
         # the remaining bytes, including normalized Y/C addresses and direction.
         if substitute:
             offset, fmt, value = substitute
-            trace.put(source + offset, fmt, value)
+            target = window if name == 'window_gap' else source
+            trace.put(target + offset, fmt, value)
         trace.run(sites.iip_builder, source, window)
         trace.run(sites.iip_pack, node, stop=sites.iip_store + 0x0c)
         words = trace.unpack(IIP + 0x600, '13I')
         assert word(trace, IIP + 0x2c) == 8
         verify_iip_words(live['words'], words, changed, expected)
-        rows[name] = dict(input=substitute, changed_word=changed, words=words)
+        rows[name] = dict(input=substitute, changed_word=changed, words=words,
+                          origin='window' if name == 'window_gap' else 'descriptor')
     return rows
 
 

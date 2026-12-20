@@ -294,3 +294,40 @@ This tests a requested DX/normal → forced FX/high → released override.
 It does not prove that the camera restores a saved setting. Next-effects
 without a handler generate explicit classification tasks; relative position
 or numbering rules are not concrete identities.
+
+## Differential experiments
+
+```sh
+# Private observations optional; see Stock replay for their origin.
+python3 scripts/nikon_behavior.py differentials --build C1.70 --observations work/movie170.json
+python3 scripts/nikon_behavior.py differentials --build C1.62 --observations work/movie162.json
+# Only if the pinned Git object is present locally (no fetch).
+python3 scripts/nikon_behavior.py verify-peers
+```
+
+The same `transport_cases` drive the native `check_nikon_ddc.py` matrix.
+Its request tuple is saved size (1 FHD, 2 UHD), raw depth (0 ten,
+1 eight) and requested tone. The scenario's active HDMI and capable
+sink are **documentary premises**, not readings. `menu_negative` marks
+deliberately excluded combinations. No menu or recording oracle.
+
+Each selected rule has a baseline, its effective premises, the outputs
+attributable to it, and controls dropping one premise or changing one
+coordinate. Frame coordinates must project onto a Nikon table row. A
+partial row is not a complete valid configuration. Do not execute a
+blocked baseline as a positive case. `effective_changes` shows when a
+single edit changes additional effective coordinates. `unresolved` lists
+missing legal contrasts; the alternative may be null. An invariant may
+retain the premise. Effect status unknown does not mean denial.
+
+Coverage counts are **not additive**. `mapped` counts local graph peers,
+`pinned_rules` the separate version-filtered comparisons in [peers.json](peers.json).
+Use `pin_cards(full_commit)` in [nikon_differentials.py](../../scripts/nikon_differentials.py)
+to regenerate from the local main history and inspect changes before updating.
+A claimed result, a refuted explanation and a BLOCKED run are different.
+Witness PASS/FAIL/BLOCKED counts are distinct rule IDs **per status**,
+so mixed cases can contribute to multiple columns. Even a matching MOV
+witness is not original execution of every premise and consequence.
+`REVIEWED_JOINS` requires a build, full rule fingerprint and independently
+reviewed, supported original-execution graph claim. Do not populate it
+from IDs, output equality or run status alone.

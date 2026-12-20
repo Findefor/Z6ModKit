@@ -4,6 +4,13 @@ Updated 20 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Separate Nikon documentation track
 
+[Generated contrasts](experiments/nikon-documented-behavior.md#nikon-differentials):
+C1.70 / C1.62: 56 / 55 rules mapped to graph peers, **zero** exact
+execution confirmations. 384 / 382 single-input alternatives, 75 on
+each build also change other effective inputs. The same saved grid now
+drives the DDC test. Compare plain/stock/ddc observers before attributing
+timing to a profile. Run `differentials` and `verify-peers` offline.
+
 [Layout](experiments/nikon-documented-behavior.md#nikon-layout) and
 [DDC](experiments/nikon-documented-behavior.md#nikon-ddc): both builds PASS.
 W8 and HDMI widen both strides. Channel 8 commits a separate format bit;
@@ -27,7 +34,7 @@ is not an upper START, packed conversion, real HDMI or profile pixel test.
 [Documentary model and replay](nikon/README.md): 576 indexed EN/RU
 pages; 180 baseline menu items per locale. The [semantic audit](experiments/nikon-documented-behavior.md#nikon-semantic)
 classifies 532/532 EN candidates and 46/46 controls. Only seven became
-enumerations. C1.70 PASS (1,055 rules), C1.62 PASS (1,046); 8,992
+enumerations. C1.70 PASS (1,066 rules), C1.62 PASS (1,057); 9,051
 predicate checks per build, no formal conflicting overlaps. The
 [temporal sweep](experiments/nikon-documented-behavior.md#nikon-consequences)
 checks 164 rows per build (117 annotated rule/effect pairs). Standby
