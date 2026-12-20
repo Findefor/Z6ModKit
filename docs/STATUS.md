@@ -44,7 +44,7 @@ last observed read precedes bank W1C and preview overwrite. C1.62
 reuses the descriptor before the source drain call; C1.70 rewrites
 the same planes via another descriptor. Neither identifies a release.
 JKWTCN v0.39.3 supplies a method only. Both first-overlap replays
-pass with a unique take, restart-local row and register/bus W8 match.
+pass with ordered RS clocks, a unique take, restart-local row and W8 match.
 
 Selected state pairs replay same-run RAW/registers → developed Y/C for
 all four published IDRs on each build. Observer effect: C1.70 plain changes the sequence; C1.62

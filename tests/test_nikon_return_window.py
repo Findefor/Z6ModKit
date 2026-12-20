@@ -112,6 +112,14 @@ class ReturnWindowTest(unittest.TestCase):
                     window.publication_at_write(lines, [s.split() for s in lines], 'C1.70', write)
                 publication.assert_not_called()
 
+    def test_future_or_zero_register_time_is_not_preceding(self):
+        write = dict(self.overwrite, bus=dict(turn=17, base='ed0eac00'))
+        for y, w8 in ((35, 41), (0, 35), (36, 35), (35, 0)):
+            lines = [f'RS set {y} 2204 4 88000000', f'RS set {w8} 2220 4 ed0eac00',
+                     'RS take 40 0 17 0 88000000 0 0 0 ed0eac00']
+            with self.subTest(y=y, w8=w8), self.assertRaisesRegex(ValueError, 'RS clock'):
+                window.publication_at_write(lines, [s.split() for s in lines], 'C1.70', write)
+
     def test_publication_rejects_missing_or_interrupted_take(self):
         write = dict(self.overwrite, bus=dict(turn=17, base='ed0eac00'))
         for tail in ([], ['RS take 40 0 17 0 88000000']):

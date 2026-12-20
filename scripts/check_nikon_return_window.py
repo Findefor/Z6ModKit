@@ -78,8 +78,8 @@ def drain_observation(events, source, descriptor, lr, after, before):
 
 def publication_at_write(lines, rows, build, write):
     """Replay the current row on this local epoch (the turn counter can restart)."""
-    key = ['RS', 'take', str(write['time']), '0']
-    takes = [(i, row) for i, row in enumerate(rows) if row[:4] == key]
+    takes = [(i, row) for i, row in enumerate(rows) if row[:2] == ['RS', 'take']
+             and len(row) >= 4 and int(row[2]) == write['time'] and int(row[3]) == 0]
     require(takes, 'missing row take for first subsequent write')
     require(len(takes) == 1, 'ambiguous row takes for first subsequent write')
     (i, take), = takes
@@ -88,8 +88,13 @@ def publication_at_write(lines, rows, build, write):
     require(turn > 0 and turn == write['bus']['turn'] and slot == (turn-1) % 8,
             'later W1 output disagrees with local turn or row')
     regs = {}
-    for row in rows[:i]:
-        if row[:2] == ['RS', 'set']:
+    previous = 0
+    for j, row in enumerate(rows):
+        if row[:2] in (['RS', 'set'], ['RS', 'take']):
+            require(len(row) >= 4 and 0 < int(row[2]) and previous <= int(row[2]),
+                    'nonpositive or reversed RS clock')
+            previous = int(row[2])
+        if j < i and row[:2] == ['RS', 'set']:
             program(regs, row)
     y = int(write['pair'][0], 16)
     require((slot, 1) in regs and int(regs[slot, 1][1], 16) == int(take[6], 16) == y,

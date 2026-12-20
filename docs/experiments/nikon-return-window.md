@@ -118,12 +118,15 @@ a source of missing event or pixel evidence.
 "$py" -m unittest discover -s tests -p test_nikon_return_window.py
 ```
 
-Both original replays and all 12 unit tests pass. Controls include
+Both original replays and all 13 unit tests pass. Controls include
 disjoint and partial overlaps, later reads, unchanged planes, false
 bank and drain joins, wrong observer, and restart-local row selection.
 The row check rejects missing, truncated or duplicate takes and
 rejects W8 disagreements with either the programmed register or the
-bus input base.
+bus input base. Independent review moved the W8 program from
+32221992656 to 32415396849 ns, one ns after the take, without moving
+the log lines. File order alone had admitted that impossible history.
+Require positive nondecreasing RS clocks as well as file order.
 
 Two in-memory C1.70 trace mutations reproduced the #79 false
 acceptances without mocking the publication resolver. Relabeling
@@ -155,7 +158,7 @@ Hardware remains NO-GO.
   "anchor":"nikon-return-window",
   "runs":{"C1.70":{"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"},"C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"}},
   "scripts":["scripts/check_nikon_return_window.py","scripts/check_nikon_w1_next.py","scripts/check_nikon_owner.py","scripts/check_nikon_fidelity.py"],
-  "conditions":"Original cold state-direct W1 queue capture and unchanged same-build reason control. One selected IDR per build; all measured writes checked for first overlap. Unique channel-0 take at the write time, restart-local row and W1/W8 register-to-traffic agreement.",
+  "conditions":"Original cold state-direct W1 queue capture and unchanged same-build reason control. One selected IDR per build; all measured writes checked for first overlap. Positive ordered RS clock, unique channel-0 take at the write time, restart-local row and W1/W8 register-to-traffic agreement.",
   "limits":"Only model-instrumented reads and W1 writes. Group W1C and a source-pool helper entry do not establish an AVC owner mutation. The exact return remains open.",
   "nodes":[
     {"id":"claim.nikon-return-window-overwrite","label":"The observed old W1-backed AVC pair is read before bank W1C and first overwritten in later preview, through a fresh +0x70 visit on both builds.","hypothesis":"supported","evidence":["static","emulated"]},
