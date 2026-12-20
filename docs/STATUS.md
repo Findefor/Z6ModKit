@@ -86,6 +86,10 @@ physical slot 3→1 across banks: 2/94. C1.62 lever 22: 24 reversals
 without retained pairs. All 617 residence segments checked against the
 original W1 journals; inconsistent writer/dev, boundaries and target swaps rejected.
 No guest or MOV changed.
+[Fixed sync choice](experiments/nikon-w1-choice.md): both exact W1
+pairs already ready in 82/82 non-retained 3→1 reversals. Across 106
+triples, 123 reduces reversals 97→27 but latest hits fall 95→2.
+Both builds PASS; predicted addresses are not new stock reads.
 
 [Color](experiments/nikon-color-fidelity.md): RAW737 → 165.266 before
 Y2Y → 228 vs reference 92.731. Cold Off Y/C replays PASS; calibrated
