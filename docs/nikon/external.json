@@ -1,0 +1,217 @@
+[
+  {
+    "repo": "xioi/z6iifw_patch",
+    "branch": "master",
+    "sha": "a75fcf926debfaaaec7e8fda0fd76dccb80b2467",
+    "utc": "2026-12-18T13:16:17Z",
+    "license": "MIT",
+    "license_path": "LICENSE",
+    "license_blob": "011f20405c5d74de6edc0e65d1372a55277c2b13",
+    "locator": "docs/research-notes.md#L2061-L2072",
+    "evidence": "plan",
+    "delta": "ZRV streaming and optional class-pool backend; sampling plan, not an Open Gate implementation.",
+    "comparison": {
+      "base": "caa77dd640298dc07d133092fcc047db68e7e192",
+      "ahead": 98,
+      "changed_paths": 57
+    },
+    "focus": "question.open-gate-window",
+    "rules": [
+      "movie.area-1080-fx",
+      "photo.image-size-fx-large"
+    ],
+    "discriminator": "At fixed coded output compare tracked top and bottom scene marks, raw rows, scale, preview and track aspect. Use metadata-only and crop-only negatives."
+  },
+  {
+    "repo": "abaeyens/qemu-expeed",
+    "branch": "main",
+    "sha": "aef38ddeac5491f39560138211c99db9f265bbe2",
+    "utc": "2026-12-19T18:02:19Z",
+    "license": "GPL-2.0 text; or-later scope not established by COPYING alone",
+    "license_path": "COPYING",
+    "license_blob": "d159169d1050894d3ea3b98e1c965c4058208fe1",
+    "locator": "qemu/mipu_model.c",
+    "evidence": "source",
+    "delta": "Board GPIO, settings and launcher changed. MIPU C blob 1efd94157b575d8b80ab9f0b1f2dc3d38f8139a6 matches 2a29e303. Do not mix the changed launcher with #59.",
+    "comparison": {
+      "base": "2a29e303ead1888c52a3b2e3fcb9c70c4cb2e209",
+      "ahead": 11,
+      "changed_paths": 28
+    },
+    "focus": "question.nikon-resolution",
+    "rules": [
+      "hdmi.high-setting",
+      "hdmi.uhd"
+    ],
+    "discriminator": "Check VIC 95 against 96/97 in native timing selection and distinguish producer rate, sink negotiation and actual delivered resolution."
+  },
+  {
+    "repo": "JKWTCN/z7ii-extensions",
+    "branch": "main",
+    "sha": "bacc13c0b4c025827201fbbb94c47d93f064ae93",
+    "utc": "2026-12-19T16:24:48Z",
+    "license": "MIT",
+    "license_path": "LICENSE",
+    "license_blob": "011f20405c5d74de6edc0e65d1372a55277c2b13",
+    "locator": "docs/movie-open-gate.md",
+    "evidence": "author_hardware",
+    "delta": "v0.39.2 documents 25/30/50 selections at 2058x1372 and a panning seam at 50.",
+    "comparison": {
+      "base": "dac7884addd0dd583ef516d9a498b33d21980f5e",
+      "ahead": 14,
+      "changed_paths": 213
+    },
+    "focus": "question.open-gate-window",
+    "rules": [
+      "movie.area-1080-fx",
+      "photo.image-size-fx-large"
+    ],
+    "discriminator": "At fixed coded output compare tracked top and bottom scene marks, raw rows, scale, preview and track aspect. Use metadata-only and crop-only negatives."
+  },
+  {
+    "repo": "WonderLantern/wonder-lantern-z30",
+    "branch": "main",
+    "sha": "dc8792aede8234be52189d1c43a9d39da5304ddc",
+    "utc": "2026-12-19T17:16:57Z",
+    "license": "MIT root with stated sound-file and third-party exclusions",
+    "license_path": "LICENSE",
+    "license_blob": "432e112a047795beec9355fbe0b33ca27ddeb884",
+    "locator": "docs/open-gate-32-readout.md#L897-L922",
+    "evidence": "author_hardware",
+    "delta": "4K full-height research and menu integration. A tkhd experiment is separate from sensor observations.",
+    "comparison": {
+      "base": "e37d9d4de24783562ec3d0215d3924e019d559d6",
+      "ahead": 43,
+      "changed_paths": 115
+    },
+    "focus": "question.open-gate-window",
+    "rules": [
+      "movie.area-1080-fx",
+      "photo.image-size-fx-large"
+    ],
+    "discriminator": "At fixed coded output compare tracked top and bottom scene marks, raw rows, scale, preview and track aspect. Use metadata-only and crop-only negatives."
+  },
+  {
+    "repo": "n510z/z50-open-gate",
+    "branch": "main",
+    "sha": "74ac3da4dc3c04c41567052c567fdbee958aaee6",
+    "utc": "2026-12-17T21:27:15Z",
+    "license": "GPL-3.0-or-later for own material per README; check third-party terms",
+    "license_path": "LICENSE",
+    "license_blob": "3877ae0a7ff6f94ac222fd704e112723db776114",
+    "locator": "README.md#L239-L256",
+    "evidence": "author_hardware",
+    "delta": "First comparison. One-body YA table checks and separate author-reported 3840x2560 capture; not 1:1 readout.",
+    "comparison": null,
+    "focus": "question.open-gate-window",
+    "rules": [
+      "movie.area-1080-fx",
+      "photo.image-size-fx-large"
+    ],
+    "discriminator": "At fixed coded output compare tracked top and bottom scene marks, raw rows, scale, preview and track aspect. Use metadata-only and crop-only negatives."
+  },
+  {
+    "repo": "n510z/z30-open-gate",
+    "branch": "main",
+    "sha": "22f465466c77ddb82ba355440f6ca07e248c7f32",
+    "utc": "2026-12-17T22:01:24Z",
+    "license": "No root license; NOTICE lists component licenses (MIT, GPL-2.0-or-later, GPL-3; no blanket grant)",
+    "license_path": "NOTICE.md",
+    "license_blob": "5cae8ab2c5e19d5c93a4561ce993fbf4a565898a",
+    "locator": "README.md#L50-L62",
+    "evidence": "author_model",
+    "delta": "First comparison. R23 synthetic container examples; TEST 3 has no Open Gate module.",
+    "comparison": null,
+    "focus": "question.open-gate-window",
+    "rules": [
+      "movie.area-1080-fx",
+      "photo.image-size-fx-large"
+    ],
+    "discriminator": "At fixed coded output compare tracked top and bottom scene marks, raw rows, scale, preview and track aspect. Use metadata-only and crop-only negatives."
+  },
+  {
+    "repo": "Miku-Z/z30-direct-isp-tool",
+    "branch": "main",
+    "sha": "83937ac3e683ea127f851c822338483ed70530c2",
+    "utc": "2026-12-14T13:50:46Z",
+    "license": "MIT root; portions attributed to Wonder Lantern",
+    "license_path": "LICENSE",
+    "license_blob": "296af5e7c5d28c0ad057729fd9ec722255a483ff",
+    "locator": "README.md#L98-L132",
+    "evidence": "source",
+    "delta": "First comparison. Z30 grouped RGB65 Jacobian, matrix and sector pipeline; not the Z6 II 205-point bank format.",
+    "comparison": null,
+    "focus": "question.nikon-wide",
+    "rules": [
+      "movie.codec",
+      "nlog.curve"
+    ],
+    "discriminator": "Hold the RAW and matrix fixed. Require separate Y/C plane reads and a low-bit-sensitive consumer, not merely a different display LUT."
+  },
+  {
+    "repo": "wilfredor/qemu-expeed",
+    "branch": "z7ii",
+    "sha": "b5d889d3ccb5a506103ff5b7bccc57d72225f5aa",
+    "utc": "2026-12-12T20:52:26Z",
+    "license": "GPL-2.0 text; or-later scope not established by COPYING alone",
+    "license_path": "COPYING",
+    "license_blob": "d159169d1050894d3ea3b98e1c965c4058208fe1",
+    "locator": "README.md",
+    "evidence": "author_model",
+    "delta": "Outside window; comparison to project control pin, not a prior fork audit. Z7 II still capture model, no Z6 II video validation.",
+    "comparison": {
+      "base": "663416a2eebf9ea67c6e4fd3bfe5e05606525975",
+      "ahead": 8,
+      "changed_paths": 39
+    },
+    "focus": "question.nikon-wide",
+    "rules": [
+      "movie.codec",
+      "nlog.curve"
+    ],
+    "discriminator": "Hold the RAW and matrix fixed. Require separate Y/C plane reads and a low-bit-sensitive consumer, not merely a different display LUT."
+  },
+  {
+    "repo": "Weedn88/Nikon-Z6II-Z7II-Firmware-Research",
+    "branch": "main",
+    "sha": "1dba4d1ea72cf3a5042678f94ea5f38270a479aa",
+    "utc": "2026-12-15T16:17:47Z",
+    "license": "No root license; README states no repository-wide documentation license",
+    "license_path": "README.md",
+    "license_blob": "09c44b81e2be423c1d6da5ae70d3700134b4d4fe",
+    "locator": "hdmi/README.md#L20-L74",
+    "evidence": "author_model",
+    "delta": "First comparison. AP-031/032 selector versus link. Historical case totals include re-counts; no public harness.",
+    "comparison": null,
+    "focus": "question.nikon-resolution",
+    "rules": [
+      "hdmi.high-setting",
+      "hdmi.uhd"
+    ],
+    "discriminator": "Check VIC 95 against 96/97 in native timing selection and distinguish producer rate, sink negotiation and actual delivered resolution."
+  },
+  {
+    "repo": "xioi/z6iifw_patch",
+    "branch": "master",
+    "sha": "a75fcf926debfaaaec7e8fda0fd76dccb80b2467",
+    "utc": "2026-12-18T13:16:17Z",
+    "license": "MIT",
+    "license_path": "LICENSE",
+    "license_blob": "011f20405c5d74de6edc0e65d1372a55277c2b13",
+    "locator": "docs/research-notes.md#L2026-L2059",
+    "evidence": "author_hardware",
+    "delta": "C1.70 modified RAW12 capture. Distinguish Dec 16 hardware reports from Dec 17 class-pool model and Dec 18 streaming CLI.",
+    "comparison": {
+      "base": "caa77dd640298dc07d133092fcc047db68e7e192",
+      "ahead": 98,
+      "changed_paths": 57
+    },
+    "focus": "question.safety-zrv",
+    "rules": [
+      "raw.output",
+      "raw.card",
+      "movie.stop"
+    ],
+    "discriminator": "External HDMI RAW is not internal ZRV. Compare source ordinals, repeated payload digests, decoded frames and an independent PCM cue before assigning missing exposures."
+  }
+]

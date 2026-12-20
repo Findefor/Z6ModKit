@@ -1,0 +1,147 @@
+Keep the Dec 18 streaming WAV export on the absolute v13 PCM timeline.
+Base: xioi/z6iifw_patch a75fcf926debfaaaec7e8fda0fd76dccb80b2467.
+
+MIT License
+
+Copyright (c) 2026 JKWTCN
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+diff --git a/zrv_converter/src/lib.rs b/zrv_converter/src/lib.rs
+--- a/zrv_converter/src/lib.rs
++++ b/zrv_converter/src/lib.rs
+@@ -485,8 +485,11 @@
+ struct AudioBlock {
+     offset: usize,
+     samples: u32,
+-    lead: u32,
+-    duration: u64,
++    pcm_start: u128,
++}
++
++fn sample_frames_at(index: u32, fps_n: u32, fps_d: u32) -> u128 {
++    u128::from(index) * 48000 * u128::from(fps_d) / u128::from(fps_n)
+ }
+
+ fn parse_stream(
+@@ -517,7 +520,6 @@
+     if fps_n == 0 || fps_d == 0 {
+         return Err(Error::Invalid("invalid frame rate".into()));
+     }
+-    let samples_at = |frame: u32| frame as u64 * 48000 * fps_d as u64 / fps_n as u64;
+     let mut offset = PAGE;
+     let mut frames = Vec::new();
+     let mut block_header = [0u8; 64];
+@@ -553,16 +555,21 @@
+             let lead = b[5];
+             let pcm = b[6];
+             let status = b[7];
+-            let duration = samples_at(b[3] + count) - samples_at(b[3]);
+-            let size = align_page(64 + 12 * count as usize + 4 * pcm as usize);
++            let start = b[3];
+             if !(1..=25).contains(&count)
+-                || b[2] as usize != size
+-                || b[3] != summary.timed_frames
+-                || b[3] + count > summary.records
++                || start != summary.timed_frames
++                || count > summary.records - summary.timed_frames
+                 || status > 4
+                 || (b[8], b[9], b[10]) != (48000, 2, 16)
+-                || lead + pcm > duration as u32
+-                || (status == 0 && pcm as u64 != duration)
++            {
++                return Err(Error::Invalid("invalid audio timing block".into()));
++            }
++            let first_sample = sample_frames_at(start, fps_n, fps_d);
++            let duration = sample_frames_at(start + count, fps_n, fps_d) - first_sample;
++            let size = align_page(64 + 12 * count as usize + 4 * pcm as usize);
++            if b[2] as usize != size
++                || u128::from(lead) + u128::from(pcm) > duration
++                || (status == 0 && u128::from(pcm) != duration)
+             {
+                 return Err(Error::Invalid("invalid audio timing block".into()));
+             }
+@@ -586,8 +593,7 @@
+             audio.push(AudioBlock {
+                 offset: offset + 64 + 12 * count as usize,
+                 samples: pcm,
+-                lead,
+-                duration: duration as u64,
++                pcm_start: first_sample + u128::from(lead),
+             });
+             offset += size;
+             continue;
+@@ -1158,11 +1164,11 @@
+             "ZRV contains no complete PCM payloads".into(),
+         ));
+     }
+-    let duration = records as u64 * 48000 * fps_d as u64 / fps_n as u64;
+-    if duration * 4 + 36 >= u32::MAX as u64 {
++    let duration = sample_frames_at(records, fps_n, fps_d);
++    if duration * 4 + 36 >= u128::from(u32::MAX) {
+         return Err(Error::Invalid("audio exceeds WAV size limit".into()));
+     }
+-    let bytes = duration * 4;
++    let bytes = (duration * 4) as u64;
+     let mut out = fs::File::create(path)?;
+     out.write_all(b"RIFF")?;
+     out.write_all(&(36 + bytes as u32).to_le_bytes())?;
+@@ -1178,11 +1184,13 @@
+     out.write_all(&(bytes as u32).to_le_bytes())?;
+     let mut position = 0u64;
+     for block in audio {
+-        let silence = block.lead as u64 * 4;
+-        if silence > position {
+-            write_silence(&mut out, silence - position)?;
+-            position = silence;
+-        }
++        if block.samples == 0 {
++            continue;
++        }
++        // One stereo sample frame occupies four bytes. Group validation and the
++        // RIFF size check bound both the absolute position and the payload end.
++        let start = (block.pcm_start * 4) as u64;
++        write_silence(&mut out, start - position)?;
+         let pcm_bytes = block.samples as usize * 4;
+         block
+             .offset
+@@ -1192,19 +1200,12 @@
+         let mut pcm = vec![0u8; pcm_bytes];
+         read_at(file, block.offset, &mut pcm)?;
+         out.write_all(&pcm)?;
+-        position += block.samples as u64 * 4;
+-        let target = (block.lead as u64 + block.duration) * 4;
+-        if target > position {
+-            write_silence(&mut out, target - position)?;
+-            position = target;
+-        }
+-    }
+-    if bytes > position {
+-        write_silence(&mut out, bytes - position)?;
+-    }
++        position = start + pcm_bytes as u64;
++    }
++    write_silence(&mut out, bytes - position)?;
+     Ok(WavReport {
+         output: path.display().to_string(),
+-        sample_frames: duration,
++        sample_frames: duration as u64,
+     })
+ }
+ fn write_silence(out: &mut fs::File, mut bytes: u64) -> Result<(), Error> {

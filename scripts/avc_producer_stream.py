@@ -1,4 +1,4 @@
-"""Stock mode-6 live IIP setup, card delivery and a bus-level freshness probe."""
+"""Stock mode-6/7 live IIP setup, card delivery and a bus-level freshness probe."""
 
 from contextlib import contextmanager
 import ctypes as ct
@@ -105,14 +105,19 @@ class Producer:
         run_slice(t, a.lookup_device)
         self.group = word(t, self.reg.handler_context + 0x1c)
 
+    def frame_fields(self, frame, n):
+        self.t.put(frame + 0x30, '2I', 1, n)
+        self.t.put(frame + 0x270, 'I', 1)
+        self.t.put(frame + 0xd, 'B', self.src['mode'])
+
     def acquire(self, n):
         t, src = self.t, self.src
         frame, graph, arg = frame_addresses(n)
         assert len(self.frames) + 1 == n
         for offset, value in ((0, n), (0xa0, src['hdmi']),
-                              (0x144, CFG), (0x30, 1), (0x34, n), (0x270, 1)):
+                              (0x144, CFG)):
             t.put(frame + offset, 'I', value)
-        t.put(frame + 0xd, 'B', src['mode'])
+        self.frame_fields(frame, n)
         if src['source'] is None:
             src['owner'].acquire(frame)
         else:
@@ -178,7 +183,7 @@ class Producer:
         if static is None:
             self.upstream.configure(frame, arg)
         select_task(t, w, CARD_TASK)
-        req = prepare_fhd_streaming(t, self.build, frame, arg)
+        req = prepare_fhd_streaming(t, self.build, frame, arg, mode=self.src['mode'])
         self.request = req
         assert not self.members(0x70)
         assert t.unpack(req['input'] + 0x738, '4I') == tuple(f[3] for f in self.frames)
@@ -220,10 +225,12 @@ class Producer:
         rows = ports(dict(mmio=[dict(address=IIP + off, value=v) for _, off, v in self.mmio]))
         self.ports = [row for row in rows if row['channel'] in (8, 1)]
         assert [row['channel'] for row in self.ports] == [8, 1]
+        wide = self.src['mode'] == 7
         for port, surface, gap in zip(self.ports, ('source_descriptor', 'card_descriptor'),
-                                      (GAP, C_OFFSET)):
+                                      (0x342420 if wide else GAP, C_OFFSET)):
             desc = self.src[surface]
-            assert port['control'] == 0x09000201 and port['offsets'] == [0, 0]
+            control = 0x09010001 if wide and port['channel'] == 8 else 0x09000201
+            assert port['control'] == control and port['offsets'] == [0, 0]
             assert port['planes'] == [0, gap] and port['extent'] == list(desc['active'])
             assert port['pitches'] == list(desc['pitch'])
         assert self.dev.read(IIP + 0x2000) == 0x121 and self.dev.read(IIP + 0x2608) == 3
@@ -252,6 +259,9 @@ class Producer:
                         why=lib.probe_output_why(4).decode(), result=lib.probe_output_result(4),
                         status=status, sets=self.irq(status))
         self.events.append(activity)
+
+    def enqueue(self, slot):
+        return enqueue_slot(self.t, self.build, slot)
 
     def submit(self, n, trigger):
         t, cpu, g = self.t, self.t.cpu, self.gs
@@ -282,7 +292,7 @@ class Producer:
         assert wake['state'] == 1 and wake['result'] == 0 and wake['head'] != CARD_TASK, wake
         cpu.context_restore(context)
         t.advance(self.wait.restore_wait, t.s.submit)
-        submit, triple, payload, rc = enqueue_slot(t, self.build, slot)
+        submit, triple, payload, rc = self.enqueue(slot)
         assert triple[0] == slot + 0x18 and t.unpack(triple[0] + 20, '2I') == pair
         self.events.append(dict(event='submit', n=n, pc=submit, args=triple, result=rc, wake=wake,
                                 waits=[(args[0], args[1]) for _, op, args, _ in self.flags.calls[first:]
@@ -329,23 +339,24 @@ class Stale(Exception):
     """Reached a negative control after observing the native queue's decision."""
 
 
-def source_bytes(y, divisor=1):
-    raw = np.full((1130 // divisor, 2016), 0xf1, np.uint8)
+def source_bytes(y, divisor=1, *, pitch=2016, fill=0xf1):
+    raw = np.full((1130 // divisor, pitch), fill, np.uint8)
     raw[:1080 // divisor, :1920] = np.frombuffer(y, np.uint8).reshape(-1, 1920)
     return raw.tobytes()
 
 
-def transfers(pair, source=SOURCE):
-    for base, dest, rows in zip((source, source + GAP), pair, (1080, 540)):
+def transfers(pair, source=SOURCE, *, pitch=2016, gap=GAP):
+    for base, dest, rows in zip((source, source + gap), pair, (1080, 540)):
         for row in range(rows):
-            yield ('read', base + 2016 * row, 1920)
+            yield ('read', base + pitch * row, 1920)
             yield ('write', dest + 1920 * row, 1920)
 
 
-def fresh_output(transactions, pair, expected_y, y, c, source=SOURCE):
+def fresh_output(transactions, pair, expected_y, y, c, source=SOURCE, *, pitch=2016, gap=GAP,
+                 expected_c=CHROMA):
     # Old bytes that happen to match, or writes from the wrong row, are
     # not a new generation. Compare the ordered bus log as well as payloads.
-    return transactions == list(transfers(pair, source)) and y == expected_y and c == CHROMA
+    return transactions == list(transfers(pair, source, pitch=pitch, gap=gap)) and y == expected_y and c == expected_c
 
 
 class Produced(Planes):
@@ -409,7 +420,7 @@ class Produced(Planes):
                 for j in range(n, n + 4):
                     r.acquire(j)
                 r.batch()
-                batch = refill_fhd_streaming(self.t, p.build, r.frames[n - 1][0])
+                batch = refill_fhd_streaming(self.t, p.build, r.frames[n - 1][0], mode=r.src['mode'])
                 assert batch['slots'] == tuple(f[3] for f in r.frames[-4:])
                 assert not r.members(0x70)
                 self.refills.append(batch)
@@ -451,7 +462,10 @@ class Produced(Planes):
             chroma = bytes(cpu.mem_read(ca, C_SIZE))
             for start, end in ((ya + Y_SIZE, ca), (ca + C_SIZE, ya + SIZE)):
                 assert cpu.mem_read(start, end - start) == POISON * (end - start)
-            fresh = fresh_output(io, pair, y, active, chroma, source)
+            desc = r.src.get('source_descriptor')
+            layout = {} if desc is None else dict(pitch=desc['pitch'][0],
+                gap=desc['planes'][1] - desc['planes'][0])
+            fresh = fresh_output(io, pair, y, active, chroma, source, expected_c=self.expected_c, **layout)
             self.inputs.append(dict(
                 generation=n, y=ya, c=ca, y_sha256=digest(active), fresh=fresh,
                 previous=prev, slot=slot, source_sha256=source_hash, c_sha256=digest(chroma),

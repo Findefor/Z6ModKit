@@ -23,11 +23,15 @@ def ordinary(master):
     data = master.read_bytes()
     if digest(data) != order.bank.BUILDS['C1.70'][0]:
         raise ValueError('unsupported C1.70 master')
-    registers = bytearray(order.bank.prepare(data, 'C1.70')[0])
+    return chart_registers(order.bank.prepare(data, 'C1.70')[0])
+
+
+def chart_registers(upload, pitch=W):
+    registers = bytearray(upload)
     # The 8x4 fixture's allocation is too small: change geometry and synthetic addresses only.
     for offset, word in ((0x48, W << 16 | H), (0x30c, W*3//2), (0x310, 0x1000000),
                          (0x400, H), (0x40c, W << 16), (0x488, 0x2000000),
-                         (0x498, 0x3000000), (0x4c8, W)):
+                         (0x498, 0x3000000), (0x4c8, pitch)):
         struct.pack_into('<I', registers, offset, word)
     return bytes(registers)
 

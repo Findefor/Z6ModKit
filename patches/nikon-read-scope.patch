@@ -1,0 +1,132 @@
+--- a/hw/arm/iip_model.c
++++ b/hw/arm/iip_model.c
+@@ -15,4 +15,15 @@
+ #include <math.h>
+ #include <stdio.h>
++
++/* Same single TCG board as the byte observer. No guest or scratch rereads. */
++extern void vf_scratch(size_t len, int valid);
++unsigned vf_site;
++static void vf_read(MipuMem mem, unsigned site, uint64_t addr, void *b, size_t len)
++{
++    unsigned previous = vf_site;
++    vf_site = site;
++    mem.read(mem.opaque, addr, b, len);
++    vf_site = previous;
++}
+ #include <stdlib.h>
+ #include <string.h>
+@@ -45,5 +56,5 @@
+         memset(cnt, 0, dw * sizeof(uint32_t));
+         for (uint32_t y = y0; y < y1 && y < sh; y++) {
+-            mem.read(mem.opaque, sa + (uint64_t)y * spitch, srow, (size_t)sw * bpu);
++            vf_read(mem, 1, sa + (uint64_t)y * spitch, srow, (size_t)sw * bpu);
+             if (bpu == 1) {
+                 for (uint32_t x = 0; x < sw; x++) {
+@@ -114,5 +125,5 @@
+         return -1;
+     }
+-    mem.read(mem.opaque, desc, w, sizeof(w));
++    vf_read(mem, 2, desc, w, sizeof(w));
+     sc->phase[0] = (int32_t)w[0];
+     /* Phase Y occupies bits 30:0; bit 31 is outside the signed field. */
+@@ -171,5 +182,5 @@
+         memset(acc, 0, (size_t)dw * bpu * sizeof(uint64_t));
+         for (int64_t y = ylo; yin && y < yhi; y++) {
+-            mem.read(mem.opaque, sa + (uint64_t)y * spitch, srow, (size_t)sw * bpu);
++            vf_read(mem, 1, sa + (uint64_t)y * spitch, srow, (size_t)sw * bpu);
+             for (uint32_t dx = 0; dx < dw; dx++) {
+                 for (int64_t x = xlo[dx]; xin[dx] && x < xhi[dx]; x++) {
+@@ -251,5 +262,5 @@
+     b->p = p;
+     for (int64_t y = 0; y < b->h; y++) {
+-        mem.read(mem.opaque, sa + (uint64_t)(y0 + y) * spitch + x0 * bpu, b->p + y * b->w * bpu, b->w * bpu);
++        vf_read(mem, 1, sa + (uint64_t)(y0 + y) * spitch + x0 * bpu, b->p + y * b->w * bpu, b->w * bpu);
+     }
+     return 0;
+@@ -280,5 +291,5 @@
+         uint32_t e8;
+         if (i < g->cols) {
+-            mem.read(mem.opaque, g->addr + (uint64_t)i * IIP_MODEL_GRID_ENTRY + 8 * 4, &e8, sizeof(e8));
++            vf_read(mem, 3, g->addr + (uint64_t)i * IIP_MODEL_GRID_ENTRY + 8 * 4, &e8, sizeof(e8));
+             if ((e8 & 0xf) < 2 || (e8 & 0xf) > 8) {
+                 return -1;
+@@ -287,5 +298,5 @@
+         }
+         if (i < g->rows) {
+-            mem.read(mem.opaque, g->addr + (uint64_t)i * g->cols * IIP_MODEL_GRID_ENTRY + 8 * 4, &e8, sizeof(e8));
++            vf_read(mem, 3, g->addr + (uint64_t)i * g->cols * IIP_MODEL_GRID_ENTRY + 8 * 4, &e8, sizeof(e8));
+             if (((e8 >> 8) & 0xf) < 2 || ((e8 >> 8) & 0xf) > 8) {
+                 return -1;
+@@ -306,5 +317,5 @@
+         for (uint32_t col = 0; col < g->cols; col++) {
+             uint32_t e[10];
+-            mem.read(mem.opaque, g->addr + (uint64_t)(r * g->cols + col) * IIP_MODEL_GRID_ENTRY, e, sizeof(e));
++            vf_read(mem, 3, g->addr + (uint64_t)(r * g->cols + col) * IIP_MODEL_GRID_ENTRY, e, sizeof(e));
+             unsigned lw = e[8] & 0xf, lh = (e[8] >> 8) & 0xf;
+             if (lw < 2 || lw > 8 || lh < 2 || lh > 8) {
+@@ -469,10 +480,10 @@
+     for (int k = 0; k < 32; k++) {
+         uint32_t h;
+-        mem.read(mem.opaque, list, &h, sizeof(h));
++        vf_read(mem, 4, list, &h, sizeof(h));
+         unsigned off = h & 0xffff, n = (h >> 16) & 0xff, more = (h >> 24) & 0x10;
+         if (!n || (off & 3) || off + 4 * (n - 1) > IIP_UREGS) {
+             return -1;
+         }
+-        mem.read(mem.opaque, list + 4, &u->r[off / 4], 4 * (n - 1));
++        vf_read(mem, 4, list + 4, &u->r[off / 4], 4 * (n - 1));
+         list += 4 * n;
+         if (!more) {
+@@ -522,6 +533,8 @@
+         uint64_t off = (addr - EV_HOST) % EV_SLOT;
+         if (k < (unsigned)ev->nbuf && off + len <= ev->buf[k].len) {
++            vf_scratch(len, 1);
+             memcpy(b, ev->buf[k].p + off, len);
+         } else {
++            vf_scratch(len, 0);
+             memset(b, 0, len);
+         }
+--- a/hw/arm/expeed6_iip.c
++++ b/hw/arm/expeed6_iip.c
+@@ -64,5 +64,15 @@
+     unsigned writer, turn;
+     size_t current, stale, w3, w4, other, unknown, changed, outside, failed, consumer[5];
++    size_t read_bytes[2][5], scratch[2][2];
+ } sample;
++
++extern unsigned vf_site;
++void vf_scratch(size_t len, int valid);
++void vf_scratch(size_t len, int valid)
++{
++    if (sample.turn) {
++        sample.scratch[sample.writer == 1][!!valid] += len;
++    }
++}
+ void expeed6_trace_plane(uint64_t a, const void *buf, size_t len, unsigned owner)
+ {
+@@ -100,4 +110,5 @@
+                 continue;
+             }
++            sample.read_bytes[0][vf_site] += len;
+             for (size_t j = 0; j < len; j++) {
+                 unsigned tag = shadow[i].tag ? shadow[i].tag[off + j] : 0;
+@@ -120,4 +131,5 @@
+             return;
+         }
++        sample.read_bytes[1][vf_site] += len;
+         sample.outside += len;
+     }
+@@ -259,4 +271,12 @@
+                             }
+                         }
++                        fprintf(stderr, "VS %u", sample.generation);
++                        for (unsigned q = 0; q < 2; q++) {
++                            for (unsigned j = 0; j < 5; j++) {
++                                fprintf(stderr, " %zu", sample.read_bytes[q][j]);
++                            }
++                            fprintf(stderr, " %zu %zu", sample.scratch[q][0], sample.scratch[q][1]);
++                        }
++                        fprintf(stderr, "\n");
+                         fprintf(stderr, "VF taps %u", sample.generation);
+                         for (int bit = 0; bit < 8; bit++) {

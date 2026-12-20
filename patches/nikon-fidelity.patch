@@ -1,0 +1,150 @@
+--- a/hw/arm/expeed6_mipu.c
++++ b/hw/arm/expeed6_mipu.c
+@@ -265,4 +265,25 @@
+                     fprintf(stderr, "BY fe %u %u %u %u %zu %u\n", fe_bytes.generation, s->lv_gen,
+                             fe_bytes.mask, fe_bytes.used, fe_bytes.compared, fe_bytes.errors);
++                    unsigned g = fe_bytes.generation;
++                    g_autofree char *regs = g_compute_checksum_for_data(G_CHECKSUM_SHA256,
++                        (const uint8_t *)s->regs[ch], MIPU_REGS);
++                    g_autofree char *chroma = g_compute_checksum_for_data(G_CHECKSUM_SHA256, h.c, h.clen);
++                    fprintf(stderr, "VF %lld job %u %u %u %u %u %u %u %u %u %s %s\n",
++                            (long long)qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL), g, ch, k.in_pitch,
++                            k.in_bits, k.x0, k.y0, k.w, k.h, j->out_pitch, regs, chroma);
++                    if (g == 1) {
++                        fprintf(stderr, "VF bars %s\n", getenv("LAB_BARS"));
++                    }
++                    if (getenv("LAB_FIXTURE") && (g == 4 || g == 11 || g == 26 || g == 48)) {
++                        g_autofree char *file = g_strdup_printf("/out/develop-%u.bin", g);
++                        FILE *fp = fopen(file, "wb");
++                        if (fp) {
++                            fwrite(s->regs[ch], 1, MIPU_REGS, fp);
++                            fwrite(fe_bytes.copy, 1, fe_bytes.len, fp);
++                            fwrite(h.y, 1, h.ylen, fp);
++                            fwrite(h.c, 1, h.clen, fp);
++                            fclose(fp);
++                        }
++                    }
+                     g_clear_pointer(&fe_bytes.copy, g_free);
+                 }
+@@ -427,8 +448,10 @@
+         bool cok =
+             ca >= 0x80000000u && expeed6_dma_guard_ok(ca, (size_t)pitch * (d->h / 2), "the MIPU stream's planes");
++        unsigned ny = 0, nc = 0;
+         for (uint32_t y = 0; y < d->h; y++) {
+             uint64_t dst = ya + (uint64_t)y * pitch;
+             uint8_t *src = s->lv_y + (size_t)y * d->w;
+             if (address_space_write(s->as, dst, MEMTXATTRS_UNSPECIFIED, src, d->w) == MEMTX_OK) {
++                ny++;
+                 expeed6_trace_plane(dst, src, d->w, 128 + s->lv_gen);
+             }
+@@ -437,7 +460,13 @@
+                 src = s->lv_c + (size_t)y * d->w;
+                 if (address_space_write(s->as, dst, MEMTXATTRS_UNSPECIFIED, src, d->w) == MEMTX_OK) {
++                    nc++;
+                     expeed6_trace_plane(dst, src, d->w, 128 + s->lv_gen);
+                 }
+             }
++        }
++        if (getenv("LAB_BYTES")) {
++            fprintf(stderr, "VF %lld store %u %u %x %x %u %u %u %u\n",
++                    (long long)qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL),
++                    s->lv_gen, e, ya, ca, pitch, d->w, ny, nc);
+         }
+     }
+--- a/hw/arm/expeed6_h264.c
++++ b/hw/arm/expeed6_h264.c
+@@ -321,4 +321,10 @@
+         h264_slice_rbsp(&w, k, s->frames / gop, y, c);
+         h264_nal(au, idr ? 0x65 : 0x01, rb);
++        if (getenv("LAB_BARS")) {
++            g_autofree char *sha = g_compute_checksum_for_data(G_CHECKSUM_SHA256,
++                    au->data + at + 4, au->len - at - 4);
++            fprintf(stderr, "VF %lld nal %u %u %u %s\n",
++                    (long long)qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL), s->frames, gop, idr, sha);
++        }
+         nal[n++] = (typeof(nal[0])){ at, au->len - at, idr ? 5 : 1 };
+     }
+--- a/hw/arm/expeed6_iip.c
++++ b/hw/arm/expeed6_iip.c
+@@ -53,7 +53,10 @@
+  * Tags describe the last observed writer, not a guest ownership mask. */
+ #define WATCH_SIZE (4u << 20)
+-static const uint32_t watch_base[] = { 0xedb82c00, 0xef5a6a00, 0xed2aec00, 0xcff54400 };
++static const uint32_t watch_base[] = { 0xedb82c00, 0xef5a6a00, 0xed2aec00, 0xcff54400,
++    0xcfdd2200, 0xd00d6600, 0xeca73a00, 0xed472c00, 0xed636c00, 0xed9bec00,
++    0xed0eac00, 0xed7fac00, 0xec3fc800, 0xebd85600, 0xeaa20000, 0xeb097200, 0xeb70e400 };
+ static struct {
+-    uint8_t *value, *tag;
++    uint8_t *value;
++    uint16_t *tag;
+ } shadow[G_N_ELEMENTS(watch_base)];
+ static struct {
+@@ -74,9 +77,11 @@
+         if (!shadow[i].tag) {
+             shadow[i].value = g_malloc0(WATCH_SIZE);
+-            shadow[i].tag = g_malloc0(WATCH_SIZE);
++            shadow[i].tag = g_new0(uint16_t, WATCH_SIZE);
+         }
+         size_t off = lo - watch_base[i];
+         memcpy(shadow[i].value + off, (const uint8_t *)buf + (lo - a), hi - lo);
+-        memset(shadow[i].tag + off, owner && owner < 256 ? owner : 127, hi - lo);
++        for (size_t j = 0; j < hi - lo; j++) {
++            shadow[i].tag[off + j] = owner && owner < 65536 ? owner : 127;
++        }
+     }
+ }
+@@ -84,5 +89,5 @@
+ {
+     MemTxResult status = address_space_read(opaque, addr, MEMTXATTRS_UNSPECIFIED, buf, len);
+-    if (sample.turn && len >= 64) {
++    if (sample.turn && len) {
+         if (status != MEMTX_OK) {
+             sample.failed += len;
+@@ -126,4 +131,5 @@
+     unsigned bad;
+     GChecksum *sum, *chroma;
++    uint8_t *capture;
+ } PlaneTrace;
+ static PlaneTrace *active_trace;
+@@ -140,7 +146,13 @@
+                 t->bad++;
+             } else if (addr == t->y + t->ny && t->ny < 1920 * 1080) {
++                if (t->capture) {
++                    memcpy(t->capture + t->ny, buf, len);
++                }
+                 t->ny += len;
+                 g_checksum_update(t->sum, buf, len);
+             } else if (addr == t->c + t->nc && t->nc < 1920 * 540) {
++                if (t->capture) {
++                    memcpy(t->capture + 1920 * 1080 + t->nc, buf, len);
++                }
+                 t->nc += len;
+                 g_checksum_update(t->chroma, buf, len);
+@@ -234,7 +246,27 @@
+                                      .sum = g_checksum_new(G_CHECKSUM_SHA256),
+                                      .chroma = g_checksum_new(G_CHECKSUM_SHA256) };
++                    if (getenv("LAB_FIXTURE") && sample.turn) {
++                        t.capture = g_malloc0(1920 * 1620);
++                    }
+                     active_trace = &t;
+                     int rc = iip_out_run(ev, out, &p);
+                     active_trace = NULL;
++                    if (t.capture) {
++                        if (getenv("LAB_W1")) {
++                            g_autofree char *file = g_strdup_printf("/out/w1-%u.bin", sample.generation);
++                            if (!g_file_set_contents(file, (const char *)t.capture, 1920 * 1620, NULL)) {
++                                fprintf(stderr, "VF output error\n");
++                            }
++                        }
++                        fprintf(stderr, "VF taps %u", sample.generation);
++                        for (int bit = 0; bit < 8; bit++) {
++                            fprintf(stderr, " %u", t.capture[1920 * 525 + 260 + 200 * bit]);
++                        }
++                        fprintf(stderr, "\n");
++                        g_free(t.capture);
++                        fprintf(stderr, "VF %lld eval %u %u %x %u\n",
++                                (long long)qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL),
++                                sample.turn, sample.generation, sample.base, sample.writer);
++                    }
+                     if (sample.turn) {
+                         fprintf(stderr, "BY mem %u %u %x %zu %zu %zu %zu %zu %zu %zu %zu %zu "

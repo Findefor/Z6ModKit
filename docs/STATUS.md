@@ -1,6 +1,142 @@
 # Z6ModKit research status
 
-Updated 17 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
+Updated 20 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
+
+## Separate Nikon documentation track
+
+[Acceptance correction](experiments/nikon-fidelity.md#nikon-acceptance)
+· Rechecked original captures against typed per-press REC returns and
+strict 4/4 published IDR polarity and developer coverage. C1.70 state
+and C1.62 alternate dump pairs PASS. First C1.62 dump set correctly
+rejected for replay. Fields joins remain partial; no change to REC scope.
+
+[Video Pipeline Fidelity & State Transitions](experiments/nikon-fidelity.md#nikon-fidelity)
+· C1.70 primary, C1.62 regression · **Hardware NO-GO**.
+Cold FHD30, 10-bit request, Off: state direct/inverse PASS on both.
+C1.70 published IDRs use **11,26,4,48**; latest W1 **11,26,40,56**.
+C1.62 uses 13,20,43,58. 56 P_SKIP per MOV, no new plane reads.
+Selected state pairs replay same-run RAW/registers → developed Y/C for
+all four published IDRs on each build. Observer effect: C1.70 plain changes the sequence; C1.62
+plain has no marked activity or extracted movie. Call-site controls
+separate pixel reads from 164,696 control bytes. Extended stride only
+after STOP in the marked state run. [W8](experiments/nikon-consumer.md):
+two model consumers do not resolve physical packing.
+[Dense guest](experiments/nikon-fidelity.md#nikon-fields) STANDARD
+confirmed live, but C1.70 sample 31 has mixed input, C1.62 sample 16
+has zero planes without an observed prior writer. Dense host QMP quit FAIL.
+
+[REC](experiments/nikon-fidelity.md#nikon-rec): before intent, cache Off 1:0
+vs N-Log 0:512 vs HLG 0:1024. REC gets a scalar 1/0/0, not a failed START. C1.70 full
+and C1.62 reduced joins PASS. C1.62 full N-Log producer only, key
+unobserved. Closed 69-sample movies on **both** builds: strict PCM
+clock FAIL at final chunk (−6.4 frames), even without cycling.
+Both 66-picture controls match the predicted 9,608-frame tail,
+not 9,600 (clock FAIL, −1.6); rounding mechanism unproven.
+Next: queue owner at stale slot, key delivery, PCM sizing.
+[Host AVC](experiments/nikon-codec.md): 125 synthetic and 339 observed
+W1 frames recovered exactly, not proof of guest UHD or fresh content.
+[Color](experiments/nikon-color-fidelity.md): RAW737 → 165.266 before
+Y2Y → 228 vs reference 92.731. Cold Off Y/C replays PASS; calibrated
+N-Log remains open. [ZRV host correction](experiments/zrv-export-manifest.md#local-fix-for-the-dec-18-streaming-pcm-timeline)
+restores synthetic markers, not capture timing.
+
+### Previous baseline
+
+[External Evidence Integration](experiments/nikon-documented-behavior.md#nikon-external) ·
+**C1.70 primary, C1.62 regression, Hardware NO-GO.**
+[Cold board](experiments/nikon-documented-behavior.md#nikon-cold):
+both guests PASS. Same 1080p30 / 10-bit request / Off / STANDARD,
+virtual XQD, stock upper START and STOP. Plug at 22 s **after** lever:
+class 1, effective selector 0, STANDARD 140/136/132 in the recording
+interval. Closed 8-bit model MOV, 60 coded / 59 presented, 96,096
+stereo PCM frames. No lower OPEN. Reduced observer hosts PASS; dense
+path/fields hosts FAIL at QMP quit after guest completion. C1.70 path
+and C1.62 state each have **one** distinct picture across 60 samples. Not physical HDMI,
+an applied RGB transfer or proof of fresh source pixels. Early HPD is
+not equivalent: no upper request. UHD8 sample entry and SPS disagree.
+See the independent marked and REC runs above for the follow-up.
+
+[Two MIPU revisions](experiments/nikon-color-revisions.md#color-revisions):
+both builds PASS; 12 conditional MOVs. Equal Y, different Cb/Cr.
+Synthetic N-Log RGB is not the reference curve in the tested controls.
+[Open Gate](experiments/nikon-documented-behavior.md#nikon-geometry):
+pitch cannot separate tight 12 from paired units. Two smaller targets
+fit the reference slot; 6048×4024 does not. No sensor mode proven.
+[ZRV streaming](experiments/zrv-export-manifest.md#zrv-dec18-streaming):
+host PASS; source repeats, gap fills and WAV timing separated. Dec 18
+converter still misplaces PCM markers. Third-party reports are not
+local camera runs.
+
+[Candidate View Assist](experiments/nikon-documented-behavior.md#nikon-assist-banks):
+both builds PASS on twelve DDC settings plus four original controls.
+10-bit N-Log / HLG select local 1 / 2 and upload different second
+display banks; no toggle delta in HDMI packets or in three conditional
+FHD RGB routes. Fixed FHD rectangle, cache miss; preview and recorded
+pixels still unpaired. The menu binding is not proven.
+
+[Snapshot → RGB and decoded color](experiments/nikon-documented-behavior.md#nikon-ramp):
+C1.70 and C1.62 PASS with explicit host transfers. Different normalized
+STANDARD/NEUTRAL triples give identical RGB windows and decoded samples.
+N-Log and HLG select different override arrays. In separate mode 7 Off
+movies, 114 / 94 / 109 of 2048 adjacent RAW12 pairs differ at decoded
+8-bit Y/C (ordinary / N-Log / HLG RGB). Not native log recording. Next
+join active refresh, gains and matrix to the same recorded generation.
+
+[Generated contrasts](experiments/nikon-documented-behavior.md#nikon-differentials):
+C1.70 / C1.62: 60 / 59 rules mapped to graph peers, **two** reviewed
+execution joins per build (movie.fps-30 and movie.mov, low arm only).
+Nine pinned repositories, 10 / 9 comparative tasks, not confirmations. 403 / 401 single-input alternatives, 75 on
+each build also change other effective inputs. The same saved grid now
+drives the DDC test. Keep observer controls separate. Run `differentials` and `verify-peers` offline.
+
+[Layout](experiments/nikon-documented-behavior.md#nikon-layout) and
+[DDC](experiments/nikon-documented-behavior.md#nikon-ddc): both builds PASS.
+W8 and HDMI widen both strides. Channel 8 commits a separate format bit;
+physical packing unknown. With a fixed RAW and separate stock-table
+bridge, bank 0 changes decoded Y, bank 1 alone does not. No uninterrupted
+preset → bank join. Register-driven EDID reaches classification. All 12
+FHD/UHD30 requests reject **without** storage; no HDMI-specific verdict.
+The [previous Linux blocker](experiments/nikon-documented-behavior.md#nikon-board)
+is resolved. The older 25p controls and unmounted slice are separate experiments.
+
+[HDMI controls and FHD constructor](experiments/nikon-documented-behavior.md):
+C1.70 PASS, C1.62 PASS. Explicit 10-bit input with flags 00 still yields
+2880-byte FHD pitches. [Joined 1080p30 replay](experiments/nikon-documented-behavior.md#nikon-joined)
+on both masters: synthetic sink, 10-bit request, Off, ordinary STANDARD
+retained at each lower AVC submit. Supplied lane, phase and lower OPEN.
+Mode 7 W8 pitch 3024 → W1 1920 → 15 samples at 30000/1001. **Only**
+the third submitted pair is read for the IDR; 14 skip pictures. This
+is not an upper START, packed conversion, real HDMI or profile pixel test.
+
+[Documentary model and replay](nikon/README.md): 576 indexed EN/RU
+pages; 180 baseline menu items per locale. The [semantic audit](experiments/nikon-documented-behavior.md#nikon-semantic)
+classifies 532/532 EN candidates and 46/46 controls. Only seven became
+enumerations. C1.70 PASS (1,072 rules), C1.62 PASS (1,063); 9,091
+predicate checks per build, no formal conflicting overlaps. The
+[temporal sweep](experiments/nikon-documented-behavior.md#nikon-consequences)
+checks 164 rows per build (117 annotated rule/effect pairs). Standby
+expiry no longer implies wake or card admission. Replay with `sequence`, refresh the
+per-build evidence and priority map with `roadmap`. View Assist: two positive
+pairs in 12 documentary controls; no physical stream or pixel identification.
+[Independent profile comparison](experiments/nikon-documented-behavior.md#nikon-notice):
+C1.70 and C1.62 PASS on nine pinned stock slices each. At fixed 10-bit
+request, changing only the N-Log request changes live 1688 from 1 to 0.
+This is not a measured link or a simultaneous card recording.
+[Candidate assist differential](experiments/nikon-documented-behavior.md#nikon-assist):
+126F changes local +2B/+A8 reversibly under accepted N-Log, not the
+paired HDMI command. No UI binding or recorded pixels.
+
+[Upper request](experiments/nikon-documented-behavior.md#nikon-admission):
+both builds PASS on seven refusal controls with no mounted media. The
+1906 → +A8 rejection also occurs at 8 bits and with no enabled lane.
+[Joined MIPU scene](experiments/nikon-documented-behavior.md#nikon-developed):
+both PASS on separate lower sessions. Model writes 2014 bytes at pitch
+3024, reads 1920. One source generation, identical closed MOVs with
+STANDARD and NEUTRAL under a fixed synthetic tone curve. Independent
+xHigh confirmed the boundary and rechecked corrected state transitions.
+**Open:** cold mounted START with the accepted sink, PC → active tone
+bank, real packing, and UHD rate vs output-resolution notes. Run
+`roadmap --observations` with the per-build [witnesses](nikon/README.md#stock-replay).
 
 ## Current question and result
 

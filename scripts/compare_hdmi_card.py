@@ -93,18 +93,24 @@ def set_depth_state(trace, sites, depth, nlog, hlg):
     assert trace.unpack(CFG+0x46c, '4B') == (depth, 0, nlog, hlg)
 
 
-def depth_surface(trace, sites, depth, nlog, hlg, allocation):
+def construct_hdmi_descriptor(trace, sites, depth, nlog, hlg, allocation, size, mode_bytes):
+    """Run the HDMI surface constructor with explicit geometry and mode inputs."""
     trace.cpu.mem_write(CFG, bytes(0x500))
     trace.put(CFG, 'BB', 1, 0)
     trace.put(CFG + 0xac, 'I', 4)
-    trace.put(CFG + 0xec, '4H', 0, 0, 3840, 2160)
+    trace.put(CFG + 0xec, '4H', 0, 0, *size)
     set_depth_state(trace, sites, depth, nlog, hlg)
-    trace.put(CFG + 0x4d4, '3B', 2, 2, 4)
+    trace.put(CFG + 0x4d4, '3B', *mode_bytes)
     trace.put(OBJ + 4, 'I', POOL)
     trace.put(POOL, 'I', allocation)
     trace.run(sites.surface, OBJ, CFG)
-    fields = read_named_fields(trace, sites.diagnostic)
-    assert trace.unpack(OBJ + 0x1e, '4H') == (3840, 2176, 3840, 2160)
+    return trace.unpack(OBJ + 0x1e, '4H'), read_named_fields(trace, sites.diagnostic)
+
+
+def depth_surface(trace, sites, depth, nlog, hlg, allocation):
+    dims, fields = construct_hdmi_descriptor(
+        trace, sites, depth, nlog, hlg, allocation, (3840, 2160), (2, 2, 4))
+    assert dims == (3840, 2176, 3840, 2160)
     y = (allocation + 511) & ~511
     assert (fields['AddressY'], fields['AddressC']) == (y, y + 0xc70e00)
     expected = (1, 2, 5760, 5760) if depth == 0 else (2, 0, 3840, 3840)
