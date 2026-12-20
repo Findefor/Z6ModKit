@@ -11,8 +11,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import check_nikon_w1_order as w1
 
 
-def pair(*, partial=False):
+def pair(*, partial=False, retained_control=False):
     timeline, banks, writes, reads, nals = [], [], [], {}, []
+    age = 2 if retained_control else 1
     for group in range(29):
         bank = []
         for j, rank in enumerate(w1.RANK):
@@ -32,7 +33,7 @@ def pair(*, partial=False):
         sample = i + 1
         entry = banks[i // 3][i % 3]
         dev = entry["enqueue"]
-        writes.append(dict(time=ns - 1, develop=dev, pair=entry["pair"],
+        writes.append(dict(time=ns - age, develop=dev, pair=entry["pair"],
                            raw_candidate=dev, status="synthetic"))
         nals.append((ns, None))
         if i % 15 == 0:
@@ -40,23 +41,28 @@ def pair(*, partial=False):
                             programmed=[(t, int(a, 16)) for t, a in zip(entry["program_ns"], entry["pair"])])
         timeline.append(dict(sample=sample, sync_ns=ns, pts_30000=i * 1001, presented=i != 0,
                              stock="b" * 64, diagnostic="b" * 64, slot=entry["slot"], latest_w1_dev=dev,
-                             binding="equal_w1", dev=dev, age_ns=1, scoped_fe=None))
+                             binding="equal_w1", dev=dev, age_ns=age, scoped_fe=None))
     ending = 8210
     frames = w1.inputs.reconstruct(banks, writes, reads, nals)
     for frame in frames:
+        retained = retained_control and frame["sample"] == 28
+        target_ns = frame["ns"] - (1 if retained else age)
         frame.update(published=True, diagnostic_binding="equal_w1", diagnostic_sha256="b" * 64,
-                     target=dict(result="target_wrote", ns=frame["ns"] - 1))
+                     target=dict(result="retained" if retained else "target_wrote", ns=target_ns,
+                                 turn=frame["sample"], row=(frame["sample"] - 1) % 8,
+                                 w8="80000001" if retained else "91000000", programmed=target_ns - 1))
     residences = w1.inputs.lifetime(banks, ending, writes, reads)
     identity = dict(build="C1.70", schedule="after_wide", guest="a" * 64)
     report = dict(identity, timeline=timeline, decoded=81, diagnostic_media=dict(samples=81),
                   stock_media=dict(coded=81, status="FAIL"), unpublished_tail=0,
                   readiness={"dev": {"current": 81, "older": 0}},
                   diagnostic=dict(dev_reversals=27, unknown=0))
+    targets = {"target_wrote": 80, "retained": 1} if retained_control else {"target_wrote": 81}
     ledger = dict(identity, frames=frames, residences=residences, ending_ns=ending,
                   last_programs=banks[-2:],
-                  stats=dict(samples=81, syncs=81, actual=6, skip=75, target={"target_wrote": 81}))
+                  stats=dict(samples=81, syncs=81, actual=6, skip=75, target=targets))
     # Round-trip the reports, as the real CLI does.
-    return json.loads(json.dumps(report)), json.loads(json.dumps(ledger)), (banks, ending, writes, reads, nals)
+    return json.loads(json.dumps(report)), json.loads(json.dumps(ledger)), (banks, ending, writes, reads, frames)
 
 
 class TestW1Order(unittest.TestCase):
@@ -123,6 +129,23 @@ class TestW1Order(unittest.TestCase):
                 mutate(changed)
                 with self.assertRaisesRegex(ValueError, error):
                     w1.summarize(report, changed, guest)
+
+    def test_retained_target_swap_keeps_counts_but_conflicts_with_guest(self):
+        report, ledger, guest = pair(retained_control=True)
+        self.assertEqual(w1.summarize(report, ledger, guest)["retained"], 1)
+        first, later = ledger["frames"][0], ledger["frames"][27]
+        first["target"].update(result="retained", ns=first["ns"] - 1)
+        later["target"].update(result="target_wrote", ns=later["ns"] - 2)
+        self.assertEqual(later["positions"][3]["last_overlap_ns"], later["target"]["ns"])
+        self.assertEqual(ledger["stats"]["target"], {"target_wrote": 80, "retained": 1})
+        with self.assertRaisesRegex(ValueError, "target history mismatch at 1"):
+            w1.summarize(report, ledger, guest)
+
+    def test_target_provenance_fields_must_match_guest(self):
+        report, ledger, guest = pair()
+        ledger["frames"][0]["target"]["row"] = 2
+        with self.assertRaisesRegex(ValueError, "target history mismatch at 1"):
+            w1.summarize(report, ledger, guest)
 
     def test_partial_overlap_and_all_residence_boundaries(self):
         report, ledger, guest = pair(partial=True)

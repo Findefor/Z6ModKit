@@ -65,6 +65,10 @@ each pair. Use the same #73 dependency at
 program, overlap, writer/dev, ACK, native load and terminal boundary
 against that guest. A partial overlap is not a new fully bound writer.
 Wrong writers on unbound segments and malformed histories now fail.
+Reconstruct each complete target record with #83 target_rows as well:
+exchanging retained and target_wrote on C1.70/20 syncs 1 and 28 with
+consistent counts used to remove one non-retained 3→1 case. The replay
+now rejects this at sync 1.
 
 All four original results match the previous JSON: 1,920 positions
 over 320 syncs, 617 intervals (275 overwrite, 318 reprogram and 24
@@ -189,7 +193,7 @@ within-bank 3→1 enqueue-rank edge, keeping invalid targets separate.
   "conditions": "Read-only #85/#83 join on guest log digest and every sync in four separate cold FHD30 model runs.",
   "limits": "Common coded prefix with no bridging unbound inputs; diagnostic binding not a native load; no causal or hardware inference.",
   "nodes": [
-    {"id":"claim.nikon-w1-history","label":"The four original W1 histories reproduce all 617 residence intervals, including unbound and terminal segments.","anchor":"nikon-w1-order","evidence":["emulated"],"hypothesis":"supported"},
+    {"id":"claim.nikon-w1-history","label":"The four original W1 histories reproduce all 617 residence intervals, including unbound and terminal segments, and all 320 target records.","anchor":"nikon-w1-order","evidence":["emulated"],"hypothesis":"supported"},
     {
       "id": "claim.nikon-w1-order-retained",
       "label": "Every common-prefix W1 reversal touches a retained pair.",

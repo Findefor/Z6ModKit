@@ -61,7 +61,9 @@ def recorded_guest(capture, report):
     _, writes, reads, nals = fidelity.traffic(lines, False, unbound=[], long_session=True)
     events = [json.loads(line) for line in (folder / "events.jsonl").read_text().splitlines()]
     banks, end = inputs.batches(lines, cfg["build"], events, nals, monitored=True)
-    return banks, end, writes, reads, nals
+    replayed = inputs.reconstruct(banks, writes, reads, nals)
+    inputs.target_rows(lines, replayed, writes)
+    return banks, end, writes, reads, replayed
 
 
 def same_record(observed, expected):
@@ -121,13 +123,12 @@ def matching_rows(report, ledger, guest):
             == report["diagnostic_media"]["samples"] == total
             and stats["samples"] == report["stock_media"]["coded"] == coded
             and report["unpublished_tail"] == total - coded, "incomplete sync/publication coverage")
-    banks, end, writes, reads, nals = guest
+    banks, end, writes, reads, replayed = guest
     require(integer(ledger["ending_ns"], 1) and ledger["ending_ns"] == end,
             "missing or conflicting terminal boundary")
-    require(len(nals) == total, "incomplete recorded sync coverage")
+    require(len(replayed) == total, "incomplete recorded sync coverage")
     require(same_record(ledger["last_programs"], banks[-2:]), "terminal program conflict")
     by_slot = residence_index(ledger, inputs.lifetime(banks, end, writes, reads))
-    replayed = inputs.reconstruct(banks, writes, reads, nals)
     joined = []
     previous_ns = 0
     for i, (row, frame) in enumerate(zip(timeline, frames)):
@@ -165,6 +166,7 @@ def matching_rows(report, ledger, guest):
             require(binding == "equal_w1" and (not published or row["stock"] == row["diagnostic"]),
                     f"native IDR binding mismatch at {sample}")
         target = frame["target"]
+        require(same_record(target, replayed[i]["target"]), f"target history mismatch at {sample}")
         outcome = target["result"]
         require(outcome in TARGETS and integer(target["ns"], 1) and target["ns"] < ns,
                 f"invalid target observation at {sample}")

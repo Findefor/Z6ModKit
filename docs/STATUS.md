@@ -84,7 +84,7 @@ syncs: 95 latest, 205 older, 18 unbound. Of 97 reversals, 88 avoid
 retained pairs. Enqueue rank 3→1 inside a bank: 85/95 bound edges;
 physical slot 3→1 across banks: 2/94. C1.62 lever 22: 24 reversals
 without retained pairs. All 617 residence segments checked against the
-original W1 journals; inconsistent writer/dev and boundaries rejected.
+original W1 journals; inconsistent writer/dev, boundaries and target swaps rejected.
 No guest or MOV changed.
 
 [Color](experiments/nikon-color-fidelity.md): RAW737 → 165.266 before
