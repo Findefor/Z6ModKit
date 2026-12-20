@@ -480,3 +480,10 @@ camera_*
 !/scripts/check_nikon_owner.py
 !/tests/test_nikon_owner.py
 !/docs/experiments/nikon-owner.md
+
+!/patches/nikon-row-store-pc.patch
+!/scripts/nikon_row_sites.c
+!/scripts/nikon_row_qemu.sh
+!/scripts/check_nikon_w8_source.py
+!/tests/test_nikon_w8_source.py
+!/docs/experiments/nikon-w8-source.md
