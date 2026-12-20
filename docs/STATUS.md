@@ -75,6 +75,10 @@ not 9,600 (clock FAIL, −1.6); rounding mechanism unproven.
 Next: queue owner at stale slot, key delivery, PCM sizing.
 [Host AVC](experiments/nikon-codec.md): 125 synthetic and 339 observed
 W1 frames recovered exactly, not proof of guest UHD or fresh content.
+[Every sync AVC](experiments/nikon-frame-avc.md) · both builds PASS.
+320 diagnostic and 318 native pictures match their respective sources.
+Only the 24 IDRs agree across outputs. Per-picture sampling eliminates
+adjacent repeats but retains old, out-of-order and unbound zero inputs.
 [Color](experiments/nikon-color-fidelity.md): RAW737 → 165.266 before
 Y2Y → 228 vs reference 92.731. Cold Off Y/C replays PASS; calibrated
 N-Log remains open. [ZRV host correction](experiments/zrv-export-manifest.md#local-fix-for-the-dec-18-streaming-pcm-timeline)
