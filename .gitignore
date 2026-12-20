@@ -474,5 +474,8 @@ camera_*
 !/docs/experiments/nikon-consumer.md
 !/scripts/check_nikon_rec.py
 !/docs/experiments/nikon-pcm-tail.md
+!/docs/experiments/nikon-pcm-origin.md
+!/scripts/check_nikon_pcm_origin.py
+!/tests/test_nikon_pcm_origin.py
 !/tests/test_nikon_rec.py
 !/patches/nikon-read-scope.patch

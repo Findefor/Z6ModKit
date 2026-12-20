@@ -60,6 +60,9 @@ still reports **FAIL** on all 12 partial groups. No ZRV converter or
 [ZRV synchronization correction](zrv-export-manifest.md#local-fix-for-the-dec-18-streaming-pcm-timeline)
 participates. Next: identify the native final chunk length before the
 sample-to-chunk entry and compare the requested and stored lengths.
+The [native byte-mask follow-up](nikon-pcm-origin.md) now answers this
+for stock PCM16 in the tested guest scope; this table remains the prior
+numerical observation.
 
 ## Reproduce privately
 

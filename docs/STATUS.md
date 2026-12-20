@@ -31,12 +31,19 @@ and C1.62 reduced joins PASS. C1.62 full N-Log producer only, key
 unobserved. Closed 69-sample movies on **both** builds: strict PCM
 clock FAIL at final chunk (−6.4 frames), even without cycling.
 Both 66-picture controls match the predicted 9,608-frame tail,
-not 9,600 (clock FAIL, −1.6); rounding mechanism unproven.
+not 9,600 (clock FAIL, −1.6); see the later native sizing probe.
 [MOV tail](experiments/nikon-pcm-tail.md): measurement PASS on 11 C1.70
 and 4 C1.62 durations. Only floor to 8 PCM frames matches within the
 tested integer quantizers. All 12 partial groups still FAIL exact timing;
 the three complete-group controls PASS. Not the host ZRV timeline.
-Next: queue owner at stale slot, key delivery, native PCM sizing site.
+[Native PCM sizing](experiments/nikon-pcm-origin.md): **PASS** for both
+builds. Only if the offer exceeds the remaining budget, the stock PCM16
+writer floors the **bytes** to a 32-byte boundary, then divides by 4
+before submitting. The same guest publishes the exact counts and bytes:
+14,408 frames at 84 pictures (C1.70), 19,216 at 72 (C1.62); strict clock
+still FAIL. Both no-sink 25p stock guests: 51 pictures, 5,760 tail,
+exact clock PASS. Extra REC stops block C1.70 before observed intent
+on identical inputs. Next: upstream PCM offer and key delivery.
 [Host AVC](experiments/nikon-codec.md): 125 synthetic and 339 observed
 W1 frames recovered exactly, not proof of guest UHD or fresh content.
 [Color](experiments/nikon-color-fidelity.md): RAW737 → 165.266 before

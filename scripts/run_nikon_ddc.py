@@ -312,7 +312,8 @@ def launch(build, master, upstream, output, arm, medium, inputs, preflight=False
     config['schedule'] = schedule
 
     def witnessed_main():
-        if Path.cwd().name == case_name and (bars or observer in ('rec', 'decision')):
+        if Path.cwd().name == case_name and (bars or observer in ('rec', 'decision')
+                                              or (observer == 'stock' and os.getenv('LAB_PCM_LEDGER'))):
             # #59: fingerprint inputs BEFORE guest writes; never identify a run by its MOV alone.
             files = [Path('flash.img'), Path('../scene.bin'), Path('../defaults/factory.bin'),
                      *sorted(Path('exmcu').glob('*'))]
