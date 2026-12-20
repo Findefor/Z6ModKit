@@ -2,6 +2,7 @@
 import argparse
 from fractions import Fraction
 import json
+from math import gcd, isqrt
 from pathlib import Path
 import re
 from struct import pack
@@ -187,6 +188,48 @@ def chunk_timing(report):
                 matches_floor_eight=signature and residual == 8*(nominal//8))
 
 
+def pcm_series(reports):
+    """Compare complete, independent MOVs. Never substitute the end-sync count for stsz."""
+    first = reports[0]
+    samples, counts = [], set()
+    common = 0
+    for r in reports:
+        require(all(r[k] == first[k] for k in ('build', 'binary', 'initial', 'input'))
+                and r['observer'] == 'rec' and r['host'] == 'PASS' and r['stage'] == 'closed'
+                and r['input'] == list(map(list, cold.request(1, 10, 'off'))), 'unmatched PCM series')
+        m, chunks = r['movie'], r['pcm_chunks']
+        count = m['coded']
+        groups, tail = divmod(count, 15)
+        require(count not in counts and groups and chunks['matches_15_picture_groups']
+                and chunks['remainder_pictures'] == tail and chunks['full_groups'] == groups,
+                'duplicate duration or unexpected grouping')
+        counts.add(count)
+        actual = chunks['stored_tail']
+        nominal = Fraction(tail*48000*1001, 30000)
+        delta = actual - nominal
+        require(actual == m['pcm_frames'] - 24024*groups and (actual > 0 if tail else actual == 0)
+                and nominal == Fraction(chunks['ideal_tail']), 'inconsistent PCM counts')
+        require((not delta and m['status'] == 'PASS') or
+                (delta and m['status'] == 'FAIL' and Fraction(m['pcm_delta_frames']) == delta
+                 and Fraction(m['movie_time']) == Fraction(count*1001, 30000)), 'unexpected clock result')
+        if tail:
+            common = gcd(common, actual)
+        samples.append(dict(coded=count, keys=r['keys'], remainder=tail, ideal=str(nominal), stored=actual,
+                            delta=str(delta), clock=m['status'], sync=r['sync_counts']))
+    require(len({s['remainder'] for s in samples if s['remainder']}) >= 2,
+            'need two different nonempty remainders')
+    # A fixed integral quantum must divide every observed tail. Enumerate
+    # all divisors, not just powers of two or those preferred by the model.
+    units = sorted({q for i in range(1, isqrt(common)+1) if common % i == 0 for q in (i, common//i)})
+    def fits(rounding):
+        return [q for q in units if all(rounding(Fraction(s['ideal'])/q)*q == s['stored']
+                                        for s in samples)]
+    return dict(build=first['build'], samples=sorted(samples, key=lambda s: s['coded']),
+                floor=fits(lambda x: x//1), nearest_half_up=fits(lambda x: (x+Fraction(1, 2))//1),
+                ceiling=fits(lambda x: -(-x//1)),
+                flat_1600=all(s['stored'] == 1600*s['remainder'] for s in samples))
+
+
 def media_result(report):
     """Distinguish a closed allocation from a valid movie; preserve the strict clock failure."""
     try:
@@ -356,12 +399,17 @@ if __name__ == '__main__':
     cli.add_argument('capture', type=Path)
     cli.add_argument('--master', type=Path, help='optional separate isolated branch replay')
     cli.add_argument('--no-key-control', action='store_true', help='require only the N-Log producer, no REC handler')
-    cli.add_argument('--tripod', type=Path, nargs=2, metavar=('NLOG', 'HLG'),
+    group = cli.add_mutually_exclusive_group()
+    group.add_argument('--pcm-series', type=Path, nargs='+', metavar='CAPTURE',
+                       help='test integral PCM tail quantizers across distinct closed FHD30 Off MOVs')
+    group.add_argument('--tripod', type=Path, nargs=2, metavar=('NLOG', 'HLG'),
                      help='require two matching independent profile arms against Off')
     args = cli.parse_args()
     report = check(args.capture, no_key_control=args.no_key_control)
     if args.tripod:
         report['comparison'] = tripod(report, *(check(folder) for folder in args.tripod))
+    if args.pcm_series:
+        report['pcm_series'] = pcm_series([report, *(check(folder) for folder in args.pcm_series)])
     if args.master:
         image = args.master.read_bytes()
         report['isolated'] = branch_control(report['build'], image)

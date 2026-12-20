@@ -32,7 +32,11 @@ unobserved. Closed 69-sample movies on **both** builds: strict PCM
 clock FAIL at final chunk (−6.4 frames), even without cycling.
 Both 66-picture controls match the predicted 9,608-frame tail,
 not 9,600 (clock FAIL, −1.6); rounding mechanism unproven.
-Next: queue owner at stale slot, key delivery, PCM sizing.
+[MOV tail](experiments/nikon-pcm-tail.md): measurement PASS on 11 C1.70
+and 4 C1.62 durations. Only floor to 8 PCM frames matches within the
+tested integer quantizers. All 12 partial groups still FAIL exact timing;
+the three complete-group controls PASS. Not the host ZRV timeline.
+Next: queue owner at stale slot, key delivery, native PCM sizing site.
 [Host AVC](experiments/nikon-codec.md): 125 synthetic and 339 observed
 W1 frames recovered exactly, not proof of guest UHD or fresh content.
 [Color](experiments/nikon-color-fidelity.md): RAW737 → 165.266 before
