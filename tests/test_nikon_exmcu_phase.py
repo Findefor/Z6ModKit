@@ -4,7 +4,9 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
-from check_nikon_exmcu_phase import Probe, SITES, Trace, equivalent, state_order, stock_transitions
+from check_nikon_exmcu_phase import (Probe, SITES, Trace, delivery42, equivalent, sixth_call,
+                                     state_order, stock_transitions)
+from nikon_exmcu_fifo import ledger
 
 
 def transitions(items):
@@ -35,6 +37,54 @@ class PhaseTest(unittest.TestCase):
             image[offset] = 6
             with self.assertRaises(ValueError):
                 stock_transitions(trace, image)
+
+    def counted(self, b, frames):
+        # Renumber after insertion: only the native binding may reject.
+        lines = ['XQ total 0 0', 'z6ii: EMU_PAUSE_AT: pausing at virtual 10000 ms']
+        for i, (name, args) in enumerate(frames):
+            values = dict.fromkeys(Probe._fields[2:], 0)
+            values.update(args)
+            lines.append(f'XP {i} {SITES[name][b]:x} '+' '.join(f'{v:x}' for v in values.values()))
+        lines += [f'XQ total 0 {len(frames)}', 'z6ii: EMU_PAUSE_AT: pausing at virtual 48000 ms']
+        ledger(lines, [])
+        return Trace(('C1.70', 'C1.62')[b], lines)
+
+    def test_second_post_after_six_is_not_a_unique_delivery(self):
+        for b in (0, 1):
+            cb, code = SITES['receive'][b]+1, 0x04190042
+            post = ('queue42', dict(r0=(0xC21DE2C0, 0xC21DB680)[b], r1=88, r4=88, r5=code, r6=cb))
+            rows = [post, ('number', dict(r0=6)), ('table', dict(r7=6, r0=6, r1=8)),
+                    ('deliver', dict(r0=code, r5=cb, sp=100)),
+                    ('receive', dict(r0=code, lr=SITES['deliver'][b]+3, sp=100))]
+            def check(data):
+                tr = self.counted(b, data)
+                return delivery42(tr, 0, 1, 3, tr.one('receive', 0, 10))
+            self.assertEqual([r.line for r in check(rows)], [2, 5])
+            for index in (3, 4):
+                with self.assertRaisesRegex(ValueError, 'AMBIGUOUS'):
+                    check(rows[:index]+[post]+rows[index:])
+            with self.assertRaises(ValueError):
+                check(rows[:-1]+[('receive', dict(rows[-1][1], sp=101))])
+
+    def test_stage6_invocation_survives_preemption_not_another_dispatch(self):
+        for b in (0, 1):
+            lr, obj = SITES['get'][b]+3, (0xC1868A70, 0xC18685F0)[b]
+            def step(name, value, delta):
+                return name, dict(r0=value, r1=obj, sp=1024-delta, lr=lr)
+            rows = [step('number', 6, 24), step('six', 6, 0), step('six_mode', 0, 8),
+                    step('event8', 8, 0), step('transition', 8, 0)]
+            other = [('get', dict(sp=2048, r0=111, cb=91, arg=0x700)),
+                     ('stage', dict(sp=2048, r0=111, r1=91, lr=lr)),
+                     ('number', dict(sp=2024, r0=7, lr=lr))]
+            def check(data):
+                return sixth_call(self.counted(b, data), 2, 16)
+            check(rows)
+            check(rows[:2]+[('set', dict(sp=2048)), ('upper', dict(cpu=1, sp=4096))]+rows[2:])
+            for index in range(1, 5):
+                with self.assertRaises(ValueError):
+                    check(rows[:index]+other+rows[index:])
+                with self.assertRaises(ValueError):
+                    check(rows[:index]+[(rows[index][0], dict(rows[index][1], sp=2048))]+rows[index+1:])
 
     def test_delivery_not_presence(self):
         positive = transitions([(1, 17, 9, 6), (4, 12, 6, 8), (5, 16, 8, 9), (8, 8, 9, 14)])
