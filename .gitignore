@@ -469,6 +469,9 @@ camera_*
 !/docs/experiments/nikon-nlog-octaves.md
 !/scripts/check_nikon_nlog_octaves.py
 !/tests/test_nikon_nlog_octaves.py
+!/scripts/check_nikon_nlog_toe.py
+!/tests/test_nikon_nlog_toe.py
+!/docs/experiments/nikon-nlog-toe.md
 !/tests/test_nikon_color_fidelity.py
 !/docs/experiments/nikon-color-fidelity.md
 !/scripts/nikon_codec.py
@@ -482,8 +485,5 @@ camera_*
 !/tests/test_nikon_consumer.py
 !/docs/experiments/nikon-consumer.md
 !/scripts/check_nikon_rec.py
-!/scripts/check_nikon_nlog_toe.py
-!/tests/test_nikon_nlog_toe.py
-!/docs/experiments/nikon-nlog-toe.md
 !/tests/test_nikon_rec.py
 !/patches/nikon-read-scope.patch
