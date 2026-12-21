@@ -1,0 +1,24 @@
+--- a/hw/arm/expeed6_xdmac.c
++++ b/hw/arm/expeed6_xdmac.c
+@@ -128,7 +128,20 @@
+     uint32_t dst = *xdmac_ch(s, n, XDMAC_DST);
+     if (len && len <= XDMAC_MAXLEN) {
+         g_autofree uint8_t *buf = g_malloc(len);
+-        address_space_read(s->as, src, MEMTXATTRS_UNSPECIFIED, buf, len);
++        /* Separate diagnostic: select by source mode, not guest addresses.
++         * Scope is the exact tested software-request and burst settings. */
++        if (val == 0x11109003 && *xdmac_ch(s, n, 0x1c) == 0x00030f04 &&
++            *xdmac_ch(s, n, 0x20) == 0x00030f00 && !*xdmac_ch(s, n, 0x24)) {
++            MemTxResult rd = address_space_read(s->as, src, MEMTXATTRS_UNSPECIFIED,
++                                                buf, MIN(len, 8u));
++            g_assert(rd == MEMTX_OK);
++            for (uint32_t i = 8; i < len; i += 8) {
++                memcpy(buf + i, buf, MIN(len - i, 8u));
++            }
++            fprintf(stderr, "XM %d %08x %08x %08x\n", n, src, dst, len);
++        } else {
++            address_space_read(s->as, src, MEMTXATTRS_UNSPECIFIED, buf, len);
++        }
+         address_space_write(s->as, dst, MEMTXATTRS_UNSPECIFIED, buf, len);
+     } else {
+         qemu_log_mask(LOG_UNIMP,

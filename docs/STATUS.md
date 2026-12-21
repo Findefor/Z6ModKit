@@ -227,6 +227,13 @@ own minimum, the candidate starts about 33.367 ms later in each run
 Stock CTTS: 106 explicit zeros, 212 unassigned. Actual decoded PTS
 coverage 318/318 before and 314/314 after edit; screen order unknown.
 
+[XDMAC repeat](experiments/nikon-xdmac-repeat.md) · both builds,
+lever 20 and 22. Copy vs fill changes XDSAC bit 2, not GO. Repeating
+one seed restores 106→318/318 assigned CTTS offsets; mdat, DTS, POC
+and PCM unchanged. PTS vs decode order and PCM duration still FAIL.
+The mode-only lever-22 variant also matches a second channel. No
+physical width inference.
+
 [CTTS workspace writer](experiments/nikon-ctts-memory.md): both lever-20
 guests, CPU1 requests zero. QEMU XDMAC reads linearly into a fallback
 peripheral region: all 54 reads of the 432-byte slice succeed with FF;
@@ -238,7 +245,7 @@ zeros over a fresh mapping. Not a hardware result or a lever-22 trace.
 starts from FFFFFFFF, wrapping the first increment. Full taps match
 170/20, 162/20 and 162/22. 170/22 full taps FAIL (81 not 78);
 existing-site snapshots match all 78 and the MOV, not every increment.
-The lever-22 fill writer and screen presentation remain open.
+The later source-mode experiment covers lever 22; screen presentation remains open.
 Mirror correction: six false accepts rejected; original CTTS comparisons unchanged.
 
 [Fixed sync choice](experiments/nikon-w1-choice.md): both exact W1
