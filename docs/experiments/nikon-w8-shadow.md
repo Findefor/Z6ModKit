@@ -1,9 +1,10 @@
 <a id="nikon-w8-shadow"></a>
 # Late W8 shadow stores and original descriptor copies
 
-Run status: **C1.70 PASS; C1.62 host FAIL** (storage I/O error).
-The C1.62 **bounded T141/T145 witness passes** before that host
-failure. Evidence: `static, emulated`. Hardware NO-GO.
+Run status: **C1.70 PASS; C1.62 retry PASS**. The first C1.62
+host attempt remains **FAIL** (storage I/O error); its archived
+prefix independently contains the same T141/T145 witness.
+Evidence: `static, emulated`. Hardware NO-GO.
 
 ## Question and controls
 
@@ -23,13 +24,14 @@ stock module, input flash, card and controls are unchanged. There are
 no new guest stops.
 
 Verify the old log digests, both embedded masters and the ordered
-TP/RP/RS/OW/DI/VF/JR/BY/LN/PX/LT projections: the entire C1.70
-capture and the preserved C1.62 prefix. On C1.70 the exact
-initial/final guest fixture digests (excluding the launcher hash),
-DI hashes and MOV digest match the original. On C1.62 the mounted
-scene and factory digests match; no final fixture or MOV verification
-followed the host failure. The discardable DI and W1 dump files
-are not needed for the projection comparison. Pair each
+TP/RP/RS/OW/DI/VF/JR/BY/LN/PX/LT projections: both complete runs
+and the separate archived C1.62 prefix. The complete C1.70
+and C1.62 runs match their original initial/final guest fixture
+digests (excluding the launcher hash), DI hashes and MOV digest.
+The archived C1.62 attempt verifies the scene/factory digests and
+projection prefix only; no final fixture or MOV verification followed
+that host failure. The discardable DI and W1 dump files are not
+needed for the projection comparison. Pair each
 selected take with its actual RP/RS store, then find the last
 overlapping CPU stores to its shadow and staging source. Require
 their exact full accesses, corresponding pack operands and joined
@@ -82,14 +84,20 @@ extends [the earlier separate allocator-watch cases](nikon-w8-source.md#nikon-w8
 to this exact T145 in the late lever-20 guest; it does not establish
 the writer of the C1.70 words.
 
-The C1.62 record host failed at the Linux temporary GDB-log read
-after the final observed `TP dev` at **42.678868376 s** virtual.
-The preserved projection is exactly the corresponding prefix of
-the pinned original #83 run (25,398 of 32,212 projected records).
-The selected takes at 36.586568512 s
-and 36.720035456 s are inside that prefix and independently
-followed by later timer observations. Do not infer complete
-C1.62 closure or unchanged final media from this result.
+The first C1.62 attempt failed at the Linux temporary GDB-log
+read after the final observed `TP dev` at **42.678868376 s**
+virtual. Its preserved projection matches the corresponding
+prefix of the pinned original #83 run (25,398 of 32,212
+records). The T141/T145 takes at 36.586568512 s and
+36.720035456 s are inside that prefix and followed by later timer
+observations.
+
+A fresh C1.62 retry in a separate output directory reached 48 s
+and closed normally. All **32,212** projected records and the
+final JSON and MOV digests match the original #83 capture. The
+T141/T145 witness records are identical to those recovered from
+the failed attempt. The retry does not replace or reclassify the
+archived host failure.
 
 The C1.62 module file offsets are `+0x33C2A8` for the memcpy
 store, `+0x29F3F2` for the packed shadow store and `+0xF88E0`
@@ -122,6 +130,8 @@ private empty `/out`.
 | Expanded observer ELF | `763493755dbfe4d023d282f43793b1cf45e9ba74545974bc350c2d91fda289ea` |
 | C1.70 complete watch log | `4458f848cd607933b46a024e2239901f54d6c8bf88a9c6dbe59b9dc873ea9204` |
 | C1.62 preserved failed-host log | `18206d75165d890d16e3d236e568104e8d40070a381c33e6357ea43b062f3b43` |
+| C1.62 complete retry watch log | `6fdfb79522950b9a19fc6dbec8276ee696bf6694d61e86e15a5b1fb6c2ee7bdd` |
+| C1.62 retry MOV (equal to #83) | `4956904e2b6cf259972f8ef026404a99cfb7204c60171bec7fd6d4e529b6874c` |
 
 C1.70 watches `c237817c:c235f378`. C1.62 watches
 `c23754fc:c235c738:c2d201d4`. To compile the C1.62 observer,
@@ -173,12 +183,13 @@ No physical timing or camera behavior inference.
   "anchor": "nikon-w8-shadow",
   "runs": {
     "C1.70": {"module": "eg1850_mas_01700", "sha256": "bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4", "status": "PASS"},
-    "C1.62": {"module": "eg1850_mas_0162a", "sha256": "cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b", "status": "FAIL"}
+    "C1.62": {"module": "eg1850_mas_0162a", "sha256": "cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b", "status": "PASS"}
   },
   "scripts": ["scripts/check_nikon_w8_shadow.py", "scripts/check_nikon_w8_source.py", "scripts/check_nikon_w8_families.py"],
-  "conditions": "Separate cold lever-20 guests, exact #83 full C1.70 projection and bounded C1.62 prefix, observed CPU writes into staging and job shadow.",
-  "limits": "C1.62 host EIO after decisive witnesses; no final C1.62 fixture or media verification, full upstream CPU audit, DMA, lifetime, or physical behavior claim.",
+  "conditions": "Separate cold lever-20 guests, full exact #83 projection on both builds, separately preserved first C1.62 host-failure prefix, and observed writes into staging and job shadow.",
+  "limits": "Selected CPU writes only; no full upstream CPU audit, DMA, lifetime, or physical behavior claim. C1.62 PASS is the retry, not the archived EIO attempt.",
   "nodes": [
+    {"id": "condition.nikon-w8-shadow-c162-first-eio", "label": "First C1.62 host attempt FAIL after 42.678868376 s; the 25,398-record prefix contains the same T141/T145 witness as the complete PASS retry.", "builds": ["C1.62"]},
     {"id": "claim.nikon-w8-shadow-copy", "label": "A real +2C descriptor copy and full packed store supplied the C1.70 T133/T165/T173/T177 shadow, including literal zero at T165.", "builds": ["C1.70"], "hypothesis": "supported", "evidence": ["static", "emulated"]},
     {"id": "claim.nikon-w8-t165-unpopulated", "label": "C1.70 T165 read zero from an unpopulated staging slot.", "builds": ["C1.70"], "hypothesis": "refuted", "evidence": ["emulated"]},
     {"id": "object.nikon-w8-late-shadow-pack", "label": "Thumb packed W8 shadow store with observed full-word CPU write", "space": "runtime-code", "addresses": {"C1.70": "0x102BF7A6", "C1.62": "0x102BF3F2"}},
