@@ -42,6 +42,21 @@ class W8ShadowTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "last shadow writer"):
             self.bind(bad)
 
+    def test_repeated_full_store_cannot_reuse_copy_callback(self):
+        for cpu in (0, 1):
+            repeat = self.staging_write.replace("RW 1 ", f"RW {cpu} ")
+            with self.subTest(cpu=cpu), self.assertRaises(ValueError):
+                self.bind(self.lines[:2]+[repeat]+self.lines[2:])
+
+    def test_staging_and_pack_require_observed_cpu(self):
+        for i in (1, 3):
+            mutated = self.lines.copy()
+            mutated[i] = mutated[i].replace("RW 1 ", "RW 0 ")
+            with self.subTest(i=i), self.assertRaises(ValueError):
+                self.bind(mutated)
+        with self.assertRaises(ValueError):
+            self.bind(self.lines[1:]+self.lines[:1])
+
     def test_missing_pack_and_substituted_copy_are_rejected(self):
         with self.assertRaisesRegex(ValueError, "missing pack store operands"):
             self.bind(self.lines[:2] + self.lines[3:])

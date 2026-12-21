@@ -59,7 +59,8 @@ def shadow_source(lines, stores, build, take_ns, take):
     prefix = f'RP {store["ns"]} {store["offset"]:x} '
     rp, = (i for i, line in enumerate(lines) if line.startswith(prefix))
     at, core, pc, addr, width = last_write(stores, shadow, rp)
-    require((pc, addr, width) == (SITES[build][1], shadow, 4), "last shadow writer is not the full pack store")
+    require(at > 0 and (core, pc, addr, width) == (1, SITES[build][1], shadow, 4),
+            "last shadow writer is not the CPU1 full pack store")
     fields = lines[at-1].split()
     require(fields[:2] == ["RU", f"{pc:08x}"] and len(fields) == 17, "missing pack store operands")
     window, source, count, base, next_row, dest, value, *_ = [int(x, 16) for x in fields[2:]]
@@ -69,7 +70,7 @@ def shadow_source(lines, stores, build, take_ns, take):
             and value == store["value"], "pack operands do not match consumed W8")
     staged = source + (next_row-1)*0x68 + 0x2C
     before, prior_core, prior_pc, prior_addr, prior_width = last_write(stores, staged, at)
-    require((prior_pc, prior_addr, prior_width) == (COPY_STORE[build], staged, 4),
+    require((prior_core, prior_pc, prior_addr, prior_width) == (1, COPY_STORE[build], staged, 4),
             "last staging writer is not the watched full copy store")
     result = dict(turn=take["turn"], row=store["row"], take_ns=take_ns, publication_ns=store["ns"],
                   word=f"{value:08x}", shadow=f"{shadow:08x}", shadow_store=f"{pc:08x}", shadow_cpu=core,
@@ -81,16 +82,16 @@ def shadow_source(lines, stores, build, take_ns, take):
 
 def verify_copy(lines, before, trace, build):
     _, _, copy, callback, *_ = SITES[build]
-    destination = trace["staging_word"] - 0x2C
-    for i in range(before - 1, -1, -1):
-        line = lines[i]
-        if line.startswith(f"RU {copy:08x} "):
-            r0, r1, r2, *_ = [int(x, 16) for x in line.split()[2:]]
-            if r1 == destination:
-                require((r0, r2) == (trace["descriptor"], callback),
-                        "last copy callback for the watched staging word differs")
-                return i
-    raise ValueError("missing copy callback for watched staging write")
+    # This observer logs exactly one callback followed immediately by
+    # its watched staging write at all six sites. Never reuse an earlier RU.
+    require(0 < before < len(lines), "missing copy callback")
+    fields = lines[before-1].split()
+    require(len(fields) == 17 and fields[:2] == ["RU", f"{copy:08x}"],
+            "missing adjacent copy callback")
+    r0, r1, r2 = (int(x, 16) for x in fields[2:5])
+    require((r0, r1+0x2C, r2) == (trace["descriptor"], trace["staging_word"], callback),
+            "last copy callback for the watched staging word differs")
+    return before-1
 
 
 def bounded_capture(capture, original, log):
