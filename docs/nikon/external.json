@@ -327,5 +327,74 @@
       "movie.area-1080-fx"
     ],
     "discriminator": "Join only the same guest and adjacent syncs. Compare rank reversals excluding retained endpoints with physical bank rollovers, without filling unbound samples."
+  },
+  {
+    "repo": "JKWTCN/z7ii-extensions",
+    "branch": "main",
+    "sha": "7b155674bf67b9d051f1f715f5eb8c1b6d4f2d76",
+    "utc": "2026-12-20T15:58:55Z",
+    "license": "MIT",
+    "license_path": "LICENSE",
+    "license_blob": "011f20405c5d74de6edc0e65d1372a55277c2b13",
+    "locator": "extensions/plugins/live_lut/full_pixels.h#L185-L194",
+    "evidence": "source",
+    "delta": "v0.39.4: full_one_pair uses byte Y and a two-byte chroma pair. Wide LUT indirection is not a high-depth video surface.",
+    "comparison": {
+      "base": "c2a4dd9cdf68d87ae8db3d231aa7b94e89b1fa9c",
+      "ahead": 1,
+      "changed_paths": 24
+    },
+    "focus": "question.nikon-precision-physical",
+    "rules": [
+      "movie.codec",
+      "hdmi.high-setting"
+    ],
+    "discriminator": "Keep Y/UV prefixes equal, independently vary extension bits in the payload and LUT precision. Require a capture of consumer reads."
+  },
+  {
+    "repo": "WonderLantern/wonder-lantern-z30",
+    "branch": "main",
+    "sha": "4988d3c1020ee24d8977f6b07da6bb0f6a16d6f8",
+    "utc": "2026-12-21T03:56:43Z",
+    "license": "MIT root with stated sound-file and third-party exclusions",
+    "license_path": "LICENSE",
+    "license_blob": "432e112a047795beec9355fbe0b33ca27ddeb884",
+    "locator": "docs/nlog-z6-comparison.md#L137-L175",
+    "evidence": "author_hardware",
+    "delta": "Z30 trials report a recording state change without a corresponding log picture. Comparison concerns Z6, not Z6 II.",
+    "comparison": {
+      "base": "dc8792aede8234be52189d1c43a9d39da5304ddc",
+      "ahead": 3,
+      "changed_paths": 74
+    },
+    "focus": "question.nikon-live-color-basis",
+    "rules": [
+      "nlog.curve",
+      "hdmi.high-setting"
+    ],
+    "discriminator": "Separate a live status, six actual RGB banks, matched modeled pixels and an encoder read. Do not transfer camera addresses or profile assumptions."
+  },
+  {
+    "repo": "abaeyens/qemu-expeed",
+    "branch": "main",
+    "sha": "aef38ddeac5491f39560138211c99db9f265bbe2",
+    "utc": "2026-12-19T18:02:19Z",
+    "license": "GPL-2.0 text; or-later scope not established by COPYING alone",
+    "license_path": "COPYING",
+    "license_blob": "d159169d1050894d3ea3b98e1c965c4058208fe1",
+    "locator": "qemu/mipu_model.c#L424-L430",
+    "evidence": "source",
+    "delta": "Current developer still quantizes Y and both interleaved C lanes to bytes; mipu_model_raw_out is a distinct packed Bayer copy.",
+    "comparison": {
+      "base": "2a29e303ead1888c52a3b2e3fcb9c70c4cb2e209",
+      "ahead": 11,
+      "changed_paths": 28
+    },
+    "focus": "question.nikon-precision-physical",
+    "rules": [
+      "hdmi.high-setting",
+      "movie.codec"
+    ],
+    "discriminator": "Test all 16 residues at fixed upper codes before and after byte stores with matched pitches. Physical W8 needs independent read and write bytes."
   }
 ]
