@@ -95,14 +95,23 @@ def work_queue(trace, rr, probes):
     pc = trace.pc
     puts, pending, jobs = {}, {}, []
     front = probes[0].front
+    early_head = False
     require(probes[0].used == 0, 'work queue not empty at first observation')
     for p in probes:
         require((p.base, p.stride, p.capacity, p.mutex) == (origin+24, 92, 60, 0x01000048)
                 and p.used <= 60 and p.front < 60, 'different work queue')
         # A foreign copy can already be visible before its return (C1.62
         # fine 31800). Never treat the post instruction as the commit.
-        if p.pc not in (pc['ack'], pc['get']):
-            require(p.front == front and len(pending) <= p.used <= len(pending)+len(puts),
+        # The CPU0 dispatch probe is BLX *after* the dequeue. A CPU1
+        # snapshot can see the new head first. Only accept that window
+        # with an exact one-slot delta and the matching dispatch below.
+        if p.pc != pc['get'] and (early_head or p.front != front):
+            require(p.cpu == 1 and p.pc != pc['ack'] and front in pending
+                    and p.front == (front+1) % p.capacity and p.used+1 == len(pending),
+                    'unbound early dequeue')
+            early_head = True
+        elif p.pc not in (pc['ack'], pc['get']):
+            require(len(pending) <= p.used <= len(pending)+len(puts),
                     'work header outside pending copy interval')
         if p.pc not in (pc['put'], pc['ack'], pc['get']):
             continue
@@ -130,6 +139,8 @@ def work_queue(trace, rr, probes):
                              put_ns=span(rr, post), copied_ns=span(rr, ack), dispatch_ns=span(rr, p),
                              age_ns=age(span(rr, post), span(rr, p))))
             front = p.front
+            early_head = False
+    require(not early_head, 'dequeue without dispatch')
     require(not puts, 'unacknowledged copy at observation boundary')
     return dict(jobs=jobs, pending_at_end=len(pending))
 

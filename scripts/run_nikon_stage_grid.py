@@ -16,6 +16,10 @@ ARMS = {'A': (31800, (31800,)), 'B': (31900, (31900,)),
         **{str(t): (t, FINE) for t in FINE}}
 
 
+WINDOW = (31800, 31801, 31802, 31825, 31900)
+ARMS.update({f"W{t}": (t, WINDOW) for t in WINDOW})
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('build', choices=hold.ddc.full.MASTERS)

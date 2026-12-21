@@ -83,6 +83,13 @@ on 170 but actually parked on 162. F25 still fails to close by 48 s.
 Review: all six pairs unchanged with table/count continuity enforced.
 In both D and F25, 08 sees 6→6 before waits 100/200 begin.
 
+[One-ms STOP window](experiments/nikon-stop-window.md): both builds,
+31.801 s A5.40 arrives before extraction but after wake for 42.
+Service follows delivery; MOV/PCM PASS as at .800. At .802, .825
+and .900 service comes first, ROM8 sees 6→6 and no close by 48 s.
+The earlier readiness predictor fails at .802 and .825 on this grid.
+In historical D the CPU0 worker sleeps on 139.4 across the copy until RX.
+
 [Dense guest](experiments/nikon-fidelity.md#nikon-fields) STANDARD
 confirmed live, but C1.70 sample 31 has mixed input, C1.62 sample 16
 has zero planes without an observed prior writer. Dense host QMP quit FAIL.

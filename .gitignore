@@ -486,6 +486,9 @@ camera_*
 !/scripts/check_nikon_ready_source.py
 !/tests/test_nikon_ready_source.py
 !/docs/experiments/nikon-ready-source.md
+!/scripts/check_nikon_stop_window.py
+!/tests/test_nikon_stop_window.py
+!/docs/experiments/nikon-stop-window.md
 !/tests/test_nikon_stage_grid.py
 !/docs/experiments/nikon-stage-grid.md
 !/patches/nikon-hold-origin.patch

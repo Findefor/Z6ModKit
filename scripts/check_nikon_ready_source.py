@@ -120,7 +120,7 @@ class Audit:
                 "incorrect flag mutation")
         return call, x, y
 
-    def wake(self, obj, mask, task, store, hi):
+    def wake(self, obj, mask, task, store, hi, *, mode=None):
         w = self.one("wake", store.line, hi, full=obj, r0=task)
         y = self.one("ready", w.line, hi, full=obj, task=w.task)
         same_flag(store, w, y)
@@ -129,7 +129,7 @@ class Audit:
             require((p.task, p.tid, p.cpu, p.sp, p.bits) ==
                     (store.task, store.tid, store.cpu, store.sp, store.bits), "foreign wake")
         require(w.state == 2 and w.waitid == obj and w.r1 == w.bits and w.r1 & mask
-                and w.mask & mask and w.mode & 1, "wrong waiting task or wake pattern")
+                and w.mask & mask and (w.mode & 1 if mode is None else w.mode == mode), "wrong waiting task or wake pattern")
         installs = self.match("install", store.line, hi, task=task)
         require(installs and y.line < installs[0].line and installs[0].waitid == obj,
                 "no bound first dispatch")
@@ -312,7 +312,7 @@ def clocks_around(lines, first, last):
                     after=min(t for t in values if t[0] > last)) for k, values in clocks.items()}
 
 
-def service40(lines, rr, b, delivery, sent, reply):
+def service40(lines, rr, b, delivery, sent, reply, *, window=False):
     """Observe the recipient of the bit-40 request, not just its eventual reply."""
     observations = []
     end = reply["timeline"]["setter"]["line"]
@@ -331,13 +331,22 @@ def service40(lines, rr, b, delivery, sent, reply):
                     and p["nested"] == p["nested_full"] == NESTED
                     and p["flag"] == sent.r4 and p["id"] == p["full"] == sent.full for p in observations),
             "different client or delivery generation")
-    require(first["state"] == 2 and first["waitid"] in (NESTED, sent.full), "unbound delivery wait")
-    return dict(waitid=first["waitid"], mask=first["mask"], mode=first["mode"],
+    if window and first["state"] == 1:
+        # A5.10 already woke delivery for the linked 42; its result
+        # is fixed, even before the TCB is installed. No second wake.
+        steps = delivery["steps"]
+        ordered(steps["ready"]["line"], sent.line, first["line"], steps["wait_return"]["line"])
+        require(first["waitid"] == sent.full and first["mask"] == delivery["wait_mask"]
+                and first["mode"] == 0x21 and first["bits"] == 64 and delivery["wake_mask"] == 16,
+                "not the pending 42 wake")
+    else:
+        require(first["state"] == 2 and first["waitid"] in (NESTED, sent.full), "unbound delivery wait")
+    return dict(**({"observed_state": first["state"]} if window else {}), waitid=first["waitid"], mask=first["mask"], mode=first["mode"],
                 first_line=first["line"], line=loop["line"], task=loop["current"],
                 bits=loop["r0"], ns=[rr[loop["rr"]][1], rr[loop["rr"]][5]])
 
 
-def analyze(report, lines, rr):
+def analyze(report, lines, rr, *, window=False):
     build = report["inputs"]["build"]
     e, delivery = report["events"], report["delivery"]
     tr = Trace(build, lines)
@@ -382,10 +391,19 @@ def analyze(report, lines, rr):
             e["ready_put"]["line"], e["ready_get"]["line"])
     clocks = clocks_around(lines, path["timer"]["ns"][0], path["consume"]["ns"][1])
     budget, waits = a.budget(delivery)
-    response = service40(lines, rr, b, delivery, sent, barrier)
+    response = service40(lines, rr, b, delivery, sent, barrier, window=window)
     require(not a.match("set_pre", sent.line, response["line"], full=sent.full, r6=64)
             and command.r0 == (0xC21DE274, 0xC21DB634)[b], "repeated bit-40 notification")
-    if response["waitid"] == NESTED:
+    if response.get("observed_state") == 1:
+        d = delivery["steps"]
+        _, _, raised = a.write(sent.full, 16, d["linked"]["line"], d["wake"]["line"])
+        same_flag(raised, sent)
+        w, y, installed = a.wake(sent.full, 16, delivery["tcb"], raised, d["wait_return"]["line"])
+        require((w.line, y.line) == (d["wake"]["line"]+1, d["ready"]["line"]+1)
+                and y.line < sent.line < installed.line and w.r1 == 16
+                and not a.match("wake", sent.line, installed.line, r0=delivery["tcb"]),
+                "unbound 42-ready interval")
+    elif response["waitid"] == NESTED:
         active = grid.only([d for d in waits if d["timeline"]["park"]["line"] < sent.line
                             < d["timeline"]["wake"]["line"]], "nested overlap")
         require(response["mask"] == active["mask"] and response["mode"] == active["mode"],
