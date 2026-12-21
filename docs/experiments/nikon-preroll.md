@@ -1,7 +1,7 @@
 <a id="nikon-preroll"></a>
 # Single-guest N-Log pre-roll: when are the pixels actually encoded?
 
-**C1.70 PASS** for the 41.96 s diagnostic. **42 s publication FAIL**
+**C1.70 PASS, C1.62 PASS** for the 41.96 s diagnostic. **42 s publication FAIL**
 on both builds. Hardware NO-GO. This is not live internal N-Log.
 The firmware admits Off, not N-Log. A modified QEMU model retains
 measured pre-roll in process memory. Only the model reads that
@@ -66,17 +66,30 @@ reset 42.282817704. 22 programmed bank triples including two ahead.
 The guest records 730950 bytes with SHA-256
 `c4631938f1cdcf89f657d5d99b6eefad5561154cf46bd39598c2ad776ad5667f`.
 
+C1.62 STOP 41.96: **60/60**, 45 distinct and 15 holds, 753634 bytes.
+Host and complete publication PASS. As on C1.70, the first 60 VCLs
+also match those in the corresponding separate-writer N-Log test:
+a comparison of payloads, not a transfer of provenance across logs.
+
 At STOP 42.00 the same C1.70 **MOV bytes** cover only the first
 **60 of 63** emitted IDRs. C1.62 also omits 61–63 (60 decoded,
 45 distinct), SHA-256
 `fb8639a4d7bde1f37320846c5862f9eb06bf42f8c1790a293e40d10d4dbd995e`.
-Both traces have the extra sync triple and bank receipt, then reset;
+On both builds the final MOV is byte-identical between schedules
+within that build. The extra loads are FE103/104/105 on C1.70 and
+FE103/104/104 on C1.62. Both traces have the extra sync triple and
+bank receipt, then reset;
 the VCL sequence in mdat ends at 60. The loss is bounded between
 emission and guest publication, not localized to a particular
 firmware routine. A complete decode alone would hide it. C1.70/42
 also reports a host QMP quit reset after virtual end (**host FAIL**).
 Guest close and extraction are verified separately. C1.62/42
 **host PASS** excludes that host failure as a necessary condition.
+
+On both builds, mutating a real load to use the preceding W1 hash,
+moving a save before its seal or crediting the unpublished triple in
+strict mode fails. In the separate bridge, substituting the local
+writer hash on a hold also fails.
 
 Files: H.264 lossless 8-bit 4:2:0, 1920×1080, 30000/1001, 60 coded,
 59 edit-visible, four stss entries. CTTS assigns only 20/60; do not
@@ -113,13 +126,13 @@ python3 /tools/run_nikon_preroll.py capture "$build" /master /vendor /out/replay
   "id":"exp.nikon-preroll",
   "label":"In-memory pre-roll across a real cache, snapshot and color transition",
   "anchor":"nikon-preroll",
-  "runs":{"C1.70":{"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"},"C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"FAIL"}},
+  "runs":{"C1.70":{"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"},"C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"}},
   "scripts":["scripts/check_nikon_preroll.py","scripts/relink_nikon_preroll.py","scripts/run_nikon_preroll.py","scripts/check_nikon_w1_series.py","scripts/check_nikon_movie_bridge.py","scripts/check_nikon_live_color.py","scripts/check_nikon_native_avc.py","scripts/check_nikon_avc_inputs.py","scripts/check_nikon_rec.py","scripts/check_nikon_fidelity.py","scripts/run_nikon_ddc.py"],
   "conditions":"One record guest, in-process diagnostic pre-roll, HPD 22/36 s, REC 35/39 s. STOP 41.96 s primary. STOP 42 s publication negative on both builds.",
   "limits":"N-Log input was captured before disconnection. START only after Off. Not live or stock internal N-Log. Model 8-bit, explicit holds, partial CTTS; no hardware inference.",
   "nodes":[
     {"id":"claim.nikon-preroll-transition","label":"After HPD removal, the cache admits before the snapshot changes; last observed N-Log job follows the snapshot. The first observed Off job precedes accepted START.","builds":["C1.70","C1.62"],"evidence":["static","emulated"],"hypothesis":"supported"},
-    {"id":"claim.nikon-preroll-closed","label":"A single guest at STOP 41.96 s publishes all 60 diagnostic in-memory pre-roll frames and each decodes exactly to its proved N-Log W1.","builds":["C1.70"],"evidence":["emulated"],"hypothesis":"supported"},
+    {"id":"claim.nikon-preroll-closed","label":"A single guest at STOP 41.96 s publishes all 60 diagnostic in-memory pre-roll frames and each decodes exactly to its proved N-Log W1.","builds":["C1.70","C1.62"],"evidence":["emulated"],"hypothesis":"supported"},
     {"id":"claim.nikon-preroll-tail","label":"At STOP 42 s the closed file contains every IDR emitted before AVC reset.","builds":["C1.70","C1.62"],"evidence":["emulated"],"hypothesis":"refuted"},
     {"id":"question.nikon-preroll-tail","label":"What bounds publication of the final post-STOP bank between VCL emission and mdat?","builds":["C1.70","C1.62"],"evidence":["unverified"],"hypothesis":"open"}
   ],
