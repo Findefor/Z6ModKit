@@ -4,6 +4,22 @@ Updated 21 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Separate Nikon documentation track
 
+[Single-guest pre-roll](experiments/nikon-preroll.md) · 41.96 s
+STOP: 60/60 diagnostic IDRs decoded exactly on each build. C1.70
+47 distinct + 13 holds, C1.62 45 + 15. PCM count exact, CTTS partial.
+STOP 42 s: 60/63 on both builds, a publication FAIL even with
+byte-identical MOVs between schedules within each build.
+N-Log W1 saved in model memory before HPD loss. Off by accepted
+START, **not** recording under active N-Log. Cold repeat identical
+on C1.70. Both cache commits and all three timed presses checked.
+
+[Diagnostic N-Log movie](experiments/nikon-movie-bridge.md) · both
+builds PASS. W1 continues across denial; no native N-Log enqueue.
+A separate Off writer takes measured W1 via a model-only input.
+81/81 pictures decoded exactly: C1.70 65 distinct + 16 holds,
+C1.62 56 + 25. C1.70 repeat byte-identical; Off/HLG controls differ.
+8-bit, partial CTTS and strict PCM FAIL. No live N-Log recording.
+
 [Late pixel lineage](experiments/nikon-lineage.md) · both builds, lever
 20/22: decoded 318/318 match W1 or its P_SKIP reference. Only 16/24 IDRs
 have scoped RAW attribution; C1.62 IDR31 uses pre-START FE55 despite
@@ -24,7 +40,8 @@ interpretation. Strict PCM FAIL; changed timing, no physical AVC inference.
 in the four original late boots, six resident positions each. Only 24
 stock loads; 18 potential inputs lack a measured W1. Two C1.62 syncs
 are outside the movie. Both builds PASS paired observation: 106 bank
-receipts, 28 invalid W8 targets (18 zero and 10 older inputs).
+receipts, 28 invalid W8 targets (18 blank diagnostic pairs and 10
+retained older inputs).
 
 [Mixed IIP inputs](experiments/nikon-iip-mix.md) · eight alternate W8
 rows are stock-programmed, not inferred from current rings. D00D6600
@@ -220,6 +237,11 @@ exact clock PASS. Extra REC stops block C1.70 before observed intent
 on identical inputs. Next: upstream PCM offer and key delivery.
 [Host AVC](experiments/nikon-codec.md): 125 synthetic and 339 observed
 W1 frames recovered exactly, not proof of guest UHD or fresh content.
+[Standalone AVC precision](experiments/avc-sample-depth.md#avc-sample-depth):
+PASS for exact NV12 and planar 10-bit; NV12 erases both low-bit sentinels.
+Direct 12-bit input rejected by this pinned Linux build; explicit 12→10
+loses both added bits. #95 still takes 8-bit NV12. Native precision
+C1.70/C1.62 BLOCKED; no guest run or physical claim.
 [Every sync AVC](experiments/nikon-frame-avc.md) · both builds PASS.
 320 diagnostic and 318 native pictures match their respective sources.
 Only the 24 IDRs agree across outputs. Per-picture sampling eliminates
@@ -283,6 +305,20 @@ successful targets seven turns out of order. Shifting both REC keys
 +33 ms gives 13/18 exact −7 and three new retained drops (31, 41, 79);
 closed 81-picture MOV, strict PCM clock FAIL. Last source-word writer
 before the refused W8 publication and stock P_SKIP pixels unverified.
+Replayed with complete 81/81 shifted AVC publication; a missing
+trailing triplet no longer passes as a valid control.
+
+[W8 refusal families](experiments/nikon-w8-families.md) · both builds
+PASS. Of 28 refused targets, 3 are literal zero (one blank and two
+retained), 24 unaligned DRAM-class and one below DRAM. C1.70/20
+T133/T165/T177 publish contrasting words loaded from one shadow; an
+enabled zero overwrites the old slot, a disabled publication does not.
+[Late shadow writes](experiments/nikon-w8-shadow.md): both full
+replays PASS. C1.70 T133/T165/T177 and aligned T173 consume actual
+descriptor +2C copies, including the zero. C1.62 T145 binds to a
+CPU0 allocator-header store before the CPU1 copy. C1.70 descriptor
+writers and C1.62 pool lifetime remain open. The first C1.62 host
+I/O failure is preserved separately from the complete retry.
 
 [Color](experiments/nikon-color-fidelity.md): RAW737 → 165.266 before
 Y2Y → 228 vs reference 92.731. Cold Off Y/C replays PASS; calibrated
@@ -294,8 +330,10 @@ Same scene, C1.70 FE55 Off factor 16.765 vs
 N-Log/HLG 2.095. The latter two have identical RAW12 and matrices,
 different native RGB and W1 luma (49/153 vs 31/189). W1 shares unit
 0x2D with display branches before the zero REC condition. No AVC input
-program or load for either override. C1.62 model factor 1.0, fixed C1.70
-sensor address. Not calibrated color or HDMI output.
+program, sync, diagnostic/owner activity, load or NAL for either override,
+including the separate C1.70 48 s N-Log control. Both Off first loads
+require confirmed FE108, not merely matching W1 bytes. C1.62 model
+factor 1.0, fixed C1.70 sensor address. Not calibrated color or HDMI output.
 
 [Pre-Y2Y](experiments/nikon-pre-y2y.md) · C1.70 and C1.62 PASS.
 The fixed ×8 scene-domain hypothesis lowers pre-Y2Y ramp RMS from 73.037
