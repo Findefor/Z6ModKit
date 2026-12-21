@@ -65,6 +65,14 @@ analyzer negative controls, not guest interventions. The unit suite
 also substitutes a different descriptor at the copy callback without
 changing the staged destination; the validator rejects it.
 
+Acceptance correction: a second full staging write previously borrowed
+an older callback. Reproduced on C1.70 T177 and C1.62 T145. All six
+actual targets have an immediately adjacent RU → RW pair and CPU1
+for both staging and pack. Require those identities in this pinned
+observer scope. A second CPU0 **or CPU1** full copy without its own
+callback, or changing either writer to CPU0, now fails on both logs.
+Both full reports and the bounded C1.62 report remain unchanged.
+
 ## C1.62: exact same-boot allocator overlap at T145
 
 C1.62 independently witnesses CPU1 `1035C2A8` copying into
@@ -186,7 +194,7 @@ No physical timing or camera behavior inference.
     "C1.62": {"module": "eg1850_mas_0162a", "sha256": "cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b", "status": "PASS"}
   },
   "scripts": ["scripts/check_nikon_w8_shadow.py", "scripts/check_nikon_w8_source.py", "scripts/check_nikon_w8_families.py"],
-  "conditions": "Separate cold lever-20 guests, full exact #83 projection on both builds, separately preserved first C1.62 host-failure prefix, and observed writes into staging and job shadow.",
+  "conditions": "Separate cold lever-20 guests, full exact #83 projection on both builds, separately preserved first C1.62 host-failure prefix, and CPU1 staging and shadow writes with adjacent operand records.",
   "limits": "Selected CPU writes only; no full upstream CPU audit, DMA, lifetime, or physical behavior claim. C1.62 PASS is the retry, not the archived EIO attempt.",
   "nodes": [
     {"id": "condition.nikon-w8-shadow-c162-first-eio", "label": "First C1.62 host attempt FAIL after 42.678868376 s; the 25,398-record prefix contains the same T141/T145 witness as the complete PASS retry.", "builds": ["C1.62"]},
