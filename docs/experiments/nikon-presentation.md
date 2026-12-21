@@ -4,8 +4,9 @@
 **C1.70 PASS; C1.62 PASS** for the rejoin, projection and four video
 readbacks (lever 20/22). Host analysis only. The late stock transfer
 hypothesis is **refuted**. Historical [mode 2](nikon-documented-behavior.md)
-used supplied lower OPEN; its exact 15-picture file (7ec1fb48…) is locally
-**BLOCKED** for fresh playback, not a fifth observation. #85's separate
+used supplied lower OPEN; fresh playback was blocked in 5a659671.
+The separate replay now matches 7ec1fb48… on both builds; it is not
+a fifth stock observation. #85's separate
 PCM duration **FAIL** is unchanged. Hardware NO-GO.
 
 ## Original DI at two hypothetical display times
@@ -30,8 +31,13 @@ are local to a guest. No claim that P_SKIP reads DI.
 generations, 10 are never picked and 187 are picked but never when current.
 95 current hits are invariant. No adjacent repeats. Compare literal adjacent
 display ticks, never connect across a hole. Comparable = both endpoints
-bound on both clocks at that tick edge (90→27 /260); full = all three
-bound, retaining edges between consecutive intact groups (86→26 /249).
+bound on both clocks at that tick edge; full = all three bound, retaining
+edges between consecutive intact groups. This corrects the previous
+mis-sum of 86 baseline reversals on the full mask.
+
+Intact DI groups: 90→26 reversals over 249 edges (within triplets 88→19 /176;
+between intact triplets 2→7 /73); comparable bound edges 90→27 /260.
+
 All bound edges: 97/278 → 27/279, including **2→8** across group boundaries.
 With the stock edit visibility mask alone, linear is 94/274. Removing the
 whole first group still gives 94/268 → 25/269.
@@ -51,8 +57,31 @@ Nearest-rank quantiles, ms (rounded, integer arithmetic before reporting).
 |162/22|0.253 / 33.620|141.042 / 408.058 / 408.112|107.722 / 374.718 / 374.758|
 
 The order benefit survives full groups, not a general latency benefit:
-176 become one tick younger and 88 two ticks older. Mean on intact groups
-is **exactly unchanged**. An ordered synthetic input gets worse.
+176 become one tick younger and 88 two ticks older, summing to
++2T−T−T = 0 per intact triplet at common start. An ordered synthetic
+input gets worse.
+
+At a common start, intact groups have unchanged mean age; at each clock's
+own minimum, the candidate starts about 33.367 ms later in each run
+(zero-decode lower bound).
+
+### C1.62 / 22 residuals by original sample position
+
+Of 26 residual full-mask reversals, 18 are in this run. Arrows below
+denote successive display ticks; numbers are one-based original samples,
+not generation ranks or a new selection. Every pair drops exactly seven
+guest-local W1 generations.
+
+| Edge / rank change | Count | Original sample pairs |
+|---|---:|---|
+| Inside / 1→2 | 6 | 11→12, 23→24, 35→36, 47→48, 59→60, 71→72 |
+| Inside / 2→3 | 7 | 3→1, 15→13, 27→25, 39→37, 51→49, 63→61, 75→73 |
+| Between intact groups / 3→1 | 5 | 4→8, 16→20, 40→44, 52→56, 64→68 |
+
+Only three pairs have a native-read endpoint (samples 1, 16, 61); this
+pattern is not evidence that P_SKIP read refreshed W1. Comparable also
+includes 28→32, a rank 3→1 reversal outside the full mask because original
+sample 29 is unbound. No edge is bridged across a missing display tick.
 
 ## What was actually stored?
 
@@ -78,6 +107,29 @@ order; 318 before / 314 after. The pinned AVC slices yield POC
 and demux order, **not** the hypothetical DI permutation. Uses original
 NAL parsing, not decoded pixel equality as an ordering oracle.
 
+## Review of decoded timestamps
+
+The previous validator accepted an intact packet plus a frame with no
+pkt_pts, even with only best_effort_timestamp. Require at least one real
+frame field per visible sample, and compare both when present. A gap
+blocks acceptance; a positive disagreement fails. The estimate is not
+a replacement [frame timestamp](https://ffmpeg.org/doxygen/4.4/structAVFrame.html).
+Across four original MOVs on 4.4-tessus, pkt_pts and estimates each
+cover 318/318 (edit ignored) and 314/314 (edit applied); pts absent,
+zero missing real clocks, zero mismatches. Compare the stored
+[CTTS runs](https://developer.apple.com/documentation/quicktime-file-format/composition_offset_atom)
+with [FFmpeg's reader](https://ffmpeg.org/doxygen/4.4/mov_8c_source.html#l03087);
+zero extension is an observed interpretation only.
+
+Synthetic identical mdat, ten changed count bytes; ffprobe 4.4-tessus
+(pkt_pts) and 6.1.1 (pts), no missing real stamps. Full CTTS: sorted
+PTS 2,3,1 vs decoded 1,2,3, estimates differ 13/15 in each edit mode.
+Expected **FAIL**, exit 1 with a complete report using --save-disagreement.
+Partial: 15/14, last edited packet duration 2002; PASS. Wrong SHA
+produces no report. Use a fresh output name; no report may be replaced.
+Same full disagreement on the separately regenerated mode-2 controls
+(4.4). This does not measure screen presentation.
+
 ## Local reproduction
 
 Use the original per-guest captures and master identities below (load
@@ -89,6 +141,8 @@ for s in 170 22 162 22162; do
   set -- "$@" --pair "$F/result$s.json" "$I/result$s.json" "$I/tap$s"
 done
 PYTHONPATH="$PR73/scripts" python3 scripts/check_nikon_presentation.py "$@" --private "$new_rows" > "$summary"
+PYTHONPATH="$PR73/scripts" python3 scripts/check_nikon_presentation.py --aggregate "$summary" \
+  --check-text docs/experiments/nikon-presentation.md --check-text docs/STATUS.md
 # For each s use stock_mov from the corresponding pinned summary.
 python3 scripts/check_nikon_mov_presentation.py "$I/tap$s/replay/record/DSC_0001.MOV" --sha256 "$hash" --output "$report"
 python3 -m unittest discover -s tests -p 'test_nikon*present*.py'
@@ -124,11 +178,17 @@ MOV rewrite, guest timing change or hardware inference.
     "scripts/w8_recorded_mov.py"
   ],
   "conditions": "Pinned #83/#85 replay; lever 20/22, same DI samples and four original MOVs.",
-  "limits": "Host projection; partial CTTS. No measured latency, extra native reads or hardware.",
+  "limits": "Host projection; partial CTTS. Minimum starts assume zero decode cost; no measured latency, extra native reads or hardware.",
   "nodes": [
     {
+      "id": "claim.nikon-presentation-clock",
+      "label": "Four original MOVs have real frame timestamp coverage in both edit modes; an estimate alone cannot establish this.",
+      "hypothesis": "supported",
+      "evidence": ["emulated"]
+    },
+    {
       "id": "claim.nikon-presentation",
-      "label": "At common start, intact DI triplets reduce reversals without lowering their mean age.",
+      "label": "On fixed DI rows, intact groups have 90→26 reversals (inside 88→19; between groups 2→7), unchanged mean age at common start, and a later candidate minimum.",
       "hypothesis": "supported",
       "evidence": [
         "emulated"
@@ -144,10 +204,16 @@ MOV rewrite, guest timing change or hardware inference.
     }
   ],
   "edges": [
+    ["claim.nikon-presentation-clock", "depends_on", "claim.nikon-stock-ctts"],
     [
       "exp.nikon-presentation",
       "depends_on",
       "exp.nikon-w1-choice"
+    ],
+    [
+      "exp.nikon-presentation",
+      "depends_on",
+      "exp.nikon-w1-order"
     ],
     [
       "claim.nikon-presentation",

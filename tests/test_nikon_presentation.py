@@ -1,5 +1,6 @@
 """Public DI controls; no firmware or guest needed."""
 from copy import deepcopy
+import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -58,6 +59,44 @@ class Presentation(unittest.TestCase):
         r[1]["finish_ns"] = 100
         with self.assertRaises(ValueError):
             p.measure(r)
+
+    def test_json_aggregation_and_document_agreement(self):
+        rows = fixture([3, 1, 2, 5, None, 6, 3, 1, 2])
+        result, _ = p.measure(rows)
+        axes = json.loads(json.dumps({f"{b} {s}": result for b, s in p.w1.COUNTS}))
+        totals = p.aggregate(axes)
+        self.assertEqual(totals["full"], dict(bound_edges=16, linear=8, hypothetical_ctts=0))
+        self.assertEqual(totals["within_triplets"], totals["full"])
+        self.assertEqual(totals["between_triplets"]["bound_edges"], 0)
+        self.assertEqual(totals["comparable"]["bound_edges"], 20)
+        counts, clocks = p.summary_lines(totals)
+        self.assertEqual(counts, "Intact DI groups: 8→0 reversals over 16 edges "
+                         "(within triplets 8→0 /16; between intact triplets 0→0 /0); "
+                         "comparable bound edges 12→4 /20.")
+        self.assertIn("33.367 ms later", clocks)
+        document = f"{counts}\n\n{clocks}"
+        p.check_summary(document.replace("over 16", "over\n16"), totals)
+        with self.assertRaisesRegex(ValueError, "missing computed"):
+            p.check_summary(document.replace("8→0", "7→0", 1), totals)
+        key = next(iter(axes))
+        broken = deepcopy(axes)
+        broken[key]["linear"]["full"]["bound_edges"] += 1
+        with self.assertRaises(ValueError):
+            p.aggregate(broken)
+        axes.pop(key)
+        with self.assertRaisesRegex(ValueError, "incomplete"):
+            p.aggregate(axes)
+
+    def test_candidate_reversal_positions_are_sample_order_pairs(self):
+        result, _ = p.measure(fixture([1, 3, 2, 3, 1, 2]))
+        self.assertEqual(result["candidate_full_reversal_positions"], [
+            dict(samples=[2, 3], ranks=[1, 2], crosses_triplets=False, generation_drop=1),
+            dict(samples=[3, 1], ranks=[2, 3], crosses_triplets=False, generation_drop=1),
+        ])
+        result, _ = p.measure(fixture([6, 4, 5, 3, 1, 2]))
+        self.assertEqual(result["candidate_full_reversal_positions"], [
+            dict(samples=[1, 5], ranks=[3, 1], crosses_triplets=True, generation_drop=5),
+        ])
 
     def test_input_set_and_clock(self):
         self.assertEqual(len(p.pins()), 4)

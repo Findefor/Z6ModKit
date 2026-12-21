@@ -8,6 +8,7 @@ import argparse
 from fractions import Fraction
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import struct
 import subprocess
@@ -221,19 +222,42 @@ def crosscheck(report, video, ignore_edits):
                            ('pts', 'pkt_pts', 'best_effort_timestamp') if k in frame}))
     frame_order = [f['index'] for f in frames]
     assert len(frame_order) == len(shown) and set(frame_order) == shown, 'ffprobe decoded sample coverage'
-    frame_pts_differences = []
+    frame_pts_differences, best_effort_differences = [], []
+    missing = [f['index'] for f in frames if 'pts' not in f and 'pkt_pts' not in f]
     for frame in frames:
         s = samples[frame['index'] - 1]
         expected = s['zero_extended_pts' if ignore_edits else 'zero_extended_edited_pts']
         for field in ('pts', 'pkt_pts', 'best_effort_timestamp'):
             if field in frame and frame[field] != expected:
-                frame_pts_differences.append(dict(index=s['index'], field=field,
-                                                  container_pts=expected, observed=frame[field]))
+                target = best_effort_differences if field == 'best_effort_timestamp' else frame_pts_differences
+                target.append(dict(index=s['index'], field=field, container_pts=expected, observed=frame[field]))
     return dict(packets=packets, frames=frames, frame_order=frame_order,
-                frame_pts_differences=frame_pts_differences,
+                frame_pts_differences=frame_pts_differences, best_effort_differences=best_effort_differences,
+                clock_counts={field: sum(field in f for f in frames)
+                              for field in ('pts', 'pkt_pts', 'best_effort_timestamp')},
+                both_pts=sum('pts' in f and 'pkt_pts' in f for f in frames),
+                frame_pts_missing=missing, frame_pts_checked=len(frames)-len(missing),
                 frame_order_matches_poc=frame_order == expectation['poc'],
                 frame_order_matches_container=(frame_order == expectation['container']
                                                if not expectation['equal_pts'] else None))
+
+
+def verdict(run):
+    # A pass concerns agreement with the demuxer interpretation, never
+    # completeness of the stored CTTS or the eventual display order.
+    failures, blocked = [], []
+    if not run['frame_order_matches_poc']:
+        failures.append('decoded order differs from POC')
+    if run['frame_order_matches_container'] is False:
+        failures.append('decoded order differs from projected PTS')
+    if run['frame_order_matches_container'] is None:
+        blocked.append('ambiguous PTS order')
+    if run['frame_pts_differences']:
+        failures.append('decoded timestamps differ from projected PTS')
+    if run['frame_pts_missing'] or not run['frame_pts_checked']:
+        blocked.append('incomplete decoded PTS coverage')
+    status = 'FAIL' if failures else ('BLOCKED' if blocked else 'PASS')
+    return dict(status=status, failures=failures, blocked=blocked)
 
 
 def probe(path, video, ignore_edits):
@@ -261,7 +285,9 @@ def write_report(destination, result):
             temporary = Path(handle.name)
             json.dump(result, handle, indent=2)
             handle.write('\n')
-        temporary.replace(destination)
+        # Publish only a complete new report. Never replace a previous run,
+        # even if a concurrent invocation selected the same name.
+        os.link(temporary, destination)
     finally:
         if temporary is not None:
             temporary.unlink(missing_ok=True)
@@ -271,7 +297,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('mov', type=Path)
     parser.add_argument('--sha256', required=True, help='expected original MOV SHA-256')
-    parser.add_argument('--output', type=Path, required=True, help='local JSON report')
+    parser.add_argument('--output', type=Path, required=True, help='new local JSON report path')
+    parser.add_argument('--save-disagreement', action='store_true',
+                        help='also retain a complete comparison on FAIL or BLOCKED, still exit nonzero')
     args = parser.parse_args()
     if not __debug__:
         parser.exit(1, 'FAIL: Python assertions must be enabled\n')
@@ -285,11 +313,17 @@ def main():
         report['ffprobe_ignore_editlist_1'] = probe(path, report, True)
         report['ffprobe_ignore_editlist_0'] = probe(path, report, False)
         check_digest(path.read_bytes(), args.sha256)
-        for name in ('ffprobe_ignore_editlist_1', 'ffprobe_ignore_editlist_0'):
-            probe_result = report[name]
-            assert probe_result['frame_order_matches_poc'], 'decoded order differs from POC'
-            assert probe_result['frame_order_matches_container'], 'decoded order differs from projected PTS'
-            assert not probe_result['frame_pts_differences'], 'decoded timestamps differ from projected PTS'
+        names = ('ffprobe_ignore_editlist_1', 'ffprobe_ignore_editlist_0')
+        results = report['demux_comparison'] = {name: verdict(report[name]) for name in names}
+        statuses = {v['status'] for v in results.values()}
+        overall = 'FAIL' if 'FAIL' in statuses else ('BLOCKED' if 'BLOCKED' in statuses else 'PASS')
+        report['comparison_status'] = overall
+        if overall != 'PASS':
+            if args.save_disagreement:
+                write_report(args.output, report)
+            reasons = [name + ' ' + reason for name, v in results.items()
+                       for reason in v['failures'] + v['blocked']]
+            parser.exit(1 if overall == 'FAIL' else 2, overall + ' ' + ', '.join(reasons) + '\n')
         write_report(args.output, report)
     except (AssertionError, ValueError, IndexError, KeyError, struct.error,
             OSError, subprocess.SubprocessError) as error:

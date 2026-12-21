@@ -87,9 +87,14 @@ without retained pairs. All 617 residence segments checked against the
 original W1 journals; inconsistent writer/dev, boundaries and target swaps rejected.
 No guest or MOV changed.
 [Fixed-input display](experiments/nikon-presentation.md): both builds,
-86→26 reversals over 249 edges of intact DI groups; mean age unchanged,
-C1.62/20 maximum worse. Four original MOVs: only 106/318 CTTS entries
-assigned, none nonzero. Demux order matches NAL POC, not the DI reorder.
+lever 20/22. Intact DI groups: 90→26 reversals over 249 edges
+(within triplets 88→19 /176; between intact triplets 2→7 /73);
+comparable bound edges 90→27 /260.
+At a common start, intact groups have unchanged mean age; at each clock's
+own minimum, the candidate starts about 33.367 ms later in each run
+(zero-decode lower bound). C1.62/22 accounts for 18 residuals.
+Stock CTTS: 106 explicit zeros, 212 unassigned. Actual decoded PTS
+coverage 318/318 before and 314/314 after edit; screen order unknown.
 
 [Fixed sync choice](experiments/nikon-w1-choice.md): both exact W1
 pairs already ready in 82/82 non-retained 3→1 reversals. Across 106

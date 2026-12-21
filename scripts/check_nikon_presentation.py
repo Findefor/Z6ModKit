@@ -2,6 +2,7 @@
 import argparse
 from hashlib import sha256
 import json
+from math import isfinite
 from pathlib import Path
 import re
 
@@ -24,6 +25,81 @@ def pins():
 
 def millis(scaled_ns):
     return round(scaled_ns / (RATE * 10**6), 6)
+
+
+def aggregate(axes):
+    """Sum the four per-run results, with no cross-run edges or rebasing."""
+    expected = {f"{build} {schedule}" for build, schedule in w1.COUNTS}
+    w1.require(isinstance(axes, dict) and axes.keys() == expected, "incomplete or unexpected run set")
+    totals = {mask: dict(bound_edges=0, linear=0, hypothetical_ctts=0)
+              for mask in ("full", "within_triplets", "between_triplets", "comparable")}
+    delays = {}
+    for key, run in axes.items():
+        triplets = run["full_triplets"]
+        w1.require(w1.integer(triplets, 0) and run["full_older"] == triplets and
+                   run["full_younger"] == 2*triplets, f"{key}: inconsistent intact triplets")
+        inside = 2*triplets
+        for axis in AXES:
+            full = run[axis]["full"]
+            comparable = run[axis]["comparable"]
+            for score in (full, comparable):
+                w1.require(w1.integer(score["bound_edges"], 0) and
+                           w1.integer(score["reversals"], 0) and
+                           score["reversals"] <= score["bound_edges"], f"{key}: invalid edge counts")
+            between = full["bound_edges"] - inside
+            across = full["reversed_across_triplets"]
+            w1.require(w1.integer(across, 0), f"{key}: invalid cross-triplet count")
+            within = full["reversals"] - across
+            w1.require(across <= between <= max(0, triplets - 1) and
+                       0 <= within <= inside and full["bound_edges"] <= comparable["bound_edges"] and
+                       full["reversals"] <= comparable["reversals"], f"{key}: inconsistent masks")
+            if axis == AXES[1]:
+                w1.require(all(run[axis][mask]["bound_edges"] == run[AXES[0]][mask]["bound_edges"]
+                               for mask in ("full", "comparable")), f"{key}: unequal mask coverage")
+            for mask, edges, reversals in (("full", full["bound_edges"], full["reversals"]),
+                                           ("within_triplets", inside, within),
+                                           ("between_triplets", between, across),
+                                           ("comparable", comparable["bound_edges"], comparable["reversals"])):
+                if axis == AXES[0]:
+                    totals[mask]["bound_edges"] += edges
+                totals[mask][axis] += reversals
+        ends = [run[axis]["min_start_delay_ms"] for axis in AXES]
+        w1.require(all(type(delay) in (float, int) and isfinite(delay) and delay >= 0 for delay in ends)
+                   and run["shared_start_delay_ms"] == max(ends), f"{key}: inconsistent start clocks")
+        # Older JSON reports carry rounded milliseconds, not raw scaled nanoseconds.
+        delays[key] = round(ends[1] - ends[0], 6)
+    return dict(**totals, min_start_shift_ms=delays)
+
+
+def summary_lines(totals):
+    """Canonical rejoin text for the card, STATUS and review README."""
+    def counts(mask):
+        score = totals[mask]
+        return f'{score["linear"]}→{score["hypothetical_ctts"]}', score["bound_edges"]
+
+    full, full_edges = counts("full")
+    within, within_edges = counts("within_triplets")
+    between, between_edges = counts("between_triplets")
+    comparable, comparable_edges = counts("comparable")
+    shifts = sorted({f"{x:.3f}" for x in totals["min_start_shift_ms"].values()}, key=float)
+    shift = f"{shifts[0]}–{shifts[-1]}" if len(shifts) > 1 else shifts[0]
+    if all(delay > 0 for delay in totals["min_start_shift_ms"].values()):
+        start = f"starts about {shift} ms later in each run"
+    else:
+        start = f"changes start by about {shift} ms (candidate minus linear)"
+    return (
+        f"Intact DI groups: {full} reversals over {full_edges} edges "
+        f"(within triplets {within} /{within_edges}; between intact triplets {between} /{between_edges}); "
+        f"comparable bound edges {comparable} /{comparable_edges}.",
+        "At a common start, intact groups have unchanged mean age; at each clock's own minimum, "
+        f"the candidate {start} (zero-decode lower bound).",
+    )
+
+
+def check_summary(document, totals):
+    content = " ".join(document.split())
+    for line in summary_lines(totals):
+        w1.require(line in content, f"missing computed DI summary: {line}")
 
 
 def measure(rows):
@@ -51,8 +127,10 @@ def measure(rows):
     same = set.intersection(*(edges(order, valid) for order in orders))
     whole = edges(orders[0], complete)
     w1.require(whole == edges(orders[1], complete), "broken triplet projection")
+    def pairs_at(order, positions):
+        return [(order[k], order[k+1]) for k in sorted(positions)]
     def score(order, positions):
-        pairs = [(order[k], order[k+1]) for k in sorted(positions)]
+        pairs = pairs_at(order, positions)
         backwards = [(i, j) for i, j in pairs if rows[i]["dev"] > rows[j]["dev"]]
         return dict(bound_edges=len(pairs), reversals=len(backwards),
                     reversed_across_triplets=sum(i//3 != j//3 for i, j in backwards),
@@ -80,6 +158,11 @@ def measure(rows):
     w1.require(sum(ages[0][i]-ages[1][i] for i in complete) == 0, "full-group mean changed")
     result["full_older"] = sum(ages[1][i] > ages[0][i] for i in complete)
     result["full_younger"] = sum(ages[1][i] < ages[0][i] for i in complete)
+    result["candidate_full_reversal_positions"] = [
+        dict(samples=[i+1, j+1], ranks=[rows[i]["rank"], rows[j]["rank"]],
+             crosses_triplets=i//3 != j//3, generation_drop=rows[i]["dev"]-rows[j]["dev"])
+        for i, j in pairs_at(orders[1], whole) if rows[i]["dev"] > rows[j]["dev"]
+    ]
     result["linear_with_stock_edit_mask"] = score(orders[0], edges(orders[0], valid-{0}))
     return result, [dict(r, ticks_30000=[t[i] for t in ticks]) for i, r in enumerate(rows)]
 
@@ -117,10 +200,28 @@ def replay(pairs):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--pair", nargs=3, type=Path, action="append", required=True,
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--pair", nargs=3, type=Path, action="append",
                         metavar=("FRAME85", "INPUT83", "CAPTURE"))
     parser.add_argument("--private", type=Path, help="new local sample file (never publish)")
+    source.add_argument("--aggregate", type=Path, metavar="AXES_JSON",
+                        help="sum a complete read-only replay report")
+    parser.add_argument("--check-text", type=Path, action="append", default=[],
+                        help="check the computed wording in each document (with --aggregate)")
     options = parser.parse_args()
+    if options.aggregate:
+        if options.private:
+            parser.error("--private requires --pair")
+        try:
+            totals = aggregate(json.loads(options.aggregate.read_text()))
+            for path in options.check_text:
+                check_summary(path.read_text(), totals)
+        except (ValueError, KeyError, TypeError, OSError) as exc:
+            parser.error(str(exc))
+        print(json.dumps(totals, indent=2))
+        raise SystemExit(0)
+    if options.check_text:
+        parser.error("--check-text requires --aggregate")
     summary, snapshots = replay(options.pair)
     if options.private:
         with options.private.open("x") as f:

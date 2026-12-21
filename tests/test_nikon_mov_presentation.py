@@ -84,6 +84,50 @@ class CrosscheckTest(unittest.TestCase):
         self.assertTrue(result['frame_order_matches_poc'])
         self.assertTrue(result['frame_order_matches_container'])
 
+    def test_missing_frame_clock_and_estimate_only(self):
+        del self.frame['pkt_pts']
+        for fields in ({}, {'best_effort_timestamp': 0}):
+            self.frame.update(fields)
+            r = mov.crosscheck(self.report, self.video, True)
+            self.assertEqual((r['frame_pts_missing'], r['frame_pts_checked']), ([1], 0))
+            self.assertEqual(mov.verdict(r)['status'], 'BLOCKED')
+
+    def test_estimate_separate_from_real_clock(self):
+        self.frame.update(pts=0, best_effort_timestamp=1)
+        r = mov.crosscheck(self.report, self.video, True)
+        self.assertEqual((len(r['best_effort_differences']), r['frame_pts_checked']), (1, 1))
+        self.assertEqual(mov.verdict(r)['status'], 'PASS')
+        self.frame.update(pts=1)
+        self.assertEqual(mov.verdict(mov.crosscheck(self.report, self.video, True))['status'], 'FAIL')
+
+    def test_poc_and_pts_disagreement(self):
+        r = mov.crosscheck(self.report, self.video, True)
+        r['frame_order_matches_container'] = False
+        self.assertEqual(mov.verdict(r)['status'], 'FAIL')
+        r['frame_order_matches_container'] = None
+        self.assertEqual(mov.verdict(r)['status'], 'BLOCKED')
+
+    def test_partial_coverage_for_each_edit_mode(self):
+        self.video['samples'].append(dict(self.video['samples'][0], index=2, pos=24,
+                                          **mov.tick_fields(1, None, True, 0, 2)))
+        self.video['zero_extended_order'] = self.video['zero_extended_edited_order'] = dict(
+            container=[1, 2], poc=[1, 2], equal_pts=[])
+        self.frame.update(pts=0)
+        second = dict(type='frame', pkt_pos='24', pict_type='I', key_frame=1, best_effort_timestamp=1)
+        self.report['packets_and_frames'] += [dict(self.packet, pts=1, dts=1, pos='24'), second]
+        for ignore in (True, False):
+            with self.subTest(ignore=ignore):
+                r = mov.crosscheck(self.report, self.video, ignore)
+                self.assertEqual((r['frame_pts_missing'], r['frame_pts_checked'], r['both_pts']), ([2], 1, 1))
+                self.assertEqual(r['clock_counts'], dict(pts=1, pkt_pts=1, best_effort_timestamp=1))
+                self.assertEqual(mov.verdict(r)['status'], 'BLOCKED')
+
+    def test_matching_pts_does_not_hide_wrong_packet_clock(self):
+        self.frame.update(pts=0, pkt_pts=2)
+        r = mov.crosscheck(self.report, self.video, True)
+        self.assertEqual(mov.verdict(r)['status'], 'FAIL')
+        self.assertEqual(r['frame_pts_differences'][0]['field'], 'pkt_pts')
+
     def test_missing_discarded_packet_is_not_complete(self):
         self.report['packets_and_frames'] = []
         self.video['zero_extended_edited_order'] = dict(container=[], poc=[], equal_pts=[])
@@ -105,6 +149,14 @@ class CrosscheckTest(unittest.TestCase):
 
 
 class IntegrityTest(unittest.TestCase):
+    def test_never_replace_a_previous_measurement(self):
+        with tempfile.TemporaryDirectory() as folder:
+            target = Path(folder) / 'result.json'
+            mov.write_report(target, {'run': 1})
+            with self.assertRaises(FileExistsError):
+                mov.write_report(target, {'run': 2})
+            self.assertEqual(json.loads(target.read_text()), {'run': 1})
+
     def test_wrong_hash_rejected(self):
         with self.assertRaisesRegex(AssertionError, 'SHA-256 mismatch'):
             mov.check_digest(b'truncated MOV', '0' * 64)
