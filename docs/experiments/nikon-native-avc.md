@@ -91,8 +91,31 @@ queue packets, bank leases/ACKs and timed W1 overlaps in **that guest**.
 Join TP sync → DI position and both plane hashes → VF VCL hash → MOV
 sample offset and contents → FFmpeg NV12 hash including the hidden
 first sample. Independently check avcC, SPS vs entry, edit visibility,
-sample/chunk tables, PTS/DTS, stss, stereo PCM duration and full mdat
+sample/chunk tables, ffprobe PTS/DTS, stss, stereo PCM duration and full mdat
 coverage. Keep the controls' original I_PCM/P_SKIP validator intact.
+
+### Acceptance correction: composition timestamps
+
+The PTS/DTS check in 511daca verified **ffprobe's interpretation**, not
+a complete stored composition clock. On the same five files, the
+[composition parser](../../scripts/check_nikon_mov_presentation.py)
+found version-0 CTTS rows `(0, 3003), (1, 0)` repeated once per triple.
+The first row assigns nothing; the second assigns one zero offset.
+Coverage is a contiguous prefix, not every third picture.
+
+| Original MOVs rechecked | Explicit zero offsets | Unassigned suffix |
+|---|---:|---:|
+| Both diagnostic builds | 26/78 each | 52 each |
+| Both stock controls and C1.70 malformed control | 27/81 each | 54 each |
+
+**C1.70 PASS; C1.62 PASS** for reproducing partial CTTS. As in the
+[stock presentation audit](nikon-presentation.md), unassigned offsets
+are unknown, not stored zeros. Linear PTS and the shown counts above
+are consistent with ffprobe extending zeros through the suffix. Neither
+the PTS check nor exact decode proves that order is specified in full.
+No new boot. The three paired reports retained all previous fields;
+the checker now also reports both CTTS summaries. Missing CTTS, altered
+zero-count rows, shifted coverage and a nonzero assigned offset fail.
 
 A W1 match is not proof of current RAW or an exposure. Retained means
 the most recent target failed and the earlier matching bytes persisted.
@@ -155,18 +178,20 @@ the six-position selection's missing or older W1.
     "scripts/check_nikon_avc_inputs.py", "scripts/relink_nikon_inputs.py",
     "scripts/check_nikon_late_rec.py", "scripts/check_nikon_lineage.py",
     "scripts/check_nikon_fidelity.py", "scripts/check_nikon_w8_transition.py",
-    "scripts/w8_recorded_mov.py", "scripts/nikon_codec.py", "scripts/run_nikon_ddc.py"
+    "scripts/check_nikon_mov_presentation.py", "scripts/w8_recorded_mov.py", "scripts/nikon_codec.py", "scripts/run_nikon_ddc.py"
   ],
   "conditions": "FHD30 after_wide cold guest, #83 control, synchronous lossless x264 callback, no host mux. Repeated headers negative C1.70 only.",
-  "limits": "Synthetic 8-bit model, differing trajectories, unchanged GOP-15 index, old and blank inputs, strict PCM failure; no hardware claim.",
+  "limits": "Synthetic 8-bit model, differing trajectories, unchanged GOP-15 index, old and blank inputs, partial CTTS (ffprobe zero extension only), strict PCM failure; no hardware claim.",
   "nodes": [
     {"id":"claim.nikon-native-avc-payload","label":"Every diagnostic picture reached the closed guest MOV as an exact IDR and decoded to its own RAM observation.","hypothesis":"supported","evidence":["emulated"]},
+    {"id":"claim.nikon-native-avc-ctts","label":"Only 26/78 diagnostic and 27/81 stock or malformed samples per file have explicit CTTS offsets. Linear PTS beyond that prefix are ffprobe interpretation.","hypothesis":"supported","evidence":["emulated"]},
     {"id":"claim.nikon-native-avc-prefix","label":"Successful full decode suffices to validate the C1.70 writer's sample framing with repeated parameter sets.","builds":["C1.70"],"hypothesis":"refuted","evidence":["emulated"]},
     {"id":"claim.nikon-native-avc-order","label":"Every-sync diagnostic encoding alone restores current W1 on every coded picture.","hypothesis":"refuted","evidence":["emulated"]}
   ],
   "edges": [
     ["exp.nikon-native-avc","depends_on","exp.nikon-avc-inputs"],
     ["exp.nikon-native-avc","depends_on","exp.nikon-frame-avc"],
+    ["claim.nikon-native-avc-ctts","depends_on","claim.nikon-stock-ctts"],
     ["claim.nikon-native-avc-payload","depends_on","claim.nikon-input-positions"],
     ["claim.nikon-native-avc-order","depends_on","claim.nikon-native-avc-payload"]
   ]

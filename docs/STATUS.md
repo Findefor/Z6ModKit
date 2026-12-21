@@ -16,7 +16,9 @@ START/STOP and FAT writer, without a host remux. C1.70 78/78 and C1.62
 78/78 syncs decode exactly to their own RAM samples, including
 6 and 9 unbound blanks. Only six stss entries each. Repeating SPS/PPS
 every sync produced 75 malformed C1.70 samples despite exact decode.
-Strict PCM FAIL; changed timing, no physical AVC inference.
+CTTS assigns only 26/78 diagnostic and 27/81 stock or malformed
+samples per file. Linear PTS beyond those prefixes are ffprobe's
+interpretation. Strict PCM FAIL; changed timing, no physical AVC inference.
 
 [AVC input ledger](experiments/nikon-avc-inputs.md) · 320 picture syncs
 in the four original late boots, six resident positions each. Only 24

@@ -14,6 +14,7 @@ import check_nikon_fidelity as fidelity
 import check_nikon_late_rec as late
 import check_nikon_lineage as lineage
 from check_nikon_cold import require
+from check_nikon_mov_presentation import composition
 from nikon_codec import inspect_geometry
 from relink_nikon_native_avc import EXPECTED, REPEAT
 import w8_recorded_mov as mov
@@ -108,15 +109,33 @@ def tracks(path, ignore_edit):
     return [p for p in probe['packets'] if p['stream_index'] == v['index']], a['duration_ts']
 
 
-def sample_tables(data, packets, pcm):
-    """Check the writer's own sample lengths, STSS and full mdat allocation."""
-    moov, mdat = (mov.one(mov.boxes(data), kind) for kind in ('moov', 'mdat'))
+def ctts_coverage(data, tables, count):
+    """The zero-count rows are real, but they do not assign any PTS."""
+    summary, offsets = composition(data, tables, count)
+    groups, tail = divmod(count, 3)
+    require(not tail and summary['coverage'] == 'partial' and summary['version'] == 0
+            and summary['rows'] == [(0, 3003), (1, 0)] * groups
+            and offsets == [0] * groups + [None] * (count - groups),
+            'missing or changed partial CTTS')
+    return dict(coverage=summary['coverage'], assigned=summary['assigned'],
+                explicit_zero=summary['explicit_zero'], unassigned=summary['unassigned'],
+                zero_count_rows=summary['zero_count_rows'], pts_basis='ffprobe_zero_extension')
+
+
+def video_tables(data):
+    moov = mov.one(mov.boxes(data), 'moov')
     tracks = [b for b in mov.boxes(data, moov.body, moov.end) if b.kind == 'trak']
     require(len(tracks) == 2, 'unexpected track count')
     video, audio = tracks
     mdia = mov._child(data, video, 'mdia')
     table = mov._child(data, mov._child(data, mdia, 'minf'), 'stbl')
-    tables = list(mov.boxes(data, table.body, table.end))
+    return list(mov.boxes(data, table.body, table.end)), audio
+
+
+def sample_tables(data, packets, pcm):
+    """Check the writer's own sample lengths, STSS and full mdat allocation."""
+    mdat = mov.one(mov.boxes(data), 'mdat')
+    tables, audio = video_tables(data)
     entry = mov._child(data, mov.one(tables, 'stsd'), 'avc1', skip=8)
     avcc = mov._child(data, entry, 'avcC', skip=78)
     codec = data[avcc.body:avcc.end]
@@ -144,7 +163,7 @@ def sample_tables(data, packets, pcm):
         require(begin == cursor < end <= mdat.end, 'unaccounted or overlapping media')
         cursor = end
     require(cursor == mdat.end, 'extra media tail')
-    return marks, codec[8:28], codec[31:]
+    return marks, codec[8:28], codec[31:], ctts_coverage(data, tables, count)
 
 
 def movie(path, nals, frames, *, repeat=False):
@@ -156,10 +175,11 @@ def movie(path, nals, frames, *, repeat=False):
     shown = [p for p in shown if 'D' not in p['flags']]
     require(len(packets) == len(nals) == len(frames) and
             [p['pos'] for p in shown] == [p['pos'] for p in packets[1:]], 'coded count or edit mismatch')
-    marks, sps, pps = sample_tables(data, packets, pcm)
+    marks, sps, pps, ctts = sample_tables(data, packets, pcm)
     start_code = b'\0\0\0\1'
     embedded = sps + start_code + pps + start_code
     sizes = []
+    # For the unassigned suffix this tests ffprobe, not stored composition times.
     for i, (packet, (_, digest)) in enumerate(zip(packets, nals)):
         require(packet['pts'] == packet['dts'] == i*1001 and packet['duration'] == 1001,
                 'sample timing')
@@ -173,7 +193,8 @@ def movie(path, nals, frames, *, repeat=False):
     hashes = {i: frame['diagnostic_sha256'] for i, frame in enumerate(frames)}
     decoded = lineage.decoded(path, [dict(source_read=i) for i in hashes], hashes)
     delta = Fraction(pcm) - Fraction(len(packets)*1001*48000, 30000)
-    return dict(sha256=fidelity.digest(data), stss=marks, malformed=len(packets)-len(marks) if repeat else 0,
+    return dict(sha256=fidelity.digest(data), stss=marks, ctts=ctts,
+                malformed=len(packets)-len(marks) if repeat else 0,
                 framing='FAIL' if repeat else 'PASS', coded=len(packets), presented=len(shown), decoded=decoded,
                 distinct=len(set(hashes.values())), pcm_frames=pcm, pcm_delta_frames=str(delta),
                 clock='FAIL' if delta else 'PASS', bytes=len(data), video_bytes=sum(sizes), max_sample=max(sizes))
@@ -210,7 +231,11 @@ def run(directory, master, control, *, repeat=False):
             'incomplete control')
     old = original['frames']
     reference = {f['sample']: f['diagnostic_sha256'] for f in old if f['kind'] == 'IDR'}
-    lineage.decoded(control/'replay/record/DSC_0001.MOV', arm['samples'], reference)
+    stock_path = control/'replay/record/DSC_0001.MOV'
+    lineage.decoded(stock_path, arm['samples'], reference)
+    stock_data = stock_path.read_bytes()
+    stock_tables, _ = video_tables(stock_data)
+    stock_ctts = ctts_coverage(stock_data, stock_tables, len(arm['samples']))
     stock_hashes = [reference[s['source_read']] for s in arm['samples']]
     hashes = [f['diagnostic_sha256'] for f in frames]
     require(len(old) == len(stock_hashes) == 81, 'not the matched stock control')
@@ -221,7 +246,7 @@ def run(directory, master, control, *, repeat=False):
     return dict(build=cfg['build'], diagnostic=media, targets=targets, freshness=freshness(frames),
                 receipts=len(frames)//3, control_receipts=original['stats']['receipts'],
                 binding=dict(Counter(f['diagnostic_binding'] for f in frames)),
-                control=arm['movie'], control_targets=original['stats']['target'],
+                control=dict(arm['movie'], ctts=stock_ctts), control_targets=original['stats']['target'],
                 control_distinct=len(set(stock_hashes)), common=min(len(hashes), len(stock_hashes)),
                 same_coded=sum(a == b for a, b in zip(stock_hashes, hashes)),
                 same_selected=sum(same), first_changed=next((i+1 for i, match in enumerate(same) if not match), None),
