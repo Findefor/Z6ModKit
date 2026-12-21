@@ -259,19 +259,27 @@ Y2Y → 228 vs reference 92.731. Cold Off Y/C replays PASS; calibrated
 N-Log remains open. [ZRV host correction](experiments/zrv-export-manifest.md#local-fix-for-the-dec-18-streaming-pcm-timeline)
 restores synthetic markers, not capture timing.
 
+[Live color before REC](experiments/nikon-live-color.md) · C1.70 and C1.62 PASS.
+Same scene, C1.70 FE55 Off factor 16.765 vs
+N-Log/HLG 2.095. The latter two have identical RAW12 and matrices,
+different native RGB and W1 luma (49/153 vs 31/189). W1 shares unit
+0x2D with display branches before the zero REC condition. No AVC input
+program or load for either override. C1.62 model factor 1.0, fixed C1.70
+sensor address. Not calibrated color or HDMI output.
+
 [Pre-Y2Y](experiments/nikon-pre-y2y.md) · C1.70 and C1.62 PASS.
 The fixed ×8 scene-domain hypothesis lowers pre-Y2Y ramp RMS from 73.037
 to 2.254 codes, but no exact affine remap fits the quantized witnesses,
 even without RAW shadows. Gain-offset and R/G basis restoration controls
-separate placement in the model; a live N-Log RAW/basis-to-commit join is
-still missing.
+separate placement in the model; calibrated RAW-to-scene coordinates
+and active N-Log recording remain open.
 
 [N-Log scale](experiments/nikon-nlog-scale.md) · C1.70 and C1.62 PASS.
 Direct ROM octave steps reject an exact ×8/log normalization on the model
 index. Pinned sensor/FE sources normalize exposure to the scene and clip
 before RAW12; equal nominal gains split across stages agree before
-clipping but give white-patch Y201 / 228 / 255. No same-generation live
-N-Log exposure, basis and register commit.
+clipping but give white-patch Y201 / 228 / 255. See the later live
+pre-REC comparison above for a matched modeled N-Log generation.
 
 [N-Log toe](experiments/nikon-nlog-toe.md) · C1.70 and C1.62 PASS.
 Both fixed formulas reproduce all 144 upper knots per channel, but both
