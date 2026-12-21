@@ -1,4 +1,5 @@
 from pathlib import Path
+from struct import pack
 import sys
 import unittest
 
@@ -45,6 +46,23 @@ class SynchronousWriter(unittest.TestCase):
             rows.append(dict(positions=positions, latest=3, target=dict(result='retained' if i == 2 else 'other')))
         self.assertEqual(avc.freshness(rows), dict(current=1, older=2, unbound=[2], retained=[3],
                                                    reversals=1, max_age_ns=9))
+
+    def test_ctts_prefix_is_not_a_complete_pts_clock(self):
+        for coded in (78, 81):
+            groups = coded // 3
+            payload = pack('>II', 0, 2*groups) + pack('>IIII', 0, 3003, 1, 0)*groups
+            data = pack('>I4s', len(payload)+8, b'ctts') + payload
+            tables = list(avc.mov.boxes(data))
+            self.assertEqual(avc.ctts_coverage(data, tables, coded),
+                             dict(coverage='partial', assigned=groups, explicit_zero=groups,
+                                  unassigned=2*groups, zero_count_rows=groups,
+                                  pts_basis='ffprobe_zero_extension'))
+            for changed in (data[:-4]+pack('>I', 1), data[:-8]+pack('>II', 0, 0),
+                            data[:20]+pack('>I', 0)+data[24:]):
+                with self.assertRaisesRegex(ValueError, 'partial CTTS'):
+                    avc.ctts_coverage(changed, tables, coded)
+        with self.assertRaisesRegex(ValueError, 'missing'):
+            avc.ctts_coverage(b'', [], 78)
 
     def test_payload_and_idr_identity(self):
         # Synthetic slice headers with pic_id 0 then 1, not guest payloads.
