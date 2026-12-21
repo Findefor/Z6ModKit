@@ -11,6 +11,13 @@ W1 144 ready. Eight other IDRs read mixed footprints; no blanket
 freshness or complete unmarked-writer claim. Some marked prior outputs
 in simultaneous IDR46 are themselves from evaluations without matching stores.
 
+[Synchronous diagnostic AVC](experiments/nikon-native-avc.md) · stock
+START/STOP and FAT writer, without a host remux. C1.70 78/78 and C1.62
+78/78 syncs decode exactly to their own RAM samples, including
+6 and 9 unbound blanks. Only six stss entries each. Repeating SPS/PPS
+every sync produced 75 malformed C1.70 samples despite exact decode.
+Strict PCM FAIL; changed timing, no physical AVC inference.
+
 [AVC input ledger](experiments/nikon-avc-inputs.md) · 320 picture syncs
 in the four original late boots, six resident positions each. Only 24
 stock loads; 18 potential inputs lack a measured W1. Two C1.62 syncs
