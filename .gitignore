@@ -628,6 +628,9 @@ camera_*
 !/docs/experiments/nikon-intermediate.md
 !/tests/test_nikon_raw_precision.py
 !/docs/experiments/nikon-raw-precision.md
+!/docs/experiments/nikon-w8-codebook.md
+!/scripts/check_nikon_w8_codebook.py
+!/tests/test_nikon_w8_codebook.py
 !/tests/test_nikon_consumer.py
 !/docs/experiments/nikon-consumer.md
 !/scripts/check_nikon_rec.py

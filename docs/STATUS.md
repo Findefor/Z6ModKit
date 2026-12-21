@@ -42,6 +42,11 @@ both builds, four same-RAW12 pairs each. Pitch 2016→3024 does not
 change 2014-byte writes or the modeled low-bit response. Partial
 sensitivity after byte quantization is not physical packing evidence.
 
+[RAW12 codebook](experiments/nikon-w8-codebook.md) · both builds PASS.
+16 residues distinguishable before clamp in 987/1280 groups and in
+0/1280 at the stored triple. One mid-scale bit-0 change vanishes
+from the entire byte frame, another changes four Y bytes at both pitches.
+
 [Intermediate layout](experiments/nikon-intermediate.md) · both builds PASS.
 At substituted width 3626 and step 5440, packed12 and tight split12 both
 fit; a 16-aligned nibble start does not. RAWOUT copies packed Bayer;
