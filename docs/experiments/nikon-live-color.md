@@ -187,14 +187,17 @@ are separate evidence from the RGB windows. N-Log [0,1,0] and HLG
 **scalar zero before intent**, not failure of START. No observed
 AVC input-slot program, sync, read or NAL anywhere in these arms.
 Off [0,0,0] reaches intent, admission, successful START and AVC.
-Its first load is not FE55. The Off runs have 9 and 8 picture NALs
+Its first load is not FE55: the matching W1 bytes alone do not
+confirm FE108, which also requires the matching developer stores,
+IIP reader byte counts and marker. The Off runs have 9 and 8 picture NALs
 respectively, one load each. Do not transfer that read to either
 override or report a closed file from the 36 s window.
 
 The original C1.70 N-Log observer without the new FE log also ran
 through **48 s**, REC at 35 and 38. Same initial fingerprint,
 identical FE55 developer fixture, sealed source attribution, W1 time
-and planes, two observed zero returns, no intent, loads or NALs.
+and planes, two observed zero returns, and no intent, AVC slot
+program, sync (including reset), owner/diagnostic activity, load or NAL.
 This controls the selected branch and observation window only.
 
 **Supported:** native guest settings already differ at development and
@@ -239,6 +242,13 @@ C1.70 including long control
 `224158a0a4238b4f4eeb64f23189705f4f136be055ecf58dd5356ee5322b5f4b`;
 C1.62 `e8035c8fc519e72b9e0f91a22f626a14f8fe375c2dd867d57efc97014535386a`.
 
+**Replay acceptance correction:** dropping the developer 111 stores
+from either Off log kept matching W1/read hashes but left the first
+load's FE generation unknown. The checker now rejects both mutations.
+Independent DI, OW, slot-program and reset-only sync insertions into
+the 48 s N-Log log also fail the same silence check used for both
+36 s overrides. Original captures reproduce both report hashes above.
+
 <details>
 <summary>Evidence graph · live pre-REC color</summary>
 
@@ -250,7 +260,7 @@ C1.62 `e8035c8fc519e72b9e0f91a22f626a14f8fe375c2dd867d57efc97014535386a`.
   "anchor":"nikon-live-color",
   "runs":{"C1.70":{"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"},"C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"}},
   "scripts":["scripts/check_nikon_live_color.py","scripts/relink_nikon_live_color.py","scripts/run_nikon_ddc.py","scripts/relink_nikon_inputs.py","scripts/check_nikon_color_fidelity.py","scripts/check_nikon_nlog_scale.py","scripts/check_nikon_rec.py","scripts/check_nikon_fidelity.py","scripts/check_nikon_lineage.py"],
-  "conditions":"Separate stock cold boots, modeled DDC and card, FHD30, FE55 marker, ten-bit request, one REC at 35 s through 36 s. Separate whole-register host crossings.",
+  "conditions":"Separate stock cold boots, modeled DDC and card, FHD30, FE55 marker, ten-bit request, one REC at 35 s through 36 s. Off control requires first AVC FE108; no AVC activity in overrides, including the separate C1.70 48 s N-Log control. Separate whole-register host crossings.",
   "limits":"Pre-REC model pixels only. Fixed sensor parameter VA is C1.70-specific; no C1.62 exposure inference, physical transport, calibrated color or override recording.",
   "nodes":[
     {"id":"condition.nikon-live-color-model","label":"Synthetic scene and FE, fixed C1.70 sensor parameter address, observed modeled W8 and W1 traffic."},
@@ -265,6 +275,7 @@ C1.62 `e8035c8fc519e72b9e0f91a22f626a14f8fe375c2dd867d57efc97014535386a`.
     ["claim.nikon-live-color-split","depends_on","claim.nikon-live-color-raw"],
     ["claim.nikon-live-color-load","depends_on","claim.nikon-rec-mask"],
     ["claim.nikon-live-color-load","depends_on","claim.nikon-live-color-split"],
+    ["claim.nikon-live-color-load","limited_by","condition.nikon-live-color-model"],
     ["claim.nikon-live-color-raw","depends_on","question.nikon-live-color-basis"],
     ["claim.nikon-live-color-load","depends_on","question.nikon-live-refresh"],
     ["question.nikon-live-color-display","depends_on","claim.nikon-live-color-split"]

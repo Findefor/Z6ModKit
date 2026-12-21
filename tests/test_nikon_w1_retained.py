@@ -1,6 +1,7 @@
 import sys
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
@@ -35,6 +36,26 @@ class RetainedTransitionTests(unittest.TestCase):
                 self.assertEqual(retained.model_word(word), expected)
         with self.assertRaisesRegex(ValueError, "stream-page"):
             retained.model_word(0x80000001)
+
+
+class ShiftedPublicationTests(unittest.TestCase):
+    def test_requires_full_shifted_publication_before_matching_payload(self):
+        for samples, coded, decoded, syncs in ((81, 81, 81, 81), (78, 81, 81, 81),
+                                               (78, 78, 78, 81), (78, 78, 78, 78),
+                                               (81, 81, 80, 81), (81, 81, 81, 80)):
+            with self.subTest(counts=(samples, coded, decoded, syncs)):
+                rows = [{}] * samples
+                media = dict(video=dict(samples=rows, sample_count=coded),
+                             untrimmed=dict(decoded=decoded))
+                nals = [(1, 'nal')] * syncs
+                with patch.object(retained.w1.fidelity, 'publication', return_value=rows) as match:
+                    if (samples, coded, decoded, syncs) == (81, 81, 81, 81):
+                        self.assertIs(retained.shifted_publication(media, b'movie', {}, nals), rows)
+                        match.assert_called_once_with(rows, b'movie', {}, nals)
+                    else:
+                        with self.assertRaisesRegex(ValueError, 'incomplete shifted AVC publication'):
+                            retained.shifted_publication(media, b'movie', {}, nals)
+                        match.assert_not_called()
 
 
 if __name__ == "__main__":
