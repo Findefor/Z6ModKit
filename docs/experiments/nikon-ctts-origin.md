@@ -7,6 +7,19 @@ substitute for the missing operations. Lower-OPEN reproduction PASS
 on both. Static + emulated; load base 10020000. Hardware NO-GO.
 Follow-up to [stock timing](nikon-presentation.md), parent 6629f582.
 
+## Independent read of the second cell
+
+On f21eb7e, changing only the second count snapshot to 12345678
+at an increment still yielded first_two_snapshots=True. Reproduced
+at all three positions for both seeds (six false accepts). The two
+reads at table+8 alias for the second new row and repeat; on the
+first new row the independent read must still see the seed. Compare
+against **pre**-increment state at every update. All six mutations
+now rejected. Replayed both lower controls, three matched cold pairs
+and the 170/22 sparse comparison: identical reports; the intrusive
+170/22 full trace remains rejected. C1.70 / C1.62 PASS within the
+original scope. No attribution of the fill from mirror agreement.
+
 ## Distinguishing predictions
 
 Different grouping predicts different multiply operands or a different
@@ -132,6 +145,14 @@ rows, self-pair and missing or inconsistent snapshot boundaries.
       "evidence": [
         "unverified"
       ]
+    },
+    {
+      "id": "claim.nikon-ctts-mirror",
+      "label": "The independent second count read agrees before every accepted operation in both controls and three paired guests.",
+      "hypothesis": "supported",
+      "evidence": [
+        "emulated"
+      ]
     }
   ],
   "edges": [
@@ -144,6 +165,11 @@ rows, self-pair and missing or inconsistent snapshot boundaries.
       "claim.nikon-ctts-prior",
       "depends_on",
       "claim.nikon-stock-ctts"
+    ],
+    [
+      "claim.nikon-ctts-mirror",
+      "depends_on",
+      "exp.nikon-ctts-origin"
     ]
   ]
 }

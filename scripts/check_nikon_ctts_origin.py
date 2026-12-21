@@ -75,6 +75,10 @@ def verify(rows, stored, n, seed, cpu):
         new = not offsets or offsets[-1] != value
         require(op.site == (82 if new else 83) and op.entries == len(counts)
                 and op.six == value == done.six and op.offset == value, 'different offset or update')
+        # RD(table+8) is present even in per-cell probes. When updating
+        # row 1, RD(cell) and this independent read name the same word.
+        require(op.second == (counts[1] if len(counts) > 1 else seed),
+                'inconsistent second count at increment')
         if new:
             offsets.append(value)
             counts.append(seed)

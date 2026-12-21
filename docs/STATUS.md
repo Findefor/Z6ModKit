@@ -102,6 +102,7 @@ starts from FFFFFFFF, wrapping the first increment. Full taps match
 170/20, 162/20 and 162/22. 170/22 full taps FAIL (81 not 78);
 existing-site snapshots match all 78 and the MOV, not every increment.
 The writer of the initial fill and screen presentation remain open.
+Mirror correction: six false accepts rejected; original CTTS comparisons unchanged.
 
 [Fixed sync choice](experiments/nikon-w1-choice.md): both exact W1
 pairs already ready in 82/82 non-retained 3→1 reversals. Across 106

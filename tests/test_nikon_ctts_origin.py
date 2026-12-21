@@ -44,6 +44,17 @@ class CountOriginTest(unittest.TestCase):
             with self.subTest(i=i, change=change), self.assertRaises(ValueError):
                 ct.verify(rows, [(1, 3003), (2, 0)], 3, 0, 0)
 
+    def test_mismatched_mirror_count_at_increment(self):
+        for seed, pair in ((0, [1, 2]), (0xffffffff, [0, 1])):
+            for i in (2, 5, 8):
+                rows = group(seed)
+                if i != 2:
+                    self.assertEqual(rows[i].cell, rows[i].table + 8)
+                    self.assertEqual(rows[i].count, rows[i].second)
+                rows[i] = rows[i]._replace(second=0x12345678)
+                with self.subTest(seed=seed, site=rows[i].site, i=i), self.assertRaises(ValueError):
+                    ct.verify(rows, list(zip(pair, [3003, 0])), 3, seed, 0)
+
     def test_full_output_cannot_be_substituted_for_partial(self):
         for rows, stored in [(group(0xffffffff), [(1, 3003), (2, 0)]),
                              (group(0xffffffff)[:-1], [(0, 3003), (1, 0)])]:
