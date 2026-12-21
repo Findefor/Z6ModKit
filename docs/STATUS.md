@@ -4,23 +4,156 @@ Updated 20 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Separate Nikon documentation track
 
+[Late pixel lineage](experiments/nikon-lineage.md) · both builds, lever
+20/22: decoded 318/318 match W1 or its P_SKIP reference. Only 16/24 IDRs
+have scoped RAW attribution; C1.62 IDR31 uses pre-START FE55 despite
+W1 144 ready. Eight other IDRs read mixed footprints; no blanket
+freshness or complete unmarked-writer claim. Some marked prior outputs
+in simultaneous IDR46 are themselves from evaluations without matching stores.
+
+[AVC input ledger](experiments/nikon-avc-inputs.md) · 320 picture syncs
+in the four original late boots, six resident positions each. Only 24
+stock loads; 18 potential inputs lack a measured W1. Two C1.62 syncs
+are outside the movie. Both builds PASS paired observation: 106 bank
+receipts, 28 invalid W8 targets (18 zero and 10 older inputs).
+
+[Mixed IIP inputs](experiments/nikon-iip-mix.md) · eight alternate W8
+rows are stock-programmed, not inferred from current rings. D00D6600
+changes are chroma only. C1.62 +8 rerouting to a new W1 pair is
+distinct from T145 targeting old FE55. On C1.62 lever 20 the replay now
+requires W8 C2D201B9 (model DRAM class, remainder 0x39 modulo 128);
+an arbitrary refused W8 does not establish a misalignment cause.
+
+[Late REC](experiments/nikon-late-rec.md#nikon-late-rec) · 48 s
+cold sessions, both builds. At 35 s after settled 3024 Y/C, stock
+START succeeds, STANDARD observed, 80/80 active jobs **stay 3024**.
+Lever and HPD at 22 s: 35/38 closes, 78 coded, 77 presented, PCM
+−4.8 frames (clock FAIL); 8-bit control stays 2016. Lever at 20 s,
+HPD at 22 s: 81 coded, 80 presented, PCM −1.6 frames; 35/37.8 gives
+75 coded and exact PCM on both. Scoped source attribution only
+3/6 and 4/6 IDRs for lever 20, keys 35/38. A held early 10-bit
+request reaches STOP at 31.601 s but no closure by 48 s. C1.70
+8-bit hold closes. No physical encoding inference. Hardware NO-GO.
+Replayed with descriptor-bound, disjoint active Y/C rows; pitch
+and independence are separate checks, not a physical lease.
+
+[RAW precision](experiments/nikon-raw-precision.md#nikon-raw-precision) ·
+both builds, four same-RAW12 pairs each. Pitch 2016→3024 does not
+change 2014-byte writes or the modeled low-bit response. Partial
+sensitivity after byte quantization is not physical packing evidence.
+
+[Intermediate layout](experiments/nikon-intermediate.md) · both builds PASS.
+At substituted width 3626 and step 5440, packed12 and tight split12 both
+fit; a 16-aligned nibble start does not. RAWOUT copies packed Bayer;
+developed Y/C and the independent IIP test remain byte-based.
+Physical W8 packing remains open.
+
 [Acceptance correction](experiments/nikon-fidelity.md#nikon-acceptance)
 · Rechecked original captures against typed per-press REC returns and
 strict 4/4 published IDR polarity and developer coverage. C1.70 state
 and C1.62 alternate dump pairs PASS. First C1.62 dump set correctly
 rejected for replay. Fields joins remain partial; no change to REC scope.
 
+[Simultaneous PCM](experiments/nikon-pcm-simultaneous.md) · both builds.
+Lever=HPD at 22 s, STOP 37.8: 72 coded, 71 presented, 115312 stereo
+frames; −3.2, not zero. The 19216-frame tail agrees with #69's
+conditional prediction. Only lever 20 at this STOP gives exact PCM.
+
 [Video Pipeline Fidelity & State Transitions](experiments/nikon-fidelity.md#nikon-fidelity)
 · C1.70 primary, C1.62 regression · **Hardware NO-GO**.
 Cold FHD30, 10-bit request, Off: state direct/inverse PASS on both.
 C1.70 published IDRs use **11,26,4,48**; latest W1 **11,26,40,56**.
 C1.62 uses 13,20,43,58. 56 P_SKIP per MOV, no new plane reads.
+[Queue and bank ownership](experiments/nikon-owner.md#nikon-owner-lifetime):
+C1.70 sample 31 reuses input 4 as 33; W8 rejected at turn 41, no refresh.
+Sample 46 reads input 48; turn 56 wrote elsewhere. No missing bank response
+on either build. Ownership pairs require the same observer and opposite
+FE markers even without developer replay. Not a physical last-use guarantee.
+
+[W8 source](experiments/nikon-w8-source.md#nikon-w8-source): C1.70 T41
+and C1.62 T37/T69 read their exact allocator-link words through packed
+descriptor copies. Both replays pass with fresh publication witnesses.
+[W8 pool lifetime](experiments/nikon-w8-lifetime.md#nikon-w8-lifetime):
+C1.70 and C1.62 PASS. The same enrolled node spans the frame-slot
+release-path call and allocator overlap, then supplies the selected
+row at T41 / T37 and T69. The releasing frame pointer and free return
+remain unobserved. Hardware NO-GO.
+
+[W1 route](experiments/nikon-w1-route.md#nikon-w1-route): job 9 takes a
+different card descriptor on C1.70 T56 and C1.62 T28. Both writes
+succeed while AVC reads the earlier pair.
+Both build replays pass with fresh load and shadow witnesses.
+
+[W1 queue history](experiments/nikon-w1-next.md#nikon-w1-next):
+C1.70 T48→T56 and C1.62 T20→T28 PASS. The selected fourth +70
+entry follows the observed source rotation and FIFO enqueue/dequeue;
+an earlier use of the same descriptor address cannot supply this pop.
+The +50 companion now requires uninterrupted all-CPU queue
+membership and consistent counts. Both original replays are unchanged.
+The AVC pair's release condition remains open.
+
+[W1 return window](experiments/nikon-return-window.md) · both builds:
+last observed read precedes bank W1C and preview overwrite. C1.62
+reuses the descriptor before the source drain call; C1.70 rewrites
+the same planes via another descriptor. Neither identifies a release.
+JKWTCN v0.39.3 supplies a method only. Both first-overlap replays
+pass with ordered RS clocks, a unique take, restart-local row and W8 match.
+
 Selected state pairs replay same-run RAW/registers → developed Y/C for
 all four published IDRs on each build. Observer effect: C1.70 plain changes the sequence; C1.62
 plain has no marked activity or extracted movie. Call-site controls
 separate pixel reads from 164,696 control bytes. Extended stride only
 after STOP in the marked state run. [W8](experiments/nikon-consumer.md):
 two model consumers do not resolve physical packing.
+[Active W8 transition](experiments/nikon-active-w8.md): on both builds
+normal 10/Off recordings keep W8 at 2016 despite selector 0; after the
+ending sync, W8 widens to 3024 and IIP output 2 to 2880, while W1
+stays 1920. C1.70 8/Off stays narrow after STOP; no-card 10/Off
+produces wide stores without START or STOP. Delaying STOP does not
+give a fixed shift in widening; the 32 s hold reaches STOP early and
+never covers the baseline wide-job time. Separate cold probes on both:
+FHD pool modes 10 then 11, config +AC 1→5 at unchanged depth 0.
+Changing bit 2 alone widens the original W8 constructor in isolated
+replay. [Native lane origin](experiments/nikon-lane.md): both builds
+issue mask 2 after a call spanning START/STOP. Template 1→5 reaches
+W8 and IIP via two full config copies. The same change without REC
+or without a card refutes STOP necessity; 8-bit stays narrow at 5.
+[Lane delay](experiments/nikon-lane-delay.md): shifting modeled HPD
+21→23 s shifts the original call's return by 1.840–1.902 s on C1.70;
+sham has no class-1 report or enable. On both builds the ~8.7 s gap is
+inside the route-0 mask-0x40 wait, after rebuild and before mask-2
+issue. Same-message callback observed; its scheduling is unresolved.
+
+[Held REC](experiments/nikon-hold-drain.md) · both builds, 10-bit request:
+mask 0x40 wakes, then CH_START and IN_MODE clear before the next
+IIP service. STOP is notified without an AVC end command or closed MOV
+by 48 s. C1.70 8-bit closes; 25p lacks a matched START. HPD +16 ms
+does not move the first zero by a fixed interval. At 25p, VIC 33
+instead of 34 changes preview commit time but still yields no request.
+Gate replay now enforces equal-time log order and terminal state;
+all nine comparison pairs still pass.
+
+[AUX clears and STOP clock](experiments/nikon-hold-origin.md) · both builds:
+CPU1 clears the two IIP gates. The CPU0 STOP probe sees a notification
+argument, not a return value. At HPD 22, delaying only the 09:03 push by
+500 ms moves STOP by about 500 ms without moving either gate clear.
+At HPD 22.5 with the original push, both builds close a MOV (150 coded /
+149 presented). Original arm/sync coverage is INCOMPLETE (no independent
+final counters); AVC end not registered, not proven absent. Active gate
+precedes the first positive IIP count by a turn. Moving just that packet by 500 ms at HPD 22.5
+moves STOP by about 268 ms and neither file closes by 48 s.
+HPD 21.5 on C1.70 lacks a matching first START.
+
+[Ex MCU and early STOP](experiments/nikon-exmcu-phase.md) · C1.70 and C1.62 PASS.
+At HPD 22.5 the scheduled packet reaches SIO within 117 µs in all arms.
+CPU0 resumes a mask-4 wait; CPU1 separately queues a prerequisite.
+With the packet at 31.8 s, delivery of 0x04190042 precedes stage 6
+(event 8: 9→14, MOV closes); at 31.9 s delivery follows stage 6
+(6→6, no close by 48 s). All 2,264 observed transition-table visits match stock ROM.
+New counted probes: no AVC end command or terminal sync, including
+the closed 150 coded / 149 presented / 5.005 s PCM clips at 31.6 and 31.8.
+This does not upgrade the old logs or establish a camera timing threshold.
+
 [Dense guest](experiments/nikon-fidelity.md#nikon-fields) STANDARD
 confirmed live, but C1.70 sample 31 has mixed input, C1.62 sample 16
 has zero planes without an observed prior writer. Dense host QMP quit FAIL.
@@ -31,14 +164,67 @@ and C1.62 reduced joins PASS. C1.62 full N-Log producer only, key
 unobserved. Closed 69-sample movies on **both** builds: strict PCM
 clock FAIL at final chunk (−6.4 frames), even without cycling.
 Both 66-picture controls match the predicted 9,608-frame tail,
-not 9,600 (clock FAIL, −1.6); rounding mechanism unproven.
-Next: queue owner at stale slot, key delivery, PCM sizing.
+not 9,600 (clock FAIL, −1.6); see the later native sizing probe.
+[MOV tail](experiments/nikon-pcm-tail.md): measurement PASS on 11 C1.70
+and 4 C1.62 durations. Only floor to 8 PCM frames matches within the
+tested integer quantizers. All 12 partial groups still FAIL exact timing;
+the three complete-group controls PASS. Not the host ZRV timeline.
+[Native PCM sizing](experiments/nikon-pcm-origin.md): **PASS** for both
+builds. Only if the offer exceeds the remaining budget, the stock PCM16
+writer floors the **bytes** to a 32-byte boundary, then divides by 4
+before submitting. The same guest publishes the exact counts and bytes:
+14,408 frames at 84 pictures (C1.70), 19,216 at 72 (C1.62); strict clock
+still FAIL. Both no-sink 25p stock guests: 51 pictures, 5,760 tail,
+exact clock PASS. Extra REC stops block C1.70 before observed intent
+on identical inputs. Next: upstream PCM offer and key delivery.
 [Host AVC](experiments/nikon-codec.md): 125 synthetic and 339 observed
 W1 frames recovered exactly, not proof of guest UHD or fresh content.
+[Every sync AVC](experiments/nikon-frame-avc.md) · both builds PASS.
+320 diagnostic and 318 native pictures match their respective sources.
+Only the 24 IDRs agree across outputs. Per-picture sampling eliminates
+adjacent repeats but retains old, out-of-order and unbound zero inputs.
+[W1 order](experiments/nikon-w1-order.md) · both builds, 318 common
+syncs: 95 latest, 205 older, 18 unbound. Of 97 reversals, 88 avoid
+retained pairs. Enqueue rank 3→1 inside a bank: 85/95 bound edges;
+physical slot 3→1 across banks: 2/94. C1.62 lever 22: 24 reversals
+without retained pairs. No guest or MOV changed.
+
 [Color](experiments/nikon-color-fidelity.md): RAW737 → 165.266 before
 Y2Y → 228 vs reference 92.731. Cold Off Y/C replays PASS; calibrated
 N-Log remains open. [ZRV host correction](experiments/zrv-export-manifest.md#local-fix-for-the-dec-18-streaming-pcm-timeline)
 restores synthetic markers, not capture timing.
+
+[Pre-Y2Y](experiments/nikon-pre-y2y.md) · C1.70 and C1.62 PASS.
+The fixed ×8 scene-domain hypothesis lowers pre-Y2Y ramp RMS from 73.037
+to 2.254 codes, but no exact affine remap fits the quantized witnesses,
+even without RAW shadows. Gain-offset and R/G basis restoration controls
+separate placement in the model; a live N-Log RAW/basis-to-commit join is
+still missing.
+
+[N-Log scale](experiments/nikon-nlog-scale.md) · C1.70 and C1.62 PASS.
+Direct ROM octave steps reject an exact ×8/log normalization on the model
+index. Pinned sensor/FE sources normalize exposure to the scene and clip
+before RAW12; equal nominal gains split across stages agree before
+clipping but give white-patch Y201 / 228 / 255. No same-generation live
+N-Log exposure, basis and register commit.
+
+[N-Log toe](experiments/nikon-nlog-toe.md) · C1.70 and C1.62 PASS.
+Both fixed formulas reproduce all 144 upper knots per channel, but both
+miss at x=544 (ROM 13186 vs 13185 and 13184); 576 and 672 match only F1.
+The ROM comparison does not establish physical exposure normalization.
+
+[Affine input test](experiments/nikon-nlog-affine.md) · C1.70/C1.62 PASS.
+Knots 544, 6400, 29440 rule out both affine-input rescues at ±0.5.
+G−R reaches −394 at x=8 and vanishes by 544, where R/B still miss.
+
+[N-Log ROM shape](experiments/nikon-nlog-octaves.md) · C1.70 and C1.62
+PASS. Above the documentary join code, 55 real octave triples per
+channel give a rounded invariant compatible with `150 ln(2) × 32`.
+All 144 actual knots in that band admit a positive linear term in
+addition to the log; `32768/1023` scaling and a pure log are rejected.
+All 96 held-out bins overlap a frozen calibration envelope; its
+single midpoint misses four. This is a ROM-shape result, not a physical
+scene scale or live N-Log recording.
 
 ### Previous baseline
 

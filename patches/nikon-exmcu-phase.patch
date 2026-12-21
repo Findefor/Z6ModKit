@@ -1,0 +1,366 @@
+--- a/hw/arm/expeed6_h264.c
++++ b/hw/arm/expeed6_h264.c
+@@ -12,4 +12,7 @@
+ #include "expeed6.h"
+ #include "migration/vmstate.h"
++
++/* Terminal observer counters, one cold guest, no snapshots. */
++unsigned hc_arm, hc_sync, hc_cmd, hc_end;
+
+ #define H264_BASE 0x24070000ULL
+@@ -372,4 +375,6 @@
+ {
+     Expeed6H264State *s = opaque;
++    fprintf(stderr, "HC sync %u\n", hc_sync++);
++    hc_end += s->ending;
+     fprintf(stderr, "TP %lld sync %lld %lld %lld %lld\n",
+             (long long)qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL),
+@@ -450,4 +455,6 @@
+         }
+         if (off == 0x440 || off == H264_ENABLE || off == H264_CMD) {
++            fprintf(stderr, "HC arm %u\n", hc_arm++);
++            hc_cmd += off == H264_CMD && val == 0x2000;
+             fprintf(stderr, "TP %lld arm %lld %lld %lld\n",
+             (long long)qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL),
+--- a/hw/arm/expeed6_sio.c
++++ b/hw/arm/expeed6_sio.c
+@@ -22,4 +22,16 @@
+ #include "z6ii.h"
+
++void xq_sample(Z6iiExmcuState *s, const char *tag, int64_t data, const uint8_t *block);
++
++unsigned xq_count;
++void xq_sample(Z6iiExmcuState *s, const char *tag, int64_t data, const uint8_t *block)
++{
++    g_autofree char *digest = block ?
++        g_compute_checksum_for_data(G_CHECKSUM_SHA256, block, 256) : NULL;
++    fprintf(stderr, "XQ %u %lld %s %u %u %lld %s\n", xq_count++,
++            (long long)qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL), tag,
++            s->rq_head, s->rq_tail, (long long)data, digest ? digest : "-");
++}
++
+ #define EXMCU_UART 0x2C0A0000ULL
+
+@@ -159,11 +171,18 @@
+         if (s->rxpos >= EXMCU_BLOCK) {
+             bool request = s->txn >= 1 && (s->tx[0] & 0xff) != 0;
++            xq_sample(s, "tx", s->txn, (const uint8_t *)s->tx);
++            if (request) {
++                fprintf(stderr, "XT %u %04x %02x\n", xq_count - 1, s->tx[0],
++                        s->txn > 4 ? s->tx[4] & 255 : 256);
++            }
+             if (request && (s->tx[0] & 0xffff) == 0x020d) {
+                 uint8_t b[256];
+                 if (exmcu_lens_reply(s->tx, b)) {
+                     if (s->rq_tail - s->rq_head >= ARRAY_SIZE(s->rq)) {
++                        xq_sample(s, "drop", 0, s->rq[s->rq_head % ARRAY_SIZE(s->rq)]);
+                         s->rq_head++;
+                     }
+                     memcpy(s->rq[s->rq_tail % ARRAY_SIZE(s->rq)], b, 256);
++                    xq_sample(s, "reply", s->tx[0], s->rq[s->rq_tail % ARRAY_SIZE(s->rq)]);
+                     s->rq_tail++;
+                 }
+@@ -194,8 +213,10 @@
+                     }
+                     if (s->rq_tail - s->rq_head >= ARRAY_SIZE(s->rq)) {
++                        xq_sample(s, "drop", 0, s->rq[s->rq_head % ARRAY_SIZE(s->rq)]);
+                         s->rq_head++;
+                     }
+                     memcpy(s->rq[s->rq_tail % ARRAY_SIZE(s->rq)], data + idx * 256, 256);
+                     expeed6_keys_overlay_reply(s->rq[s->rq_tail % ARRAY_SIZE(s->rq)]);
++                    xq_sample(s, "reply", s->tx[0], s->rq[s->rq_tail % ARRAY_SIZE(s->rq)]);
+                     s->rq_tail++;
+                     g_free(data);
+@@ -218,5 +239,9 @@
+         if (s->mode == 4 && s->rx1pos < EXMCU_BLOCK) {
+             const uint8_t *blk = NULL;
++            if (s->rx1pos == 0 && s->rq_head == s->rq_tail) {
++                xq_sample(s, "reuse", s->rlast_valid, s->rlast_valid ? s->rlast : NULL);
++            }
+             if (s->rx1pos == 0 && s->rq_head != s->rq_tail) {
++                xq_sample(s, "take", 0, s->rq[s->rq_head % ARRAY_SIZE(s->rq)]);
+                 memcpy(s->rlast, s->rq[s->rq_head % ARRAY_SIZE(s->rq)], 256);
+                 s->rq_head++;
+@@ -245,4 +270,5 @@
+                 s->status_valid = true;
+             }
++            xq_sample(s, "rx", s->mode, s->rcur);
+             s->exch1++;
+             s->rx1pos = 0;
+@@ -310,4 +336,7 @@
+     case 0x164:
+         if (val & 1) {
++            if (s->rx1pos) {
++                xq_sample(s, "abort", s->rx1pos, NULL);
++            }
+             s->rx1pos = 0;
+             s->tx1n = 0;
+--- a/hw/arm/z6ii.c
++++ b/hw/arm/z6ii.c
+@@ -167,7 +167,12 @@
+ }
+
++extern unsigned hc_arm, hc_sync, hc_cmd, hc_end;
++extern unsigned xq_count, xp_count;
++
+ static void z6ii_pause_at_cb(void *opaque)
+ {
+     QEMUTimer *t = opaque;
++    fprintf(stderr, "XQ total %u %u\n", xq_count, xp_count);
++    fprintf(stderr, "HC total %u %u %u %u\n", hc_arm, hc_sync, hc_cmd, hc_end);
+     fprintf(stderr, "z6ii: EMU_PAUSE_AT: pausing at virtual %" PRId64 " ms\n",
+             qemu_clock_get_ms(QEMU_CLOCK_VIRTUAL));
+--- a/hw/arm/z6ii_exmcu.c
++++ b/hw/arm/z6ii_exmcu.c
+@@ -23,10 +23,14 @@
+ #include "qapi/qapi-types-ui.h"
+
++void xq_sample(Z6iiExmcuState *s, const char *tag, int64_t data, const uint8_t *block);
++
+ static void exmcu_push_bytes(Z6iiExmcuState *s, const uint8_t *blk, const char *what)
+ {
+     if (s->rq_tail - s->rq_head >= ARRAY_SIZE(s->rq)) {
++        xq_sample(s, "drop", 0, s->rq[s->rq_head % ARRAY_SIZE(s->rq)]);
+         s->rq_head++;
+     }
+     memcpy(s->rq[s->rq_tail % ARRAY_SIZE(s->rq)], blk, 256);
++    xq_sample(s, "push", 0, blk);
+     s->rq_tail++;
+     exmcu_reply_pin_update(s);
+@@ -427,4 +431,5 @@
+ {
+     ExmcuPush *p = opaque;
++    xq_sample(p->s, "due", p->due_ns, NULL);
+     if (!exmcu_push_block(p->s, p->path)) {
+         warn_report("z6ii: Z6II_EXMCU_PUSH: %s is not a >=256-byte block", p->path);
+--- a/target/arm/tcg/op_helper.c
++++ b/target/arm/tcg/op_helper.c
+@@ -39,4 +39,5 @@
+ }
+
++unsigned xp_count;
+ void HELPER(nikon_lane)(CPUARMState *env, uint32_t site)
+ {
+@@ -47,4 +48,27 @@
+ #define RD(addr) lane_word(cpu, addr)
+ #define LN(tag, format, ...) fprintf(stderr, "LN " tag " %x " format "\n", cpu->cpu_index, __VA_ARGS__)
++    if (site >= 0x10020000u) {
++        uint32_t cb = 0, arg = 0;
++        if (site == 0x1035c98c || site == 0x1035ba38) {
++            if (a != 0xc296e230 && a != 0xc296b570 && a != 0xc2b2352c &&
++                a != 0xc2b2086c && a != 0xc23d9ee8 && a != 0xc23d7248) {
++                return;
++            }
++        }
++        if (site == 0x10241fe0 || site == 0x10241ea4) {
++            cb = RD(a);
++            arg = RD(a + 4);
++        } else if (site == 0x1031627a || site == 0x10315906) {
++            cb = RD(b);
++            arg = RD(b + 8);
++        } else if (site == 0x10315624 || site == 0x10314cb0) {
++            cb = RD(a);
++            arg = RD(a + 8);
++        }
++        fprintf(stderr, "XP %u %x %x %x %x %x %x %x %x %x %x %x %x %x %x\n",
++                xp_count++, site, cpu->cpu_index, a, b, r[2], r[3], r[4], r[5],
++                r[6], r[7], r[13], r[14], cb, arg);
++        return;
++    }
+     if (site >= 0x80) {
+         static const char *const tags[] = {
+--- a/target/arm/tcg/translate.c
++++ b/target/arm/tcg/translate.c
+@@ -8055,4 +8055,192 @@
+     /* Read-only probes for the lane-delay experiment, not stops or hooks. */
+     const char *delay_build = getenv("LAB_LANE_DELAY");
++    if (delay_build && !strcmp(delay_build, "170")) {
++        switch (dc->pc_curr) {
++        case 0x10241da2:
++        case 0x10241dea:
++        case 0x10241de2:
++        case 0x10241c8c:
++        case 0x10241ca0:
++        case 0x10241cae:
++        case 0x1031624c:
++        case 0x1031627a:
++        case 0x1031627e:
++        case 0x10315624:
++        case 0x10319978:
++        case 0x10319988:
++        case 0x103199fc:
++        case 0x10326e8e:
++        case 0x10326e9e:
++        case 0x10326eae:
++        case 0x10326ec8:
++        case 0x1045b990:
++        case 0x1035c98c:
++        case 0x1045aafa:
++        case 0x1045abac:
++        case 0x1045abba:
++        case 0x1045abc8:
++        case 0x1045abd2:
++        case 0x1045c3f0:
++        case 0x1045c4ee:
++        case 0x1045c4fa:
++        case 0x1045c502:
++        case 0x1045c506:
++        case 0x1045c50a:
++        case 0x1045abde:
++        case 0x10492a86:
++        case 0x1045a2a6:
++        case 0x104924f0:
++        case 0x1048909a:
++        case 0x104890ce:
++        case 0x104890d4:
++        case 0x104890d8:
++        case 0x104890e2:
++        case 0x1045a328:
++        case 0x1045a336:
++        case 0x1045a37a:
++        case 0x104774b6:
++        case 0x1031df24:
++        case 0x103eae80:
++        case 0x10396b6a:
++        case 0x10396ca4:
++        case 0x10396e6a:
++        case 0x10396e1a:
++        case 0x10396fc6:
++        case 0x1039710e:
++        case 0x1039728e:
++        case 0x1039942a:
++        case 0x1039943a:
++        case 0x1039944a:
++        case 0x10399466:
++        case 0x1039946e:
++        case 0x10241e66:
++        case 0x10399472:
++        case 0x10399482:
++        case 0x10399486:
++        case 0x10399496:
++        case 0x10325c50:
++        case 0x10320c76:
++        case 0x10320c8c:
++        case 0x10320cae:
++        case 0x1045acb8:
++        case 0x1045acc0:
++        case 0x1045c302:
++        case 0x1045c306:
++        case 0x1045acca:
++        case 0x1045ac30:
++        case 0x1045ac0e:
++        case 0x1045ac26:
++        case 0x1045ac2a:
++        case 0x10488e18:
++        case 0x10488e4c:
++        case 0x10488e50:
++        case 0x10488e64:
++        case 0x10205618:
++        case 0x1020562a:
++        case 0x10241f66:
++        case 0x10241fb8:
++        case 0x10241d66:
++        case 0x10241fbe:
++        case 0x10241fe0:
++        case 0x1045c35a:
++        case 0x1045c35c:
++            gen_helper_nikon_lane(tcg_env, tcg_constant_i32(dc->pc_curr));
++            break;
++        }
++    }
++    if (delay_build && !strcmp(delay_build, "162")) {
++        switch (dc->pc_curr) {
++        case 0x10241c66:
++        case 0x10241cae:
++        case 0x10241ca6:
++        case 0x10241b50:
++        case 0x10241b64:
++        case 0x10241b72:
++        case 0x103158d8:
++        case 0x10315906:
++        case 0x1031590a:
++        case 0x10314cb0:
++        case 0x10319004:
++        case 0x10319014:
++        case 0x10319088:
++        case 0x1032651a:
++        case 0x1032652a:
++        case 0x1032653a:
++        case 0x10326554:
++        case 0x1045aabc:
++        case 0x1035ba38:
++        case 0x10459c26:
++        case 0x10459cd8:
++        case 0x10459ce6:
++        case 0x10459cf4:
++        case 0x10459cfe:
++        case 0x1045b51c:
++        case 0x1045b61a:
++        case 0x1045b626:
++        case 0x1045b62e:
++        case 0x1045b632:
++        case 0x1045b636:
++        case 0x10459d0a:
++        case 0x10491bb6:
++        case 0x104593d2:
++        case 0x10491620:
++        case 0x104881ca:
++        case 0x104881fe:
++        case 0x10488204:
++        case 0x10488208:
++        case 0x10488212:
++        case 0x10459454:
++        case 0x10459462:
++        case 0x104594a6:
++        case 0x104765e2:
++        case 0x1031d5b0:
++        case 0x103ec5a4:
++        case 0x10395e56:
++        case 0x10395f90:
++        case 0x10396156:
++        case 0x10396106:
++        case 0x103962b2:
++        case 0x103963fa:
++        case 0x1039657a:
++        case 0x10398716:
++        case 0x10398726:
++        case 0x10398736:
++        case 0x10398752:
++        case 0x1039875a:
++        case 0x10241d2a:
++        case 0x1039875e:
++        case 0x1039876e:
++        case 0x10398772:
++        case 0x10398782:
++        case 0x103252dc:
++        case 0x10320302:
++        case 0x10320318:
++        case 0x1032033a:
++        case 0x10459de4:
++        case 0x10459dec:
++        case 0x1045b42e:
++        case 0x1045b432:
++        case 0x10459df6:
++        case 0x10459d5c:
++        case 0x10459d3a:
++        case 0x10459d52:
++        case 0x10459d56:
++        case 0x10487f48:
++        case 0x10487f7c:
++        case 0x10487f80:
++        case 0x10487f94:
++        case 0x10205618:
++        case 0x1020562a:
++        case 0x10241e2a:
++        case 0x10241e7c:
++        case 0x10241c2a:
++        case 0x10241e82:
++        case 0x10241ea4:
++        case 0x1045b486:
++        case 0x1045b488:
++            gen_helper_nikon_lane(tcg_env, tcg_constant_i32(dc->pc_curr));
++            break;
++        }
++    }
+     if (delay_build) {
+         switch (dc->pc_curr) {

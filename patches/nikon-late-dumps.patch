@@ -1,0 +1,11 @@
+--- a/hw/arm/expeed6_mipu.c
++++ b/hw/arm/expeed6_mipu.c
+@@ -275,5 +275,7 @@
+                         fprintf(stderr, "VF bars %s\n", getenv("LAB_BARS"));
+                     }
+-                    if (getenv("LAB_FIXTURE") && (g == 4 || g == 11 || g == 26 || g == 48)) {
++                    /* FE ordinals sampled for both late session IDR candidate sets. */
++                    if (getenv("LAB_FIXTURE") && (g == 55 || g == 115 || g == 130 ||
++                        g == 145 || g == 160 || g == 175 || g == 190)) {
+                         g_autofree char *file = g_strdup_printf("/out/develop-%u.bin", g);
+                         FILE *fp = fopen(file, "wb");

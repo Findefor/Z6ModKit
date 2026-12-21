@@ -32,7 +32,7 @@ power-zoom overlay; absence alone is not a negative runtime test.
 | --- | --- |
 | `rules` | Rule IDs, conditions, consequences, model, eligible builds, documentary evidence, URLs and locators |
 | `settings` | Localized baseline menu, linked default paths, parameter references, domains, version additions |
-| `matrix` | 60 ordinary-rate scenarios: FHD/UHD × five nominal rates × two depth requests × three tone choices; Standard is a request |
+| `matrix` | 60 ordinary-rate scenarios: FHD/UHD × five nominal rates × two depth requests × three tone choices; Standard is a request. `model_compare_only` links the scoped [late REC guests](../experiments/nikon-late-rec.md) without changing documentary effects. |
 | `capture` | All 15 Nikon rate rows × FX/DX × two qualities × two lens classes. `forced` means at least one requested setting must change |
 | `graph` | Directed triples for premises, consequences, transitions, source, settings and specific firmware comparisons |
 | `check`, `cases` | Run or export generated rule witnesses with missing-field and invalid-value controls |
