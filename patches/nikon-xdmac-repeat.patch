@@ -1,0 +1,36 @@
+--- a/hw/arm/expeed6_xdmac.c
++++ b/hw/arm/expeed6_xdmac.c
+@@ -128,8 +128,31 @@
+     uint32_t dst = *xdmac_ch(s, n, XDMAC_DST);
+     if (len && len <= XDMAC_MAXLEN) {
+         g_autofree uint8_t *buf = g_malloc(len);
+-        address_space_read(s->as, src, MEMTXATTRS_UNSPECIFIED, buf, len);
+-        address_space_write(s->as, dst, MEMTXATTRS_UNSPECIFIED, buf, len);
++        /* Diagnostic only. One software request, no firmware changes.
++         * Keep the completion timer, IRQ and every other transfer intact. */
++        bool match = n == 1 && val == 0x11109003 && src == 0x04008fe8 &&
++                     dst == 0xfe125800 && len == 0xadf000;
++        bool repeat = match && getenv("LAB_REPEAT8");
++        MemTxResult rd = address_space_read(s->as, src, MEMTXATTRS_UNSPECIFIED,
++                                            buf, repeat ? 8 : len);
++        if (repeat) {
++            g_assert(rd == MEMTX_OK);
++            for (uint32_t i = 8; i < len; i += 8) {
++                memcpy(buf + i, buf, 8);
++            }
++        }
++        MemTxResult wr = address_space_write(s->as, dst, MEMTXATTRS_UNSPECIFIED,
++                                             buf, len);
++        if (match || getenv("LAB_XD_SURVEY")) {
++            fprintf(stderr, "XD %d %08x %08x %08x %08x %08x %08x %08x %d %d %d",
++                    n, (uint32_t)val, src, dst, len, *xdmac_ch(s, n, 0x1c),
++                    *xdmac_ch(s, n, 0x20), *xdmac_ch(s, n, 0x24), repeat, rd, wr);
++            if (match) {
++                fprintf(stderr, " %016" PRIx64 " %016" PRIx64,
++                        ldq_le_p(buf), ldq_le_p(buf + 0x2a0ca8));
++            }
++            fprintf(stderr, "\n");
++        }
+     } else {
+         qemu_log_mask(LOG_UNIMP,
+                       "expeed6.xdmac: ch%d transfer of %u bytes exceeds the "

@@ -618,6 +618,12 @@ camera_*
 !/tests/test_nikon_ctts_origin.py
 !/docs/experiments/nikon-ctts-origin.md
 !/patches/nikon-ctts-memory.patch
+!/patches/nikon-xdmac-repeat.patch
+!/patches/nikon-xdmac-mode.patch
+!/scripts/relink_nikon_repeat.py
+!/scripts/check_nikon_xdmac_repeat.py
+!/tests/test_nikon_xdmac_repeat.py
+!/docs/experiments/nikon-xdmac-repeat.md
 !/scripts/check_nikon_ctts_memory.py
 !/tests/test_nikon_ctts_memory.py
 !/docs/experiments/nikon-ctts-memory.md
