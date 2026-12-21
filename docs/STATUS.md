@@ -4,10 +4,11 @@ Updated 21 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Separate Nikon documentation track
 
-[Single-guest pre-roll](experiments/nikon-preroll.md) · C1.70
-41.96 s STOP: 60/60 diagnostic IDRs decoded exactly, 47 distinct,
-13 holds, PCM count exact, CTTS partial. STOP 42 s: 60/63 on
-both builds, a publication FAIL even with identical C1.70 MOV bytes.
+[Single-guest pre-roll](experiments/nikon-preroll.md) · 41.96 s
+STOP: 60/60 diagnostic IDRs decoded exactly on each build. C1.70
+47 distinct + 13 holds, C1.62 45 + 15. PCM count exact, CTTS partial.
+STOP 42 s: 60/63 on both builds, a publication FAIL even with
+byte-identical MOVs between schedules within each build.
 N-Log W1 saved in model memory before HPD loss. Off by accepted
 START, **not** recording under active N-Log.
 
