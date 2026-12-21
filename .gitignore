@@ -498,6 +498,10 @@ camera_*
 !/patches/nikon-ctts-sample.patch
 !/tests/test_nikon_ctts_origin.py
 !/docs/experiments/nikon-ctts-origin.md
+!/patches/nikon-ctts-memory.patch
+!/scripts/check_nikon_ctts_memory.py
+!/tests/test_nikon_ctts_memory.py
+!/docs/experiments/nikon-ctts-memory.md
 !/tests/test_nikon_w1_choice.py
 !/docs/experiments/nikon-w1-choice.md
 !/tests/test_nikon_frame_avc.py

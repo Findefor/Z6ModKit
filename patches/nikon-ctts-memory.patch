@@ -1,0 +1,258 @@
+--- a/hw/arm/z6ii.c
++++ b/hw/arm/z6ii.c
+@@ -28,2 +28,6 @@
+ #include "sysemu/reset.h"
++/* Only the master's RAM, never the equal-numbered slave bank. */
++uint8_t *ct_bank;
++uint64_t ct_rr;
++
+ #include "exec/address-spaces.h"
+@@ -222,2 +226,6 @@
+     memory_region_add_subregion(sysmem, RAM_BASE, ram);
++    ct_bank = memory_region_get_ram_ptr(ram);
++    fprintf(stderr, "MF init %s %s %x %x %x %x\n", as->name, memory_region_name(ram),
++            ldl_le_p(ct_bank+(0xfe125800u-0x80100000u)), ldl_le_p(ct_bank+0x7e2c64a8),
++            ldl_le_p(ct_bank+0x7e2c64b0), ldl_le_p(ct_bank+0x7e2c6654));
+     z6ii_map_reset_alias(sysmem, image, "expeed6.image@0");
+--- a/accel/tcg/cpu-exec.c
++++ b/accel/tcg/cpu-exec.c
+@@ -20,2 +20,4 @@
+ #include "qemu/osdep.h"
++extern uint8_t *ct_bank;
++extern uint64_t ct_rr;
+ #include "qemu/qemu-print.h"
+@@ -1089,2 +1091,29 @@
+     ret = cpu_exec_setjmp(cpu, &sc);
++    static uint32_t prev[7];
++    static uint8_t last[432];
++    if (ct_bank) {
++        uint8_t *t = ct_bank + 0x7e2c64a8;
++        uint8_t *h = ct_bank + (0xfe125800u-0x80100000u);
++        uint32_t words[] = {ldl_le_p(h), ldl_le_p(h + 0x26c), ldl_le_p(t - 4),
++                            ldl_le_p(t), ldl_le_p(t + 8), ldl_le_p(t + 428), ldl_le_p(t + 432)};
++        ++ct_rr;
++        if (memcmp(last, t, sizeof(last))) {
++            memcpy(last, t, sizeof(last));
++            unsigned ff = 0, zeros = 0;
++            for (unsigned j = 0; j < sizeof(last); j++) {
++                ff += t[j] == 255;
++                zeros += t[j] == 0;
++            }
++            fprintf(stderr, "MF window %llu %u %u %u\n", (unsigned long long)ct_rr, cpu->cpu_index, ff, zeros);
++        }
++        if (memcmp(prev, words, sizeof(prev))) {
++            memcpy(prev, words, sizeof(prev));
++            fprintf(stderr, "MF rr %llu %u %x %x", (unsigned long long)ct_rr, cpu->cpu_index,
++                    cpu_env(cpu)->regs[15], cpu_env(cpu)->regs[14]);
++            for (unsigned j = 0; j < ARRAY_SIZE(words); j++) {
++                fprintf(stderr, " %x", words[j]);
++            }
++            fputc('\n', stderr);
++        }
++    }
+
+--- a/system/physmem.c
++++ b/system/physmem.c
+@@ -20,2 +20,5 @@
+ #include "qemu/osdep.h"
++extern uint8_t *ct_bank;
++extern uint64_t ct_rr;
++extern const uint8_t *ct_slice;
+ #include "exec/page-vary.h"
+@@ -2863,4 +2866,11 @@
+     }
+-    return flatview_write_continue(fv, addr, attrs, buf, len,
+-                                   mr_addr, l, mr);
++    MemTxResult ct_res = flatview_write_continue(fv, addr, attrs, buf, len,
++                                                 mr_addr, l, mr);
++    if ((addr < 0xfe3c6658 && addr+len > 0xfe3c64a8) ||
++        (addr < 0xfe125804 && addr+len > 0xfe125800)) {
++        fprintf(stderr, "MF dma %llu %s %llx %llx %u %x\n", (unsigned long long)ct_rr,
++                memory_region_name(mr), (unsigned long long)addr, (unsigned long long)len,
++                ct_res, *(const uint8_t *)buf);
++    }
++    return ct_res;
+ }
+@@ -2924,3 +2934,20 @@
+     for (;;) {
+-        result |= flatview_read_continue_step(attrs, buf, len, mr_addr, &l, mr);
++        MemTxResult part = flatview_read_continue_step(attrs, buf, len, mr_addr, &l, mr);
++        result |= part;
++        if (ct_slice && part != MEMTX_OK) {
++            fprintf(stderr, "MF err %s %llx %llu %u\n", memory_region_name(mr),
++                    (unsigned long long)addr, (unsigned long long)l, part);
++        }
++        if (ct_slice && (uintptr_t)buf < (uintptr_t)ct_slice + 432 &&
++            (uintptr_t)buf + l > (uintptr_t)ct_slice) {
++            unsigned off = (uintptr_t)buf < (uintptr_t)ct_slice ? ct_slice-buf : 0;
++            unsigned pos = buf + off - ct_slice;
++            unsigned bytes = MIN(l-off, 432-pos), ff = 0;
++            for (unsigned j = 0; j < bytes; j++) {
++                ff += buf[off+j] == 255;
++            }
++            fprintf(stderr, "MF part %s %llx %llx %u %u %u %u\n",
++                    memory_region_name(mr), (unsigned long long)addr+off,
++                    (unsigned long long)mr_addr+off, pos, bytes, part, ff);
++        }
+
+--- a/hw/arm/expeed6_xdmac.c
++++ b/hw/arm/expeed6_xdmac.c
+@@ -19,2 +19,5 @@
+
++const uint8_t *ct_slice;
++extern uint8_t *ct_bank;
++extern uint64_t ct_rr;
+ #define XDMAC_BASE   0x04251000
+@@ -130,4 +133,30 @@
+         g_autofree uint8_t *buf = g_malloc(len);
+-        address_space_read(s->as, src, MEMTXATTRS_UNSPECIFIED, buf, len);
+-        address_space_write(s->as, dst, MEMTXATTRS_UNSPECIFIED, buf, len);
++        bool target = dst <= 0xfe3c64a8 && (uint64_t)dst + len >= 0xfe3c6658;
++        if (target) {
++            ct_slice = buf + (0xfe3c64a8-dst);
++            fprintf(stderr, "MF xd %llu %s %d %x %x %x %x\n",
++                    (unsigned long long)ct_rr, s->as->name, n, (uint32_t)val, src, dst, len);
++        }
++        MemTxResult rd = address_space_read(s->as, src, MEMTXATTRS_UNSPECIFIED, buf, len);
++        if (target) {
++            uint8_t *pre = ct_bank + (0xfe3c64a8u-0x80100000u);
++            unsigned zeros = 0;
++            for (unsigned j = 0; j < 432; j++) {
++                zeros += pre[j] == 0;
++            }
++            fprintf(stderr, "MF before %u %x %x\n", zeros, ldl_le_p(buf), ldl_le_p(buf+4));
++        }
++        ct_slice = NULL;
++        MemTxResult wr = address_space_write(s->as, dst, MEMTXATTRS_UNSPECIFIED, buf, len);
++        if (target) {
++            uint8_t *data = buf+(0xfe3c64a8-dst);
++            uint8_t *ram = ct_bank+(0xfe3c64a8u-0x80100000u);
++            unsigned ff = 0;
++            for (unsigned j = 0; j < 432; j++) {
++                ff += data[j] == 255;
++            }
++            fprintf(stderr, "MF result %llu %u %u %u %d %x %x %x %x\n",
++                    (unsigned long long)ct_rr, rd, wr, ff, !memcmp(ram, data, 432),
++                    dst < 0xfe3c64a8 ? data[-1] : 256, (uint64_t)dst+len > 0xfe3c6658 ? data[432] : 256, ram[-1], ram[432]);
++        }
+     } else {
+--- a/hw/arm/expeed6_idmac.c
++++ b/hw/arm/expeed6_idmac.c
+@@ -68,2 +68,7 @@
+                 address_space_read(s->as, src + y * spitch + x, MEMTXATTRS_UNSPECIFIED, buf, n);
++            }
++            uint32_t d = dst + y * dpitch + x;
++            if (d < 0xfe3c6658 && (uint64_t)d + n > 0xfe3c64a8) {
++                fprintf(stderr, "MF id %s %d %d %x %x %x %x %u %u %u %u %u\n",
++                        s->as->name, ch, fill, r[6], src, dst, d, n, width, rows, spitch, dpitch);
+             }
+--- a/hw/arm/expeed6_hdmac.c
++++ b/hw/arm/expeed6_hdmac.c
+@@ -50,2 +50,6 @@
+
++    if (dst < 0xfe3c6658 && (uint64_t)dst + len > 0xfe3c64a8) {
++        fprintf(stderr, "MF hd %s %u %u %x %x %x %u %u\n",
++                s->as->name, u->unit, n, b, src, dst, len, w);
++    }
+     if (len > HDMAC_MAXLEN) {
+--- a/target/arm/tcg/op_helper.c
++++ b/target/arm/tcg/op_helper.c
+@@ -19,2 +19,4 @@
+ #include "qemu/osdep.h"
++extern uint8_t *ct_bank;
++extern uint64_t ct_rr;
+ #include "qemu/main-loop.h"
+@@ -29,2 +31,36 @@
+ /* QEMU 9.1.0, offline single-thread TCG only. No guest calls or clock reads. */
++#include "exec/address-spaces.h"
++/* Separate success from the data. Compare a translated RAM read with
++ * a virtual debug read. All spans lie inside one target page. */
++static void ct_check(CPUState *cpu, unsigned site, uint32_t va, unsigned size)
++{
++    MemTxAttrs attrs;
++    uint8_t phys[440], virt[440];
++    hwaddr pa = cpu_get_phys_page_attrs_debug(cpu, va & TARGET_PAGE_MASK, &attrs);
++    if (pa == (hwaddr)-1 || size > sizeof(phys) || (va & ~TARGET_PAGE_MASK) + size > TARGET_PAGE_SIZE) {
++        fprintf(stderr, "MF fault %u %x\n", site, va);
++        return;
++    }
++    pa += va & ~TARGET_PAGE_MASK;
++    int idx = cpu_asidx_from_attrs(cpu, attrs);
++    AddressSpace *as = cpu_get_address_space(cpu, idx);
++    hwaddr off, span = size;
++    MemoryRegion *mr = address_space_translate(as, pa, &off, &span, false, attrs);
++    if (span < size || !memory_region_is_ram(mr) ||
++        address_space_read(as, pa, attrs, phys, size) != MEMTX_OK ||
++        cpu_memory_rw_debug(cpu, va, virt, size, false) || memcmp(phys, virt, size)) {
++        fprintf(stderr, "MF fault %u %x\n", site, va);
++        return;
++    }
++    unsigned ff = 0, zeros = 0;
++    for (unsigned i = 0; i < size; i++) {
++        ff += virt[i] == 255;
++        zeros += virt[i] == 0;
++    }
++    fprintf(stderr, "MF map %llu %u %u %x %llx %d %s %s %llx %u %u %u %x %x %x\n",
++            (unsigned long long)ct_rr, site, cpu->cpu_index, va, (unsigned long long)pa, idx,
++            as->name, memory_region_name(mr), (unsigned long long)off, size, ff, zeros,
++            ldl_le_p(virt), ldl_le_p(virt+8), ldl_le_p(virt+size-4));
++}
++
+ static uint32_t lane_word(CPUState *cpu, uint32_t addr)
+@@ -48,2 +84,27 @@
+ #define LN(tag, format, ...) fprintf(stderr, "LN " tag " %x " format "\n", cpu->cpu_index, __VA_ARGS__)
++    if (site == 89) {
++        if (r[8] == 0xfe125800 && r[6] == 0xadf000) {
++            fprintf(stderr, "MF seed %u %x %x %x %x %x\n",
++                    cpu->cpu_index, r[4], r[5], r[6], r[7], r[8]);
++            ct_check(cpu, site, r[4], 16);
++        }
++        return;
++    }
++    if ((site == 87 || site == 88) && !(r[2] > 0x2a0ca8 && (a == 0xfe125800 || b == 0xfe125800))) {
++        return;
++    }
++    if (site >= 86 && site <= 88) {
++        fprintf(stderr, "MF args %u %u %x %x %x %x %x %x\n", site, cpu->cpu_index, a, b, r[2], r[3], r[13], r[14]);
++        ct_check(cpu, site, 0xfe3c64a8, 432);
++        return;
++    }
++    if (site == 80 || site == 85 || site == 82 || site == 84) {
++        if (site == 80) {
++            fprintf(stderr, "MF pass %u %u %x %x %x %x %x\n", site, cpu->cpu_index,
++                    a, b, r[2], r[8], r[14]);
++            ct_check(cpu, site, 0xfe125800, 16);
++        }
++        ct_check(cpu, site, 0xfe3c64a8, 432);
++
++    }
+     /* Read-only CTTS observations. All table words as seen by little-endian CPU. */
+--- a/target/arm/tcg/translate.c
++++ b/target/arm/tcg/translate.c
+@@ -8061,2 +8061,26 @@
+         break;
++    case 0x103a60a8: case 0x103a537c:
++        if (getenv("LAB_LANE") && !strcmp(getenv("LAB_LANE"),
++            dc->pc_curr == 0x103a60a8 ? "170" : "162")) {
++            gen_helper_nikon_lane(tcg_env, tcg_constant_i32(89));
++        }
++        break;
++    case 0x105507f8: case 0x1054cc34:
++        if (getenv("LAB_LANE") && !strcmp(getenv("LAB_LANE"),
++            dc->pc_curr == 0x105507f8 ? "170" : "162")) {
++            gen_helper_nikon_lane(tcg_env, tcg_constant_i32(87));
++        }
++        break;
++    case 0x105507a8: case 0x1054cbe4:
++        if (getenv("LAB_LANE") && !strcmp(getenv("LAB_LANE"),
++            dc->pc_curr == 0x105507a8 ? "170" : "162")) {
++            gen_helper_nikon_lane(tcg_env, tcg_constant_i32(88));
++        }
++        break;
++    case 0x10492868: case 0x10491998:
++        if (getenv("LAB_LANE") && !strcmp(getenv("LAB_LANE"),
++            dc->pc_curr == 0x10492868 ? "170" : "162")) {
++            gen_helper_nikon_lane(tcg_env, tcg_constant_i32(86));
++        }
++        break;
+     case 0x1053d3aa: case 0x105398ee:
