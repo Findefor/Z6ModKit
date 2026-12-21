@@ -4,6 +4,13 @@ Updated 21 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Separate Nikon documentation track
 
+[Diagnostic N-Log movie](experiments/nikon-movie-bridge.md) · both
+builds PASS. W1 continues across denial; no native N-Log enqueue.
+A separate Off writer takes measured W1 via a model-only input.
+81/81 pictures decoded exactly: C1.70 65 distinct + 16 holds,
+C1.62 56 + 25. C1.70 repeat byte-identical; Off/HLG controls differ.
+8-bit, partial CTTS and strict PCM FAIL. No live N-Log recording.
+
 [Late pixel lineage](experiments/nikon-lineage.md) · both builds, lever
 20/22: decoded 318/318 match W1 or its P_SKIP reference. Only 16/24 IDRs
 have scoped RAW attribution; C1.62 IDR31 uses pre-START FE55 despite

@@ -50,11 +50,11 @@ def rom_match(image, build, tone, regs):
     return hex(starts[tone])
 
 
-def conversion(lines, build, tone):
+def conversion(lines, build, tone, generation=FE):
     """CPU0 record pair in the interval leading to the selected job."""
     selected = [s for s in lines if s.startswith('LT profile 0 ') or s.startswith('VF ') and ' job ' in s]
-    i = once([i for i, s in enumerate(selected) if f' job {FE} ' in s], 'job not unique')
-    require(i >= 3 and f' job {FE-1} ' in selected[i-3] and selected[i-2] == selected[i-1]
+    i = once([i for i, s in enumerate(selected) if f' job {generation} ' in s], 'job not unique')
+    require(i >= 3 and f' job {generation-1} ' in selected[i-3] and selected[i-2] == selected[i-1]
             and selected[i-1].startswith('LT profile 0 '), 'wrong conversion interval')
     record, choice, pointer, value = [int(x, 16) for x in selected[i-1].split()[3:]]
     preset = (fidelity.cold.PRESETS[build]['STANDARD'] if tone == 'off'
@@ -207,12 +207,20 @@ def compile_replay(source, tmp):
 
 
 def scene_replay(lib, path, expected, sample, raw):
-    data = path.read_bytes()
+    scene = marked_scene(path.read_bytes(), expected)
+    require(render_scene(lib, scene, sample, FE) == raw, 'full Sensor/FE replay differs')
+    return digest(scene.tobytes())
+
+
+def marked_scene(data, expected):
     require(digest(data) == expected == '6be9a2c779b0598794ea661b47e2eabbd503da74bd46c111f2755893886c0d81'
             and data[:16] == b'NKSCENE1'+struct.pack('<II', 6064, 4040), 'wrong scene')
-    scene = np.frombuffer(data, '<u2', offset=16).reshape(4040, 6064).copy()
+    return np.frombuffer(data, '<u2', offset=16).reshape(4040, 6064).copy()
+
+
+def render_scene(lib, scene, sample, generation):
     for bit in range(8):
-        scene[1580:2300, 672+600*bit:1272+600*bit] = 1480 if FE & (1 << bit) else 1012
+        scene[1580:2300, 672+600*bit:1272+600*bit] = 1480 if generation & (1 << bit) else 1012
     sensor = scale.Scene(6064, 4040, scene.ctypes.data_as(ct.POINTER(ct.c_uint16)))
     iw, ih, ow, oh, depth, dpcm, pitch = sample['shape']
     require(0 < iw <= 6064 and 0 < ih <= 4040 and (ow, oh, depth, dpcm, pitch) == (2022, 1138, 2, 0, 3040),
@@ -220,9 +228,8 @@ def scene_replay(lib, path, expected, sample, raw):
     job = scale.FeJob(iw, ih, 0, 0, ow, oh, depth, dpcm, pitch, sample['exposure'],
                       (ct.c_float*4)(*sample['gains']), None)
     out = (ct.c_uint8 * (pitch*oh))()
-    require(lib.fe_render(ct.byref(sensor), ct.byref(job), out) == 0 and bytes(out) == raw,
-            'full Sensor/FE replay differs')
-    return digest(scene.tobytes())
+    require(lib.fe_render(ct.byref(sensor), ct.byref(job), out) == 0, 'sensor render failed')
+    return bytes(out)
 
 
 def pixels(regs, raw, developed, w1):
