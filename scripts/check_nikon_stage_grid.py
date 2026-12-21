@@ -35,6 +35,7 @@ def clocks(lines, plan, level):
     active = None
     fields = FIELDS + (EXTRA if level in ('waits', 'source') else [])
     end = LO
+    last_clock = LO
     for i, line in enumerate(lines):
         if not line.startswith(('GR ', 'GE ', 'GP ', 'GT ', 'GA ', 'GF ')):
             continue
@@ -47,6 +48,11 @@ def clocks(lines, plan, level):
             probes.append(SimpleNamespace(seq=seq, run=run, line=i, **dict(zip(fields, (int(x, 16) for x in v[2:])))))
             continue
         row = tuple(map(int, v))
+        if tag in ('GR', 'GF', 'GE'):
+            # GR/GE carry interval boundaries, GF carries actual callback time.
+            # GA is a plan for the future, not an observation of virtual time.
+            require(len(row) >= 2 and row[1] >= last_clock, 'scheduler clock moved backwards')
+            last_clock = row[1]
         if tag == 'GA':
             require(not totals and not rr and not active, 'timer not armed in advance')
             arms.append(row)

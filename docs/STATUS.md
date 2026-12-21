@@ -89,6 +89,7 @@ Service follows delivery; MOV/PCM PASS as at .800. At .802, .825
 and .900 service comes first, ROM8 sees 6→6 and no close by 48 s.
 The earlier readiness predictor fails at .802 and .825 on this grid.
 In historical D the CPU0 worker sleeps on 139.4 across the copy until RX.
+Clock correction: both backward-time controls rejected; old and window grids unchanged.
 
 [Dense guest](experiments/nikon-fidelity.md#nikon-fields) STANDARD
 confirmed live, but C1.70 sample 31 has mixed input, C1.62 sample 16

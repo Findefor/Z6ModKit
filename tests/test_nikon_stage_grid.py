@@ -62,6 +62,28 @@ class StageGridTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             grid.clocks(lines, plan, 'tasks')
 
+    def test_callback_time_is_a_floor_for_next_rr_start_or_end(self):
+        plan = [(31800000000, 0), (31900000000, 1)]
+        lead = ['GA 21 31800000000 0', 'GA 22 31900000000 1', 'GT 0 0',
+                'GR 0 31400000000 0 6250 0']
+        fire = ['GF 31800000000 31800000000 0', 'XQ 0 31800000000 due 3 3 31800000000 -']
+        tail = ['GF 31900000000 31900000000 1', 'GE 1 32400000000 1', 'GT 2 0']
+        def validate(lines):
+            _, _, fires = grid.clocks(lines, plan, 'minimal')
+            grid.check_fire(lines, fires, dict(due_ns=31800000000, id=3, rx_line=7))
+        for t in (31799500000, 31800000000):
+            variants = [
+                lead + ['GE 0 31799000000 1'] + fire + [f'GR 1 {t} 1 1 0'] + tail,
+                lead + fire + [f'GE 0 {t} 1', 'GR 1 31900000000 1 1 0'] + tail,
+            ]
+            for name, rows in zip(('GR', 'GE'), variants):
+                with self.subTest(boundary=name, t=t):
+                    if t == 31800000000:
+                        validate(rows)
+                    else:
+                        with self.assertRaisesRegex(ValueError, 'clock moved backwards'):
+                            validate(rows)
+
     def test_nested_flag_wait_is_not_an_index_or_a_sighting(self):
         rr = [[i, i*10, 0, 1, 0, i*10+5, 0] for i in range(4)]
         rows = [SimpleNamespace(seq=i, run=i, line=i, cpu=0, waiter=9, current=9 if i in (0, 3) else 4,

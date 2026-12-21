@@ -6,6 +6,19 @@ all closures. Emulated, master base 10020000. Hardware NO-GO.
 Parent [sender and flag service](nikon-ready-source.md) ca7b9d50.
 No forced OPEN, new reply or guest change.
 
+## Clock floor regression
+
+The prior clocks() allowed the next GR start or active GE end
+500 µs **before** an observed GF. Both counterexamples reproduced
+on d58ba6c. GR, GF actual time and GE must now be nondecreasing;
+equal time is valid, GA deadlines are not observations. Two bad
+orders rejected and both equality controls accepted. Original single,
+paired and fine grids (14 / 12 captures), six C/D/F25 source pairs,
+all ten window pairs and both historical D replays: identical reports,
+C1.70 and C1.62 PASS. No timing or closure finding changed. Run the
+parent stage-grid and ready-source replays plus the commands below
+and test_nikon_stage_grid.py. No new guests needed for this correction.
+
 ## Matched intervention
 
 Prediction: if a request must find delivery already extracting
@@ -159,6 +172,14 @@ dequeue, wrong slot/count/CPU and inconsistent pending wake rejected.
       "evidence": [
         "unverified"
       ]
+    },
+    {
+      "id": "claim.nikon-stop-clock",
+      "label": "Actual GR/GF/GE time never decreases in the rechecked grids, including the ten window pairs.",
+      "hypothesis": "supported",
+      "evidence": [
+        "emulated"
+      ]
     }
   ],
   "edges": [
@@ -171,6 +192,11 @@ dequeue, wrong slot/count/CPU and inconsistent pending wake rejected.
       "claim.nikon-stop-park",
       "depends_on",
       "claim.nikon-ready-identity"
+    ],
+    [
+      "claim.nikon-stop-clock",
+      "depends_on",
+      "exp.nikon-stop-window"
     ]
   ]
 }
