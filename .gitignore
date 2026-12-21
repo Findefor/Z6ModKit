@@ -558,6 +558,10 @@ camera_*
 !/patches/nikon-fidelity.patch
 !/patches/zrv-a75fcf9-pcm-timeline.patch
 !/scripts/check_nikon_color_fidelity.py
+!/docs/experiments/nikon-live-color.md
+!/scripts/check_nikon_live_color.py
+!/scripts/relink_nikon_live_color.py
+!/tests/test_nikon_live_color.py
 !/docs/experiments/nikon-pre-y2y.md
 !/scripts/check_nikon_pre_y2y.py
 !/tests/test_nikon_pre_y2y.py
