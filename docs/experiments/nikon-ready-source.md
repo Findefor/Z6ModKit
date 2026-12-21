@@ -8,6 +8,28 @@ Parent [matched grid](nikon-stage-grid.md) 567faaf0. Runtime hex addresses
 in C1.70 / C1.62 order, master load base 10020000. Evidence: **static**
 dispatch and flag operations plus **emulated** execution, not hardware.
 
+## Independent review: identity on the wait path
+
+**Correction to 7396eb67.** The previous checker accepted a synthetic
+relocation of the table and flag (+1000 hex, 134A0→144A0) at wake,
+ready, both, park or immediate hit. It also accepted a changed table
+count. The per-site index check alone was insufficient. Now compare
+(base, count, R4, full ID) across the test, kernel result, actually
+taken branch and both sides of set/clear where R4 denotes the object;
+keep the TCB, setter, stack, GP and return checks. PASS on all six
+original waits/source pairs: both full JSON reports byte-identical.
+Ten more F25 mutations (sender, tail, setter, response and wake per
+build) all rejected. A new object with identical observed identity
+between samples remains invisible. The [T-Kernel flag API](https://www.tron.org/wp-content/themes/dp-magjam/pdf/t-kernel_2.0/html_en/synchronzation_and_communication_functions.html)
+provides terminology only; the observed test, return and explicit clear
+below are Nikon evidence, not an inference from the API.
+
+Across the six guests masks 100+200 account for **81.57–85.26%** of
+the certified nested WAIT interiors, not the whole STOP. In both D
+and F25 on both builds, ROM8 sees 6→6 **before** either call. Thus
+execution of those long waits cannot explain that first failed
+transition; their duration is a separate question.
+
 ## Who sends 43040109/3?
 
 Prediction: a later sender should move the first helper entry. **Refuted**
@@ -191,6 +213,12 @@ stop. No observation from a control fills a measured gap.
   "limits": "RR bounds not instruction timing. No unique physical frame, hardware, allocation epoch or recovery inference.",
   "nodes": [
     {
+      "id": "claim.nikon-ready-identity",
+      "label": "Six original pairs survive backing and count continuity checks; in D and F25 both long waits begin after ROM8 sees 6 to 6.",
+      "hypothesis": "supported",
+      "evidence": ["emulated"]
+    },
+    {
       "id": "claim.nikon-ready-sender",
       "label": "The BL notice sender is in the movie task, not the registered recipient; entry stays common across C/D/F25.",
       "hypothesis": "supported",
@@ -226,6 +254,7 @@ stop. No observation from a control fills a measured gap.
     }
   ],
   "edges": [
+    ["claim.nikon-ready-identity", "depends_on", "claim.nikon-ready-delay"],
     [
       "exp.nikon-ready-source",
       "depends_on",

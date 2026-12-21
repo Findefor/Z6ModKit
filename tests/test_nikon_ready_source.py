@@ -96,6 +96,23 @@ class SourceControls(unittest.TestCase):
             with self.subTest(kind=kind, field=field), self.assertRaises(ValueError):
                 evaluate(items)
 
+    def test_relocated_flag_slot_rejected(self):
+        for sites in ({"park"}, {"wake"}, {"ready"}, {"wake", "ready"}):
+            with self.subTest(sites=sites), self.assertRaises(ValueError):
+                evaluate([p._replace(r4=p.r4+4096, base=p.base+4096) if p.kind in sites else p
+                          for p in sequence()])
+
+    def test_changed_table_count_rejected(self):
+        for site in ("park", "result", "wake", "ready"):
+            with self.subTest(site=site), self.assertRaises(ValueError):
+                evaluate([p._replace(count=p.count+1) if p.kind == site else p for p in sequence()])
+
+    def test_immediate_hit_and_both_write_edges_share_identity(self):
+        for kind in ("instant", "set_pre", "set_post", "clear_pre", "clear_post"):
+            for edits in (dict(count=513), dict(base=0x11000, r4=0x144a0)):
+                with self.subTest(kind=kind, edits=edits), self.assertRaises(ValueError):
+                    evaluate([p._replace(**edits) if p.kind == kind else p for p in sequence(True)])
+
     def test_false_instant(self):
         with self.assertRaises(ValueError):
             evaluate([r._replace(bits=0) if r.kind == "test" else r for r in sequence(True)])

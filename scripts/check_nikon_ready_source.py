@@ -65,6 +65,14 @@ def flag(point, full):
             and point.full == full, "wrong object slot or reused ID")
 
 
+def same_flag(reference, *observations):
+    # Only for sites where R4 is a flag object. A slot relative to a
+    # different table base could otherwise pass flag() with the same ID.
+    identity = (reference.base, reference.count, reference.r4, reference.full)
+    require(all((p.base, p.count, p.r4, p.full) == identity for p in observations),
+            "flag table or backing changed")
+
+
 def allocation(start, end, intervals):
     """Only guaranteed interiors; never assign an uncertain RR edge twice."""
     cursor, sums = start, dict(wait=0, ready=0, run=0)
@@ -104,6 +112,7 @@ class Audit:
         y = self.one(prefix+"_post", x.line, hi, task=x.task, full=obj, r6=operand)
         # An interrupt can use a different setter on this same TCB (31825/200).
         call = self.one(prefix, lo, x.line, task=x.task, sp=x.sp+(0x3c if clear else 0x4c), r1=mask)
+        same_flag(x, y)
         for p in (x, y):
             flag(p, obj)
             require((p.cpu, p.tid, p.r1) == (call.cpu, call.tid, obj), "setter task or object changed")
@@ -114,6 +123,7 @@ class Audit:
     def wake(self, obj, mask, task, store, hi):
         w = self.one("wake", store.line, hi, full=obj, r0=task)
         y = self.one("ready", w.line, hi, full=obj, task=w.task)
+        same_flag(store, w, y)
         for p in (w, y):
             flag(p, obj)
             require((p.task, p.tid, p.cpu, p.sp, p.bits) ==
@@ -147,8 +157,7 @@ class Audit:
                                        test.line if immediate else ret.line)
         require(not pre.bits & mask and post.bits & mask, "not a rising edge")
         clearer, before, after = self.write(obj, mask, wrap.line, hi, clear=True)
-        require(all(p.r4 == test.r4 and p.base == test.base for p in (pre, post, before, after)),
-                "object backing changed")
+        same_flag(test, result, pre, post, before, after)
         require(clearer.task == task and clearer.tid == start.tid and clearer.r0 == sender.r0
                 and before.bits == post.bits and not after.bits & mask, "explicit clear not bound")
         chain = dict(enter=start, test=test, setter=sender, store=post, returned=ret,
@@ -156,6 +165,7 @@ class Audit:
         intervals = []
         if immediate:
             hit = same("instant", test.line, result.line)
+            same_flag(test, hit)
             require(hit.r3 == post.bits == test.bits == result.bits and result.state == 1
                     and not self.match("park", test.line, result.line, task=task)
                     and not self.match("wake", test.line, ret.line, r0=task, full=obj),
@@ -164,6 +174,7 @@ class Audit:
         else:
             park = same("park", test.line, result.line)
             flag(park, obj)
+            same_flag(test, park)
             w, y, run = self.wake(obj, mask, task, post, ret.line)
             ordered(result.line, pre.line, w.line, y.line, run.line, ret.line)
             require(park.r1 == start.stack and result.state == 2 and result.bits == test.bits == 0

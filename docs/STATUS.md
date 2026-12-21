@@ -80,6 +80,8 @@ The empty timer changes CPU budgets, not the paired closure outcome.
 sender timing is common. In C the delivery task is busy on A6.80;
 it answers the movie task after delivery. D/F25 reply early, instant
 on 170 but actually parked on 162. F25 still fails to close by 48 s.
+Review: all six pairs unchanged with table/count continuity enforced.
+In both D and F25, 08 sees 6→6 before waits 100/200 begin.
 
 [Dense guest](experiments/nikon-fidelity.md#nikon-fields) STANDARD
 confirmed live, but C1.70 sample 31 has mixed input, C1.62 sample 16
