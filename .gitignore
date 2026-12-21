@@ -492,6 +492,12 @@ camera_*
 !/scripts/check_nikon_mov_presentation.py
 !/tests/test_nikon_mov_presentation.py
 !/docs/experiments/nikon-presentation.md
+!/scripts/check_nikon_ctts_origin.py
+!/scripts/relink_nikon_ctts.py
+!/patches/nikon-ctts-origin.patch
+!/patches/nikon-ctts-sample.patch
+!/tests/test_nikon_ctts_origin.py
+!/docs/experiments/nikon-ctts-origin.md
 !/tests/test_nikon_w1_choice.py
 !/docs/experiments/nikon-w1-choice.md
 !/tests/test_nikon_frame_avc.py

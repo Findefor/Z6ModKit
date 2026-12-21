@@ -96,6 +96,13 @@ own minimum, the candidate starts about 33.367 ms later in each run
 Stock CTTS: 106 explicit zeros, 212 unassigned. Actual decoded PTS
 coverage 318/318 before and 314/314 after edit; screen order unknown.
 
+[CTTS counter origin](experiments/nikon-ctts-origin.md): same 1001 ×
+(3,0,0), different prior words. Lower OPEN starts from zero; cold
+starts from FFFFFFFF, wrapping the first increment. Full taps match
+170/20, 162/20 and 162/22. 170/22 full taps FAIL (81 not 78);
+existing-site snapshots match all 78 and the MOV, not every increment.
+The writer of the initial fill and screen presentation remain open.
+
 [Fixed sync choice](experiments/nikon-w1-choice.md): both exact W1
 pairs already ready in 82/82 non-retained 3→1 reversals. Across 106
 triples, 123 reduces reversals 97→27 but latest hits fall 95→2.
