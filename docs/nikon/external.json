@@ -192,6 +192,42 @@
     "discriminator": "Hold the RAW and matrix fixed. Require separate Y/C plane reads and a low-bit-sensitive consumer, not merely a different display LUT."
   },
   {
+    "repo": "new-Beginner/z62_qemu",
+    "branch": "main",
+    "sha": "1a79b9dbdc7bef89f942baf0335b80cb6ba47e71",
+    "utc": "2026-10-28T00:59:40Z",
+    "license": "GPL-2.0 repository; method only, no code or media copied",
+    "license_path": "COPYING",
+    "license_blob": "8095135d50d970174ab0167816e259b677f4430a",
+    "locator": "src/harness/expeed_task_observer.py#L195-L305",
+    "evidence": "author_model",
+    "delta": "observe_registry separates exact object, saved task and wait mask from running context. NATIVE-v0.0.2.md:24-29 identifies the matching C1.70 master. No external timing transferred.",
+    "comparison": null,
+    "focus": "claim.nikon-delivery-waits",
+    "rules": [
+      "movie.stop"
+    ],
+    "discriminator": "On both builds bracket the same TCB from queue signal through actual return and extraction, then validate nested waits independently."
+  },
+  {
+    "repo": "new-Beginner/z62-qemu",
+    "branch": "main",
+    "sha": "33c4cb609e3c088f22e1feb2cbfa92cd937c79c9",
+    "utc": "2026-11-08T10:16:00Z",
+    "license": "GPL-2.0 repository; method only, no code or media copied",
+    "license_path": "COPYING",
+    "license_blob": "8095135d50d970174ab0167816e259b677f4430a",
+    "locator": "tools/trace_z62_capture_queue.py#L15-L39",
+    "evidence": "author_model",
+    "delta": "context snapshots a circular queue header. Use the method, not foreign slot identities, and distinguish the linked delivery queue.",
+    "comparison": null,
+    "focus": "claim.nikon-stage-work",
+    "rules": [
+      "movie.stop"
+    ],
+    "discriminator": "At identical timer grids compare readiness copy age with linked-node removal and the later CPU0 callback slot and payload."
+  },
+  {
     "repo": "wilfredor/qemu-expeed",
     "branch": "z7ii",
     "sha": "b5d889d3ccb5a506103ff5b7bccc57d72225f5aa",

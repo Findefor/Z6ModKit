@@ -1,4 +1,4 @@
-"""Rebuild only the seven observer units against the read-only #66 Linux build."""
+"""Rebuild only the selected observer units against the read-only #66 Linux build."""
 import argparse
 from hashlib import sha256
 import json
@@ -14,12 +14,22 @@ def relink(scope):
     units = ('hw/arm/expeed6_iip.c', 'hw/arm/expeed6_h264.c', 'hw/arm/expeed6_sio.c',
              'hw/arm/z6ii.c', 'hw/arm/z6ii_exmcu.c', 'target/arm/tcg/op_helper.c',
              'target/arm/tcg/translate.c')
+    if scope in ('grid', 'waits', 'source', 'mask'):
+        units += ('accel/tcg/tcg-accel-ops-rr.c',)
     for name in units:
         (out/name).parent.mkdir(exist_ok=True, parents=True)
         shutil.copyfile(Path('..') / name, out/name)
     patches = ['hold-drain', 'hold-origin', 'exmcu-phase']
-    if scope == 'depth':
+    if scope in ('depth', 'grid', 'waits', 'source', 'mask'):
         patches.append('exmcu-depth')
+    if scope in ('grid', 'waits', 'source', 'mask'):
+        patches.append('stage-grid')
+    if scope in ('waits', 'source', 'mask'):
+        patches.append('stage-waits')
+    if scope in ('source', 'mask'):
+        patches.append('ready-source')
+    if scope == 'mask':
+        patches.append('flag-result')
     for patch in patches:
         subprocess.run(['patch', '--batch', '-F0', '-p1', '-i', f'/patch/nikon-{patch}.patch'],
                        cwd=out, check=True)
@@ -50,5 +60,5 @@ def relink(scope):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('scope', choices=('full', 'depth'))
+    parser.add_argument('scope', choices=('full', 'depth', 'grid', 'waits', 'source', 'mask'))
     relink(parser.parse_args().scope)

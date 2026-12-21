@@ -1,0 +1,33 @@
+--- a/target/arm/tcg/op_helper.c
++++ b/target/arm/tcg/op_helper.c
+@@ -76,5 +76,5 @@
+                 bool wait = pc == 0x1035c952 || pc == 0x1035b9fe ||
+                             pc == 0x1035c95a || pc == 0x1035ba06;
+-                if ((!wake || r[4] == flag) && (!set || a == obj || a == work - 44) &&
++                if ((!wake || r[4] == flag || r[4] == flag + 32) && (!set || a == obj || a == work - 44) &&
+                     (!wait || r[4] == obj)) {
+                     uint32_t queue = obj + 108, head = RD(queue), tail = RD(queue + 4);
+@@ -92,5 +92,6 @@
+                         head, tail, RD(queue+8), payload, msg ? RD(msg+4) : 0,
+                         msg ? RD(msg+8) : 0, RD(work), RD(work+4), RD(work+8),
+-                        RD(work+12), RD(work+16), RD(work+20)
++                        RD(work+12), RD(work+16), RD(work+20),
++                        RD(newer ? 0xc18645e0 : 0xc1864168), RD(flag+40), RD(flag+52)
+                     };
+                     fprintf(stderr, "GP %u %u", grid_obs++, grid_rr-1);
+--- a/target/arm/tcg/translate.c
++++ b/target/arm/tcg/translate.c
+@@ -8068,4 +8068,6 @@
+         if (getenv("Z6_GRID_WATCH")) {
+             switch (dc->pc_curr) {
++        case 0x1035d398:
++        case 0x1035d39c:
+         case 0x1035c952:
+         case 0x1035c95a:
+@@ -8217,4 +8219,6 @@
+         if (getenv("Z6_GRID_WATCH")) {
+             switch (dc->pc_curr) {
++        case 0x1035c440:
++        case 0x1035c444:
+         case 0x1035b9fe:
+         case 0x1035ba06:

@@ -1,6 +1,6 @@
 # Z6ModKit research status
 
-Updated 20 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
+Updated 21 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Separate Nikon documentation track
 
@@ -139,8 +139,8 @@ argument, not a return value. At HPD 22, delaying only the 09:03 push by
 500 ms moves STOP by about 500 ms without moving either gate clear.
 At HPD 22.5 with the original push, both builds close a MOV (150 coded /
 149 presented). Original arm/sync coverage is INCOMPLETE (no independent
-final counters); AVC end not registered, not proven absent. Active gate
-precedes the first positive IIP count by a turn. Moving just that packet by 500 ms at HPD 22.5
+final counters); AVC end not registered, not proven absent. Verified strictly: first close precedes the
+active gate, which precedes the first positive IIP count by one turn. Neither recovery marker in the 32.1 control. Moving just that packet by 500 ms at HPD 22.5
 moves STOP by about 268 ms and neither file closes by 48 s.
 HPD 21.5 on C1.70 lacks a matching first START.
 
@@ -152,7 +152,34 @@ With the packet at 31.8 s, delivery of 0x04190042 precedes stage 6
 (6→6, no close by 48 s). All 2,264 observed transition-table visits match stock ROM.
 New counted probes: no AVC end command or terminal sync, including
 the closed 150 coded / 149 presented / 5.005 s PCM clips at 31.6 and 31.8.
-This does not upgrade the old logs or establish a camera timing threshold.
+The #90 recheck rejects duplicate posts through receive and a foreign
+stage dispatch from number 6 through ROM lookup. Original depth captures
+cannot directly witness dequeue. No camera timing threshold inferred.
+[Matched timers](experiments/nikon-stage-grid.md): both builds remove
+42 before event 8. Six other-flag waits precede deliver. At 31.825 s
+resume precedes CPU1 posting but event 8 still reads 6→6; no MOV by 48 s.
+The empty timer changes CPU budgets, not the paired closure outcome.
+
+[Movie notice and flag service](experiments/nikon-ready-source.md):
+sender timing is common. In C the delivery task is busy on A6.80;
+it answers the movie task after delivery. D/F25 reply early, instant
+on 170 but actually parked on 162. F25 still fails to close by 48 s.
+Review: all six pairs unchanged with table/count continuity enforced.
+In both D and F25, 08 sees 6→6 before waits 100/200 begin.
+
+[STOP result slot](experiments/nikon-flag-result.md): new U grid,
+the first stored word survives a different live A5 at return.
+Nearest unlike controls: 31.801050/075 s on C1.70 and 31.801000/025 s
+on C1.62. Request before link does not predict 40 first. Event 08
+takes 9→14 with closure vs 6→6 without. Not a hardware threshold.
+
+[One-ms STOP window](experiments/nikon-stop-window.md): both builds,
+31.801 s A5.40 arrives before extraction but after wake for 42.
+Service follows delivery; MOV/PCM PASS as at .800. At .802, .825
+and .900 service comes first, ROM8 sees 6→6 and no close by 48 s.
+The earlier readiness predictor fails at .802 and .825 on this grid.
+In historical D the CPU0 worker sleeps on 139.4 across the copy until RX.
+Clock correction: both backward-time controls rejected; old and window grids unchanged.
 
 [Dense guest](experiments/nikon-fidelity.md#nikon-fields) STANDARD
 confirmed live, but C1.70 sample 31 has mixed input, C1.62 sample 16
@@ -187,7 +214,45 @@ adjacent repeats but retains old, out-of-order and unbound zero inputs.
 syncs: 95 latest, 205 older, 18 unbound. Of 97 reversals, 88 avoid
 retained pairs. Enqueue rank 3→1 inside a bank: 85/95 bound edges;
 physical slot 3→1 across banks: 2/94. C1.62 lever 22: 24 reversals
-without retained pairs. No guest or MOV changed.
+without retained pairs. All 617 residence segments checked against the
+original W1 journals; inconsistent writer/dev, boundaries and target swaps rejected.
+No guest or MOV changed.
+[Fixed-input display](experiments/nikon-presentation.md): both builds,
+lever 20/22. Intact DI groups: 90→26 reversals over 249 edges
+(within triplets 88→19 /176; between intact triplets 2→7 /73);
+comparable bound edges 90→27 /260.
+At a common start, intact groups have unchanged mean age; at each clock's
+own minimum, the candidate starts about 33.367 ms later in each run
+(zero-decode lower bound). C1.62/22 accounts for 18 residuals.
+Stock CTTS: 106 explicit zeros, 212 unassigned. Actual decoded PTS
+coverage 318/318 before and 314/314 after edit; screen order unknown.
+
+[CTTS workspace writer](experiments/nikon-ctts-memory.md): both lever-20
+guests, CPU1 requests zero. QEMU XDMAC reads linearly into a fallback
+peripheral region: all 54 reads of the 432-byte slice succeed with FF;
+the bulk read also has faults elsewhere. Lower OPEN explicitly writes
+zeros over a fresh mapping. Not a hardware result or a lever-22 trace.
+
+[CTTS counter origin](experiments/nikon-ctts-origin.md): same 1001 ×
+(3,0,0), different prior words. Lower OPEN starts from zero; cold
+starts from FFFFFFFF, wrapping the first increment. Full taps match
+170/20, 162/20 and 162/22. 170/22 full taps FAIL (81 not 78);
+existing-site snapshots match all 78 and the MOV, not every increment.
+The lever-22 fill writer and screen presentation remain open.
+Mirror correction: six false accepts rejected; original CTTS comparisons unchanged.
+
+[Fixed sync choice](experiments/nikon-w1-choice.md): both exact W1
+pairs already ready in 82/82 non-retained 3→1 reversals. Across 106
+triples, 123 reduces reversals 97→27 but latest hits fall 95→2.
+Both builds PASS; predicted addresses are not new stock reads.
+
+[Fixed W1 phase](experiments/nikon-w1-cycle.md): original host replay
+PASS on both builds. The frozen C1.62/22 result (18/18 exact −7 at phase 2,
+0/55 elsewhere) does not transfer: 0/43 predicted hits on three holdouts,
+eight off-phase reversals of 39–109. All eight end in a retained pair;
+both exact writers are already resident at the earlier original sync.
+Fresh same-condition C1.62/22 control PASS with identical #83 projection.
+No new stock reads inferred from DI.
 
 [Color](experiments/nikon-color-fidelity.md): RAW737 → 165.266 before
 Y2Y → 228 vs reference 92.731. Cold Off Y/C replays PASS; calibrated

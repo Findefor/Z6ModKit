@@ -1,0 +1,60 @@
+--- a/target/arm/tcg/translate.c
++++ b/target/arm/tcg/translate.c
+@@ -8060,4 +8060,40 @@
+         }
+         break;
++    case 0x1053d3aa: case 0x105398ee:
++        if (getenv("LAB_LANE") && !strcmp(getenv("LAB_LANE"),
++            dc->pc_curr == 0x1053d3aa ? "170" : "162")) {
++            gen_helper_nikon_lane(tcg_env, tcg_constant_i32(80));
++        }
++        break;
++    case 0x10624842: case 0x10624cd2:
++        if (getenv("LAB_LANE") && !strcmp(getenv("LAB_LANE"),
++            dc->pc_curr == 0x10624842 ? "170" : "162")) {
++            gen_helper_nikon_lane(tcg_env, tcg_constant_i32(81));
++        }
++        break;
++    case 0x10624888: case 0x10624d18:
++        if (getenv("LAB_LANE") && !strcmp(getenv("LAB_LANE"),
++            dc->pc_curr == 0x10624888 ? "170" : "162")) {
++            gen_helper_nikon_lane(tcg_env, tcg_constant_i32(82));
++        }
++        break;
++    case 0x106248b4: case 0x10624d44:
++        if (getenv("LAB_LANE") && !strcmp(getenv("LAB_LANE"),
++            dc->pc_curr == 0x106248b4 ? "170" : "162")) {
++            gen_helper_nikon_lane(tcg_env, tcg_constant_i32(83));
++        }
++        break;
++    case 0x106248b8: case 0x10624d48:
++        if (getenv("LAB_LANE") && !strcmp(getenv("LAB_LANE"),
++            dc->pc_curr == 0x106248b8 ? "170" : "162")) {
++            gen_helper_nikon_lane(tcg_env, tcg_constant_i32(84));
++        }
++        break;
++    case 0x1053bcfa: case 0x1053823e:
++        if (getenv("LAB_LANE") && !strcmp(getenv("LAB_LANE"),
++            dc->pc_curr == 0x1053bcfa ? "170" : "162")) {
++            gen_helper_nikon_lane(tcg_env, tcg_constant_i32(85));
++        }
++        break;
+     case 0x10636256: case 0x1063a77e:
+         if (getenv("LAB_LANE") && !strcmp(getenv("LAB_LANE"),
+--- a/target/arm/tcg/op_helper.c
++++ b/target/arm/tcg/op_helper.c
+@@ -47,4 +47,14 @@
+ #define RD(addr) lane_word(cpu, addr)
+ #define LN(tag, format, ...) fprintf(stderr, "LN " tag " %x " format "\n", cpu->cpu_index, __VA_ARGS__)
++    /* Read-only CTTS observations. All table words as seen by little-endian CPU. */
++    if (site >= 80 && site <= 85) {
++        uint32_t ctx = site == 80 ? r[8] : r[4];
++        uint32_t table = site == 80 ? b : RD(ctx + 0x26c);
++        uint32_t cell = (site == 82 || site == 83) ? a : table;
++        fprintf(stderr, "CT %u %u %x %x %x %x %x %x %x %x %x %x %x\n",
++                site, cpu->cpu_index, ctx, table, cell, RD(cell), RD(cell + 4),
++                RD(ctx + 0x268), r[6], b, r[7], r[13], RD(table + 8));
++        return;
++    }
+     switch (site) {
+     case 31:

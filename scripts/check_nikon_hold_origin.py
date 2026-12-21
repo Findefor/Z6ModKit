@@ -297,16 +297,24 @@ def hpd_observations(lines, events, ddc, movies, second, timeline, *, counted=Fa
                 ending_syncs=avc['sync']['endings'])
 
 
-def capture(directory, master, arm, *, binary=OBSERVER_ELF):
-    require(binary == OBSERVER_ELF or (binary in PROBES.values() and arm.startswith('hpd-late')),
-            'wrong HPD probe')
+def capture(directory, master, arm, *, binary=OBSERVER_ELF, grid_deadline=None, micro=False):
     keys, hpd, deadline = ARMS[arm]
+    if grid_deadline is None:
+        require(not micro, "no microsecond grid")
+        require(binary == OBSERVER_ELF or (binary in PROBES.values() and arm.startswith('hpd-late')),
+                'wrong HPD probe')
+    else:
+        from run_nikon_stage_grid import FINE, WINDOW, ELF, MICRO
+        timers = MICRO if micro else FINE + WINDOW
+        require(arm == 'hpd-late' and grid_deadline in timers and binary in ELF.values(),
+                'wrong timer grid probe')
+        deadline = grid_deadline
     exploratory_hpd = arm.startswith('hpd-')
     config, manifest, lines, events, ddc, movies, digest = hold.read_capture(
         directory, master, expected_keys=keys, expected_hpd=hpd, observer_elf=binary,
         verify_recording_live=not exploratory_hpd)
     require('timed_exmcu' in manifest, 'missing timed Ex MCU launch ledger')
-    checked_pushes(manifest['timed_exmcu'], deadline)
+    checked_pushes(manifest['timed_exmcu'], deadline, micro=micro)
     require(manifest['settings'] == [list(pair) for pair in request(1, 10, 'off')],
             'not the 10-bit FHD/Off fixture')
     evidence = dict(log=digest, inputs=manifest, host='FAIL' if config['quit_resets'] else 'PASS')
@@ -344,10 +352,10 @@ def capture(directory, master, arm, *, binary=OBSERVER_ELF):
                 notification=stop_notification(lines, config, ddc, report, image))
 
 
-def checked_pushes(pushes, deadline):
+def checked_pushes(pushes, deadline, *, micro=False):
     ns = [at for at, tag, digest in pushes if tuple(tag) == PUSH_ID]
     expected = [t*1_000_000 for t in range(11600, 48001, 2000)]
-    expected[expected.index(31_600_000_000)] = deadline*1_000_000
+    expected[expected.index(31_600_000_000)] = deadline*(1000 if micro else 1_000_000)
     require(ns == expected and {digest for _, tag, digest in pushes if tuple(tag) == PUSH_ID} == {PUSH_SHA},
             'wrong timed 09:03 push sequence or bytes')
     require(all(re.fullmatch(r'[a-f0-9]{64}', digest) and 0 <= t <= 48_000_000_000
@@ -404,17 +412,21 @@ def confirm_late_hpd(reference):
     """Regression target for the unshifted packet, independent of the delayed arm."""
     require('hpd_phase' in reference, 'no matched START and STOP at late HPD')
     phase = reference['hpd_phase']
-    close, resumed = phase['close'], phase['iip_after_cutoff']
+    close = phase['close']
     mov = close['mov']
     require(mov and mov['samples'] == 150 and mov['presented'] == 149
             and mov['timescale'] == 30000 and list(map(tuple, mov['stts'])) == [(150, 1001)]
             and mov['pcm'] == dict(channels=2, depth=16, sample_rate=48000,
                                    sample_count=240240, duration=240240),
             'different coded, edited or PCM timeline at late HPD')
-    first_close = next((ns for tag, ns in close['stages'] if tag == 'close'), None)
-    require(first_close and resumed and reference['result']['stop_ns'] < first_close < resumed[0]
-            and any(pitch == 3024 for _, pitch in phase['fhd_commits']),
-            'unconfirmed native close before IIP restart')
+    first_close = next((ns for tag, ns in close.get('stages', ()) if tag == 'close'), None)
+    active = phase.get('first_active_gate')
+    resumed = phase.get('iip_after_cutoff')
+    require(first_close is not None and active and resumed
+            and reference['result']['stop_ns'] < first_close < active[0] < resumed[0],
+            'unconfirmed IIP restart: expected STOP < close < first active gate < first positive count')
+    require(any(pitch == 3024 for _, pitch in phase['fhd_commits']),
+            'no wide FHD preview commit at late HPD')
 
 
 def confirm_late_hpd_pair(reference, control):
@@ -428,7 +440,8 @@ def confirm_late_hpd_pair(reference, control):
     require(31_600_000_000 < reference['result']['stop_ns'] < 32_100_000_000
             and 0 < control['result']['stop_ns']-32_100_000_000 < 5_000_000,
             'late-HPD STOP timing does not match the recorded phase interaction')
-    require(not b['close']['mov'] and not b['close']['stages'] and not b['iip_after_cutoff']
+    require(not b['close']['mov'] and not b['close']['stages']
+            and not b['first_active_gate'] and not b['iip_after_cutoff']
             and [pitch for _, pitch in b['fhd_commits']] == [2016],
             'different late-HPD closure or IIP recovery')
 
