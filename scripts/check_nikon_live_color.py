@@ -96,6 +96,24 @@ def exposures(lines, jobs, fe):
                                  for v in values))
 
 
+def require_silent_avc(lines, reads, nals):
+    """No encoder activity, including slot-only or reset-only traces."""
+    require(not reads and not nals, 'unexpected encoder activity')
+    for line in lines:
+        fields = line.split()
+        require(fields[:1] not in (['DI'], ['OW'])
+                and not (fields[:1] == ['TP'] and
+                         (fields[2:3] == ['sync'] or fields[2:4] == ['slot', '1084'])),
+                'unexpected encoder activity')
+
+
+def require_no_avc_artifacts(directory, folder):
+    events = (folder/'events.jsonl').read_text().splitlines()
+    require(not any(directory.glob('input-*.bin'))
+            and not any(json.loads(event)[0] == 'owner' for event in events),
+            'unexpected encoder activity in capture artifacts')
+
+
 def state(report, trace, config, lines, tone, developed, written, reads, nals):
     log, hlg = TONES[tone]
     mask = 512*log + 1024*hlg
@@ -121,14 +139,13 @@ def state(report, trace, config, lines, tone, developed, written, reads, nals):
                     and r['state']['0x168c'] == 1 for r in [commit, *edges[:3]]),
             'wrong sink, snapshot, or order of commit, W1 and REC')
     if mask:
-        require(report['stage'] == 'no_intent_observed' and not reads and not nals
-                and not any(s.startswith(('DI ', 'OW ')) or
-                            s.startswith('TP ') and (' sync ' in s or ' slot 1084 ' in s) for s in lines),
-                'unexpected encoder activity or intent')
+        require(report['stage'] == 'no_intent_observed', 'unexpected REC intent')
+        require_silent_avc(lines, reads, nals)
     else:
         require(report['stage'] == 'no_stop_observed' and nals and 0 in reads
                 and reads[0]['time'] > edges[-1]['time_ns'] and reads[0]['writer'] is not None,
                 'no positive Off AVC control')
+        require(reads[0].get('generation') == 108, 'first Off AVC read lacks confirmed FE108')
     return dict(cache=decision['cache'], scalar=decision['scalar'], commit_ns=commit['time_ns'],
                 edges_ns={r['tag']: r['time_ns'] for r in edges}, reads=len(reads), nals=len(nals),
                 first_read=reads.get(0))
@@ -230,6 +247,8 @@ def arm(directory, tone, lib, exe):
             and config['medium'] == 'record' and config['settings'] == list(map(list, request(1, 10, tone)))
             and not config['quit_resets'], 'wrong build, observer, request, timing or host failure')
     report = rec.check(directory)
+    if tone != 'off':
+        require_no_avc_artifacts(directory, folder)
     trace = [json.loads(s) for s in (folder/'ddc.jsonl').read_text().splitlines()]
     jobs, writes, reads, nals = fidelity.traffic(lines, False, long_session=True)
     job = jobs[DEV]
@@ -313,7 +332,7 @@ def crossing(exe, captures, registers):
 
 def longer_control(directory, short):
     """Check the older observer independently, without transferring its absent FE parameters."""
-    config, _, lines = fidelity.envelope(directory/'replay', directory.with_suffix('.log'))
+    config, folder, lines = fidelity.envelope(directory/'replay', directory.with_suffix('.log'))
     report = rec.check(directory)
     require(config['binary'] == 'f71d53cc78dea91e132f5a2928911177c25816ce8355f1ba5888bebcac48ba61'
             and config['end_at'] == 48 and config['observer'] == 'rec' and config['bars'] == '1'
@@ -325,12 +344,14 @@ def longer_control(directory, short):
                 d['cache'] == short['rec']['cache'] and d['scalar'] == 0
                 and d['live'] == [0, 1, 0, 0, 0] for d in report['decisions']), 'wrong 48 s control')
     jobs, writes, reads, nals = fidelity.traffic(lines, False, long_session=True)
+    require_silent_avc(lines, reads, nals)
+    require_no_avc_artifacts(directory, folder)
     w = once([w for w in writes if w['develop'] == DEV], 'wrong control W1')
     fixture = color.cold_fixture(directory/f'develop-{FE}.bin', lines)[-1]
-    require(not reads and not nals and w['status'] == 'matched_scope' and w['marker'] == FE
+    require(w['status'] == 'matched_scope' and w['marker'] == FE
             and w['planes'] == short['planes'] and w['time'] == short['w1_ns']
             and fixture == short['fixture'] and journal(directory, lines, jobs[DEV], w, jobs) == short['journal'],
-            'changed W1 witness or unexpected encoder activity')
+            'changed W1 witness')
     w1_pixels(directory, w)
     return dict(observed_keys=2, stage=report['stage'], matches_fe55=True, loads=0, nals=0)
 

@@ -14,6 +14,7 @@ from run_w8_full_movie import PC
 
 PHASE = "simultaneous_rec_plus_033"
 KEYS = "v@22,r@35.033,r@38.033"
+SHIFTED_PICTURES = 81
 STORE_PC = {"C1.70": 0x103BF8D4, "C1.62": 0x103BEB38}
 
 
@@ -140,6 +141,15 @@ def before_rec(lines):
     return prefix
 
 
+def shifted_publication(media, data, reads, nals):
+    """Unlike the four originals, the shifted control publishes every sync."""
+    video = media["video"]
+    samples = video["samples"]
+    w1.require(len(samples) == video["sample_count"] == media["untrimmed"]["decoded"]
+               == len(nals) == SHIFTED_PICTURES, "incomplete shifted AVC publication")
+    return w1.fidelity.publication(samples, data, reads, nals)
+
+
 def phase_guest(capture, original, original_lines):
     """Witness the changed key times and maintain the protected stock publication boundary."""
     cfg, folder, lines, events, entries, takes = journal(capture)
@@ -170,9 +180,9 @@ def phase_guest(capture, original, original_lines):
     w1.fidelity.cold.check_card(folder / "card.img", movie)
     media = w1.fidelity.inspect_movie(movie)
     clock = rec.media_result(media)
-    timeline = w1.fidelity.publication(media["video"]["samples"], movie.read_bytes(), reads, nals)
+    timeline = shifted_publication(media, movie.read_bytes(), reads, nals)
     rows = []
-    for f in frames[:len(timeline)]:
+    for f in frames:
         w1.require(f["diagnostic_binding"] in {"equal_w1", "unbound_blank"}, "unexpected DI binding")
         p = f["positions"][(f["sample"] - 1) % 6]
         rows.append(dict(sample=f["sample"], dev=p.get("dev")))

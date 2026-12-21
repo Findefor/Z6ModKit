@@ -173,6 +173,16 @@ Add `--shifted "$capture"` to the four-pair command to verify the
 observed fixture, keys, closure, DI plane bytes and actual media.
 Whitespace appended to a parent report is rejected as an unpinned input.
 
+**Replay acceptance correction:** the generic payload matcher allows a
+published prefix, which is needed for other captures. In the shifted
+control, masking the last complete triplet at the MOV-inspection
+boundary previously yielded 78 coded / 81 syncs without failing.
+This control now requires 81 sample rows, 81 stored samples,
+81 decoded frames without edits and 81 picture NALs before matching
+every payload. A partial triplet or shortened NAL sequence also fails.
+The four original sessions and the shifted control replay unchanged;
+the shifted PCM clock remains FAIL (−8/5 frames).
+
 **Evidence:** emulated journal plus host calculation. The immediate
 missed-refresh mechanism is **supported** for these eight edges.
 The hypotheses that the eight require a backward enqueue, a backward
@@ -217,7 +227,7 @@ controls without changing the model's schedule.
     "scripts/check_nikon_owner.py",
     "scripts/check_nikon_rec.py"
   ],
-  "conditions": "Four pinned #85/#83 original cold runs with exact row/queue witnesses and a fresh same-observer C1.62/22 guest with both REC keys shifted +33 ms.",
+  "conditions": "Four pinned #85/#83 original cold runs with exact row/queue witnesses and a fresh same-observer C1.62/22 guest with both REC keys shifted +33 ms and complete 81/81 AVC publication.",
   "limits": "Image provenance PASS; new shifted MOV strict PCM timing FAIL. No upstream last-writer trace, stock P_SKIP read, display or physical capture claim.",
   "nodes": [
     {

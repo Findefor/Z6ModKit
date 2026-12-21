@@ -2,6 +2,7 @@
 from copy import deepcopy
 from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
@@ -59,6 +60,49 @@ class LiveColor(unittest.TestCase):
         changed[0][2]['snapshot_tone'] = [0, 0, 1]
         with self.assertRaisesRegex(ValueError, 'snapshot'):
             check(changed, lines)
+
+    def test_off_first_read_requires_confirmed_generation(self):
+        sites = {k: v[0] for k, v in {**live.REC_SITES, **live.PATH_SITES}.items()}
+        sites['intent'] = 0x103ec07c
+        config = dict(build='C1.70', sites=sites)
+        report = dict(keys='v@20,r@35', observed_keys=1, slot=[(5, live.fidelity.cold.FREE)],
+                      stage='no_stop_observed', decisions=[dict(
+                          live=[0, 0, 0, 0, 0], gate=[1, 0, 0], cache=[34, 1, 0], inhibit=0, scalar=1)])
+        tags = ('commit', 'key', 'condition', 'result', 'intent', 'accepted')
+        trace = [[tag, 0, {'sink': 1, '0x168c': 1, 'snapshot_tone': [0, 0, 0]}] for tag in tags]
+        lines = [f'TP {t} stop 0 {sites[tag]} 0' for tag, t in zip(
+            tags, [10, *range(35_000_000_000, 35_000_000_005)])]
+        at = 35_000_000_010
+
+        def check(generation):
+            return live.state(report, trace, config, lines, 'off', 20, 30,
+                              {0: dict(time=at, writer=100, generation=generation)}, [(at, 'nal')])
+
+        self.assertEqual(check(108)['first_read']['generation'], 108)
+        for generation in (None, 107):
+            with self.subTest(generation=generation), self.assertRaisesRegex(ValueError, 'confirmed FE108'):
+                check(generation)
+
+    def test_silence_rejects_incomplete_encoder_activity(self):
+        live.require_silent_avc(['TP 43 slot 1080 0 123', 'TP 44 dev 1 123'], {}, [])
+        for line in ('DI 10 0 0 1000 2000 hash', 'OW 10 ack 3 69760 69760',
+                     'TP 10 sync 0 1 0 0', 'TP 10 slot 1084 0 123'):
+            with self.subTest(line=line), self.assertRaisesRegex(ValueError, 'encoder activity'):
+                live.require_silent_avc([line], {}, [])
+
+    def test_silence_rejects_unmatched_avc_artifacts(self):
+        with TemporaryDirectory() as folder:
+            directory = Path(folder)
+            events = directory/'events.jsonl'
+            events.write_text('["slot", 0, 5, 1]\n')
+            live.require_no_avc_artifacts(directory, directory)
+            events.write_text('["owner", 0]\n')
+            with self.assertRaisesRegex(ValueError, 'encoder activity in capture artifacts'):
+                live.require_no_avc_artifacts(directory, directory)
+            events.write_text('')
+            (directory/'input-0.bin').touch()
+            with self.assertRaisesRegex(ValueError, 'encoder activity in capture artifacts'):
+                live.require_no_avc_artifacts(directory, directory)
 
     def test_same_raw_comparison_rejects_an_unmatched_matrix_or_raw(self):
         arms = {}
