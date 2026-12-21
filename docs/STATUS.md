@@ -283,6 +283,8 @@ successful targets seven turns out of order. Shifting both REC keys
 +33 ms gives 13/18 exact −7 and three new retained drops (31, 41, 79);
 closed 81-picture MOV, strict PCM clock FAIL. Last source-word writer
 before the refused W8 publication and stock P_SKIP pixels unverified.
+Replayed with complete 81/81 shifted AVC publication; a missing
+trailing triplet no longer passes as a valid control.
 
 [Color](experiments/nikon-color-fidelity.md): RAW737 → 165.266 before
 Y2Y → 228 vs reference 92.731. Cold Off Y/C replays PASS; calibrated
@@ -294,8 +296,10 @@ Same scene, C1.70 FE55 Off factor 16.765 vs
 N-Log/HLG 2.095. The latter two have identical RAW12 and matrices,
 different native RGB and W1 luma (49/153 vs 31/189). W1 shares unit
 0x2D with display branches before the zero REC condition. No AVC input
-program or load for either override. C1.62 model factor 1.0, fixed C1.70
-sensor address. Not calibrated color or HDMI output.
+program, sync, diagnostic/owner activity, load or NAL for either override,
+including the separate C1.70 48 s N-Log control. Both Off first loads
+require confirmed FE108, not merely matching W1 bytes. C1.62 model
+factor 1.0, fixed C1.70 sensor address. Not calibrated color or HDMI output.
 
 [Pre-Y2Y](experiments/nikon-pre-y2y.md) · C1.70 and C1.62 PASS.
 The fixed ×8 scene-domain hypothesis lowers pre-Y2Y ramp RMS from 73.037
