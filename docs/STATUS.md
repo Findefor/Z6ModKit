@@ -24,7 +24,8 @@ interpretation. Strict PCM FAIL; changed timing, no physical AVC inference.
 in the four original late boots, six resident positions each. Only 24
 stock loads; 18 potential inputs lack a measured W1. Two C1.62 syncs
 are outside the movie. Both builds PASS paired observation: 106 bank
-receipts, 28 invalid W8 targets (18 zero and 10 older inputs).
+receipts, 28 invalid W8 targets (18 blank diagnostic pairs and 10
+retained older inputs).
 
 [Mixed IIP inputs](experiments/nikon-iip-mix.md) · eight alternate W8
 rows are stock-programmed, not inferred from current rings. D00D6600
@@ -290,6 +291,13 @@ closed 81-picture MOV, strict PCM clock FAIL. Last source-word writer
 before the refused W8 publication and stock P_SKIP pixels unverified.
 Replayed with complete 81/81 shifted AVC publication; a missing
 trailing triplet no longer passes as a valid control.
+
+[W8 refusal families](experiments/nikon-w8-families.md) · both builds
+PASS. Of 28 refused targets, 3 are literal zero (one blank and two
+retained), 24 unaligned DRAM-class and one below DRAM. C1.70/20
+T133/T165/T177 publish contrasting words loaded from one shadow; an
+enabled zero overwrites the old slot, a disabled publication does not.
+The last write to that shadow remains unobserved.
 
 [Color](experiments/nikon-color-fidelity.md): RAW737 → 165.266 before
 Y2Y → 228 vs reference 92.731. Cold Off Y/C replays PASS; calibrated
