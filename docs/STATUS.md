@@ -220,6 +220,11 @@ exact clock PASS. Extra REC stops block C1.70 before observed intent
 on identical inputs. Next: upstream PCM offer and key delivery.
 [Host AVC](experiments/nikon-codec.md): 125 synthetic and 339 observed
 W1 frames recovered exactly, not proof of guest UHD or fresh content.
+[Standalone AVC precision](experiments/avc-sample-depth.md#avc-sample-depth):
+PASS for exact NV12 and planar 10-bit; NV12 erases both low-bit sentinels.
+Direct 12-bit input rejected by this pinned Linux build; explicit 12→10
+loses both added bits. #95 still takes 8-bit NV12. Native precision
+C1.70/C1.62 BLOCKED; no guest run or physical claim.
 [Every sync AVC](experiments/nikon-frame-avc.md) · both builds PASS.
 320 diagnostic and 318 native pictures match their respective sources.
 Only the 24 IDRs agree across outputs. Per-picture sampling eliminates
