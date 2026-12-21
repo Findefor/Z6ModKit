@@ -593,6 +593,9 @@ camera_*
 !/scripts/check_nikon_w1_cycle.py
 !/tests/test_nikon_w1_cycle.py
 !/docs/experiments/nikon-w1-cycle.md
+!/scripts/check_nikon_w1_retained.py
+!/tests/test_nikon_w1_retained.py
+!/docs/experiments/nikon-w1-retained.md
 !/scripts/check_nikon_w1_choice.py
 !/scripts/check_nikon_presentation.py
 !/tests/test_nikon_presentation.py

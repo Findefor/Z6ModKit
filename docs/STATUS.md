@@ -259,6 +259,15 @@ both exact writers are already resident at the earlier original sync.
 Fresh same-condition C1.62/22 control PASS with identical #83 projection.
 No new stock reads inferred from DI.
 
+[W1 missed refresh](experiments/nikon-w1-retained.md): PASS on both
+builds. All eight original large drops advance enqueue and IIP target
+by one; refused W8 leaves the exact pre-enqueue W1 in a newly programmed
+pair. No prior program of that exact pair. C1.62/22 −7 instead has two
+successful targets seven turns out of order. Shifting both REC keys
++33 ms gives 13/18 exact −7 and three new retained drops (31, 41, 79);
+closed 81-picture MOV, strict PCM clock FAIL. Last source-word writer
+before the refused W8 publication and stock P_SKIP pixels unverified.
+
 [Color](experiments/nikon-color-fidelity.md): RAW737 → 165.266 before
 Y2Y → 228 vs reference 92.731. Cold Off Y/C replays PASS; calibrated
 N-Log remains open. [ZRV host correction](experiments/zrv-export-manifest.md#local-fix-for-the-dec-18-streaming-pcm-timeline)
