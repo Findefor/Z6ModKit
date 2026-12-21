@@ -11,6 +11,15 @@ W1 144 ready. Eight other IDRs read mixed footprints; no blanket
 freshness or complete unmarked-writer claim. Some marked prior outputs
 in simultaneous IDR46 are themselves from evaluations without matching stores.
 
+[Synchronous diagnostic AVC](experiments/nikon-native-avc.md) · stock
+START/STOP and FAT writer, without a host remux. C1.70 78/78 and C1.62
+78/78 syncs decode exactly to their own RAM samples, including
+6 and 9 unbound blanks. Only six stss entries each. Repeating SPS/PPS
+every sync produced 75 malformed C1.70 samples despite exact decode.
+CTTS assigns only 26/78 diagnostic and 27/81 stock or malformed
+samples per file. Linear PTS beyond those prefixes are ffprobe's
+interpretation. Strict PCM FAIL; changed timing, no physical AVC inference.
+
 [AVC input ledger](experiments/nikon-avc-inputs.md) · 320 picture syncs
 in the four original late boots, six resident positions each. Only 24
 stock loads; 18 potential inputs lack a measured W1. Two C1.62 syncs
@@ -41,6 +50,11 @@ and independence are separate checks, not a physical lease.
 both builds, four same-RAW12 pairs each. Pitch 2016→3024 does not
 change 2014-byte writes or the modeled low-bit response. Partial
 sensitivity after byte quantization is not physical packing evidence.
+
+[RAW12 codebook](experiments/nikon-w8-codebook.md) · both builds PASS.
+16 residues distinguishable before clamp in 987/1280 groups and in
+0/1280 at the stored triple. One mid-scale bit-0 change vanishes
+from the entire byte frame, another changes four Y bytes at both pitches.
 
 [Intermediate layout](experiments/nikon-intermediate.md) · both builds PASS.
 At substituted width 3626 and step 5440, packed12 and tight split12 both
@@ -227,6 +241,13 @@ own minimum, the candidate starts about 33.367 ms later in each run
 Stock CTTS: 106 explicit zeros, 212 unassigned. Actual decoded PTS
 coverage 318/318 before and 314/314 after edit; screen order unknown.
 
+[XDMAC repeat](experiments/nikon-xdmac-repeat.md) · both builds,
+lever 20 and 22. Copy vs fill changes XDSAC bit 2, not GO. Repeating
+one seed restores 106→318/318 assigned CTTS offsets; mdat, DTS, POC
+and PCM unchanged. PTS vs decode order and PCM duration still FAIL.
+The mode-only lever-22 variant also matches a second channel. No
+physical width inference.
+
 [CTTS workspace writer](experiments/nikon-ctts-memory.md): both lever-20
 guests, CPU1 requests zero. QEMU XDMAC reads linearly into a fallback
 peripheral region: all 54 reads of the 432-byte slice succeed with FF;
@@ -238,7 +259,7 @@ zeros over a fresh mapping. Not a hardware result or a lever-22 trace.
 starts from FFFFFFFF, wrapping the first increment. Full taps match
 170/20, 162/20 and 162/22. 170/22 full taps FAIL (81 not 78);
 existing-site snapshots match all 78 and the MOV, not every increment.
-The lever-22 fill writer and screen presentation remain open.
+The later source-mode experiment covers lever 22; screen presentation remains open.
 Mirror correction: six false accepts rejected; original CTTS comparisons unchanged.
 
 [Fixed sync choice](experiments/nikon-w1-choice.md): both exact W1
@@ -254,24 +275,41 @@ both exact writers are already resident at the earlier original sync.
 Fresh same-condition C1.62/22 control PASS with identical #83 projection.
 No new stock reads inferred from DI.
 
+[W1 missed refresh](experiments/nikon-w1-retained.md): PASS on both
+builds. All eight original large drops advance enqueue and IIP target
+by one; refused W8 leaves the exact pre-enqueue W1 in a newly programmed
+pair. No prior program of that exact pair. C1.62/22 −7 instead has two
+successful targets seven turns out of order. Shifting both REC keys
++33 ms gives 13/18 exact −7 and three new retained drops (31, 41, 79);
+closed 81-picture MOV, strict PCM clock FAIL. Last source-word writer
+before the refused W8 publication and stock P_SKIP pixels unverified.
+
 [Color](experiments/nikon-color-fidelity.md): RAW737 → 165.266 before
 Y2Y → 228 vs reference 92.731. Cold Off Y/C replays PASS; calibrated
 N-Log remains open. [ZRV host correction](experiments/zrv-export-manifest.md#local-fix-for-the-dec-18-streaming-pcm-timeline)
 restores synthetic markers, not capture timing.
 
+[Live color before REC](experiments/nikon-live-color.md) · C1.70 and C1.62 PASS.
+Same scene, C1.70 FE55 Off factor 16.765 vs
+N-Log/HLG 2.095. The latter two have identical RAW12 and matrices,
+different native RGB and W1 luma (49/153 vs 31/189). W1 shares unit
+0x2D with display branches before the zero REC condition. No AVC input
+program or load for either override. C1.62 model factor 1.0, fixed C1.70
+sensor address. Not calibrated color or HDMI output.
+
 [Pre-Y2Y](experiments/nikon-pre-y2y.md) · C1.70 and C1.62 PASS.
 The fixed ×8 scene-domain hypothesis lowers pre-Y2Y ramp RMS from 73.037
 to 2.254 codes, but no exact affine remap fits the quantized witnesses,
 even without RAW shadows. Gain-offset and R/G basis restoration controls
-separate placement in the model; a live N-Log RAW/basis-to-commit join is
-still missing.
+separate placement in the model; calibrated RAW-to-scene coordinates
+and active N-Log recording remain open.
 
 [N-Log scale](experiments/nikon-nlog-scale.md) · C1.70 and C1.62 PASS.
 Direct ROM octave steps reject an exact ×8/log normalization on the model
 index. Pinned sensor/FE sources normalize exposure to the scene and clip
 before RAW12; equal nominal gains split across stages agree before
-clipping but give white-patch Y201 / 228 / 255. No same-generation live
-N-Log exposure, basis and register commit.
+clipping but give white-patch Y201 / 228 / 255. See the later live
+pre-REC comparison above for a matched modeled N-Log generation.
 
 [N-Log toe](experiments/nikon-nlog-toe.md) · C1.70 and C1.62 PASS.
 Both fixed formulas reproduce all 144 upper knots per channel, but both
