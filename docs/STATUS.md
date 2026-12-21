@@ -304,7 +304,12 @@ PASS. Of 28 refused targets, 3 are literal zero (one blank and two
 retained), 24 unaligned DRAM-class and one below DRAM. C1.70/20
 T133/T165/T177 publish contrasting words loaded from one shadow; an
 enabled zero overwrites the old slot, a disabled publication does not.
-The last write to that shadow remains unobserved.
+[Late shadow writes](experiments/nikon-w8-shadow.md): both full
+replays PASS. C1.70 T133/T165/T177 and aligned T173 consume actual
+descriptor +2C copies, including the zero. C1.62 T145 binds to a
+CPU0 allocator-header store before the CPU1 copy. C1.70 descriptor
+writers and C1.62 pool lifetime remain open. The first C1.62 host
+I/O failure is preserved separately from the complete retry.
 
 [Color](experiments/nikon-color-fidelity.md): RAW737 → 165.266 before
 Y2Y → 228 vs reference 92.731. Cold Off Y/C replays PASS; calibrated
