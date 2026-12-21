@@ -101,6 +101,14 @@ pairs already ready in 82/82 non-retained 3→1 reversals. Across 106
 triples, 123 reduces reversals 97→27 but latest hits fall 95→2.
 Both builds PASS; predicted addresses are not new stock reads.
 
+[Fixed W1 phase](experiments/nikon-w1-cycle.md): original host replay
+PASS on both builds. The frozen C1.62/22 result (18/18 exact −7 at phase 2,
+0/55 elsewhere) does not transfer: 0/43 predicted hits on three holdouts,
+eight off-phase reversals of 39–109. All eight end in a retained pair;
+both exact writers are already resident at the earlier original sync.
+Fresh same-condition C1.62/22 control PASS with identical #83 projection.
+No new stock reads inferred from DI.
+
 [Color](experiments/nikon-color-fidelity.md): RAW737 → 165.266 before
 Y2Y → 228 vs reference 92.731. Cold Off Y/C replays PASS; calibrated
 N-Log remains open. [ZRV host correction](experiments/zrv-export-manifest.md#local-fix-for-the-dec-18-streaming-pcm-timeline)
