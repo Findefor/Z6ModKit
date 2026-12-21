@@ -46,6 +46,7 @@ SITES = {
     'queue41': (0x10390C22, 0x1038FF0E),
     'queue42': (0x10390B66, 0x1038FE52), 'deliver': (0x10390792, 0x1038FA7E),
     'transition': (0x1031F668, 0x1031ECF4),
+    'six': (0x10326E4A, 0x103264D6), 'six_mode': (0x10326E56, 0x103264E2),
     'event8': (0x10326E72, 0x103264FE), 'table': (0x1031F68C, 0x1031ED18),
     'phase': (0x1031F9C4, 0x1031F050), 'mode': (0x1031FA02, 0x1031F08E),
     'produce': (0x10390C3C, 0x1038FF28), 'finish': (0x1032702E, 0x103266BA),
@@ -163,7 +164,11 @@ def stages(trace, tx, rx, resume, stop, hi):
     for n, cpu, lr in [(5, 1, (0x1031EB25, 0x1031E1B1)[b]), (6, 0, (0x10320D25, 0x103203B1)[b])]:
         _, dispatch = trace.job(last, hi, cpu, take.cb, n << 8, 2, lr)
         callback = one('stage', dispatch.line, hi, cpu=0, r0=dispatch.r0, r1=take.cb, lr=stage.lr)
-        last = one('number', callback.line, hi, cpu=0, r0=n).line
+        require(callback.sp == dispatch.sp, 'different stage callback stack')
+        last = one('number', callback.line, hi, cpu=0, r0=n, lr=stage.lr, sp=dispatch.sp-24).line
+        require(not trace.matches('get', dispatch.line, last, cpu=0)
+                and len(trace.matches('stage', dispatch.line, last, cpu=0)) == 1,
+                'different dispatch before stage number')
     return dict(ready_put=put.line, ready_get=get.line, stage4_put=push.line,
                 stage4_get=take.line, mask20=set20.line, consumer=upper.line, stage6=last)
 
@@ -200,6 +205,60 @@ def state_order(rows, stage6, delivered, closed):
     return actual
 
 
+def delivery42(trace, resume, optional, six, received):
+    # #90 has no physical removal probe. One observed call site is
+    # not a slot/generation witness; never pick a duplicate by proximity.
+    # Resume is not a queue reset. Reject a pending earlier instance
+    # even when its submission precedes the packet under examination.
+    events = sorted((r.line, kind, r) for kind, field in (
+        ('queue42', 'r5'), ('queue41', 'r5'), ('deliver', 'r0'), ('receive', 'r0'))
+        for r in trace.matches(kind, -1, received.line+1, **{field: received.r0}))
+    require(events and [k for _, k, _ in events] ==
+            ['queue42', 'deliver', 'receive'] * (len(events)//3),
+            'AMBIGUOUS: unmatched or overlapping 42 before receive')
+    queued = events[-3][2]
+    ordered(resume, optional, queued.line)
+    target = trace.pc['receive']+1
+    require(queued.pc == trace.pc['queue42'] and queued.cpu == 0 and
+            queued.r6 == target and queued.r1 == queued.r4 and
+            queued.r0 == (0xC21DE2C0, 0xC21DB680)[trace.b], 'different queue42 source')
+    call = trace.one('deliver', resume, received.line, r0=received.r0)
+    require(call.cpu == received.cpu == 0 and call.r1 == received.r1 == 0
+            and call.r5 == target and call.sp == received.sp and received.lr == call.pc+3,
+            'different delivery invocation')
+    ordered(optional, queued.line, six)
+    ordered(queued.line, call.line, received.line)
+    return queued, call
+
+
+def sixth_call(trace, number_line, hi):
+    # Only the dispatcher, not arbitrary asynchronous probes, starts a
+    # new job. Stage saves six words; its tail restores them. The 6
+    # handler saves two words, restores them and tail-calls transition.
+    one, pc = trace.one, trace.pc
+    number = one('number', number_line-1, number_line+1, cpu=0, r0=6)
+    stack, lr = number.sp+24, pc['get']+3
+    require(number.lr == lr and number.r1 == (0xC1868A70, 0xC18685F0)[trace.b],
+            'wrong sixth job context')
+    handler = one('six', number.line, hi, cpu=0, r0=6, r1=number.r1, sp=stack, lr=lr)
+    mode = one('six_mode', handler.line, hi, cpu=0, r0=0, r1=number.r1, sp=stack-8, lr=lr)
+    event = one('event8', mode.line, hi, cpu=0, r0=8, r1=number.r1, sp=stack, lr=lr)
+    entry = one('transition', event.line, hi, cpu=0, r0=8, r1=number.r1, sp=stack, lr=lr)
+    require(not any(trace.matches(name, number.line, entry.line, cpu=0)
+                    for name in ('get', 'stage', 'number')),
+            'new CPU0 dispatch inside sixth call')
+    return event, entry
+
+
+def sixth_decision(trace, entry, hi):
+    decision = trace.one('table', entry.line, hi, cpu=0, r1=8)
+    require(decision.sp == entry.sp-48 and decision.r4 == entry.r1
+            and not any(trace.matches(name, entry.line, decision.line, cpu=0)
+                        for name in ('get', 'stage', 'number', 'transition', 'table')),
+            'different dispatch or transition at sixth table lookup')
+    return decision
+
+
 def completion(trace, resume, six, hi, closed, deep):
     one, b, pc = trace.one, trace.b, trace.pc
     obj = (0xC296E230, 0xC296B570)[b]
@@ -212,9 +271,9 @@ def completion(trace, resume, six, hi, closed, deep):
     if deep:
         optional = one('optional', resume, six, cpu=0, r0=0)
         require(not trace.matches('wait18', resume, six), 'alternate wait')
-        queued = one('queue42', optional.line, six, cpu=0, r5=delivered.r0, r6=pc['receive']+1)
-        one('deliver', queued.line, delivered.line, cpu=0, r0=delivered.r0, r5=pc['receive']+1)
-        event = one('event8', six, hi, cpu=0, r0=8)
+        queued, call42 = delivery42(trace, resume, optional.line, six, delivered)
+        result.update(deliver_call42=call42.line, extraction42=None)
+        event, entry = sixth_call(trace, six, hi)
         table = trace.matches('table', resume, hi)
         last = one('table', max(delivered.line, event.line), hi, cpu=0, r1=8 if closed else 12)
         result.update(post42=queued.line, transitions=state_order(
@@ -222,8 +281,7 @@ def completion(trace, resume, six, hi, closed, deep):
         require(queued.line < table[0].line and event.r1 == last.r4, 'different state object or post')
         step = one('table', delivered.line, hi, cpu=0, r1=12)
         one('transition', get42.line, step.line, cpu=0, r0=12, lr=pc['get']+3, sp=get42.sp)
-        decision = one('table', event.line, hi, cpu=0, r1=8)
-        one('transition', event.line, decision.line, cpu=0, r0=8, lr=pc['get']+3, sp=event.sp)
+        sixth_decision(trace, entry, hi)
         if closed:
             phase = one('phase', last.line, hi, cpu=0, r0=6, r4=last.r4)
             mode = one('mode', phase.line, hi, cpu=0, r0=3, r4=last.r4)

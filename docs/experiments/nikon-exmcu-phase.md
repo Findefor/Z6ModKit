@@ -149,6 +149,31 @@ This identifies a specific missing completion path, not a universal
 necessary condition for MOV or a physical REC timeout. Next: what
 schedules delivery of the already posted 42 relative to CPU0 dequeue?
 
+<a id="nikon-stage-bind"></a>
+## Acceptance correction to #90 (7920e156e093c7cc957bf1c917bd55e26390eda2)
+
+The old unique-post window ended at stage 6. A second 42 after
+6→6 but before BLX passed on both late captures even with fresh XP
+ordinals and matching totals. Check both queue call sites through
+receive, across CPUs. Check the entire observed prefix of post, BLX,
+receive triples: resume cannot discard a pending post. Competing instances are **AMBIGUOUS** in #90:
+there is no physical dequeue or generation probe here. Preserve the
+post call, the BLX at 10390792 / 1038FA7E and the 1031DF24 /
+1031D5B0 receive as separate witnesses; extraction stays null.
+That BLX is not the later CPU0 work dispatch.
+
+Inserting a different CPU0 dispatch of stage 7 on a new stack
+between number 6 and event 8 also used to pass on all four depth
+runs. Bind the actual dispatcher slot, LR and SP to stage entry;
+the number site has SP−24. The 10326E4A / 103264D6 handler
+restores the original stack on entry, then uses SP−8 for its mode
+test. Event 8 and the transition entry use the restored SP, then
+the table branch uses SP−48. Ordinary preemption and return are
+allowed; a new CPU0 job before the ROM lookup breaks the chain.
+The two mutations now fail with coherent counters. Replay as below:
+all 12 original observer pairs pass, on C1.70 and C1.62, without a
+change in outcome or upgrade of unmeasured extraction to a fact.
+
 <a id="nikon-exmcu-replay"></a>
 ## Reproduction and falsification
 
@@ -225,6 +250,7 @@ No firmware, image, packet dump or private log is published.
   "conditions": "Stock cold virtual FHD30 Off HDMI 10-bit request, HPD 22.5, REC 25/38, end 48. Move one periodic push to 31.6/31.8/31.9/32.1; independent depth observer on 31.8/31.9.",
   "limits": "Synthetic packets. No photo result transferred. Only ordered XP and bounded clocks. Counted AVC sites do not measure sensor or physical codec; no hardware.",
   "nodes": [
+    {"id":"claim.nikon-stage-bind","label":"The four depth guests have one observed post through receive and one dispatcher identity through the event 8 ROM lookup. No slot extraction probe in #90.","anchor":"nikon-stage-bind","evidence":["static","emulated"],"hypothesis":"supported"},
     {
       "id": "claim.nikon-exmcu-wait",
       "label": "The scheduled 09:03 instance, not a synchronous reply, reaches the native 03030001 consumer and resumes the same mask-4 waiter in the measured REC interval.",
@@ -284,6 +310,7 @@ No firmware, image, packet dump or private log is published.
     }
   ],
   "edges": [
+    ["claim.nikon-stage-bind","depends_on","claim.nikon-exmcu-order"],
     [
       "claim.nikon-exmcu-wait",
       "depends_on",

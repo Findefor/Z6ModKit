@@ -16,7 +16,7 @@ has the largest reversal rate after excluding unbound endpoints?
 
 ## Inputs and join
 
-Read the existing private reports only: [#85](https://github.com/Findefor/Z6ModKit/pull/85)
+Read the existing private reports and their same-run capture envelopes: [#85](https://github.com/Findefor/Z6ModKit/pull/85)
 at `ff04cc3a4320aa88c241b368e1273da872d5700d` and
 [#83](https://github.com/Findefor/Z6ModKit/pull/83) at
 `a4d91e9e6876250bd395c2d583b346234c2947d4`. Each pair must agree on
@@ -52,6 +52,28 @@ is the same-guest DI/W1 binding, and a native load is PX, not DI. The
 external profile's RGB is already DMA-consumed; it does not attest a
 Z6 II W1 or AVC read. The tested transfer is the distinction between
 these identities, not an external confirmation or imported schedule.
+
+## Acceptance correction to #89 (8ce902540a200b897d6a52fbc3fd82a56c152cff)
+
+A writer of 123456 on the unbound first residence used to change
+replacement reversals from zero to one without failing the join.
+Report agreement alone cannot verify all segment boundaries. Supply
+the #83 capture directory (and sibling log) as the third field of
+each pair. Use the same #73 dependency at
+2111a449673a88c9dc2a81cafe7adbe759b1de2c as in
+[the input replay](nikon-avc-inputs.md). Reconstruct every slot,
+program, overlap, writer/dev, ACK, native load and terminal boundary
+against that guest. A partial overlap is not a new fully bound writer.
+Wrong writers on unbound segments and malformed histories now fail.
+Reconstruct each complete target record with #83 target_rows as well:
+exchanging retained and target_wrote on C1.70/20 syncs 1 and 28 with
+consistent counts used to remove one non-retained 3→1 case. The replay
+now rejects this at sync 1.
+
+All four original results match the previous JSON: 1,920 positions
+over 320 syncs, 617 intervals (275 overwrite, 318 reprogram and 24
+terminal). The publication and reversal counts below are unchanged.
+C1.70 and C1.62 PASS for this host recheck, no new guest or PCM claim.
 
 ## Results
 
@@ -117,11 +139,11 @@ itself only needs Python's standard library (verified on Python 3.9.6).
 Run from the repository root:
 
 ```sh
-"$py" scripts/check_nikon_w1_order.py \
-  --pair "$frame85/result170.json" "$inputs83/result170.json" \
-  --pair "$frame85/result22.json" "$inputs83/result22.json" \
-  --pair "$frame85/result162.json" "$inputs83/result162.json" \
-  --pair "$frame85/result22162.json" "$inputs83/result22162.json"
+PYTHONPATH="$pr73/scripts" "$py" scripts/check_nikon_w1_order.py \
+  --pair "$frame85/result170.json" "$inputs83/result170.json" "$inputs83/tap170" \
+  --pair "$frame85/result22.json" "$inputs83/result22.json" "$inputs83/tap22" \
+  --pair "$frame85/result162.json" "$inputs83/result162.json" "$inputs83/tap162" \
+  --pair "$frame85/result22162.json" "$inputs83/result22162.json" "$inputs83/tap22162"
 "$py" -m unittest discover -s tests -p test_nikon_w1_order.py
 ```
 
@@ -171,6 +193,7 @@ within-bank 3→1 enqueue-rank edge, keeping invalid targets separate.
   "conditions": "Read-only #85/#83 join on guest log digest and every sync in four separate cold FHD30 model runs.",
   "limits": "Common coded prefix with no bridging unbound inputs; diagnostic binding not a native load; no causal or hardware inference.",
   "nodes": [
+    {"id":"claim.nikon-w1-history","label":"The four original W1 histories reproduce all 617 residence intervals, including unbound and terminal segments, and all 320 target records.","anchor":"nikon-w1-order","evidence":["emulated"],"hypothesis":"supported"},
     {
       "id": "claim.nikon-w1-order-retained",
       "label": "Every common-prefix W1 reversal touches a retained pair.",
@@ -185,6 +208,7 @@ within-bank 3→1 enqueue-rank edge, keeping invalid targets separate.
     }
   ],
   "edges": [
+    ["claim.nikon-w1-history","depends_on","claim.nikon-w1-order-rank"],
     ["exp.nikon-w1-order", "depends_on", "exp.nikon-frame-avc"],
     ["exp.nikon-w1-order", "depends_on", "exp.nikon-avc-inputs"],
     ["claim.nikon-w1-order-retained", "depends_on", "claim.nikon-frame-avc-order"],

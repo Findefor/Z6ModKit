@@ -1,0 +1,26 @@
+--- a/target/arm/tcg/op_helper.c
++++ b/target/arm/tcg/op_helper.c
+@@ -47,4 +47,23 @@
+ #define RD(addr) lane_word(cpu, addr)
+ #define LN(tag, format, ...) fprintf(stderr, "LN " tag " %x " format "\n", cpu->cpu_index, __VA_ARGS__)
++    /* C1.70 22s: sample only at existing #83 observer calls. No new TB sites.
++     * Hold out the address measured separately in the after-wide guest. */
++    if (!strcmp(getenv("LAB_LANE") ? getenv("LAB_LANE") : "", "170")) {
++        uint8_t hd[8], data[54 * 8];
++        static uint8_t previous[sizeof(data)];
++        static unsigned prev_count = UINT32_MAX;
++        if (cpu_memory_rw_debug(cpu, 0xfe125a68u, hd, sizeof(hd), false) == 0 &&
++            ldl_le_p(hd + 4) == 0xfe3c64a8u && ldl_be_p(hd) <= 54 &&
++            cpu_memory_rw_debug(cpu, 0xfe3c64a8u, data, sizeof(data), false) == 0 &&
++            (prev_count != ldl_be_p(hd) || memcmp(previous, data, sizeof(data)))) {
++            prev_count = ldl_be_p(hd);
++            memcpy(previous, data, sizeof(data));
++            fprintf(stderr, "CS %u %u %u", site, cpu->cpu_index, prev_count);
++            for (unsigned j = 0; j < sizeof(data); j += 4) {
++                fprintf(stderr, " %x", ldl_be_p(data + j));
++            }
++            fputc('\n', stderr);
++        }
++    }
+     switch (site) {
+     case 31:

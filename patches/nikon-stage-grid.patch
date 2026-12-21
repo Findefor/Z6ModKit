@@ -1,0 +1,195 @@
+--- a/accel/tcg/tcg-accel-ops-rr.c
++++ b/accel/tcg/tcg-accel-ops-rr.c
+@@ -72,4 +72,6 @@
+  * likely cores spinning a whole quantum on a lock the other holds).
+  */
++unsigned grid_rr;
++bool grid_active;
+ static int64_t rr_quantum = -1;
+ static int64_t rr_quantum_left;
+@@ -287,4 +289,11 @@
+                         }
+                         cpu_budget = MIN(cpu_budget, rr_quantum_left);
++                    }
++                    int64_t now = qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL);
++                    grid_active = now >= 31400000000LL && now < 32400000000LL;
++                    if (grid_active) {
++                        fprintf(stderr, "GR %u %lld %d %lld %lld\n", grid_rr++,
++                                (long long)now, cpu->cpu_index,
++                                (long long)cpu_budget, (long long)rr_quantum_get());
+                     }
+                     icount_prepare_for_run(cpu, cpu_budget);
+@@ -297,4 +306,9 @@
+                     }
+                     icount_process_data(cpu);
++                    if (grid_active) {
++                        fprintf(stderr, "GE %u %lld %d\n", grid_rr - 1,
++                                (long long)qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL), r);
++                    }
++                    grid_active = false;
+                 }
+                 bql_lock();
+--- a/hw/arm/z6ii.c
++++ b/hw/arm/z6ii.c
+@@ -169,8 +169,10 @@
+ extern unsigned hc_arm, hc_sync, hc_cmd, hc_end;
+ extern unsigned xq_count, xp_count;
++extern unsigned grid_rr, grid_obs;
+
+ static void z6ii_pause_at_cb(void *opaque)
+ {
+     QEMUTimer *t = opaque;
++    fprintf(stderr, "GT %u %u\n", grid_rr, grid_obs);
+     fprintf(stderr, "XQ total %u %u\n", xq_count, xp_count);
+     fprintf(stderr, "HC total %u %u %u %u\n", hc_arm, hc_sync, hc_cmd, hc_end);
+--- a/hw/arm/z6ii_exmcu.c
++++ b/hw/arm/z6ii_exmcu.c
+@@ -431,4 +431,12 @@
+ {
+     ExmcuPush *p = opaque;
++    if (p->due_ns >= 31800000000LL && p->due_ns <= 31900000000LL) {
++        bool empty = !strcmp(p->path, "grid-empty");
++        fprintf(stderr, "GF %lld %lld %d\n", (long long)p->due_ns,
++                (long long)qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL), empty);
++        if (empty) {
++            return;
++        }
++    }
+     xq_sample(p->s, "due", p->due_ns, NULL);
+     if (!exmcu_push_block(p->s, p->path)) {
+@@ -454,4 +462,8 @@
+     for (unsigned i = 0; i < s->n_push; i++) {
+         s->push[i].due_ns = s->push[i].first_ns;
++        if (s->push[i].due_ns >= 31800000000LL && s->push[i].due_ns <= 31900000000LL) {
++            fprintf(stderr, "GA %u %lld %d\n", i, (long long)s->push[i].due_ns,
++                    !strcmp(s->push[i].path, "grid-empty"));
++        }
+         timer_mod(s->push[i].t, s->push[i].due_ns);
+     }
+--- a/target/arm/tcg/op_helper.c
++++ b/target/arm/tcg/op_helper.c
+@@ -39,5 +39,7 @@
+ }
+
+-unsigned xp_count;
++unsigned xp_count, grid_obs;
++extern bool grid_active;
++extern unsigned grid_rr;
+ void HELPER(nikon_lane)(CPUARMState *env, uint32_t site)
+ {
+@@ -49,4 +51,58 @@
+ #define LN(tag, format, ...) fprintf(stderr, "LN " tag " %x " format "\n", cpu->cpu_index, __VA_ARGS__)
+     if (site >= 0x10020000u) {
++        bool grid_only = site >> 31;
++        if (grid_active && getenv("Z6_GRID_WATCH")) {
++            const bool newer = !strcmp(getenv("LAB_LANE_DELAY"), "170");
++            uint32_t pc = site & 0x7fffffffu;
++            uint32_t obj = newer ? 0xc21de254 : 0xc21db614;
++            uint32_t flags = newer ? 0xc18aec38 : 0xc18ac1b8;
++            uint32_t tasks = newer ? 0xc18ad81c : 0xc18aad9c;
++            uint32_t curr = newer ? 0xc2b2a934 : 0xc2b27c74;
++            uint32_t work = newer ? 0xc23d9f14 : 0xc23d7274;
++            uint32_t id = RD(obj + 32), slot = id & 0xffff;
++            uint32_t flag = RD(flags + 4) + (slot - 1) * 32;
++            uint32_t current = RD(curr + 4 * cpu->cpu_index);
++            uint32_t tbase = RD(tasks), count = RD(tasks + 4);
++            static uint32_t waiter;
++            if (slot && slot <= RD(flags) && flag >= 0xc0000000 && flag < 0xd0000000) {
++                uint32_t first = RD(flag);
++                if (first >= tbase && first < tbase + count * 216 &&
++                    (first - tbase) % 216 == 0 && RD(first + 52) == id) {
++                    waiter = first;
++                }
++                bool wake = pc == 0x1011121c || pc == 0x101111e8 ||
++                            pc == 0x10111220 || pc == 0x101111ec;
++                bool set = pc == 0x1035c98c || pc == 0x1035ba38;
++                bool wait = pc == 0x1035c952 || pc == 0x1035b9fe ||
++                            pc == 0x1035c95a || pc == 0x1035ba06;
++                if ((!wake || r[4] == flag) && (!set || a == obj || a == work - 44) &&
++                    (!wait || r[4] == obj)) {
++                    uint32_t queue = obj + 108, head = RD(queue), tail = RD(queue + 4);
++                    uint32_t payload = RD(queue + 8) && head >= 0xc0000000 &&
++                                       head < 0xe0000000 ? RD(head + 8) : 0;
++                    uint32_t msg = payload >= 0xc0000000 && payload < 0xe0000000 ? payload : 0;
++                    uint32_t words[] = {
++                        pc, cpu->cpu_index, a, b, r[2], r[3], r[4], r[5], r[6], r[7],
++                        r[13], r[14], current, id, flag, RD(flag+8), RD(flag+20),
++                        tbase, count, waiter, waiter ? RD(waiter+8) : 0,
++                        waiter ? RD(waiter+40) >> 24 : 0, waiter ? RD(waiter+48) : 0,
++                        waiter ? RD(waiter+52) : 0, waiter ? RD(waiter+68) : 0,
++                        waiter ? RD(waiter+72) : 0, waiter ? RD(waiter+188) : 0,
++                        waiter ? RD(waiter+180) : 0, waiter ? RD(waiter+184) : 0,
++                        head, tail, RD(queue+8), payload, msg ? RD(msg+4) : 0,
++                        msg ? RD(msg+8) : 0, RD(work), RD(work+4), RD(work+8),
++                        RD(work+12), RD(work+16), RD(work+20)
++                    };
++                    fprintf(stderr, "GP %u %u", grid_obs++, grid_rr-1);
++                    for (unsigned j = 0; j < ARRAY_SIZE(words); j++) {
++                        fprintf(stderr, " %x", words[j]);
++                    }
++                    fprintf(stderr, "\n");
++                }
++            }
++        }
++        if (grid_only) {
++            return;
++        }
+         uint32_t cb = r[10], arg = r[8];
+         if (site == 0x1035c98c || site == 0x1035ba38) {
+--- a/target/arm/tcg/translate.c
++++ b/target/arm/tcg/translate.c
+@@ -7905,4 +7905,14 @@
+     dc->base.pc_next = pc + 4;
+     if (!emu_spin_yield_insn_at(dc, pc, insn)) {
++        if (getenv("Z6_GRID_WATCH")) {
++            switch (pc) {
++        case 0x1011121c:
++        case 0x10111220:
++        case 0x101111e8:
++        case 0x101111ec:
++                gen_helper_nikon_lane(tcg_env, tcg_constant_i32(pc | 0x80000000u));
++                break;
++            }
++        }
+         disas_arm_insn(dc, insn);
+     }
+@@ -8056,4 +8066,19 @@
+     const char *delay_build = getenv("LAB_LANE_DELAY");
+     if (delay_build && !strcmp(delay_build, "170")) {
++        if (getenv("Z6_GRID_WATCH")) {
++            switch (dc->pc_curr) {
++        case 0x1035c952:
++        case 0x1035c95a:
++        case 0x103907e6:
++        case 0x103908a4:
++        case 0x103906f4:
++        case 0x10390712:
++        case 0x10390716:
++        case 0x10390b6a:
++        case 0x10390c26:
++                gen_helper_nikon_lane(tcg_env, tcg_constant_i32(dc->pc_curr | 0x80000000u));
++                break;
++            }
++        }
+         switch (dc->pc_curr) {
+         case 0x10241da2:
+@@ -8190,4 +8215,19 @@
+     }
+     if (delay_build && !strcmp(delay_build, "162")) {
++        if (getenv("Z6_GRID_WATCH")) {
++            switch (dc->pc_curr) {
++        case 0x1035b9fe:
++        case 0x1035ba06:
++        case 0x1038fad2:
++        case 0x1038fb90:
++        case 0x1038f9e0:
++        case 0x1038f9fe:
++        case 0x1038fa02:
++        case 0x1038fe56:
++        case 0x1038ff12:
++                gen_helper_nikon_lane(tcg_env, tcg_constant_i32(dc->pc_curr | 0x80000000u));
++                break;
++            }
++        }
+         switch (dc->pc_curr) {
+         case 0x10241c66:
