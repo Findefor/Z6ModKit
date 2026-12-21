@@ -48,7 +48,7 @@ PROFILE_SITES = {'profile': 0x1035bebe, 'convert': 0x102747d0}
 PROFILE_CASES = {'ordinary': 0, 'nlog_requested': 1}
 
 
-def probes(sites, cells):
+def probes(sites, cells, ownership=None):
     """This function runs in the upstream GDB session. Only read state."""
     import gdb
     import json
@@ -104,6 +104,18 @@ def probes(sites, cells):
             emit(tag, reg(0), reg(5))
         elif tag in ('enqueue', 'close', 'joined', 'stop', 'dispatch2'):
             emit(tag, reg(0))
+            if tag == 'enqueue' and ownership:
+                # Same stop after the stock queue call. Do not equate the
+                # request pointer, its descriptor and the surface it names.
+                ring, groups = ownership
+                def words(p, n):
+                    raw = bytes(gdb.selected_inferior().read_memory(p, n*4))
+                    return [int.from_bytes(raw[i:i+4], 'little') for i in range(0, len(raw), 4)]
+                desc, count, repeat = words(reg(8), 3)
+                source = desc + 28*reg(6)
+                emit('owner', reg(8), source, count, repeat, reg(6), reg(5),
+                     words(source, 7), words(int(gdb.parse_and_eval('$sp')) & 0xffffffff, 8), words(ring, 152),
+                     [words(groups + i*0x58, 11) for i in range(2)])
         else:
             emit(tag)
 
@@ -239,7 +251,10 @@ def run(build, master, upstream, output, cases):
             os.environ.update(EXPEED_H264='fe', EXPEED_H264_ENCODE='1', Z6II_KEYS=keys)
             args.extend(['--settle', '24'])
             if case != 'plain':
-                drive.MASTER_GDB += '\n'+inspect.getsource(probes)+f'\nprobes({sites!r}, {CELLS[index]!r})\n'
+                owner = None
+                if os.getenv('LAB_OWNER') == '1':
+                    owner = ((0xc1d41ca8, 0xc1d4dfdc), (0xc1d3f228, 0xc1d4b55c))[index]
+                drive.MASTER_GDB += '\n'+inspect.getsource(probes)+f'\nprobes({sites!r}, {CELLS[index]!r}, {owner!r})\n'
         make_flash_image.assemble('flash.img', image, flash.images())
         with open('flash.img', 'rb') as f:
             f.seek(0x20000)

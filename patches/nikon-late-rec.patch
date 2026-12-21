@@ -1,0 +1,34 @@
+--- a/hw/arm/expeed6_iip.c
++++ b/hw/arm/expeed6_iip.c
+@@ -52,5 +52,5 @@
+ /* Bounded, single-board TCG observer. No extra reads of guest memory.
+  * Tags describe the last observed writer, not a guest ownership mask. */
+-#define WATCH_SIZE (4u << 20)
++#define WATCH_SIZE (6u << 20) /* include chroma at 3024 * 1130 */
+ static const uint32_t watch_base[] = { 0xedb82c00, 0xef5a6a00, 0xed2aec00, 0xcff54400,
+     0xcfdd2200, 0xd00d6600, 0xeca73a00, 0xed472c00, 0xed636c00, 0xed9bec00,
+--- a/target/arm/tcg/translate.c
++++ b/target/arm/tcg/translate.c
+@@ -8054,4 +8054,10 @@
+
+     switch (dc->pc_curr) {
++    case 0x10274b4a: case 0x10274a0e:
++        if (getenv("LAB_LANE") && !strcmp(getenv("LAB_LANE"),
++            dc->pc_curr == 0x10274b4a ? "170" : "162")) {
++            gen_helper_nikon_lane(tcg_env, tcg_constant_i32(31));
++        }
++        break;
+     case 0x10636256: case 0x1063a77e:
+         if (getenv("LAB_LANE") && !strcmp(getenv("LAB_LANE"),
+--- a/target/arm/tcg/op_helper.c
++++ b/target/arm/tcg/op_helper.c
+@@ -48,4 +48,9 @@
+ #define LN(tag, format, ...) fprintf(stderr, "LN " tag " %x " format "\n", cpu->cpu_index, __VA_ARGS__)
+     switch (site) {
++    case 31:
++        /* Same original conversion site as the fields GDB observer, without stops. */
++        fprintf(stderr, "LT profile %x %x %x %x %x\n", cpu->cpu_index,
++                a, RD(a+0x50) & 0xffff, RD(a+0x54), RD(b+4) & 0xffffff);
++        break;
+     case 1:
+     case 2:

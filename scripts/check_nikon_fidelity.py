@@ -108,7 +108,7 @@ def bind_scope(lines, writes):
     return {w['develop']: read_scope(row, w['bus']) for row, w in zip(rows, writes)}
 
 
-def traffic(lines, inverse, *, blank_control=False):
+def traffic(lines, inverse, *, blank_control=False, unbound=None, long_session=False):
     """Parse synchronous model observations, keyed by monotonically advancing develop ID, not turn."""
     jobs, writes, reads, nals, slots, other = {}, [], {}, [], {}, []
     rows = [s.split() for s in lines if s.startswith(('PX ', 'TP ', 'VF ', 'BY '))]
@@ -184,7 +184,11 @@ def traffic(lines, inverse, *, blank_control=False):
             programmed = [slots[slot], slots[slot+1]]
             require(all(t < pending and v == int(a, 16) for (t, v), a in zip(programmed, pair)),
                     'slot mismatch')
-            w = binding(writes, pair, row[9:], pending, blank_control=blank_control and idx == 15)
+            w = binding(writes, pair, row[9:], pending,
+                        blank_control=unbound is not None or (blank_control and idx == 15))
+            if w is None and unbound is not None:
+                # Preserve actual reads without a writer, never impute a generation.
+                unbound.append(idx)
             reads[idx] = dict(slot=slot, programmed=programmed, time=pending, latest_raw=raw,
                               latest_w1=writes[-1]['raw_candidate'], write_index=len(writes)-1,
                               writer=writes.index(w) if w else None, age_ns=pending-w['time'] if w else None,
@@ -200,9 +204,15 @@ def traffic(lines, inverse, *, blank_control=False):
             and sum(r[:2] == ['BY', 'fe'] for r in rows) == raw, 'unpaired FE/develop')
     require(counts['VF', 'eval'] == counts['TP', 'w1'] == len(writes)
             and all(a[0] < b[0] for a, b in zip(nals, nals[1:])), 'unpaired W1 or invalid clock')
-    require(end and jobs and writes and reads and raw == len(jobs) < 256 and
-            len({w['develop'] for w in writes}) == len(writes) and
-            len({j['hashes'][0] for j in jobs.values()}) == len(jobs), 'missing or repeated generation')
+    require(pending is None and jobs and writes and raw == len(jobs) and
+            len({w['develop'] for w in writes}) == len(writes), 'missing or repeated generation')
+    hashes = [j['hashes'][0] for j in jobs.values()]
+    if long_session:
+        # A long guest may have no REC or no closure. Do not unwrap 8-bit
+        # markers: source_status only accepts equality to the full FE ordinal.
+        require(len(set(hashes[:256])) == min(256, raw), 'repeated RAW before marker wrap')
+    else:
+        require(end and reads and raw < 256 and len(set(hashes)) == raw, 'missing or repeated generation')
     for r in reads.values():
         for a, b in plane_ranges(*r['pair'], 1920, 1080, 1920, 1920):
             require(all(b <= c or d <= a for c, d in other), 'other observed window overlaps AVC input')

@@ -1,0 +1,14 @@
+--- a/hw/arm/expeed6_iip.c
++++ b/hw/arm/expeed6_iip.c
+@@ -215,4 +215,11 @@
+         unsigned out = IIP_UNIT_OUT0 + k;
+         traced[k] = units[out] ? !iip_out_trace(ev, out, &path[k]) : 0;
++        if (ch == 0 && !only_enc && units[out] && !traced[k] &&
++            path[k].win == 1 && getenv("LAB_ROWS")) {
++            fprintf(stderr, "RR %lld %u %x %x %x %s %s\n",
++                    (long long)qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL),
++                    s->lv_frames[ch], out, row[1], row[8], path[k].path,
++                    iip_eval_why(ev));
++        }
+     }
+     memset(&sample, 0, sizeof(sample));

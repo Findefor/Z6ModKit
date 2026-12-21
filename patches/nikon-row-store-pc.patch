@@ -1,0 +1,42 @@
+--- a/accel/tcg/cputlb.c
++++ b/accel/tcg/cputlb.c
+@@ -19,6 +19,8 @@
+
+ #include "qemu/osdep.h"
+ #include "qemu/main-loop.h"
++#include "qemu/timer.h"
++#include "tcg/insn-start-words.h"
+ #include "hw/core/tcg-cpu-ops.h"
+ #include "exec/exec-all.h"
+ #include "exec/page-protection.h"
+@@ -2515,6 +2517,30 @@
+     attrs = full->attrs;
+     section = io_prepare(&mr_offset, cpu, full->xlat_section, attrs, addr, ra);
+     mr = section->mr;
++
++    if (getenv("LAB_ROW_PC") && size == 4 &&
++        mr_offset >= 0x2200 && mr_offset < 0x2400 &&
++        !strcmp(memory_region_name(mr), "expeed6.iip")) {
++        uint64_t data[TARGET_INSN_START_WORDS];
++        TranslationBlock *tb = tcg_tb_lookup(ra);
++        vaddr pc = 0;
++        if (tb && cpu_unwind_state_data(cpu, ra, data)) {
++            pc = data[0];
++            if (tb_cflags(tb) & CF_PCREL) {
++                pc |= cpu->cc->get_pc(cpu) & TARGET_PAGE_MASK;
++            }
++        }
++        fprintf(stderr, "RP %lld %x %08x %08x",
++                (long long)qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL),
++                (unsigned)mr_offset, (unsigned)val_le, (unsigned)pc);
++#ifdef TARGET_ARM
++        CPUARMState *env = cpu_env(cpu);
++        for (int r = 0; r < 15; r++) {
++            fprintf(stderr, " %08x", env->regs[r]);
++        }
++#endif
++        fputc('\n', stderr);
++    }
+
+     BQL_LOCK_GUARD();
+     return int_st_mmio_leN(cpu, full, val_le, addr, size, mmu_idx,

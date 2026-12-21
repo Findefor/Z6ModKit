@@ -1,11 +1,13 @@
 """Do not promote a missing REC handler, cached flag, START or closed file."""
 from copy import deepcopy
+from fractions import Fraction
 from pathlib import Path
 import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
-from check_nikon_rec import chunk_timing, classification, sync_counts, tripod, decisions, media_result, producer_only
+from check_nikon_rec import (chunk_timing, classification, sync_counts, tripod, decisions, media_result,
+                             pcm_series, producer_only)
 from run_nikon_ddc import request
 
 
@@ -121,6 +123,38 @@ class RecordTest(unittest.TestCase):
                 track.update(stsc=[(1, 24024, 1), (5, tail+8, 1)], duration=pcm+8, sample_count=pcm+8)
                 alternative = chunk_timing(dict(video=video, audio=track))
                 self.assertFalse(alternative['matches_floor_eight'])
+
+    def test_pcm_candidates_come_from_tail_counts_not_syncs(self):
+        def capture(count, actual):
+            full, tail = divmod(count, 15)
+            samples = full*24024 + actual
+            ticks = count*1001
+            delta = samples-Fraction(ticks*48000, 30000)
+            stsc = [(1, 24024, 1)] + ([(full+1, actual, 1)] if tail else [])
+            chunks = chunk_timing(dict(
+                video=dict(timescale=30000, duration=ticks, sample_count=count),
+                audio=dict(timescale=48000, duration=samples, sample_count=samples, stsc=stsc)))
+            return dict(build='C1.70', binary='a', initial={'card.img': 'abc'}, observer='rec',
+                        host='PASS', stage='closed', input=list(map(list, request(1, 10, 'off'))),
+                        movie=dict(coded=count, pcm_frames=samples, status='FAIL' if delta else 'PASS',
+                                   pcm_delta_frames=str(delta), movie_time=str(Fraction(ticks, 30000))),
+                        pcm_chunks=chunks, sync_counts=dict(non_end_sync=count+6), keys='fixture')
+        a, b, c = capture(63, 4800), capture(66, 9608), capture(69, 14408)
+        result = pcm_series([c, b, a, capture(75, 0)])
+        self.assertEqual(result['floor'], [8])
+        self.assertFalse(result['nearest_half_up'] or result['ceiling'] or result['flat_1600'])
+        self.assertEqual([s['delta'] for s in result['samples']], ['-24/5', '-8/5', '-32/5', '0'])
+        # A different valid table can favor a different model; no expected-answer filter.
+        rounded = pcm_series([capture(63, 4808), b, capture(69, 14416)])
+        self.assertIn(8, rounded['nearest_half_up'])
+        self.assertFalse(rounded['floor'])
+        self.assertTrue(pcm_series([a, capture(66, 9600)])['flat_1600'])
+        for bad in ([a, b, a], [a, capture(78, 4800)], [a, dict(b, build='C1.62')],
+                    [a, dict(b, initial={})], [a, dict(b, stage='completion_error')],
+                    [a, dict(b, movie=dict(b['movie'], status='PASS'))],
+                    [a, dict(b, pcm_chunks=dict(b['pcm_chunks'], stored_tail=9600))]):
+            with self.assertRaises(ValueError):
+                pcm_series(bad)
 
     def test_tripod_requires_complete_matched_arms(self):
         def arm(tone, reason, log, hlg):

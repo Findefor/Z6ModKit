@@ -1,0 +1,703 @@
+--- a/target/arm/tcg/translate.c
++++ b/target/arm/tcg/translate.c
+@@ -8052,6 +8052,576 @@
+         }
+     }
+
++    /* Read-only probes for the lane-delay experiment, not stops or hooks. */
++    const char *delay_build = getenv("LAB_LANE_DELAY");
++    if (delay_build) {
++        switch (dc->pc_curr) {
++        case 0x10639e42:
++        case 0x1063e36a:
++            if (!strcmp(delay_build, dc->pc_curr == 0x10639e42 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0x80));
++            }
++            break;
++        case 0x10639e4c:
++        case 0x1063e374:
++            if (!strcmp(delay_build, dc->pc_curr == 0x10639e4c ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0x81));
++            }
++            break;
++        case 0x10639e8c:
++        case 0x1063e3b4:
++            if (!strcmp(delay_build, dc->pc_curr == 0x10639e8c ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0x82));
++            }
++            break;
++        case 0x10639e90:
++        case 0x1063e3b8:
++            if (!strcmp(delay_build, dc->pc_curr == 0x10639e90 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0x83));
++            }
++            break;
++        case 0x10639e98:
++        case 0x1063e3c0:
++            if (!strcmp(delay_build, dc->pc_curr == 0x10639e98 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0x84));
++            }
++            break;
++        case 0x10639eaa:
++        case 0x1063e3d2:
++            if (!strcmp(delay_build, dc->pc_curr == 0x10639eaa ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0x85));
++            }
++            break;
++        case 0x10639eb8:
++        case 0x1063e3e0:
++            if (!strcmp(delay_build, dc->pc_curr == 0x10639eb8 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0x86));
++            }
++            break;
++        case 0x10639ebc:
++        case 0x1063e3e4:
++            if (!strcmp(delay_build, dc->pc_curr == 0x10639ebc ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0x87));
++            }
++            break;
++        case 0x1057d85c:
++        case 0x1057807c:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057d85c ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0x88));
++            }
++            break;
++        case 0x1057d900:
++        case 0x10578120:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057d900 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0x89));
++            }
++            break;
++        case 0x1057d904:
++        case 0x10578124:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057d904 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0x8a));
++            }
++            break;
++        case 0x10580a14:
++        case 0x1057b234:
++            if (!strcmp(delay_build, dc->pc_curr == 0x10580a14 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0x8b));
++            }
++            break;
++        case 0x1057d7b4:
++        case 0x10577fd4:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057d7b4 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0x8c));
++            }
++            break;
++        case 0x1057d7b8:
++        case 0x10577fd8:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057d7b8 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0x8d));
++            }
++            break;
++        case 0x1057d7c6:
++        case 0x10577fe6:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057d7c6 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0x8e));
++            }
++            break;
++        case 0x1057d7ca:
++        case 0x10577fea:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057d7ca ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0x8f));
++            }
++            break;
++        case 0x1057d7d8:
++        case 0x10577ff8:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057d7d8 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0x90));
++            }
++            break;
++        case 0x1057d7dc:
++        case 0x10577ffc:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057d7dc ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0x91));
++            }
++            break;
++        case 0x1057ce1a:
++        case 0x1057763a:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057ce1a ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0x92));
++            }
++            break;
++        case 0x1057ce1e:
++        case 0x1057763e:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057ce1e ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0x93));
++            }
++            break;
++        case 0x1057cea4:
++        case 0x105776c4:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057cea4 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0x94));
++            }
++            break;
++        case 0x1057cea8:
++        case 0x105776c8:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057cea8 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0x95));
++            }
++            break;
++        case 0x1057ced0:
++        case 0x105776f0:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057ced0 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0x96));
++            }
++            break;
++        case 0x1057ced4:
++        case 0x105776f4:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057ced4 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0x97));
++            }
++            break;
++        case 0x1057ceda:
++        case 0x105776fa:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057ceda ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0x98));
++            }
++            break;
++        case 0x1057cede:
++        case 0x105776fe:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057cede ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0x99));
++            }
++            break;
++        case 0x1057cf88:
++        case 0x105777a8:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057cf88 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0x9a));
++            }
++            break;
++        case 0x1057cf8c:
++        case 0x105777ac:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057cf8c ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0x9b));
++            }
++            break;
++        case 0x1057c034:
++        case 0x10576854:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057c034 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0x9c));
++            }
++            break;
++        case 0x1057c038:
++        case 0x10576858:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057c038 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0x9d));
++            }
++            break;
++        case 0x1057c144:
++        case 0x10576964:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057c144 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0x9e));
++            }
++            break;
++        case 0x1057c148:
++        case 0x10576968:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057c148 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0x9f));
++            }
++            break;
++        case 0x1057c132:
++        case 0x10576952:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057c132 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0xa0));
++            }
++            break;
++        case 0x1057c136:
++        case 0x10576956:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057c136 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0xa1));
++            }
++            break;
++        case 0x1057c306:
++        case 0x10576b26:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057c306 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0xa2));
++            }
++            break;
++        case 0x1057c30a:
++        case 0x10576b2a:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057c30a ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0xa3));
++            }
++            break;
++        case 0x1057c68e:
++        case 0x10576eae:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057c68e ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0xa4));
++            }
++            break;
++        case 0x1057c692:
++        case 0x10576eb2:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057c692 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0xa5));
++            }
++            break;
++        case 0x1057c6b0:
++        case 0x10576ed0:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057c6b0 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0xa6));
++            }
++            break;
++        case 0x1057c6b4:
++        case 0x10576ed4:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057c6b4 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0xa7));
++            }
++            break;
++        case 0x1057c6ba:
++        case 0x10576eda:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057c6ba ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0xa8));
++            }
++            break;
++        case 0x1057c6be:
++        case 0x10576ede:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057c6be ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0xa9));
++            }
++            break;
++        case 0x1057cef2:
++        case 0x10577712:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057cef2 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0xaa));
++            }
++            break;
++        case 0x1057cef6:
++        case 0x10577716:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057cef6 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0xab));
++            }
++            break;
++        case 0x1057c566:
++        case 0x10576d86:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057c566 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0xac));
++            }
++            break;
++        case 0x1057c56a:
++        case 0x10576d8a:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057c56a ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0xad));
++            }
++            break;
++        case 0x1057c5c2:
++        case 0x10576de2:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057c5c2 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0xae));
++            }
++            break;
++        case 0x1057c5c6:
++        case 0x10576de6:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057c5c6 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0xaf));
++            }
++            break;
++        case 0x1057c62e:
++        case 0x10576e4e:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057c62e ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0xb0));
++            }
++            break;
++        case 0x1057c632:
++        case 0x10576e52:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057c632 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0xb1));
++            }
++            break;
++        case 0x1057c688:
++        case 0x10576ea8:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057c688 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0xb2));
++            }
++            break;
++        case 0x1057c68c:
++        case 0x10576eac:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057c68c ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0xb3));
++            }
++            break;
++        case 0x1057c6f0:
++        case 0x10576f10:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057c6f0 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0xb4));
++            }
++            break;
++        case 0x1057c6f4:
++        case 0x10576f14:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057c6f4 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0xb5));
++            }
++            break;
++        case 0x1057c762:
++        case 0x10576f82:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057c762 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0xb6));
++            }
++            break;
++        case 0x1057c766:
++        case 0x10576f86:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057c766 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0xb7));
++            }
++            break;
++        case 0x1057c906:
++        case 0x10577126:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057c906 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0xb8));
++            }
++            break;
++        case 0x1057c90a:
++        case 0x1057712a:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057c90a ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0xb9));
++            }
++            break;
++        case 0x105aba0a:
++        case 0x105a1e32:
++            if (!strcmp(delay_build, dc->pc_curr == 0x105aba0a ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0xba));
++            }
++            break;
++        case 0x105aba0e:
++        case 0x105a1e36:
++            if (!strcmp(delay_build, dc->pc_curr == 0x105aba0e ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0xbb));
++            }
++            break;
++        case 0x1057cf24:
++        case 0x10577744:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057cf24 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0xbc));
++            }
++            break;
++        case 0x1057cf28:
++        case 0x10577748:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057cf28 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0xbd));
++            }
++            break;
++        case 0x1057d078:
++        case 0x10577898:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057d078 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0xbe));
++            }
++            break;
++        case 0x1057d07c:
++        case 0x1057789c:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057d07c ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0xbf));
++            }
++            break;
++        case 0x1057d0a0:
++        case 0x105778c0:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057d0a0 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0xc0));
++            }
++            break;
++        case 0x1057d0a4:
++        case 0x105778c4:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057d0a4 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0xc1));
++            }
++            break;
++        case 0x1057ba0c:
++        case 0x1057622c:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057ba0c ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0xc2));
++            }
++            break;
++        case 0x1057ba10:
++        case 0x10576230:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057ba10 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0xc3));
++            }
++            break;
++        case 0x1057ba18:
++        case 0x10576238:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057ba18 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0xc4));
++            }
++            break;
++        case 0x1057ba1c:
++        case 0x1057623c:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057ba1c ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0xc5));
++            }
++            break;
++        case 0x1057ba24:
++        case 0x10576244:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057ba24 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0xc6));
++            }
++            break;
++        case 0x1057ba28:
++        case 0x10576248:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057ba28 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0xc7));
++            }
++            break;
++        case 0x1057ba38:
++        case 0x10576258:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057ba38 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0xc8));
++            }
++            break;
++        case 0x1057ba3c:
++        case 0x1057625c:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1057ba3c ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0xc9));
++            }
++            break;
++        case 0x1035d414:
++        case 0x1035c4bc:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1035d414 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0xca));
++            }
++            break;
++        case 0x1035d418:
++        case 0x1035c4c0:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1035d418 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0xcb));
++            }
++            break;
++        case 0x1035d374:
++        case 0x1035c41c:
++            if (!strcmp(delay_build, dc->pc_curr == 0x1035d374 ? "170" : "162")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0xcc));
++            }
++            break;
++        case 0x10639e94:
++            if (!strcmp(delay_build, "170")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0xcd));
++            }
++            break;
++        case 0x10639ea6:
++            if (!strcmp(delay_build, "170")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0xce));
++            }
++            break;
++        case 0x105ab9fa:
++            if (!strcmp(delay_build, "170")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0xcf));
++            }
++            break;
++        case 0x105ab9fe:
++            if (!strcmp(delay_build, "170")) {
++                gen_helper_nikon_lane(tcg_env,
++                    tcg_constant_i32(0xd0));
++            }
++            break;
++        }
++    }
++
+     switch (dc->pc_curr) {
+     case 0x10636256: case 0x1063a77e:
+         if (getenv("LAB_LANE") && !strcmp(getenv("LAB_LANE"),
+--- a/target/arm/tcg/op_helper.c
++++ b/target/arm/tcg/op_helper.c
+@@ -46,6 +46,103 @@
+     unsigned i;
+ #define RD(addr) lane_word(cpu, addr)
+ #define LN(tag, format, ...) fprintf(stderr, "LN " tag " %x " format "\n", cpu->cpu_index, __VA_ARGS__)
++    if (site >= 0x80) {
++        static const char *const tags[] = {
++            "3a00-r",
++            "3a01-r",
++            "state-pre",
++            "state-ret",
++            "sanitize-ret",
++            "mode-ret",
++            "dispatch",
++            "dispatch-ret",
++            "branch1",
++            "mode2",
++            "mode2-ret",
++            "pipeline",
++            "lock",
++            "lock-ret",
++            "pre-config",
++            "pre-config-ret",
++            "apply",
++            "apply-ret",
++            "try",
++            "try-ret",
++            "post",
++            "post-ret",
++            "check",
++            "check-ret",
++            "ready",
++            "ready-ret",
++            "rebuild",
++            "rebuild-ret",
++            "rebuild-lock",
++            "rebuild-lock-ret",
++            "rebuild-mode",
++            "rebuild-mode-ret",
++            "resource",
++            "resource-ret",
++            "register-config",
++            "register-config-ret",
++            "output-a",
++            "output-a-ret",
++            "output-b",
++            "output-b-ret",
++            "output-c",
++            "output-c-ret",
++            "direct-rebuild",
++            "direct-rebuild-ret",
++            "submit-0",
++            "submit-0-ret",
++            "submit-1",
++            "submit-1-ret",
++            "submit-2",
++            "submit-2-ret",
++            "submit-3",
++            "submit-3-ret",
++            "submit-4",
++            "submit-4-ret",
++            "submit-5",
++            "submit-5-ret",
++            "unlock",
++            "unlock-ret",
++            "event-ack",
++            "event-ack-ret",
++            "mask-b",
++            "mask-b-ret",
++            "post-ready",
++            "post-ready-ret",
++            "apply-output",
++            "apply-output-ret",
++            "mask-clear",
++            "mask-clear-ret",
++            "send-a",
++            "send-a-ret",
++            "send-b",
++            "send-b-ret",
++            "complete",
++            "complete-ret",
++            "wait-api",
++            "wait-done",
++            "route-signal",
++            "sanitize",
++            "mode",
++            "event-arm",
++            "event-arm-ret"
++        };
++        unsigned i = site - 0x80;
++        if (i < G_N_ELEMENTS(tags)) {
++            if (!strcmp(tags[i], "route-signal") && (a != 0xc18107dc || cpu->cpu_index != 0)) {
++                return;
++            }
++            if (cpu->cpu_index != 0) {
++                return;
++            }
++            fprintf(stderr, "LD %s %d %08x %08x %08x %08x %08x %08x %08x %08x\n",
++                    tags[i], cpu->cpu_index, a, b, r[2], r[3], r[4], r[5], r[13], r[14]);
++        }
++        return;
++    }
+     switch (site) {
+     case 1:
+     case 2:
+--- a/hw/arm/expeed6_hdmi.c
++++ b/hw/arm/expeed6_hdmi.c
+@@ -162,7 +162,14 @@
+                  !strcmp(arm, "sham");
+     s->high = !timed || !strcmp(arm, "drop");
+     if (timed) {
+-        timer_mod(timer_new_ms(QEMU_CLOCK_VIRTUAL, lab_edge, s), 22000);
++        int64_t ms = 22000;
++        const char *delay = getenv("LAB_LANE_HPD_MS");
++        if (delay &&
++            (qemu_strtoi64(delay, NULL, 10, &ms) || ms < 21000 || ms > 23000)) {
++            error_report("LAB_LANE_HPD_MS must be 21000..23000");
++            exit(EXIT_FAILURE);
++        }
++        timer_mod(timer_new_ms(QEMU_CLOCK_VIRTUAL, lab_edge, s), ms);
+     }
+     if (!strcmp(arm, "pin")) {
+         return;
