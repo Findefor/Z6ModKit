@@ -10,7 +10,8 @@ STOP: 60/60 diagnostic IDRs decoded exactly on each build. C1.70
 STOP 42 s: 60/63 on both builds, a publication FAIL even with
 byte-identical MOVs between schedules within each build.
 N-Log W1 saved in model memory before HPD loss. Off by accepted
-START, **not** recording under active N-Log.
+START, **not** recording under active N-Log. Cold repeat identical
+on C1.70. Both cache commits and all three timed presses checked.
 
 [Diagnostic N-Log movie](experiments/nikon-movie-bridge.md) · both
 builds PASS. W1 continues across denial; no native N-Log enqueue.

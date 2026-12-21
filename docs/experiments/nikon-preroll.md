@@ -66,6 +66,9 @@ reset 42.282817704. 22 programmed bank triples including two ahead.
 The guest records 730950 bytes with SHA-256
 `c4631938f1cdcf89f657d5d99b6eefad5561154cf46bd39598c2ad776ad5667f`.
 
+The independent C1.70 cold repeat has a different log digest but
+identical proof rows, times, bank count, VCLs and MOV bytes.
+
 C1.62 STOP 41.96: **60/60**, 45 distinct and 15 holds, 753634 bytes.
 Host and complete publication PASS. As on C1.70, the first 60 VCLs
 also match those in the corresponding separate-writer N-Log test:
@@ -90,6 +93,15 @@ On both builds, mutating a real load to use the preceding W1 hash,
 moving a save before its seal or crediting the unpublished triple in
 strict mode fails. In the separate bridge, substituting the local
 writer hash on a hold also fails.
+
+Acceptance correction: the first allowing commit could previously
+name the wrong cache or mode, and a handler time could fall outside
+its key press. Both post-HPD commits must target the same cache as
+the decisions and admission, mode 0, same source, gate 110 → 000,
+no inhibit. Check each handler against the 100 ms press and its
+logged edges. Changing just the first destination, mode, gate word,
+dropping a release or advancing the STOP handler to 41.1 s now
+fails on all five logs. The original measurements do not change.
 
 Files: H.264 lossless 8-bit 4:2:0, 1920×1080, 30000/1001, 60 coded,
 59 edit-visible, four stss entries. CTTS assigns only 20/60; do not
@@ -128,7 +140,7 @@ python3 /tools/run_nikon_preroll.py capture "$build" /master /vendor /out/replay
   "anchor":"nikon-preroll",
   "runs":{"C1.70":{"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"},"C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"}},
   "scripts":["scripts/check_nikon_preroll.py","scripts/relink_nikon_preroll.py","scripts/run_nikon_preroll.py","scripts/check_nikon_w1_series.py","scripts/check_nikon_movie_bridge.py","scripts/check_nikon_live_color.py","scripts/check_nikon_native_avc.py","scripts/check_nikon_avc_inputs.py","scripts/check_nikon_rec.py","scripts/check_nikon_fidelity.py","scripts/run_nikon_ddc.py"],
-  "conditions":"One record guest, in-process diagnostic pre-roll, HPD 22/36 s, REC 35/39 s. STOP 41.96 s primary. STOP 42 s publication negative on both builds.",
+  "conditions":"One record guest, in-process diagnostic pre-roll, HPD 22/36 s, REC 35/39 s. Same-cache commits and timed key presses. STOP 41.96 s on both builds plus C1.70 repeat. STOP 42 s publication negative on both builds.",
   "limits":"N-Log input was captured before disconnection. START only after Off. Not live or stock internal N-Log. Model 8-bit, explicit holds, partial CTTS; no hardware inference.",
   "nodes":[
     {"id":"claim.nikon-preroll-transition","label":"After HPD removal, the cache admits before the snapshot changes; last observed N-Log job follows the snapshot. The first observed Off job precedes accepted START.","builds":["C1.70","C1.62"],"evidence":["static","emulated"],"hypothesis":"supported"},

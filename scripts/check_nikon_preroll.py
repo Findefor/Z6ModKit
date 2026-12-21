@@ -58,6 +58,28 @@ def publication(count, sent, audit_tail):
     return 'PASS' if sent == count else 'FAIL'
 
 
+def key_windows(schedule, lines, keys):
+    """Bind the original handler timestamps to their actual key-down windows."""
+    starts = [round(float(k[2:])*1000) for k in KEYS[schedule].split(',')[1:]]
+    edges = [f'expeed6.keys: movie-record {edge} at {ms/1000:.3f} s'
+             for t in starts for edge, ms in (('down', t), ('up', t+100))]
+    require([s for s in lines if s.startswith('expeed6.keys: movie-record ')] == edges
+            and len(keys) == len(starts) and all(t*10**6 <= ns < (t+100)*10**6
+                                               for ns, t in zip(keys, starts)),
+            'unpaired REC key or handler outside its down/up interval')
+
+
+def cache_commits(commits, decisions):
+    """Do not credit an early allow written to another output's cache."""
+    dest = decisions[0]['cache'][0]
+    require(dest and dest == decisions[1]['cache'][0] and len(commits) == 2
+            and commits[0]['source'] == commits[1]['source']
+            and all(c['dest'] == dest and c['mode'] == 0 and c['pair'] == [1, 0]
+                    and c['words'][11:14] == gate and not c['words'][42]
+                    for c, gate in zip(commits, ([1, 1, 0], [0, 0, 0]))),
+            'wrong post-HPD cache, mode or gate')
+
+
 def transition(cfg, trace, lines, pointer):
     decisions = late.rec.decisions(trace, False)
     require([(x['cache'][1:], x['scalar'], x['gate'], x['inhibit']) for x in decisions] ==
@@ -71,13 +93,16 @@ def transition(cfg, trace, lines, pointer):
     require([r['tag'] for r in tail if r['tag'] != 'commit'] ==
             'key condition result handler key condition result intent before_request admit accepted key finished'.split(),
             'unexpected transition')
+    key_windows(cfg['schedule'], lines, [r['time_ns'] for r in tail if r['tag'] == 'key'])
     before, after = [i for i, r in enumerate(tail) if r['tag'] == 'key'][:2]
     middle = tail[before:after]
     require([r['tag'] for r in middle] == 'key condition result handler commit commit'.split()
             and middle[3]['state']['report'] == [0, 18]
-            and [r['state']['pair'] for r in middle[4:]] == [[1, 0], [1, 0]]
             and all(r['state']['snapshot_tone'] == ([0, 1, 0] if i < 5 else [1, 0, 0])
                     for i, r in enumerate(tail)), 'missing cache/snapshot split')
+    cache_commits([r['state'] for r in middle[4:]], decisions)
+    require([(v, s['inhibit']) for tag, v, s in trace if tag == 'admit'] ==
+            [(decisions[1]['cache'][0], 0)], 'admission not bound to the same cache')
     times = {tag: next(r['time_ns'] for r in tail if r['tag'] == tag)
              for tag in ('handler', 'intent', 'before_request', 'accepted', 'finished')}
     times.update(cache=middle[4]['time_ns'], snapshot=middle[5]['time_ns'])
@@ -125,9 +150,7 @@ def verify(directory, reference, model, audit_tail=False):
     keys = KEYS[cfg['schedule']]
     run = json.loads((folder/'run.json').read_text())
     require(run['keys'] == keys and [s for s in lines if s.startswith('LAB-HPD ')] ==
-            ['LAB-HPD 1 22000', 'LAB-HPD 0 36000'] and
-            re.findall(r'expeed6.keys: movie-record down at ([0-9.]+) s', '\n'.join(lines)) ==
-            [f'{float(k[2:]):.3f}' for k in keys.split(',')[1:]], 'wrong HPD/key schedule')
+            ['LAB-HPD 1 22000', 'LAB-HPD 0 36000'], 'wrong HPD/key schedule')
     events, trace = [[json.loads(s) for s in (folder/(name+'.jsonl')).read_text().splitlines()]
                      for name in ('events', 'ddc')]
     require(events == run['events'] and late.rec.classification(events, trace) == 'closed', 'no closure')
