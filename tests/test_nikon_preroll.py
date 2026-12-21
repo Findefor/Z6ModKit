@@ -50,6 +50,31 @@ class PreRoll(unittest.TestCase):
         with self.assertRaises(ValueError):
             pre.save_sites([events[1], events[0], *events[2:]])
 
+    def test_handler_belongs_to_specific_press(self):
+        times = [35000, 39000, 41960]
+        edges = [f'expeed6.keys: movie-record {edge} at {ms/1000:.3f} s'
+                 for t in times for edge, ms in (('down', t), ('up', t+100))]
+        keys = [t*10**6+1 for t in times]
+        pre.key_windows('preroll_early', edges, keys)
+        for t in [41100, 42060]:
+            with self.assertRaises(ValueError):
+                pre.key_windows('preroll_early', edges, keys[:2]+[t*10**6])
+        with self.assertRaises(ValueError):
+            pre.key_windows('preroll_early', edges[:-1], keys)
+
+    def test_early_cache_is_same_output_and_mode(self):
+        commits = [dict(dest=12, source=20, mode=0, pair=[1, 0], words=[0]*11+gate+[0]*29)
+                   for gate in ([1, 1, 0], [0, 0, 0])]
+        decisions = [dict(cache=[12, 0, 512]), dict(cache=[12, 1, 0])]
+        pre.cache_commits(commits, decisions)
+        for i in range(2):
+            for change in [dict(dest=28), dict(mode=16), dict(source=24),
+                           dict(words=commits[1-i]['words']), dict(pair=[0, 512])]:
+                bad = commits.copy()
+                bad[i] = dict(commits[i], **change)
+                with self.subTest(i=i, change=change), self.assertRaises(ValueError):
+                    pre.cache_commits(bad, decisions)
+
     def test_audited_missing_triple_never_passes(self):
         self.assertEqual(pre.publication(60, 60, False), 'PASS')
         self.assertEqual(pre.publication(60, 63, True), 'FAIL')
