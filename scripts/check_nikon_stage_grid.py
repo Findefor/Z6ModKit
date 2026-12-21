@@ -357,10 +357,10 @@ def timeline(cap, lines, rr, probes, level, image, due):
                 delivery=delivery(tr, rr, probes, queued, call, level) if probes else None,
                 work=work_queue(tr, rr, probes) if probes else None)
 
-def pinned_setup(manifest, due):
+def pinned_setup(manifest, due, *, micro=False):
     # Revert exactly the target instance to the parent's pinned schedule.
     config = {k: v for k, v in manifest.items() if k not in ('binary', 'timer_grid')}
-    config['timed_exmcu'] = sorted([[31_600_000_000 if ns == due*1_000_000 and h == phase.origin.PUSH_SHA
+    config['timed_exmcu'] = sorted([[31_600_000_000 if ns == due*(1000 if micro else 1_000_000) and h == phase.origin.PUSH_SHA
                                      else ns, tag, h] for ns, tag, h in manifest['timed_exmcu']], key=lambda r: r[0])
     payload = json.dumps(config, sort_keys=True, separators=(',', ':')).encode()
     require(sha256(payload).hexdigest() == phase.INPUTS_316[manifest['build']], 'changed reference setup')

@@ -489,6 +489,12 @@ camera_*
 !/scripts/check_nikon_stop_window.py
 !/tests/test_nikon_stop_window.py
 !/docs/experiments/nikon-stop-window.md
+!/patches/nikon-flag-result.patch
+!/scripts/check_nikon_flag_result.py
+!/tests/test_nikon_flag_result.py
+!/scripts/check_nikon_mask_grid.py
+!/tests/test_nikon_mask_grid.py
+!/docs/experiments/nikon-flag-result.md
 !/tests/test_nikon_stage_grid.py
 !/docs/experiments/nikon-stage-grid.md
 !/patches/nikon-hold-origin.patch

@@ -83,6 +83,12 @@ on 170 but actually parked on 162. F25 still fails to close by 48 s.
 Review: all six pairs unchanged with table/count continuity enforced.
 In both D and F25, 08 sees 6→6 before waits 100/200 begin.
 
+[STOP result slot](experiments/nikon-flag-result.md): new U grid,
+the first stored word survives a different live A5 at return.
+Nearest unlike controls: 31.801050/075 s on C1.70 and 31.801000/025 s
+on C1.62. Request before link does not predict 40 first. Event 08
+takes 9→14 with closure vs 6→6 without. Not a hardware threshold.
+
 [One-ms STOP window](experiments/nikon-stop-window.md): both builds,
 31.801 s A5.40 arrives before extraction but after wake for 42.
 Service follows delivery; MOV/PCM PASS as at .800. At .802, .825

@@ -1,0 +1,31 @@
+--- a/target/arm/tcg/op_helper.c
++++ b/target/arm/tcg/op_helper.c
+@@ -38,2 +38,16 @@
+     return ldl_le_p(bytes);
++}
++
++/* Read at existing probes only. Never dereference a guest-supplied pointer. */
++static void mask_sample(CPUState *cpu, uint32_t *r, char scope, unsigned seq, unsigned rr)
++{
++    const uint32_t t = 0xc2c208d0, f = 0xc2c3ac88;
++    uint32_t slot = lane_word(cpu, t + 184) - 8;
++    if (slot != 0xc53cc800) {
++        fprintf(stderr, "MK fault %x\n", slot);
++        return;
++    }
++    fprintf(stderr, "MK %c %u %u %x %x %x %x %x %x %x %x %x\n",
++            scope, seq, rr, t, lane_word(cpu, t + 8), f, lane_word(cpu, f + 8),
++            lane_word(cpu, f + 20), slot, lane_word(cpu, slot), lane_word(cpu, t + 76), r[10]);
+ }
+@@ -76,4 +90,5 @@
+             }
+             fprintf(stderr, "\n");
++            mask_sample(cpu, r, 'R', rk_count-1, grid_rr-1);
+         }
+         return;
+@@ -129,4 +144,5 @@
+                     }
+                     fprintf(stderr, "\n");
++                    mask_sample(cpu, r, 'G', grid_obs-1, grid_rr-1);
+                 }
+             }

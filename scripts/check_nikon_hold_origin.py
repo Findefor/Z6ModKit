@@ -297,14 +297,16 @@ def hpd_observations(lines, events, ddc, movies, second, timeline, *, counted=Fa
                 ending_syncs=avc['sync']['endings'])
 
 
-def capture(directory, master, arm, *, binary=OBSERVER_ELF, grid_deadline=None):
+def capture(directory, master, arm, *, binary=OBSERVER_ELF, grid_deadline=None, micro=False):
     keys, hpd, deadline = ARMS[arm]
     if grid_deadline is None:
+        require(not micro, "no microsecond grid")
         require(binary == OBSERVER_ELF or (binary in PROBES.values() and arm.startswith('hpd-late')),
                 'wrong HPD probe')
     else:
-        from run_nikon_stage_grid import FINE, WINDOW, ELF
-        require(arm == 'hpd-late' and grid_deadline in FINE + WINDOW and binary in ELF.values(),
+        from run_nikon_stage_grid import FINE, WINDOW, ELF, MICRO
+        timers = MICRO if micro else FINE + WINDOW
+        require(arm == 'hpd-late' and grid_deadline in timers and binary in ELF.values(),
                 'wrong timer grid probe')
         deadline = grid_deadline
     exploratory_hpd = arm.startswith('hpd-')
@@ -312,7 +314,7 @@ def capture(directory, master, arm, *, binary=OBSERVER_ELF, grid_deadline=None):
         directory, master, expected_keys=keys, expected_hpd=hpd, observer_elf=binary,
         verify_recording_live=not exploratory_hpd)
     require('timed_exmcu' in manifest, 'missing timed Ex MCU launch ledger')
-    checked_pushes(manifest['timed_exmcu'], deadline)
+    checked_pushes(manifest['timed_exmcu'], deadline, micro=micro)
     require(manifest['settings'] == [list(pair) for pair in request(1, 10, 'off')],
             'not the 10-bit FHD/Off fixture')
     evidence = dict(log=digest, inputs=manifest, host='FAIL' if config['quit_resets'] else 'PASS')
@@ -350,10 +352,10 @@ def capture(directory, master, arm, *, binary=OBSERVER_ELF, grid_deadline=None):
                 notification=stop_notification(lines, config, ddc, report, image))
 
 
-def checked_pushes(pushes, deadline):
+def checked_pushes(pushes, deadline, *, micro=False):
     ns = [at for at, tag, digest in pushes if tuple(tag) == PUSH_ID]
     expected = [t*1_000_000 for t in range(11600, 48001, 2000)]
-    expected[expected.index(31_600_000_000)] = deadline*1_000_000
+    expected[expected.index(31_600_000_000)] = deadline*(1000 if micro else 1_000_000)
     require(ns == expected and {digest for _, tag, digest in pushes if tuple(tag) == PUSH_ID} == {PUSH_SHA},
             'wrong timed 09:03 push sequence or bytes')
     require(all(re.fullmatch(r'[a-f0-9]{64}', digest) and 0 <= t <= 48_000_000_000
