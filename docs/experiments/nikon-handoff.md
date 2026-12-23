@@ -50,8 +50,9 @@ paused/exit, guest FAT, coded PCM and two-boundary continuity PASS.
 Counts of changes overlap. "Neither" describes individual address
 comparisons within the modified run, not a second untouched experiment.
 As before, ten active FEs at startup are not selected, 9 / 8 selected
-FEs are in drain. Strict one-period RAW age PASS on C1.70 and **FAIL**
-on all 300 C1.62 samples (one newer FE at sync).
+FEs are in drain. The fixed age limit, recorded RAW period and newest
+RAW at sync [checks](nikon-active-validator-order.md) agree: PASS on
+C1.70 and **FAIL** on all 300 C1.62 samples (one newer FE at sync).
 
 ### Does the ring just have a single lag?
 

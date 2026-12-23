@@ -728,6 +728,7 @@ camera_*
 !/tests/test_nikon_spatial.py
 !/docs/nikon/native-comparison.md
 !/docs/experiments/nikon-active.md
+!/docs/experiments/nikon-active-validator-order.md
 !/scripts/check_nikon_active.py
 !/scripts/relink_nikon_active.py
 !/scripts/run_nikon_active.py

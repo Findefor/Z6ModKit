@@ -103,11 +103,14 @@ RAW or W1, invalid sync deadlines and noncausal use. Distinguish:
 (1) newest complete W1 at sync and newest FE at IIP; (2) newest RAW
 at sync. Both hops individually take less than 33.370 ms and all three
 streams advance by 33,370,000 or 33,356,944 ns. The initial 34 ms
-age limit rejected C1.62. The stricter previous **single-period**
-criterion is still reported: C1.70 **PASS** 32.609–32.622 ms,
-C1.62 **FAIL on every sample** 34.501–34.514 ms, one newer FE
-already present. No dropped generation in the selected span. The
-two-boundary result must not be reported as a single-period pass.
+age limit rejected C1.62. The legacy `single_period` report checks a
+**fixed** age limit of 33,370,000 ns, not the actual RAW interval.
+The [validator order checks](nikon-active-validator-order.md) report
+the measured next RAW interval and whether a newer RAW has appeared
+at sync separately. All three checks agree on these route runs:
+C1.70 **PASS** 32.609–32.622 ms, C1.62 **FAIL on every sample**
+34.501–34.514 ms, one newer FE already present. No dropped generation
+in the selected span. The two-boundary result is not a freshness pass.
 
 First sync follows acceptance by 381.531 / 382.339 ms. Ten initial
 FE ticks per build are not selected; 9 / 8 selected FEs in the long
