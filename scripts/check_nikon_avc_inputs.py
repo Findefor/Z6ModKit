@@ -200,12 +200,21 @@ def reconstruct(banks, writes, reads, nals):
     return frames
 
 
-def row_sources(lines):
+def row_sources(lines, *, latch=False):
     """Bind the selected word to the last preceding native MMIO write, in trace order."""
     regs, takes = {}, {}
+    require(latch is False or latch is True or latch in ('w1', 'running', 'group', 'prepare'), 'unknown latch mode')
+    coding = False
+    bank = {}
     latest = None
     clock = -1
     for pos, line in enumerate(lines):
+        if latch in ('running', 'group', 'prepare') and line.startswith('TP ') and line.split()[2] == 'arm':
+            off, value = map(int, line.split()[3:5])
+            if (off == 0xc00 and value == 0x800 if latch == 'prepare' else off == 0x440 and value & 1):
+                coding = True
+            elif off == 0xc00 and value == 0x2000:
+                coding = False
         if line.startswith('RS set '):
             require(pos and lines[pos-1].startswith('RP '), 'missing RP before row-register set')
         if line.startswith('RP '):
@@ -231,11 +240,18 @@ def row_sources(lines):
                 continue
             require(0 < ns and ns >= clock and ns not in takes and turn > 0 and row == (turn-1) % ROW_COUNT,
                     'wrong row or repeated take')
-            words = [regs.get((row, win)) for win in WINDOWS]
+            if latch and row % 4 == 0:
+                bank = regs.copy()
+            held_y = latch == 'w1' or (latch == 'running' and coding)
+            held_group = latch is True or (latch in ('group', 'prepare') and coding)
+            words = [(bank if held_group or (held_y and win == 1) else regs).get((row, win))
+                     for win in WINDOWS]
             require([w['value'] if w else 0 for w in words] ==
                     list(map(lambda x: int(x, 16), fields[6:])), 'selected row differs from programmed words')
             peers = [regs[r, 8]['value'] if (r, 8) in regs else 0 for r in range(ROW_COUNT)]
             takes[ns] = dict(turn=turn, row=row, W1=words[0], W8=words[-1], latest_w8=latest, peers=peers)
+            if latch:
+                takes[ns].update(published_y=regs.get((row, 1)), published_w8=regs.get((row, 8)))
             clock = ns
     require(takes, 'no row takes')
     return takes

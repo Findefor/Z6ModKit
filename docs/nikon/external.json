@@ -415,5 +415,67 @@
       "movie.codec"
     ],
     "discriminator": "At fixed upper values vary low RAW bits and compare actual model writer and consumer bytes with independent decoded samples; use eight-bit upshift as a negative. This cannot identify physical W8 packing."
+  },
+  {
+    "repo": "xioi/z6ii-cinematic",
+    "branch": "master",
+    "sha": "c0cde579b9b6b68b4ad73edf1087b3a9c84440b1",
+    "utc": "2026-12-23T13:32:15Z",
+    "license": "PolyForm Noncommercial 1.0.0; inspect per-file terms",
+    "license_path": "LICENSE",
+    "license_blob": "d0927ed6ca698aad1d1bda8bf25fc369c7dcd73b",
+    "locator": "docs/research-notes.md#L2529-L2531",
+    "evidence": "author_hardware",
+    "delta": "Authors report SD B-volume zero-byte output with direct write, and successful recording after switching B to file service. No independent replication; performance and concurrency remain separate questions.",
+    "comparison": {
+      "base": "61fdd6b95af4cf676ce8ad9d8e99bc5cc344f5b8",
+      "ahead": 5,
+      "changed_paths": 9
+    },
+    "focus": "question.nikon-w1-avc-lease",
+    "rules": [
+      "movie.stop"
+    ],
+    "discriminator": "Separate source generation and DMA completion from READY occupancy, storage writes and the final close; compare identical volume and workload, with missing rows and queue saturation explicitly marked."
+  },
+  {
+    "repo": "abaeyens/qemu-expeed",
+    "branch": "main",
+    "sha": "a1c3a4c17bb431e17543b1fd88cc19e0c400c82d",
+    "utc": "2026-12-21T20:43:59Z",
+    "license": "GPL-2.0 text; or-later scope not established by COPYING alone",
+    "license_path": "COPYING",
+    "license_blob": "d159169d1050894d3ea3b98e1c965c4058208fe1",
+    "locator": "qemu/expeed6_audio.c#L102-L175",
+    "evidence": "source",
+    "delta": "Audio TX snapshots at kick; RX writes zeroed data at timer completion. Independent RX/TX busy clocks schedule serialized durations; same-channel restart replaces the pending transfer. This is model behavior, not physical DMA timing.",
+    "comparison": {
+      "base": "aef38ddeac5491f39560138211c99db9f265bbe2",
+      "ahead": 1,
+      "changed_paths": 1
+    },
+    "focus": "question.nikon-w1-avc-lease",
+    "rules": [
+      "movie.stop"
+    ],
+    "discriminator": "Join actual source read and completion events to same-generation ownership and compare late mutation and same-channel restart controls; do not infer physical last-use from a timer."
+  },
+  {
+    "repo": "JKWTCN/z7ii-extensions",
+    "branch": "main",
+    "sha": "b613dc27e658a320467a0c33f255585796117fdb",
+    "utc": "2026-12-22T14:24:10Z",
+    "license": "MIT",
+    "license_path": "LICENSE",
+    "license_blob": "011f20405c5d74de6edc0e65d1372a55277c2b13",
+    "locator": "extensions/plugins/movie_open_gate/open_gate_native_record.h#L285-L318",
+    "evidence": "source",
+    "delta": "Same source captures validated paired Y/UV references before native completion, then debits captured counts; queue presence alone is not pixel consumption. Z7 II method only.",
+    "comparison": null,
+    "focus": "question.nikon-w1-avc-lease",
+    "rules": [
+      "movie.stop"
+    ],
+    "discriminator": "Bind a generation and both plane intervals to actual reads, completion, decrement and first overlapping write. Repeat descriptors and missing or invalid completion are negatives."
   }
 ]

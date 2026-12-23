@@ -134,7 +134,7 @@ HPD = re.compile(r'LAB-HPD [01] (\d+)')
 MS = 1_000_000
 
 
-def clock_evidence(lines, end_at):
+def clock_evidence(lines, end_at, *, phase_ms=0):
     """Tie RAW and AVC times to interleaved controls and the programmed timers."""
     floor = horizontal = vertical = raw = syncs = keys = terminal = 0
     pauses = []
@@ -160,7 +160,7 @@ def clock_evidence(lines, end_at):
                 register, command, due = map(int, args)
                 if register == 0x440 and command & 1:
                     require(deadline is None and 10**9//240 <= period <= 10**9
-                            and due == ns+period, 'AVC start timer')
+                            and phase_ms in (-2, 0, 2) and due == ns+period+phase_ms*MS, 'AVC start timer')
                     deadline, ending = due, False
                 if register == 0xC00 and command == 0x2000:
                     require(deadline is not None and not ending and due == ns+MS,
