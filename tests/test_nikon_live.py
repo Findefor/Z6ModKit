@@ -72,3 +72,19 @@ class RestartTests(unittest.TestCase):
         decisions[2]['live'][0] = 0
         with self.assertRaises(ValueError):
             admissions(trace, decisions)
+
+class HostTests(unittest.TestCase):
+    def test_guest_exit_is_not_a_subprocess_or_launcher_status(self):
+        from types import SimpleNamespace
+        guest = SimpleNamespace(returncode=None)
+        probe = run.ddc.ProcessWitness(SimpleNamespace(Popen=lambda cmd: guest))
+        probe.Popen(['utility'])
+        with self.assertRaises(ValueError):
+            probe.exit_code()
+        probe.Popen(['qemu', '-qmp', 'unix:tmp'])
+        with self.assertRaises(ValueError):
+            probe.exit_code()
+        guest.returncode = -9
+        self.assertEqual(probe.exit_code(), -9)
+        guest.returncode = 0
+        self.assertEqual(probe.exit_code(), 0)
