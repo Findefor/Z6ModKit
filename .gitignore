@@ -743,3 +743,8 @@ camera_*
 !/scripts/relink_nikon_combined.py
 !/tests/test_nikon_word_route.py
 !/docs/experiments/nikon-word-route.md
+!/scripts/check_nikon_writer_service.py
+!/scripts/relink_nikon_writer_service.py
+!/scripts/run_nikon_writer_service.py
+!/tests/test_nikon_writer_service.py
+!/docs/experiments/nikon-writer-service.md
