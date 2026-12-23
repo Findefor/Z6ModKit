@@ -477,5 +477,50 @@
       "movie.stop"
     ],
     "discriminator": "Bind a generation and both plane intervals to actual reads, completion, decrement and first overlapping write. Repeat descriptors and missing or invalid completion are negatives."
+  },
+  {
+    "repo": "JKWTCN/z7ii-extensions",
+    "branch": "main",
+    "sha": "44e63c8c0c1275fa5151d3374ff084ff5d4712d6",
+    "utc": "2026-12-23T14:50:01Z",
+    "license": "MIT",
+    "license_path": "LICENSE",
+    "license_blob": "011f20405c5d74de6edc0e65d1372a55277c2b13",
+    "locator": "extensions/sdk/core/subject_af_peer.c#L67-L116",
+    "evidence": "source",
+    "delta": "v0.42.0: on-demand peer wake; AF mailbox sequence guards remote pixels after timeout or cancellation. Different worker and buffer path from stock movie recording.",
+    "comparison": {
+      "base": "b613dc27e658a320467a0c33f255585796117fdb",
+      "ahead": 9,
+      "changed_paths": 77
+    },
+    "focus": "question.nikon-w1-avc-lease",
+    "rules": [
+      "movie.stop"
+    ],
+    "discriminator": "For one Z6 II generation, distinguish notification, completed reads and actual return; hold a delayed consumer across cancellation and reused address as negatives. Do not equate this AF mailbox with W1 or AVC."
+  },
+  {
+    "repo": "WonderLantern/wonder-lantern-z30",
+    "branch": "main",
+    "sha": "e587d80082c1e907ddcfd3e796c4a5af2a07e7a2",
+    "utc": "2026-12-23T16:06:45Z",
+    "license": "MIT root with stated sound and white-box exclusions; check file headers and third-party notices",
+    "license_path": "LICENSE",
+    "license_blob": "df8c75cb6585917a4e9ee86a74c479c754577122",
+    "locator": "src/z30_extensions/features/video/bitrate_ui.py",
+    "evidence": "source",
+    "delta": "Menu refactor changes bitrate UI; it copies rate settings for subsequent native movie configurations, not active encoder writes. No observed movie lifetime or audio completion change in this delta.",
+    "comparison": {
+      "base": "697a78ae84cd15fad2ec020029276a05dbf788d1",
+      "ahead": 5,
+      "changed_paths": 115
+    },
+    "focus": "question.nikon-w1-avc-lease",
+    "rules": [
+      "movie.codec",
+      "movie.stop"
+    ],
+    "discriminator": "Separate configuration application from the same-generation source read, completion and return; observe each separately on Z6 II and do not transfer the Z30 addresses or runtime."
   }
 ]
