@@ -14,6 +14,14 @@ N-Log admission. See the [research plans](../README.md#research-directions-and-c
 Higher bitrate, HDMI output depth, HDMI RAW activation and internal 10-bit
 encoding are separate questions.
 
+The current [single active developer](experiments/nikon-active.md)
+and [programmed-pair route](experiments/nikon-handoff.md) instead
+use the actual streaming windows. The [wider model](experiments/nikon-word-route.md)
+retains low information bits through the modeled IIP without an
+additional box scaler. The [spatial](experiments/nikon-spatial.md)
+and [exposure](experiments/nikon-exposure-profile.md) controls show
+why neither exact decode nor retained tables prove physical fidelity.
+
 ## Evidence conventions
 
 - **Static:** decoded instructions, literals, initial data and call relationships.

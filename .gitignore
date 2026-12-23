@@ -676,17 +676,25 @@ camera_*
 !/tests/test_nikon_w8_lifetime.py
 !/docs/experiments/nikon-w8-lifetime.md
 
+# Offline exposure/profile crossover
+!/docs/experiments/nikon-exposure-profile.md
+!/scripts/check_nikon_exposure_profile.py
+!/tests/test_nikon_exposure_profile.py
+
 # Offline live recording and frame-continuity research
 !/docs/experiments/nikon-depthwriter.md
 !/docs/experiments/nikon-live-recording.md
+!/docs/experiments/nikon-live-verifier-gates.md
 !/docs/experiments/nikon-precision10.md
 !/docs/experiments/nikon-preroll-tail.md
+!/docs/experiments/nikon-writer-closure.md
 !/docs/experiments/nikon-reverse-hpd.md
 !/docs/experiments/nikon-source-phase.md
 !/docs/nikon/live-comparison.md
 !/scripts/check_nikon_depthwriter.py
 !/scripts/check_nikon_drain.py
 !/scripts/check_nikon_drain_stage.py
+!/scripts/check_nikon_writer_closure.py
 !/scripts/check_nikon_live.py
 !/scripts/check_nikon_precision10.py
 !/scripts/check_nikon_preroll_tail.py
@@ -700,13 +708,38 @@ camera_*
 !/scripts/relink_nikon_live.py
 !/scripts/relink_nikon_reverse.py
 !/scripts/run_nikon_drain_stage.py
+!/scripts/run_nikon_writer_closure.py
 !/scripts/run_nikon_live.py
 !/scripts/run_nikon_reverse.py
 !/tests/test_nikon_depthwriter.py
 !/tests/test_nikon_drain.py
 !/tests/test_nikon_drain_stage.py
+!/tests/test_nikon_writer_closure.py
 !/tests/test_nikon_live.py
 !/tests/test_nikon_precision10.py
 !/tests/test_nikon_preroll_tail.py
 !/tests/test_nikon_reverse.py
 !/tests/test_nikon_source_phase.py
+
+# Offline Bayer spatial model comparison
+!/docs/experiments/nikon-spatial.md
+!/scripts/check_nikon_spatial.py
+!/scripts/nikon_spatial.c
+!/tests/test_nikon_spatial.py
+!/docs/nikon/native-comparison.md
+!/docs/experiments/nikon-active.md
+!/scripts/check_nikon_active.py
+!/scripts/relink_nikon_active.py
+!/scripts/run_nikon_active.py
+!/tests/test_nikon_active.py
+!/scripts/relink_nikon_handoff.py
+!/scripts/check_nikon_handoff.py
+!/tests/test_nikon_handoff.py
+!/docs/experiments/nikon-handoff.md
+!/scripts/nikon_word_path.py
+!/scripts/check_nikon_word_route.py
+!/scripts/check_nikon_word_writer.py
+!/scripts/relink_nikon_wide.py
+!/scripts/relink_nikon_combined.py
+!/tests/test_nikon_word_route.py
+!/docs/experiments/nikon-word-route.md

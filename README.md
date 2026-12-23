@@ -15,6 +15,13 @@ inspect the traces and run the public tests without a camera.
 плоскостей Y/C и собирает MOV. AVC из этих пикселей создаёт модель. Запись
 10-битного N-Log на карту не подтверждена. Готовой прошивки здесь нет.
 
+Now in the offline model: [one active MIPU and the actual W1
+pair](docs/experiments/nikon-handoff.md) feed the diagnostic encoder.
+[Software ten-bit transport](docs/experiments/nikon-word-route.md)
+uses the modeled IIP. N-Log color retention, buffer selection and
+low-bit extensions are model interventions, not a camera modification.
+See [status and limits](docs/STATUS.md).
+
 ## From AVC output to the movie writer
 
 On **C1.62 and C1.70**, the original movie writer now saves **A then B

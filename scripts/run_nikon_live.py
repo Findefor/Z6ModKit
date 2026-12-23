@@ -1,4 +1,7 @@
 """Diagnostic live recording schedules, with a six-second closing window."""
+import os
+from unittest.mock import patch
+
 import run_nikon_ddc as ddc
 from run_nikon_preroll import KEYS as BASE
 
@@ -12,4 +15,5 @@ if __name__ == '__main__':
     ddc.EXTENDED_ENDS.update(ENDS)
     ddc.SCHEDULES.update(KEYS)
     ddc.LONG_KEYS.update(KEYS)
-    ddc.main()
+    with patch.dict(os.environ, LAB_QMP_BARRIER='1'):
+        ddc.main()
