@@ -92,3 +92,15 @@ class Active(unittest.TestCase):
         stores[-1]['rows'][1] -= 1
         with self.assertRaises(ValueError):
             active.rows(lines, jobs, writes, 'route')
+
+    def test_paired_mmio_mutation_is_not_a_valid_take(self):
+        def stores(offset, y):
+            return [f'RP 1 {offset} {y} 1000' + ' 0'*15, f'RS set 1 {offset} 4 {y}']
+        take = ['TP 3 iip 0 0', 'RS take 3 0 1 0 10 0 0 0 20', 'TP 4 iip 1 0']
+        rows = active.programmed_rows(stores('2204', '10')+stores('2220', '20')+take)
+        self.assertEqual(rows[3]['W8']['value'], 32)
+        for y, base in (('aa', '20'), ('10', 'bb')):
+            lines = stores('2204', y)+stores('2220', base)+take
+            active.avc.inputs.verify_timers(lines)
+            with self.assertRaisesRegex(ValueError, 'programmed words'):
+                active.programmed_rows(lines)
