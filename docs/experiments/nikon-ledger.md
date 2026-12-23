@@ -158,6 +158,45 @@ C1.70 has no newer RAW at sync. Even the conservative 51/300 are
 **not** a stock N-Log recording: the color hold, model timing,
 double MIPU output and diagnostic codec remain.
 
+## Release context recheck after #102
+
+**C1.70 and C1.62 host replay PASS; the old context check is refuted.**
+Keep the descriptor, frame, instruction sites and expected LR, but put
+REL94 on CPU1 and the descriptor FREE and CLR94 on CPU0. Separately
+move just the clear, change the entry SP, change the caller SP, or
+change the descriptor FREE LR. Test a release on each side of the
+consumer pop in each original short guest. The verifier at af00189
+accepted **18/20** changes without a different result. Only the two
+early LR changes failed. The revised join rejects all 20.
+
+The wrapper at 102CE6B2 / 102CE2FE saves R4 and LR, calls common
+free on the child (+4) with SP−8 and LR 102CE6C5 / 102CE311, then
+restores the stack and tail-calls it on the descriptor. Match those
+entries to the original object, saved registers and frame. The first
+instruction back at the +94 clear must have the original SP and the
+same Thumb return link as the descriptor free. The observer sees the
+clear instruction **before** its store. This proves a return to the
+caller, not successful heap reclamation. A changed overlapping word
+after return is a CPU store, not proof of an allocation or a new
+descriptor. Use a new pool acquisition to distinguish a new episode.
+
+Require one CPU inside this witnessed call. There is no scheduler
+handoff proof in these logs; reject an apparent migration inside this
+short span as **unproven**, not impossible. Do not equate assignment,
+release and copy tasks: for the original 300 turns, release differs
+from W1 assignment CPU on 148 / 147 and from copy CPU on 152 / 153.
+There is no observed CPU change inside the selected calls.
+
+Recheck both 60 and 300 ledgers and both 60-picture grouped arms
+(+440 and CMD) of the [command test](nikon-model.md) on each build:
+eight unmodified logs, 960 at-sync checks plus 240 chronological
+checks of overlapping windows. No reported row changes. For early
+returns the original field `source_free` marks **entry**, and
+`source_freed` now requires the return before pop. For the other order
+require the staged +2C word written by the copy before REL94, not
+just dispatch. This bounds consumption of that word, not last access
+to all pixels. Neither window proves continuous data until AVC.
+
 ## Controls and reproduction
 
 Repeat [active capture](nikon-active.md#reproduce-privately) on the same
@@ -209,12 +248,14 @@ on a different schedule; never substitute the previously observed address.
   "conditions": "Cold 60 and 300 unredirected FHD captures on both builds with read-only pool, CPU, MMIO and group observations.",
   "limits": "Emulated diagnostic color and AVC. PC-only heap overlaps lack live register data. No physical lifetime inference.",
   "nodes": [
+    {"id":"claim.nikon-ledger-context","label":"The two common-free entries and caller continuation match one stack and CPU per observed release.","evidence":["static","emulated"],"hypothesis":"supported"},
     {"id":"claim.nikon-ledger-orders","label":"Linear W1 submissions, occasional later publication and 3,1,2 grouped targets already differ before the DMA.","evidence":["emulated"],"hypothesis":"supported"},
     {"id":"claim.nikon-ledger-release","label":"Every foreign scheduled W8 in these active runs follows +94 release while the original +90 membership remains.","evidence":["emulated"],"hypothesis":"supported"},
     {"id":"claim.nikon-ledger-early","label":"The target W1 object starts another pool rotation before the programmed read.","evidence":["emulated"],"hypothesis":"refuted"},
     {"id":"question.nikon-ledger-fence","label":"What input causes the two-tick release before the four-row consumer is finished?","evidence":["unverified"],"hypothesis":"open"}
   ],
   "edges": [
+    ["claim.nikon-ledger-release","depends_on","claim.nikon-ledger-context"],
     ["claim.nikon-ledger-orders","depends_on","claim.nikon-active-bank-dma"],
     ["claim.nikon-ledger-orders","depends_on","claim.nikon-handoff-lag"],
     ["claim.nikon-ledger-orders","supports","question.nikon-handoff-owner"],

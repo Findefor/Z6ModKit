@@ -110,6 +110,26 @@ def acquisition(c, obj):
             'missing acquisition or wrong pool episode')
 
 
+def release_context(c, build):
+    """Prove the two calls and return within this observed +94 activation.
+
+    There is no migration token in the historical grammar. A CPU change
+    inside this span needs more evidence; different tasks before or after
+    the call do not have to run on the releasing CPU.
+    """
+    rel, entry, clear = (c[key] for key in ('release', 'free', 'clear'))
+    child = c.get('child')
+    inner_lr = {'C1.70': 0x102ce6c5, 'C1.62': 0x102ce311}[build]
+    require(child and rel.pos < child.pos < entry.pos < clear.pos and
+            rel.cpu == child.cpu == entry.cpu == clear.cpu and
+            rel.r[4:10] == entry.r[4:10] == clear.r[4:10] and
+            child.r[5:9] == rel.r[5:9] and child.r[9]+8 == rel.r[9] and
+            child.r[10] == inner_lr and entry.r[10] == clear.r[10] == (clear.pc | 1) and
+            child.r[0] != rel.r[0] == child.r[4] == entry.r[0] and
+            clear.r[4] == c['frame'] and clear.r[5] == 0,
+            'unproven W8 release context')
+
+
 def histories(events, pops, base):
     """A rotation starts at pool+10 pop; +50 and +70/+90 can drain in either order."""
     cycles = defaultdict(list)
@@ -145,6 +165,10 @@ def histories(events, pops, base):
                 c['release'] = e
                 if e.kind == 9:
                     releases[r[0]] = c
+        if e.kind == 4 and r[4] in releases:
+            c = releases[r[4]]
+            require('child' not in c, 'ambiguous nested free')
+            c['child'] = e
         if e.kind == 4 and r[0] in releases:
             c = releases.pop(r[0])
             c['free'] = e
@@ -180,7 +204,7 @@ def publications(lines, events, build):
             written = stamp(lines, e, field, expected=COPY_STORE[build])
             require(src.seq < written['seq'] <= e.seq and r[5] == r[3]+(r[4]-1)*64 and
                     1 <= r[4] <= 4, 'stage not written after dispatch')
-            mirror[r[5]+32] = dict(src=src, stamp=origin, stage=field, pack=e, value=r[6],
+            mirror[r[5]+32] = dict(src=src, stamp=origin, stage=field, copied=written, pack=e, value=r[6],
                                    obj=src.r[0], job=r[1]-24, rel=r[4]-1)
         if e.kind == 13:
             table = r[1]+r[4]*4
@@ -332,6 +356,7 @@ def join(lines, build, events, jobs, frames, banks, takes, *, submission_order=F
         require(len(matching) == 1 and {'assigned', 'release', 'free', 'clear'} <= matching[0].keys(),
                 'incomplete W8 pool or frame lifetime')
         wc = matching[0]
+        release_context(wc, build)
         acquisition(wc, w8['obj'])
         installed, popped = wc['popped'][0x90]
         require(popped.cpu == source.cpu and popped.r[9]+16 == source.r[9] and
@@ -356,7 +381,11 @@ def join(lines, build, events, jobs, frames, banks, takes, *, submission_order=F
         stores = [int(s['y'], 16) for s in jobs[gen]['stores']]
         stamp8 = w8['stamp']
         kind = source_writer(index, source, stamp8, w8['obj'], w8['value'], build)
-        early = wc['free'].pos < popped.pos
+        # FREE is an entry. CLR94 is the first instruction back in the
+        # caller, not an allocator success code or proof of reallocation.
+        early = wc['clear'].pos < popped.pos
+        require(early or (source.pos < wc['release'].pos and
+                          w8['copied']['seq'] <= wc['release'].seq), 'copy overlaps W8 release')
         init = [e for e in shapes[w8['obj']] if wc['begin'].pos < e.pos < installed.pos]
         require(len(init) == 1 and init[0].r[0] in stores and len(stores) == len(set(stores)) == 2,
                 'missing initial W8 shape or stream stores')
@@ -364,13 +393,12 @@ def join(lines, build, events, jobs, frames, banks, takes, *, submission_order=F
         if not early:
             require(original == w8['value'] and stamp8['seq'] == init[0].seq+1,
                     'unexplained change before frame release')
-        if original != w8['value']:
-            require(early and stamp8['seq'] > wc['free'].seq, 'changed before release')
+        if stamp8['seq'] != init[0].seq+1:
+            require(early and stamp8['seq'] > wc['clear'].seq, 'overlap before release return')
         if time in dma:
             require(dma[time][3:6] == [str(gen), *(f'{x:x}' for x in queue['pair'])], 'DMA pair')
         if early:
-            require(installed.pos < wc['release'].pos < wc['free'].pos < wc['clear'].pos < popped.pos and
-                    wc['free'].r[10] == wc['release'].pc+5, 'unrelated release')
+            require(installed.pos < wc['release'].pos, 'release before enrollment')
         used = marks[f['sync_ns']]
         ack = marks[bank['bank_ack_ns']]
         require(used < ack and entry['pair'] == [int(a, 16) for a in f['programmed']],
@@ -393,7 +421,7 @@ def join(lines, build, events, jobs, frames, banks, takes, *, submission_order=F
                          selected_assign=yc['assigned'].pos, selected_clear=yc['release'].pos,
                          selected_table=y['table_pos'], target_assign=target['assigned'].pos,
                          target_packet=marks[entry['ns']], target_cycle=target['ordinal'],
-                         overwritten_after_free=early and stamp8['seq'] > wc['free'].seq,
+                         overwritten_after_free=early and stamp8['seq'] > wc['clear'].seq,
                          both_in_frame=wc.get('frame') == yc['frame'], stored=w8['value'] in stores,
                          w1_written=time in dma, writer=kind, source_node=popped.r[4],
                          source_copy=source.pos, source_clear=wc['clear'].pos, source_pop=popped.pos,
