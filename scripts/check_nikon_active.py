@@ -20,6 +20,12 @@ PROFILES = {3024: '3ccb77424338c814662fd7e0fcc8b74e22964ee7617edd2b3c7e039f1dc0a
 PERIOD = {33370000, 33356944}
 
 
+def programmed_rows(lines):
+    """Validate every original take, before any diagnostic selection."""
+    avc.inputs.verify_timers(lines)
+    return avc.inputs.row_sources(lines)
+
+
 def evidence(directory, binary=EXPECTED):
     cfg, folder, lines = fidelity.envelope(directory/'replay', directory.with_suffix('.log'))
     key = cfg['schedule']
@@ -43,7 +49,7 @@ def evidence(directory, binary=EXPECTED):
         times = pre.transition(cfg, trace, lines, pointer)
     epochs = pre.profiles(directory, folder, cfg, lines, times)
     ref.clock_evidence(lines, cfg['end_at'])
-    avc.inputs.verify_timers(lines)
+    programmed_rows(lines)
     path = [s for s in lines if not (s.startswith('TP ') and ' sync ' in s or
                                      s.startswith('VF ') and ' nal ' in s)]
     jobs, writes, reads, _ = fidelity.traffic(path, False, long_session=True)

@@ -44,7 +44,8 @@ and getting a new VCL is not sufficient.
 
 * **off**: no hold or address changes; first native Off pixels and
   fully bound post-START Off outputs must disagree with FE55 processing
-  of the same RAW. **color** holds the measured parameters alone.
+  of the same RAW. This held for all 51 / 47 in-scope frame reads
+  (including repeated sources) on C1.70 / C1.62. **color** holds the measured parameters alone.
 * **w8** also resolves an IIP source outside **both** completed
   same-generation W8 stores to the first store. Never write into a
   zero, unaligned or otherwise foreign source chosen by the guest.
@@ -73,7 +74,13 @@ not credited as verified color. The route arm yields:
 
 ## Proof and falsifiers
 
-Join original RS takes, two completed stores, their pitch/height,
+An acceptance control changed paired RP and RS-set values (0x2344
+or 0x2360) while preserving the original take in both 60-picture route
+logs. Timer, frame and coverage checks alone still passed. Require
+each take to equal the last preceding native MMIO words, including
+takes outside the selected span. Both mutations now fail per build.
+
+Join these original RS takes, two completed stores, their pitch/height,
 the resolved IIP row, actual consumer, W1 full-plane writes and the
 last unoverwritten Y/C pair at the actual encoder read. Require
 5,343,106 current pixel byte reads (including repeated accesses),
@@ -136,7 +143,7 @@ python3 scripts/check_nikon_active.py "$capture" --mode "$mode" --model "$model"
   "label": "Active MIPU and measured W8 and W1 in the recording loop",
   "anchor": "nikon-active",
   "runs": {"C1.70":{"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"},"C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"}},
-  "scripts": ["scripts/check_nikon_active.py","scripts/relink_nikon_active.py","scripts/run_nikon_active.py","scripts/check_nikon_live.py","scripts/check_nikon_preroll.py","scripts/check_nikon_fidelity.py"],
+  "scripts": ["scripts/check_nikon_active.py","scripts/relink_nikon_active.py","scripts/run_nikon_active.py","scripts/check_nikon_live.py","scripts/check_nikon_preroll.py","scripts/check_nikon_fidelity.py","scripts/check_nikon_avc_inputs.py"],
   "conditions": "Synthetic FHD30; late HDMI N-Log to accepted Off; a single active MIPU and actual DMA; control, W8 repair, W8 plus encoder selection.",
   "limits": "Two-boundary continuity, not latest RAW on C1.62. Color and selection interventions, software AVC, no native N-Log admission or hardware result.",
   "nodes": [

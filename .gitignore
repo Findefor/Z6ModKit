@@ -732,3 +732,7 @@ camera_*
 !/scripts/relink_nikon_active.py
 !/scripts/run_nikon_active.py
 !/tests/test_nikon_active.py
+!/scripts/relink_nikon_handoff.py
+!/scripts/check_nikon_handoff.py
+!/tests/test_nikon_handoff.py
+!/docs/experiments/nikon-handoff.md
