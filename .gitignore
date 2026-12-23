@@ -748,3 +748,7 @@ camera_*
 !/scripts/check_nikon_ledger.py
 !/tests/test_nikon_ledger.py
 !/docs/experiments/nikon-ledger.md
+!/scripts/relink_nikon_model.py
+!/scripts/check_nikon_model.py
+!/tests/test_nikon_model.py
+!/docs/experiments/nikon-model.md

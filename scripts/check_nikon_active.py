@@ -21,13 +21,13 @@ FIXED_AGE_LIMIT_NS = 33370000
 PERIOD = {FIXED_AGE_LIMIT_NS, 33356944}
 
 
-def programmed_rows(lines):
+def programmed_rows(lines, *, latch=False):
     """Validate every original take, before any diagnostic selection."""
     avc.inputs.verify_timers(lines)
-    return avc.inputs.row_sources(lines)
+    return avc.inputs.row_sources(lines, latch=latch)
 
 
-def evidence(directory, binary=EXPECTED):
+def evidence(directory, binary=EXPECTED, *, latch=False):
     cfg, folder, lines = fidelity.envelope(directory/'replay', directory.with_suffix('.log'))
     key = cfg['schedule']
     expected = dict(preroll_early=60, live300=300)[key]
@@ -50,7 +50,7 @@ def evidence(directory, binary=EXPECTED):
         times = pre.transition(cfg, trace, lines, pointer)
     epochs = pre.profiles(directory, folder, cfg, lines, times)
     ref.clock_evidence(lines, cfg['end_at'])
-    programmed_rows(lines)
+    programmed_rows(lines, latch=latch)
     path = [s for s in lines if not (s.startswith('TP ') and ' sync ' in s or
                                      s.startswith('VF ') and ' nal ' in s)]
     jobs, writes, reads, _ = fidelity.traffic(path, False, long_session=True)
