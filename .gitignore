@@ -737,6 +737,9 @@ camera_*
 !/scripts/check_nikon_handoff.py
 !/tests/test_nikon_handoff.py
 !/docs/experiments/nikon-handoff.md
+!/docs/experiments/nikon-active-bank-phase.md
+!/scripts/check_nikon_bank_phase.py
+!/tests/test_nikon_bank_phase.py
 !/scripts/nikon_word_path.py
 !/scripts/check_nikon_word_route.py
 !/scripts/check_nikon_word_writer.py
