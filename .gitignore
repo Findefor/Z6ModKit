@@ -743,3 +743,8 @@ camera_*
 !/scripts/relink_nikon_combined.py
 !/tests/test_nikon_word_route.py
 !/docs/experiments/nikon-word-route.md
+!/scripts/relink_nikon_pcm_markers.py
+!/scripts/check_nikon_pcm_markers.py
+!/docs/experiments/nikon-pcm-markers.md
+!/tests/test_nikon_pcm_markers.py
+!/scripts/run_nikon_pcm_neighbor.py
