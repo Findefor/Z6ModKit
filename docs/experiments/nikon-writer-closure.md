@@ -63,6 +63,13 @@ pre-roll staging threshold, or a request rejected by FS.
 | C1.70 | 42.383503160 | 45.392612128 | 45.396775040 | PASS |
 | C1.62 | 42.383679560 | 45.394099760 | 45.398573744 | PASS |
 
+Reconstruct the resident slot → full packet map after each enqueue
+and every pop (including empty attempts), through close. An acceptance
+mutation removing slot 4 from the sequence 7 pop snapshot used to pass
+despite its reappearance at pop 9. It now fails on both builds. In the
+originals slot 4 survives the sequence 7 release; on C1.70 it also
+survives the sequence 5 release, whereas on C1.62 it enters later.
+
 The delayed pop is an observation, not an identified timeout. It occurs
 after both earlier pending groups have issued their FS requests. Current
 combined log SHA-256s:
@@ -81,6 +88,14 @@ Nikon's START notification and STOP is the native finish notification.
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | C1.70 | 348.909–351.911 ms | 380.868–384.873 ms | 10 | 8–9 | 9–10 | 296.283–310.172 ms |
 | C1.62 | 381.195–385.014 ms | 381.457–385.795 ms | 11 | 9–10 | 9–10 | 296.525–310.459 ms |
+
+The timing reader is for these Live27 reports, not the later active
+route. A matching log and MOV hash alone did not bind edited report
+fields. Swapping the build or host, moving acceptance by 100 ms,
+duplicating RAW time, shifting sync by 1 ns or dropping unselected
+ticks now fails on both short runs. Check original process status,
+stop-site timestamps, TP RAW/sync, LV takes and coverage for every
+clip separately; retain the full upstream pixel proof as a prerequisite.
 
 The ranges include both cycles of each restart, 8-bit and modeled
 10-bit controls, and the extended clip. A selected RAW's age at encoder
@@ -145,7 +160,7 @@ fifth bundle before the close flush.
   "label": "Writer ring ordinary file service versus close flush",
   "anchor": "nikon-writer-closure",
   "runs": {"C1.70": {"module": "eg1850_mas_01700", "sha256": "bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4", "status": "PASS"}, "C1.62": {"module": "eg1850_mas_0162a", "sha256": "cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b", "status": "PASS"}},
-  "scripts": ["scripts/run_nikon_writer_closure.py", "scripts/check_nikon_writer_closure.py", "scripts/run_nikon_drain_stage.py", "scripts/check_nikon_drain_stage.py"],
+  "scripts": ["scripts/check_nikon_live.py", "scripts/run_nikon_writer_closure.py", "scripts/check_nikon_writer_closure.py", "scripts/run_nikon_drain_stage.py", "scripts/check_nikon_drain_stage.py"],
   "conditions": "Read-only writer queue observation after the late pre-roll STOP at 42 s, with same-build readback, native-stage and closed-file controls. Separate historical live time and PCM audit.",
   "limits": "Model only. Regular output and close removal are distinct. Source-scene sync and upstream service eligibility are separate open questions.",
   "nodes": [

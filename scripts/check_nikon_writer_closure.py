@@ -9,6 +9,7 @@ from check_nikon_drain_stage import SITES as STAGING_SITES, verify as verify_sta
 from check_nikon_fidelity import digest, envelope, require
 from check_nikon_hold_origin import disassemble
 from check_nikon_native_avc import video_tables
+from check_nikon_live import clock_evidence, coverage
 from check_nikon_preroll_tail import composition, clock, edit_interval, mov, pcm_clock
 from run_nikon_ddc import host_status
 from run_nikon_writer_closure import LAYOUT
@@ -63,6 +64,33 @@ def original_routes(image, build):
     return callers
 
 
+def ring_history(rows, items, accepted):
+    """Check all resident packets, not only the one offered or removed."""
+    ring = {}
+    pending = iter(accepted)
+    for tag, ns, value in rows:
+        if tag == 'queued':
+            entry = next(pending)
+            slot = entry['slot']
+            require(entry['enqueue_ns'] == ns and slot not in ring, 'writer slot overwritten')
+            ring[slot] = items[entry['sequence']]
+            slots = value
+        elif tag == 'pop':
+            ok, _, item, slots = value
+            require(ok in (0, 1), 'invalid pop result')
+            if ok:
+                matches = [slot for slot, stored in ring.items() if stored == item]
+                require(len(matches) == 1, 'non-resident pop')
+                del ring[matches[0]]
+        elif tag == 'fs_close':
+            require(not ring, 'ring not empty at close')
+            slots = value
+        else:
+            continue
+        require(len(slots) == len(ring) and dict(slots) == ring, 'inconsistent writer ring snapshot')
+    require(not ring and next(pending, None) is None, 'incomplete writer snapshots')
+
+
 def disposition(rows, items, accepted, request_times, callers):
     order = list(items)
     require(order == [1, 3, 5, 7, 9] and [item['count'] for item in accepted] == [15]*4+[3],
@@ -78,6 +106,7 @@ def disposition(rows, items, accepted, request_times, callers):
             and len(closing) == 1 and not closing[0][1], 'incomplete writer consume or closure evidence')
     require(not any(tag.startswith(('cutoff', 'route')) or tag == 'close_route' for tag, _, _ in rows),
             'alternate writer route observed')
+    ring_history(rows, items, accepted)
     fs_close = closing[0][0]
     for i, (seq, (pop_ns, caller, value, slots), entry) in enumerate(zip(order, pops, accepted)):
         require(value == items[seq] and not any(stored[0] == seq for _, stored in slots)
@@ -115,11 +144,42 @@ def writer_closure(drain, capture, reference_movie):
                 emitted=native['emitted'], coded=native['coded'], log_sha256=native['log_sha256'], **fate)
 
 
+def timing_inputs(lines, cfg, report):
+    """Do not trust a timing summary just because its referenced log is authentic."""
+    clips = report.get('movies', [report])
+    require(report['build'] == cfg['build'] and report['host'] == host_status(cfg),
+            'wrong recording identity or process status')
+    sites = {str(cfg['sites'][tag]): tag for tag in ('accepted', 'finished')}
+    stops, syncs, takes = [], [], []
+    for line in lines:
+        if line.startswith('TP '):
+            r = line.split()
+            if r[2] == 'stop' and r[4] in sites and r[5] == '0':
+                stops.append((sites[r[4]], int(r[1])))
+            if r[2] == 'sync' and r[4] == '0':
+                syncs.append((int(r[1]), int(r[3])))
+        if line.startswith('LV take '):
+            _, _, ns, idx, fe, age, _ = line.split()
+            takes.append(tuple(map(int, (ns, idx, fe, age))))
+    require(stops == [(tag, c['times'][tag]) for c in clips for tag in ('accepted', 'finished')],
+            'different REC edges')
+    flat = [(f, j) for c in clips for j, f in enumerate(c['frames'])]
+    require(syncs == [(f['sync_ns'], j) for f, j in flat], 'different sync trace')
+    require(takes == [(f['sync_ns'], j, f['source_fe'], f['sync_ns']-f['raw_ns']) for f, j in flat],
+            'different live RAW selection')
+    for clip in clips:
+        require(coverage(lines, clip['times'], clip['frames']) == clip['coverage'],
+                'different frame coverage')
+    return clips
+
+
 def presentation(directory, report):
     log = directory.with_suffix('.log')
     require(digest(log.read_bytes()) == report['log'], 'wrong recording ledger')
     results = []
-    for i, clip in enumerate(report.get('movies', [report]), 1):
+    cfg, _, lines = envelope(directory/'replay', log)
+    clock_evidence(lines, cfg['end_at'])
+    for i, clip in enumerate(timing_inputs(lines, cfg, report), 1):
         times, frames, media = (clip[k] for k in ('times', 'frames', 'movie'))
         data = (directory/f'replay/record/DSC_{i:04d}.MOV').read_bytes()
         require(digest(data) == media['sha256'], 'wrong movie for recording ledger')
