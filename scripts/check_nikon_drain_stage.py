@@ -162,6 +162,31 @@ def verify_delivery(events, expected, descriptors, copied, notice, writers, subm
     return published
 
 
+def verify(drain_directory, staging_directory, reference_movie):
+    drain = capture(drain_directory, 'preroll', binary=EXPECTED)
+    native = capture(staging_directory, 'preroll', binary=EXPECTED)
+    same_recording(drain, native)
+    report = native[2]
+    cfg, folder, lines = fidelity.envelope(staging_directory/'replay', staging_directory.with_suffix('.log'))
+    expected = expected_access_units(reference_movie, report['frames'])
+    readback = ledger(lines, report['frames'], report['banks']['terminal_sync_ns'], expected)
+    require(readback['measurement'] == 'PASS', 'readback differs with native observer')
+    events = [json.loads(row) for row in (folder/'stage.jsonl').read_text().splitlines()]
+    raw = (folder/'stage.264').read_bytes()
+    pipeline = staging(events, raw, expected, device_descriptors(lines), cfg['build'])
+    times = native_times(lines, events, cfg['build'])
+    require(times['stage'][-1] < times['tail'][0] < times['writer'][-1] < times['queued'][-1]
+            < report['observed']['fs_close'] and times['stored'][-1] < report['observed']['fs_close'],
+            'native closing boundaries not joined to the current movie')
+    require(pipeline['container_count'] == pipeline['container_success'] == report['movie']['coded']
+            and pipeline['published'] == list(range(1, report['movie']['coded']+1)),
+            'container probes do not cover the closed file')
+    return dict(build=cfg['build'], measurement='PASS', publication=report['publication'],
+                host=report['host'], emitted=report['emitted'], coded=report['movie']['coded'],
+                log_sha256=report['log_sha256'], stage_sha256=fidelity.digest(raw),
+                native_times=times, **pipeline)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('drain', type=Path, help='matched readback-only negative guest')
@@ -169,31 +194,10 @@ def main():
     parser.add_argument('reference_movie', type=Path, help='same-build independent compressed AU reference')
     args = parser.parse_args()
     try:
-        drain = capture(args.drain, 'preroll', binary=EXPECTED)
-        native = capture(args.staging, 'preroll', binary=EXPECTED)
-        same_recording(drain, native)
-        report = native[2]
-        cfg, folder, lines = fidelity.envelope(args.staging/'replay', args.staging.with_suffix('.log'))
-        expected = expected_access_units(args.reference_movie, report['frames'])
-        readback = ledger(lines, report['frames'], report['banks']['terminal_sync_ns'], expected)
-        require(readback['measurement'] == 'PASS', 'readback differs with native observer')
-        events = [json.loads(row) for row in (folder/'stage.jsonl').read_text().splitlines()]
-        raw = (folder/'stage.264').read_bytes()
-        pipeline = staging(events, raw, expected, device_descriptors(lines), cfg['build'])
-        times = native_times(lines, events, cfg['build'])
-        require(times['stage'][-1] < times['tail'][0] < times['writer'][-1] < times['queued'][-1]
-                < report['observed']['fs_close'] and times['stored'][-1] < report['observed']['fs_close'],
-                'native closing boundaries not joined to the current movie')
-        require(pipeline['container_count'] == pipeline['container_success'] == report['movie']['coded']
-                and pipeline['published'] == list(range(1, report['movie']['coded']+1)),
-                'container probes do not cover the closed file')
+        result = verify(args.drain, args.staging, args.reference_movie)
     except (AssertionError, KeyError, OSError, TypeError, ValueError, subprocess.SubprocessError) as error:
         parser.exit(2, f'Native staging observation not established: {error}\n')
-    print(json.dumps(dict(build=cfg['build'], measurement='PASS', publication=report['publication'],
-                          host=report['host'], emitted=report['emitted'], coded=report['movie']['coded'],
-                          log_sha256=report['log_sha256'], stage_sha256=fidelity.digest(raw),
-                          native_times=times,
-                          **pipeline), indent=2, sort_keys=True))
+    print(json.dumps(result, indent=2, sort_keys=True))
     return 1
 
 
