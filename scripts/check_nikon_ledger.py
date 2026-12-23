@@ -15,6 +15,7 @@ from check_nikon_w8_shadow import COPY_STORE
 from run_w8_full_movie import PC
 
 LAUNCHER = '588df1d7c5e459359c3c0e6f0160308417ae293158a41d3abb86adef0729a7f4'
+BOOT_PLUGIN = 'e3ac9fb1999cc9c1517cb802f518a38f1fa13d9de15059f10dd17c7d3c683538'
 PLUGIN = 'aea346490892cfa92fcd267cc78305707ffe3e561809577fcbe2df277498f724'
 # pool base, release, initial pool fetch, pointer table store, Y/C constructor
 PARAM = {'C1.70': (0xc235ea40, 0x10266edc, 0x102ce3f2, 0x10264e98, 0x103098b6),
@@ -204,11 +205,13 @@ def publications(lines, events, build):
                 continue
             tag = stamp(lines, e, word, expected=pack if r[0] == 8 else pack+0x2a)
             row = lines[e.pos+1].split()
+            initial = r[6:9] == [1000, 1, 9]
             require(row[0] == 'RP' and [int(x, 16) for x in row[2:14]] ==
                     [r[3]-0x20100000, r[5], mmio, *r[:9]] and
-                    m['pack'].seq+1 == tag['seq'] and m['job'] == r[7] and m['value'] == r[5]
+                    m['pack'].seq+1 == tag['seq'] and m['value'] == r[5] and
+                    (initial or (r[6] == 9 and m['job'] == r[7]))
                     and r[1] == m['rel'] and r[4] == r[2]+64*r[1], 'shadow or MMIO mismatch')
-            m.update(mmio=e, shadow=word)
+            m.update(mmio=e, shadow=word, initial=initial)
             key = int(row[1])
             require(key not in programmed, 'duplicate publication')
             programmed[key] = m
@@ -225,10 +228,14 @@ def source_writer(index, src, tag, obj, value, build):
     if tag['pc'] == {'C1.70': 0x103086a2, 'C1.62': 0x10307e6a}[build]:
         require((tag['address'], tag['width']) == (obj+44, 4), 'partial structure word')
         return 'structure_pc_only'
-    # Thumb str r2,[r1,#4], observed on the C1.62 holdout only.
-    if build == 'C1.62' and tag['pc'] == 0x10370446:
+    # Thumb str r2,[r1,#4] and one observed word of strd r0,r1,[r6].
+    if build == 'C1.62' and tag['pc'] in (0x10370446, 0x10308ac2):
         require((tag['address'], tag['width']) == (obj+44, 4), 'partial overlap word')
         return 'overlap_pc_only'
+    # Structure initialization: str r4,[r0,#20].
+    if build == 'C1.70' and tag['pc'] == 0x10309136:
+        require((tag['address'], tag['width']) == (obj+44, 4), 'partial structure initializer')
+        return 'init_pc_only'
     e = index.get(tag['seq']-1)
     require(e and e.pos < src.pos and (e.pc, e.cpu) == (tag['pc'], tag['cpu']) and
             (tag['address'], tag['width']) == (obj+44, 4), 'no exact descriptor writer')
@@ -243,7 +250,8 @@ def source_writer(index, src, tag, obj, value, build):
     return name
 
 
-def join(lines, build, events, jobs, frames, banks, takes):
+def join(lines, build, events, jobs, frames, banks, takes, *, submission_order=False):
+    """Default: the last scheduled take. Optional: test a chronological submission prediction."""
     observed = observations(lines, build)
     base = PARAM[build][0]
     pops = lists(observed, base)
@@ -279,12 +287,22 @@ def join(lines, build, events, jobs, frames, banks, takes):
     boundaries = {k: [i for i, s in enumerate(lines) if s.startswith('TP ') and s.split()[2] == k]
                   for k in ('iip', 'raw')}
     ticks = sorted(takes)
+    if submission_order:
+        # The first programmed triple is 3,1,2. Look backward only,
+        # including the first two turns before the first sync.
+        first = ticks.index(max(t for t in ticks if t < frames[0]['sync_ns']))-2
+        require(first >= 0, 'missing initial pair of queue turns')
     rows = []
     for i, f in enumerate(frames):
         bank = banks[i//3][i%3]
         entry = entries[bank['enqueue']-1]
         target = assignments[bank['enqueue']]
         time = max(t for t in ticks if t < f['sync_ns'])
+        if submission_order:
+            prior = ticks[first+bank['enqueue']-1]
+            require(prior <= time and takes[prior]['turn'] == takes[ticks[first]]['turn']+bank['enqueue']-1,
+                    'not a preceding linear submission')
+            time = prior
         take = takes[time]
         require(all(take[k] and take[k]['ns'] in published for k in ('W1', 'W8')),
                 'missing selected shadow chain')
@@ -294,6 +312,15 @@ def join(lines, build, events, jobs, frames, banks, takes):
                 'not the selected publication')
         candidates = [c for c in history[y['obj']] if 0x70 in c['popped'] and
                       c['popped'][0x70][1].seq < y['table']['seq'] and c['pool'] == base+0x1d0]
+        initial = y['initial']
+        require(initial == w8['initial'], 'mixed initial and normal publication')
+        if initial:
+            # Initial command setup goes directly from acquisition to
+            # table, before +50 is consumed. Never guess from pair values.
+            candidates = [c for c in history[y['obj']] if 0x50 in c['popped'] and
+                          c['popped'][0x50][0].pos < y['table_pos'] < y['mmio'].pos <
+                          c['popped'][0x50][1].pos and c['pool'] == base+0x1d0]
+            require(len(candidates) == 1, 'ambiguous initial acquisition')
         require(candidates, 'no W1 pointer cycle')
         yc = candidates[-1]
         queue = yc.get('enqueue')
@@ -309,15 +336,20 @@ def join(lines, build, events, jobs, frames, banks, takes):
         installed, popped = wc['popped'][0x90]
         require(popped.cpu == source.cpu and popped.r[9]+16 == source.r[9] and
                 popped.r[10] == source.r[10] and
-                source.r[8] == w8['job'], 'W8 dispatch detached from pool')
+                source.r[8] == (0 if initial else w8['job']), 'W8 dispatch detached from pool')
+        if initial:
+            require(source.pos < w8['pack'].pos < w8['mmio'].pos < wc['popped'][0x50][1].pos and
+                    source.r[7] == w8['rel'] and wc['popped'][0x50][1].pos < wc['assigned'].pos,
+                    'unbound initial W8 publication')
         require(wc['assigned'].kind == 7 and wc['assigned'].r[4] == yc['frame'] and
                 wc['assigned'].pos < yc['assigned'].pos < wc['release'].pos < yc['release'].pos and
                 wc['release'].r[0] == wc['free'].r[0] == w8['obj'] and
                 wc['free'].pos < wc['clear'].pos < yc['release'].pos and
                 wc['clear'].r[4] == yc['frame'] and wc['clear'].r[5] == 0,
                 'different frame lifetime')
-        require(yc['popped'][0x70][1].pos < y['table_pos'] < y['pack'].pos and
-                y['src'].pos < yc['begin'].pos and y['table']['seq'] > yc['popped'][0x70][1].seq,
+        prior = yc['popped'][0x50][0] if initial else yc['popped'][0x70][1]
+        require(prior.pos < y['table_pos'] < y['pack'].pos and
+                y['src'].pos < yc['begin'].pos and y['table']['seq'] > prior.seq,
                 'W1 cycle or publication order')
         row = by_time[time]
         gen = int(row[3])
@@ -348,7 +380,7 @@ def join(lines, build, events, jobs, frames, banks, takes):
         gaps = {k: [bisect_right(positions, event.pos)-bisect_right(positions, yc['assigned'].pos)
                     for event in (wc['release'], popped)] for k, positions in boundaries.items()}
         rows.append(dict(sample=i+1, turn=take['turn'], row=take['row'], gen=gen, gaps=gaps,
-                         clear_r0=wc['clear'].r[0],
+                         initial_command=initial, clear_r0=wc['clear'].r[0],
                          target=bank['enqueue'], selected=queue['ordinal'], slot=bank['slot'],
                          original_y=y['value'], programmed=entry['pair'][0],
                          descriptor=y['obj'], frame=yc['frame'], cycle=yc['ordinal'],

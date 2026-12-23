@@ -769,3 +769,7 @@ camera_*
 !/scripts/check_nikon_single_store.py
 !/tests/test_nikon_single_store.py
 !/docs/experiments/nikon-single-store.md
+!/scripts/relink_nikon_model.py
+!/scripts/check_nikon_model.py
+!/tests/test_nikon_model.py
+!/docs/experiments/nikon-model.md

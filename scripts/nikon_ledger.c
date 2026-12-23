@@ -100,7 +100,12 @@ static void inspect(unsigned cpu, void *data)
         if (v[0] != 8 && v[0] != 1) return;
         watch = v[1]+0x68*(v[4]-1)+0x2c; break;
     case MMIO:
+#ifdef LEDGER_BOOT
+        if (v[0] != 8 && v[0] != 1) return;
+        if (v[6] != 9 && !(v[6] == 1000 && v[7] == 1 && v[8] == 9)) return;
+#else
         if (v[6] != 9 || (v[0] != 8 && v[0] != 1)) return;
+#endif
         watch = v[4]+4*v[0]; break;
     default: return;
     }

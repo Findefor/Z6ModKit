@@ -54,3 +54,11 @@ class Ledger(unittest.TestCase):
         self.assertEqual(ledger.source_writer({}, src, tag, 0x100, 0, 'C1.62'), 'unlink_pc_only')
         with self.assertRaises(ValueError):
             ledger.source_writer({}, src, tag, 0x100, 0, 'C1.70')
+
+    def test_partial_strd_is_not_a_whole_word(self):
+        tag = dict(seq=9, cpu=0, pc=0x10308ac2, address=0x12c, width=4)
+        src = event(8, 12, {})
+        self.assertEqual(ledger.source_writer({}, src, tag, 0x100, 0, 'C1.62'), 'overlap_pc_only')
+        for change in (dict(address=0x12b), dict(width=2), dict(width=8)):
+            with self.assertRaises(ValueError):
+                ledger.source_writer({}, src, dict(tag, **change), 0x100, 0, 'C1.62')
