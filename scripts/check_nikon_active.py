@@ -17,7 +17,8 @@ ROUTE = {'C1.70': '0ecbca469f92bca54d253e2d61fa5d4285cca30c038f70845d426ae1f3e5d
          'C1.62': 'e293a5cecdcb1419f1930a166699e496fa5de936c343a4792e62c0135c4789c2'}
 PROFILES = {3024: '3ccb77424338c814662fd7e0fcc8b74e22964ee7617edd2b3c7e039f1dc0aea3',
             2016: '3091864e93f348d80309917bcf6dc446dc96405712b867ec55874b1b2c10c475'}
-PERIOD = {33370000, 33356944}
+FIXED_AGE_LIMIT_NS = 33370000
+PERIOD = {FIXED_AGE_LIMIT_NS, 33356944}
 
 
 def programmed_rows(lines):
@@ -77,44 +78,84 @@ def choose(mode, original, stores):
 
 def rows(lines, jobs, writes, mode, destinations=None):
     """Join original RS takes to model input, actual stores and every completed W1."""
-    take = None
     resolved = {}
-    seen = iter(writes)
     witness = {}
+    completed = 0
+    latest_raw = 0
+    reads = []
+    sync = None
+    take = row = bound = path = None
+    started = False
     for s in lines:
-        if s.startswith('RS take '):
+        if s.startswith('TP '):
+            event = s.split()
+            tag = event[2]
+            if tag == 'raw':
+                latest_raw = int(event[3])
+            elif tag in ('iip', 'sync'):
+                require(path is None and len(witness) == completed, 'incomplete W1 before timer')
+                if tag == 'sync':
+                    sync = (completed, latest_raw) if event[4] == '0' else None
+                else:
+                    require(sync is None, 'IIP timer between sync and AVC read')
+                    take = row = bound = None
+                    started = False
+        elif s.startswith('RS take '):
             r = s.split()
-            take = r if r[3] == '0' else None
-        if s.startswith('AC row '):
+            if r[3] == '0':
+                require(take is None and not started, 'duplicate IIP take')
+                take = r
+        elif s.startswith('AC row '):
             _, _, t, d, turn, old, new, dst = s.split()
             gen = int(d)
             j = jobs[gen]
             stores = j['stores']
-            require(take and take[2:6] == [t, '0', turn, str((int(turn)-1) % 8)] and
+            require(take and row is None and not started and gen not in witness and
+                    take[2:6] == [t, '0', turn, str((int(turn)-1) % 8)] and
                     take[6] == dst and take[-1] == old and j['pitch'] == 2016 and
                     [v['ring'] for v in stores] == [0, 1] and gen not in resolved and
                     all(j['time'] == v['time'] < int(t) and v['rows'] == [1130, 565] and
                         int(v['c'], 16)-int(v['y'], 16) == 1130*2016 for v in stores)
                     and new == choose(mode, old, [v['y'] for v in stores]), 'unbound W8 selection')
             resolved[gen] = [int(t), int(turn), old, new, dst]
-            take = None
-        if s.startswith('AC written '):
+            row = gen
+        elif s.startswith('AC bind '):
+            _, _, t, d, _, _, original, y, c = s.split()
+            require(destinations is not None and row == int(d) and not started and bound is None and
+                    destinations.get(row) == (int(t), original, [y, c]), 'binding not before IIP')
+            bound = [y, c]
+        elif s.startswith('PX '):
+            px = s.split()
+            if px[2] == 'path':
+                started = True
+                if px[4] == '1':
+                    require(take and path is None and completed == len(witness) and
+                            px[1:4] == [str(int(take[2])//10**6), 'path', take[4]] and
+                            (px[5:7] == bound if bound is not None else px[5] == take[6]),
+                            'unbound W1 DMA path')
+                    path = px[5:7]
+            elif px[2] == 'w1':
+                require(path == px[6:8] and len(witness) == completed+1, 'W1 DMA proof order')
+                completed += 1
+                take = path = None
+        elif s.startswith('AC written '):
             _, _, t, d, y, c, h = s.split()
-            w = next(seen)
             gen = int(d)
-            require(gen == w['develop'] and int(t) == w['time'] and w['pair'] == [y, c]
-                    and gen not in witness, 'unbound writer')
-            if gen in resolved:
-                ns, turn, old, new, dst = resolved[gen]
-                if destinations is not None and gen in destinations:
-                    bind_ns, original, target = destinations[gen]
-                    require(bind_ns == ns and original == dst and [y, c] == target, 'changed binding')
-                    dst = target[0]
-                require(ns == int(t) and turn == w['bus']['turn'] and dst == y and
-                        new == w['bus']['base'], 'different IIP consumer')
+            require(path == [y, c] and take and t == take[2] and
+                    completed == len(witness) < len(writes) and gen not in witness, 'unbound writer')
+            w = writes[completed]
+            require(gen == w['develop'] and int(t) == w['time'] and w['pair'] == path and
+                    (row is None or row == gen), 'different W1 generation')
+            source = take[-1] if row is None else resolved[row][3]
+            require(int(take[4]) == w['bus']['turn'] and source == w['bus']['base'],
+                    'different IIP consumer')
             witness[gen] = h
-    require(len(witness) == len(writes), 'missing W1 witness')
-    return resolved, witness
+        elif s.startswith('AC load '):
+            require(path is None and sync is not None and sync[0] == completed, 'AVC read before W1 DMA proof')
+            reads.append(sync)
+            sync = None
+    require(len(witness) == completed == len(writes), 'missing W1 witness')
+    return resolved, witness, reads
 
 
 def exclude_other_outputs(lines):
@@ -133,33 +174,60 @@ def exclude_other_outputs(lines):
         require(all(b <= c or d <= a for c, d in other), 'other observed window overlaps AVC input')
 
 
+def program_positions(lines):
+    slots = {}
+    for i, line in enumerate(lines):
+        if line.startswith('TP '):
+            event = line.split()
+            if event[2:4] == ['slot', '1084']:
+                slots.setdefault(int(event[4]), []).append((i, int(event[1]), int(event[5])))
+    return slots
+
+
+def programmed_before(positions, slot, before):
+    for j, (stamp, address) in enumerate(zip(slot['program_ns'], slot['pair'])):
+        history = positions.get(slot['slot']+j, ())
+        latest = next((entry for entry in reversed(history) if entry[0] < before), None)
+        if latest is None or latest[1:] != (stamp, int(address, 16)):
+            return False
+    return True
+
+
 def chain(lines, jobs, writes, banks, nals, mode, times, destinations=None):
     exclude_other_outputs(lines)
-    resolved, witness = rows(lines, jobs, writes, mode, destinations)
+    resolved, witness, reads = rows(lines, jobs, writes, mode, destinations)
     frames = []
     raw_times = [j['time'] for j in jobs.values()]
     iip_times = [int(s.split()[1]) for s in lines if s.startswith('TP ') and s.split()[2] == 'iip']
-    actual = [s.split() for s in lines if s.startswith('AC load ') or
+    positions = program_positions(lines)
+    actual = [(i, s.split()) for i, s in enumerate(lines) if s.startswith('AC load ') or
               (s.startswith(('TP ', 'VF ')) and s.split()[2] in ('sync', 'nal'))]
-    require(len(actual) == 3*len(nals)+1 and actual[-1][2:5] == ['sync', str(len(nals)), '1'],
+    require(len(reads) == len(nals) and len(actual) == 3*len(nals)+1 and
+            actual[-1][1][2:5] == ['sync', str(len(nals)), '1'],
             'unexpected input count')
     for i, (ns, vcl) in enumerate(nals):
-        sync, load, nal = actual[i*3:i*3+3]
+        (sync_pos, sync), (_, load), (_, nal) = actual[i*3:i*3+3]
         slot = banks[i//3][i%3]
         require(sync[:5] == ['TP', str(ns), 'sync', str(i), '0'] and int(sync[6]) & 4095 == 15
                 and len(load) == 13 and load[:7] == ['AC', 'load', str(ns), str(i), str(slot['slot']), *slot['pair']]
                 and nal == ['VF', str(ns), 'nal', str(i), '1', '1', vcl], 'slot/read/IDR order')
-        latest = next(w for w in reversed(writes) if w['time'] < ns)
+        require(programmed_before(positions, slot, sync_pos), 'AVC slot programmed after sync')
+        count, raw_at_sync = reads[i]
+        require(count and writes[count-1]['time'] < ns and
+                (count == len(writes) or ns <= writes[count]['time']), 'W1 write and AVC read order')
+        require(0 < raw_at_sync <= len(raw_times) and raw_times[raw_at_sync-1] <= ns and
+                (raw_at_sync == len(raw_times) or ns <= raw_times[raw_at_sync]), 'RAW and sync order')
+        earlier = writes[:count]
+        latest = earlier[-1]
         pair = load[8:10]
         require(int(load[7]) == latest['develop'] and pair == (latest['pair'] if mode == 'route' else list(slot['pair'])),
                 'AVC address not selected by this arm')
         f = dict(sample=i+1, sync_ns=ns, pair=pair, slot=slot['slot'], programmed=list(slot['pair']),
                  latest=latest['develop'], diagnostic_sha256=load[-1], vcl_sha256=vcl, status='unbound')
         frames.append(f)
-        w = next((w for w in reversed(writes) if w['time'] < ns and w['pair'] == pair), None)
-        if not w:
+        if not any(w['pair'] == pair for w in earlier):
             continue
-        w = fidelity.binding([w for w in writes if w['time'] < ns], pair, load[10:12], ns)
+        w = fidelity.binding(earlier, pair, load[10:12], ns)
         gen = w['develop']
         require(witness[gen] == load[-1], 'full W1 differs from encoder')
         j = jobs[gen]
@@ -180,16 +248,27 @@ def chain(lines, jobs, writes, banks, nals, mode, times, destinations=None):
                 require(f['source_fe'] < len(raw_times) and f['w1_ns'] < raw_times[f['source_fe']]
                         and f['w1_ns'] == max(t for t in iip_times if t < ns),
                         'not latest FE at IIP or not latest IIP at sync')
-                f['newer_raw_at_sync'] = sum(f['raw_ns'] < t <= ns for t in raw_times)
+                f['next_raw_period_ns'] = raw_times[f['source_fe']]-f['raw_ns']
+                f['newer_raw_at_sync'] = raw_at_sync-f['source_fe']
     return frames
 
 
-def age_gate(frames):
-    # The former direct model has one scheduling boundary. Do not silently drop
-    # its stricter age criterion when the active path introduces a second one.
-    failed = [f['sample'] for f in frames if f['age_ns'] >= 33370000]
+def fixed_age_gate(frames):
+    """Compatibility report: this is a fixed age limit, not the measured period."""
+    failed = [f['sample'] for f in frames if f['age_ns'] >= FIXED_AGE_LIMIT_NS]
     return dict(status='FAIL' if failed else 'PASS', failed=failed,
                 newer_raw=sum(f['newer_raw_at_sync'] for f in frames))
+
+
+def age_gate(frames):
+    """Judge age against this RAW's next interval and count newer RAW independently."""
+    require(frames and all(f['next_raw_period_ns'] > 0 for f in frames), 'missing observed RAW period')
+    elapsed = [f['sample'] for f in frames if f['age_ns'] >= f['next_raw_period_ns']]
+    found_newer = [f['sample'] for f in frames if f['newer_raw_at_sync']]
+    return dict(fixed_limit_ns=FIXED_AGE_LIMIT_NS,
+                actual_period=dict(status='FAIL' if elapsed else 'PASS', failed=elapsed,
+                                   periods_ns=sorted({f['next_raw_period_ns'] for f in frames})),
+                newest_raw_at_sync=dict(status='FAIL' if found_newer else 'PASS', failed=found_newer))
 
 
 def continuity(frames):
@@ -290,7 +369,8 @@ def verify(directory, model, iip, tape, mode):
     if mode == 'route':
         continuity(frames)
         result['coverage'] = ref.coverage(lines, times, frames)
-        result['single_period'] = age_gate(frames)
+        result['single_period'] = fixed_age_gate(frames)
+        result['freshness'] = age_gate(frames)
     else:
         require(frames[0]['status'] == 'current' and any(f['status'] != 'current' for f in frames),
                 'expected one current picture and a discontinuity')

@@ -135,7 +135,8 @@ def verify(directory, model, iip, tape, bound=False):
     return dict(build=cfg['build'], host=ref.host_status(cfg), mode='word-'+mode, times=times, epochs=epochs,
                 log=digest(directory.with_suffix('.log').read_bytes()), frames=frames,
                 alignment=handoff.alignment(frames) if bound else None,
-                single_period=active.age_gate(frames),
+                single_period=active.fixed_age_gate(frames),
+                freshness=active.age_gate(frames),
                 movie=video, coverage=ref.coverage(lines, times, frames), reference=cal, route=digest(route))
 
 
