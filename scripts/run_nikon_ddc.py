@@ -60,6 +60,7 @@ LONG_KEYS = dict(after_wide='v@20,r@35,r@38', hold_wide='v@20,r@25,r@38',
                  simultaneous='v@22,r@35,r@38', simultaneous_early='v@22,r@25,r@28',
                  simultaneous_hold='v@22,r@25,r@38', simultaneous_preview='v@22',
                  late_short='v@20,r@35,r@37.8', simultaneous_third='v@22,r@25,r@38,r@41')
+EXTENDED_ENDS = {}  # Only an explicitly registered schedule may extend the trace.
 SCHEDULES.update(LONG_KEYS)
 SCHEDULES['live_color'] = 'v@20,r@35'
 REC_SITES = {
@@ -264,12 +265,12 @@ def launch(build, master, upstream, output, arm, medium, inputs, preflight=False
            observer='ddc', schedule='normal', end_at=34):
     case_name = observer_case(medium, observer)
     # Keep the original state probes for the one-variable W8 STOP controls.
-    long_observer = observer in ('state', 'rec', 'decision', 'fields') and end_at == 48
+    long_observer = observer in ('state', 'rec', 'decision', 'fields') and end_at == EXTENDED_ENDS.get(schedule, 48)
     if (schedule == 'live_color' or end_at == 36) and not (
             schedule == 'live_color' and end_at == 36 and observer == 'rec'):
         raise ValueError('live_color requires the 36 s REC observer')
     if schedule in LONG_KEYS and not long_observer:
-        raise ValueError('late keys require a 48 s observation')
+        raise ValueError('late keys require their registered observation interval')
     delayed_state = long_observer or (schedule in ('half', 'stop_32', 'preview') and observer == 'state')
     if schedule != 'normal' and observer not in ('rec', 'decision') and not delayed_state:
         raise ValueError('schedule requires REC observer')
@@ -441,7 +442,7 @@ def main():
             run.add_argument('--factory', type=paths, help='previous local defaults store for journal readback only')
         run.add_argument('--medium', choices=('record', 'absent', 'unformatted', 'full'), default='record')
         run.add_argument('--observer', choices=('stock', 'plain', *DDC_OBSERVERS), default='ddc')
-        run.add_argument('--end-at', type=int, choices=(34, 36, 42, 48), default=34)
+        run.add_argument('--end-at', type=int, choices=(34, 36, 42, 48, *EXTENDED_ENDS.values()), default=34)
         run.add_argument('--schedule', choices=SCHEDULES, default='normal')
         run.add_argument('--arm', choices=ARMS, default='full')
         run.add_argument('--size', choices=('1080','2160'), default='1080')

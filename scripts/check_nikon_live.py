@@ -1,0 +1,196 @@
+"""Audit current-RAW diagnostic recording. Requires the private guest trace and model sources."""
+import argparse
+import ctypes as ct
+import json
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+from unittest.mock import patch
+
+import check_nikon_preroll as pre
+from check_nikon_preroll import avc, digest, fidelity, late, live, require, series
+from relink_nikon_live import EXPECTED
+from run_nikon_live import KEYS, ENDS
+
+IIP = {'iip_model.c': '91489d27bc439b5842f0842f0499cc29b87b918c0ffa033e4186fcaf2df0b105',
+       'iip_model.h': '5aff57588f88b00aa02665c0672960a61cf3e6f9a9fbd0e1b0ce684c2f20b094',
+       'iip_regs.h': 'b8d8ebdea38547116fa74129d47b07c5a54c548b717220aadb14520d0ccc7d8b'}
+DRIVER = '''
+#include "nikon_live_planes.h"
+static LiveRoute route;
+static LiveBuffers x;
+void setup(const void *p, size_t n) {
+    LOK(n == sizeof(route));
+    memcpy(&route, p, n);
+}
+void frame(const void *regs, const void *raw, void *out) {
+    live_develop(&x, regs, raw);
+    live_scale(&x, &route);
+    memcpy(out, x.middle, sizeof(x.middle));
+    memcpy((char *)out + sizeof(x.middle), x.frame, sizeof(x.frame));
+}
+'''
+Y = 2014*1130
+MID = Y*3//2
+NV12 = 1920*1080*3//2
+
+
+def compile_model(model, iip, tmp, route):
+    sensor, _ = live.compile_replay(model, tmp)
+    for name, sha in IIP.items():
+        data = (iip/name).read_bytes()
+        require(digest(data) == sha, 'different IIP: '+name)
+        (tmp/name).write_bytes(data)
+    (tmp/'driver.c').write_text(DRIVER)
+    subprocess.run(['cc', '-shared', '-fPIC', '-std=c11', '-O2', '-I', tmp, '-I', Path(__file__).parent,
+                    '-o', tmp/'route.so', tmp/'driver.c', tmp/'mipu_model.c', tmp/'iip_model.c', '-lm'], check=True)
+    lib = ct.CDLL(str(tmp/'route.so'))
+    lib.setup.argtypes = [ct.c_void_p, ct.c_size_t]
+    lib.frame.argtypes = [ct.c_void_p]*3
+    lib.setup.restype = lib.frame.restype = None
+    lib.setup(route, len(route))
+    return sensor, lib
+
+
+def render(sensor, scene, sample, g):
+    require(0 < g < 4096, 'unmarked frame')
+    if g >= 256:
+        for i in range(4):
+            scene[2350:2770, 672+1200*i:1872+1200*i] = 1480 if g & (256 << i) else 1012
+    return live.render_scene(sensor, scene, sample, g)
+
+
+def queue(lines, start, expected):
+    """Order by events, not by an association to the nearest timestamp."""
+    stages, takes, nals = {}, [], []
+    latest = used = skipped = clock = 0
+    pending = None
+    ended = False
+    for s in lines:
+        if not s.startswith(('TP ', 'LV ', 'PR ', 'DI ', 'BR ', 'VF ', 'PX ')):
+            continue
+        r = s.split()
+        require(r[0] not in ('PR', 'DI', 'BR') and r[2] != 'read', 'foreign input')
+        if r[:2] == ['LV', 'stage']:
+            t, g, count = map(int, r[2:5])
+            skipped += int(latest != used)
+            require(not pending and len(r) == 9 and all(re.fullmatch('[0-9a-f]{64}', h) for h in r[5:])
+                    and t > max(start, clock) and (not latest or g == latest+1) and skipped == count,
+                    'stage order or overwrite counter')
+            stages[g] = (t, r[5:])
+            latest, clock = g, t
+        elif r[0] == 'TP' and r[2] == 'sync':
+            require(not ended and pending is None and int(r[3]) == len(nals) and int(r[1]) >= clock
+                    and r[4] in ('0', '1'), 'unexpected sync')
+            clock = int(r[1])
+            ended = r[4] == '1'
+            if not ended:
+                require(int(r[6]) & 4095 == 15, 'guest GOP')
+                pending = 'take'
+        elif r[:2] == ['LV', 'take']:
+            require(pending == 'take' and latest > used and (not used or latest == used+1),
+                    'stale or omitted generation')
+            t, hashes = stages[latest]
+            age = clock-t
+            require(0 <= age < 33370000 and r[2:] == [str(clock), str(len(nals)), str(latest),
+                    str(age), hashes[-1]], 'old, future or different input')
+            takes.append(dict(sample=len(takes)+1, source_fe=latest, raw_ns=t, sync_ns=clock, age_ns=age,
+                              raw=hashes[0], y=hashes[1], c=hashes[2], diagnostic_sha256=hashes[3]))
+            used = latest
+            pending = 'nal'
+        elif r[0] == 'VF' and r[2] == 'nal':
+            require(pending == 'nal' and r[1:-1] == [str(clock), 'nal', str(len(nals)), '1', '1']
+                    and re.fullmatch('[0-9a-f]{64}', r[-1]), 'unpaired NAL')
+            nals.append((clock, r[-1]))
+            takes[-1]['vcl_sha256'] = r[-1]
+            pending = None
+    require(ended and not pending and len(nals) == expected
+            and all(len({r[k] for r in takes}) == expected for k in ('raw', 'diagnostic_sha256')),
+            'missing sync or repeated RAW/picture')
+    return stages, takes, nals
+
+
+def prove(directory, cfg, lines, stages, model, iip):
+    path = [s for s in lines if not (s.startswith('TP ') and ' sync ' in s or
+                                     s.startswith('VF ') and ' nal ' in s)]
+    jobs, writes, _, _ = fidelity.traffic(path, False, long_session=True)
+    rows = series.sequence(directory, jobs, writes)
+    ref = rows[55-series.FIRST]
+    route = (directory/'live-route.bin').read_bytes()
+    equal = 'LV equal 55 58 164696 198928 '+digest(route)
+    require([s for s in lines if s.startswith('LV equal ')] == [equal] and
+            lines[lines.index(equal)-1].startswith('JR seal 58 ') and
+            lines[lines.index(equal)+1].startswith('VF taps 58 ') and
+            ref['status'] == 'matched_scope' and ref['marker'] == 55, 'unbound calibration')
+    by_fe = {j['raw']: j for j in jobs.values()}
+    require(list(stages) == [g for g, j in by_fe.items() if j['time'] >= 40000000000], 'missing RAW stage')
+    regs = (directory/'regs-55.bin').read_bytes()
+    require(len(regs) == live.color.COLD_REGS and digest(regs) == jobs[58]['registers'], 'calibration color')
+    scene = live.marked_scene((directory/'replay/scene.bin').read_bytes(), cfg['initial']['../scene.bin'])
+    samples = {}
+    for i, line in enumerate(lines):
+        if line.startswith('LC fe '):
+            g = int(line.split()[2])
+            require(g not in samples, 'duplicate FE sample')
+            samples[g] = live.render(lines[i:i+3], by_fe[g], g)
+    with tempfile.TemporaryDirectory() as tmp:
+        sensor, lib = compile_model(model, iip, Path(tmp), route)
+        out = ct.create_string_buffer(MID+NV12)
+        for g in [55, *stages]:
+            job = by_fe[g]
+            raw = render(sensor, scene, samples[g], g)
+            require(len(raw) == 3040*1138 and digest(raw) == job['hashes'][0], 'sensor replay differs')
+            lib.frame(regs, raw, out)
+            data = out.raw
+            h = [digest(raw), digest(data[:Y]), digest(data[Y:MID]), digest(data[MID:])]
+            if g == 55:
+                require(h[:3] == job['hashes'] and h[-1] == ref['sha256'], 'calibration is not byte exact')
+            else:
+                require(job['pitch'] == 2016 and job['hashes'][1:] != h[1:3]
+                        and stages[g] == (job['time'], h), 'wrong color source or input binding')
+    return dict(reference=ref, route=digest(route), exposure_ref=samples[55]['exposure'],
+                exposure_active=sorted({samples[g]['exposure'] for g in stages}))
+
+
+def verify(directory, model, iip):
+    cfg, folder, lines = fidelity.envelope(directory/'replay', directory.with_suffix('.log'))
+    key = cfg['schedule']
+    expected = dict(preroll_early=60, live300=300, live360=360)[key]
+    require(cfg['binary'] == EXPECTED and cfg['observer'] == 'rec' and cfg['end_at'] == ENDS.get(key, 48)
+            and cfg['arm'] == 'late' and cfg['lane'] == cfg['build'].replace('C1.', '1')
+            and cfg['settings'] == list(map(list, live.request(1, 10, 'nlog')))
+            and cfg['bars'] == '1' and cfg['medium'] == 'record' and cfg['dump_w1'] and not cfg['quit_resets'],
+            'wrong diagnostic or reset')
+    run = json.loads((folder/'run.json').read_text())
+    events, trace = [[json.loads(s) for s in (folder/(name+'.jsonl')).read_text().splitlines()]
+                     for name in ('events', 'ddc')]
+    require(run['keys'] == KEYS[key] and [s for s in lines if s.startswith('LAB-HPD ')] ==
+            ['LAB-HPD 1 22000', 'LAB-HPD 0 36000'] and events == run['events']
+            and late.rec.classification(events, trace) == 'closed' and not any(r[0] == 'probe_error' for r in trace)
+            and [r[2]['report'] for r in trace if r[0] == 'handler'] == [[1, 18], [0, 18]], 'guest control')
+    late.cold.verify_transport(trace[:next(i for i, r in enumerate(trace) if r[0] == 'handler')+1])
+    pointer = late.cold.verify_flow(events, cfg['build'])
+    movie = folder/'DSC_0001.MOV'
+    late.cold.check_card(folder/'card.img', movie)
+    with patch.dict(pre.KEYS, KEYS):
+        times = pre.transition(cfg, trace, lines, pointer)
+    epochs = pre.profiles(directory, folder, cfg, lines, times)
+    stages, takes, nals = queue(lines, times['accepted'], expected)
+    banks, end = avc.inputs.batches(lines, cfg['build'], events, nals, True)
+    require(times['accepted'] < nals[0][0] < times['finished'] < end, 'wrong recording interval')
+    media = avc.movie(movie, nals, takes)
+    proof = prove(directory, cfg, lines, stages, model, iip)
+    return dict(build=cfg['build'], schedule=KEYS[key], times=times, epochs=epochs, banks=len(banks),
+                log=digest(directory.with_suffix('.log').read_bytes()), proof=proof, movie=media,
+                stages=len(stages), unused=[g for g in stages if g < takes[0]['source_fe'] or
+                                           g > takes[-1]['source_fe']], frames=takes)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('directory', type=Path)
+    parser.add_argument('--model', type=Path, required=True, help='pinned upstream qemu directory')
+    parser.add_argument('--iip', type=Path, required=True, help='IIP sources from the linked model')
+    args = parser.parse_args()
+    print(json.dumps(verify(args.directory, args.model, args.iip), indent=2, sort_keys=True))
