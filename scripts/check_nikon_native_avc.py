@@ -132,15 +132,22 @@ def video_tables(data):
     return list(mov.boxes(data, table.body, table.end)), audio
 
 
-def sample_tables(data, packets, pcm):
+def parameter_sets(codec, depth):
+    known = {8: '01f41028ffe1001467f41028aeb80f0044fcb0800001f4800075300201000568ee01af2c',
+             10: '01f41028ffe1001567f41028a6eb80f0044fcb0800001f48000753002001000568ee009bcb'}
+    require(depth in known and codec == bytes.fromhex(known[depth]), 'unexpected x264 configuration')
+    sps_end = 8+int.from_bytes(codec[6:8], 'big')
+    return codec[8:sps_end], codec[sps_end+3:]
+
+
+def sample_tables(data, packets, pcm, *, depth=8):
     """Check the writer's own sample lengths, STSS and full mdat allocation."""
     mdat = mov.one(mov.boxes(data), 'mdat')
     tables, audio = video_tables(data)
     entry = mov._child(data, mov.one(tables, 'stsd'), 'avc1', skip=8)
     avcc = mov._child(data, entry, 'avcC', skip=78)
     codec = data[avcc.body:avcc.end]
-    require(codec == bytes.fromhex('01f41028ffe1001467f41028aeb80f0044fcb0800001f4800075300201000568ee01af2c'),
-            'unexpected x264 configuration')
+    sps, pps = parameter_sets(codec, depth)
     count = len(packets)
     marks = [i for i, in mov._rows(data, mov.one(tables, 'stss'), 'I')]
     require(marks == list(range(1, count+1, 15))
@@ -163,11 +170,11 @@ def sample_tables(data, packets, pcm):
         require(begin == cursor < end <= mdat.end, 'unaccounted or overlapping media')
         cursor = end
     require(cursor == mdat.end, 'extra media tail')
-    return marks, codec[8:28], codec[31:], ctts_coverage(data, tables, count)
+    return marks, sps, pps, ctts_coverage(data, tables, count)
 
 
-def movie(path, nals, frames, *, repeat=False):
-    geometry = inspect_geometry(path)
+def movie(path, nals, frames, *, repeat=False, depth=8):
+    geometry = inspect_geometry(path, depth=depth)
     require((geometry['width'], geometry['height'], geometry['profile']) == (1920, 1080, 244), 'wrong SPS')
     data = path.read_bytes()
     packets, pcm = tracks(path, True)
@@ -175,7 +182,7 @@ def movie(path, nals, frames, *, repeat=False):
     shown = [p for p in shown if 'D' not in p['flags']]
     require(len(packets) == len(nals) == len(frames) and
             [p['pos'] for p in shown] == [p['pos'] for p in packets[1:]], 'coded count or edit mismatch')
-    marks, sps, pps, ctts = sample_tables(data, packets, pcm)
+    marks, sps, pps, ctts = sample_tables(data, packets, pcm, depth=depth)
     start_code = b'\0\0\0\1'
     embedded = sps + start_code + pps + start_code
     sizes = []
@@ -191,7 +198,7 @@ def movie(path, nals, frames, *, repeat=False):
                       malformed_prefix=embedded if repeat and i+1 not in marks else None)
         sizes.append(size)
     hashes = {i: frame['diagnostic_sha256'] for i, frame in enumerate(frames)}
-    decoded = lineage.decoded(path, [dict(source_read=i) for i in hashes], hashes)
+    decoded = lineage.decoded(path, [dict(source_read=i) for i in hashes], hashes, depth=depth)
     delta = Fraction(pcm) - Fraction(len(packets)*1001*48000, 30000)
     return dict(sha256=fidelity.digest(data), stss=marks, ctts=ctts,
                 malformed=len(packets)-len(marks) if repeat else 0,
