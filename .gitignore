@@ -676,6 +676,11 @@ camera_*
 !/tests/test_nikon_w8_lifetime.py
 !/docs/experiments/nikon-w8-lifetime.md
 
+# Offline exposure/profile crossover
+!/docs/experiments/nikon-exposure-profile.md
+!/scripts/check_nikon_exposure_profile.py
+!/tests/test_nikon_exposure_profile.py
+
 # Offline live recording and frame-continuity research
 !/docs/experiments/nikon-depthwriter.md
 !/docs/experiments/nikon-live-recording.md
