@@ -10,16 +10,22 @@ from relink_nikon_handoff import EXPECTED
 
 def bindings(lines, banks, nals):
     result = {}
+    positions = active.program_positions(lines)
+    reads = 0
     for j, line in enumerate(lines):
+        if line.startswith('AC load '):
+            reads += 1
         if not line.startswith('AC bind '):
             continue
         _, _, stamp, gen, ix, slot, original, y, c = line.split()
         i, t, d = int(ix), int(stamp), int(gen)
-        require(i == len(result) and i < len(nals) and d not in result, 'duplicate or omitted bind')
+        require(i == reads == len(result) and i < len(nals) and d not in result,
+                'missing, repeated or out-of-order bind')
         bank = banks[i//3][i%3]
         require(j and lines[j-1].startswith('AC row '+stamp+' '+gen+' ') and
                 lines[j-1].split()[-1] == original and int(slot) == bank['slot'] and
-                (y, c) == bank['pair'] and max(bank['program_ns']) < t < nals[i][0] and
+                (y, c) == bank['pair'] and active.programmed_before(positions, bank, j) and
+                max(bank['program_ns']) < t < nals[i][0] and
                 (not i or t > nals[i-1][0]), 'not bound to this live programmed bank')
         result[d] = (t, original, [y, c])
     require(len(result) == len(nals), 'missing handoff')
@@ -66,7 +72,8 @@ def verify(directory, model, iip, tape):
     proof = active.replay(directory, cfg, lines, jobs, writes, frames, 'handoff', model, iip, tape)
     return dict(build=cfg['build'], host=host_status(cfg), mode='handoff', times=times, epochs=epochs,
                 log=digest(directory.with_suffix('.log').read_bytes()), frames=frames,
-                alignment=alignment(frames), single_period=active.age_gate(frames),
+                alignment=alignment(frames), single_period=active.fixed_age_gate(frames),
+                freshness=active.age_gate(frames),
                 movie=video, coverage=coverage(lines, times, frames), proof=proof)
 
 

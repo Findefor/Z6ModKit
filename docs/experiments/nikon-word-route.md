@@ -107,8 +107,9 @@ allocator is required by the pixel comparison.
 First sync 381.531 / 382.339 ms after acceptance. The initial ten
 active FEs are not selected; eight selected FEs per long bound run
 follow the finish notification. In those runs age is 32.596–32.622 ms
-on C1.70 and 34.501–34.527 ms on C1.62. The separate one-period gate
-**fails on every C1.62 sample**, exactly one newer RAW at sync.
+on C1.70 and 34.501–34.527 ms on C1.62. All three independent
+[freshness criteria](nikon-active-validator-order.md)
+**fail on every C1.62 sample**, exactly one newer RAW at sync.
 
 Each 300-picture file has 480,480 stereo PCM frames (60: 96,096),
 no evidence of scene synchronization. One picture hidden by the edit
