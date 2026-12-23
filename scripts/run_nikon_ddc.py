@@ -261,6 +261,27 @@ def observer_case(medium, observer):
     return medium
 
 
+class ProcessWitness:
+    """Observe the driver-owned QEMU exit, not the status of an unrelated subprocess."""
+    def __init__(self, module):
+        self.module = module
+        self.guests = []
+
+    def __getattr__(self, name):
+        return getattr(self.module, name)
+
+    def Popen(self, cmd, *args, **kwargs):
+        process = self.module.Popen(cmd, *args, **kwargs)
+        if isinstance(cmd, list) and '-qmp' in cmd:
+            self.guests.append(process)
+        return process
+
+    def exit_code(self):
+        if len(self.guests) != 1 or self.guests[0].returncode is None:
+            raise ValueError('missing QEMU process status')
+        return self.guests[0].returncode
+
+
 def launch(build, master, upstream, output, arm, medium, inputs, preflight=False, factory=None,
            observer='ddc', schedule='normal', end_at=34):
     case_name = observer_case(medium, observer)
@@ -354,7 +375,10 @@ def launch(build, master, upstream, output, arm, medium, inputs, preflight=False
                 raise ValueError('guest not paused at QMP barrier')
             config.setdefault('qmp_barriers', []).append([Path.cwd().name, reply['return']['status']])
         try:
-            return qmp(channel, command, **options)
+            answer = qmp(channel, command, **options)
+            if command == 'quit' and 'return' not in answer:
+                raise ValueError('QMP rejected quit')
+            return answer
         except ConnectionResetError:
             if command != 'quit':
                 raise
@@ -385,6 +409,15 @@ def launch(build, master, upstream, output, arm, medium, inputs, preflight=False
                 sys.argv[pos] = str(end_at-10)
                 config['end_at'] = end_at
             config['initial'] = {str(f): checksum(f) for f in files if f.is_file()}
+        if os.getenv('LAB_QMP_BARRIER') == '1':
+            witness = ProcessWitness(drive.subprocess)
+            with patch.object(drive, 'subprocess', witness):
+                result = main()
+            code = witness.exit_code()
+            config.setdefault('qemu_exit', []).append([Path.cwd().name, code])
+            if code != 0:
+                raise ValueError('QEMU abnormal exit: '+str(code))
+            return result
         return main()
 
     def checksum(f):

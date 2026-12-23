@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from check_nikon_live import (EXPECTED, KEYS, avc, digest, fidelity, late, live,
-                              pre, prove, queue, require)
+                              pre, prove, queue, require, coverage, host_status)
 
 
 def admissions(trace, decisions):
@@ -71,6 +71,7 @@ def verify(directory, model, iip):
         late.cold.check_card(folder/'card.img', movie, ordinal=i+1)
         media = avc.movie(movie, nals, takes)
         movies.append(dict(times=span, frames=takes, movie=media, banks=len(banks), end=end,
+                           coverage=coverage(part, span, takes),
                            unused=[g for g in fresh if not takes[0]['source_fe'] <= g <= takes[-1]['source_fe']]))
     require(movies[0]['end'] < times[1]['intent'] and
             len({f['diagnostic_sha256'] for m in movies for f in m['frames']}) == 90, 'overlap or repeat')
@@ -79,7 +80,7 @@ def verify(directory, model, iip):
                     and r['state']['snapshot_tone'] == [1, 0, 0])
     epochs = pre.profiles(directory, folder, cfg, lines, dict(times[0], snapshot=snapshot))
     proof = prove(directory, cfg, lines, stages, model, iip)
-    return dict(build=cfg['build'], host='FAIL' if cfg['quit_resets'] else 'PASS', movies=movies,
+    return dict(build=cfg['build'], host=host_status(cfg), movies=movies,
                 epochs=epochs, proof=proof, log=digest(directory.with_suffix('.log').read_bytes()))
 
 
