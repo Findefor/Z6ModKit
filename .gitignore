@@ -752,3 +752,7 @@ camera_*
 !/docs/experiments/nikon-pcm-markers.md
 !/tests/test_nikon_pcm_markers.py
 !/scripts/run_nikon_pcm_neighbor.py
+!/scripts/relink_nikon_phase.py
+!/scripts/check_nikon_phase.py
+!/tests/test_nikon_phase.py
+!/docs/experiments/nikon-phase.md
