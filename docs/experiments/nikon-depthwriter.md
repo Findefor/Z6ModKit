@@ -1,7 +1,7 @@
 <a id="nikon-depthwriter"></a>
 # Current RAW → separate 10-bit developer → AVC → original MOV writer
 
-**C1.70 and C1.62, 60/60 PASS.** This is a true software precision
+**C1.70 and C1.62, 60/60 and 300/300 PASS.** This is a true software precision
 test, **not** an EXPEED packing result or native internal N-Log.
 Hardware NO-GO. [Physical W8 remains separate](nikon-w8-shadow.md).
 
@@ -90,6 +90,17 @@ still has 75 malformed samples; both normal codec controls retain
 geometry/parser path still requires eight bits. A parameter-set
 boundary must not reuse the media-span cursor.
 
+**C1.62 decisive extension PASS** under the same schedule and model.
+FE152–451, 300/300 exact and distinct, 299 presented, 480,480 PCM
+frames. All three planes exhibit all four low-bit classes. Eleven
+initial active FE were not selected; nine selected FE during drain.
+Age 0.261608 ms. The same 300 RAW and byte-control hashes, but only
+110 RAW times and 177 sync times equal the paired 8-bit run; the
+other 123 syncs are 13,056 ns later, STOP notification 1,152 ns
+earlier. Both post-run checks saw paused and both QEMU exit codes
+were zero. MOV SHA-256
+`6d0842f082a104e9ec3316b9aef350984f9ba6cb0951818fb90d4071b2d3ab58`.
+
 ## Reproduction and limits
 
 Same masters and load base 0x10020000 (only master addresses subtract
@@ -106,6 +117,7 @@ cp scripts/nikon_precision10.c "$private/"
 python3 /tools/relink_nikon_depthwriter.py
 python3 /tools/run_nikon_live.py capture "$build" /master /vendor /out/replay \
   --arm late --observer rec --tone nlog --schedule preroll_early --end-at 48
+# Long control: LAB_QMP_BARRIER=1, --schedule live300 --end-at 56
 # Host with pinned upstream model and separately pinned linked IIP sources
 "$py" scripts/check_nikon_depthwriter.py "$capture" --model "$model" --iip "$iip"
 "$py" -m unittest discover -s tests -p test_nikon_depthwriter.py
@@ -128,7 +140,7 @@ and a higher-precision implementation of the observed IIP stages.
   "conditions": "Off guest, same current RAW and N-Log register snapshot, separate high-precision developer and box scaler, all-intra lossless diagnostic AVC.",
   "limits": "No hardware or physical pitch inference. Synthetic model. Not native N-Log, nor a high-depth implementation of the stock IIP. Partial CTTS and first picture hidden.",
   "nodes": [
-    {"id":"claim.nikon-depthwriter-long","label":"The diagnostic word path also yields 300 unique exact pictures in one MOV.","builds":["C1.70"],"evidence":["emulated"],"hypothesis":"supported"},
+    {"id":"claim.nikon-depthwriter-long","label":"The diagnostic word path also yields 300 unique exact pictures in one MOV.","builds":["C1.70","C1.62"],"evidence":["emulated"],"hypothesis":"supported"},
     {"id": "claim.nikon-depthwriter-current", "label": "A guest MOV carries all 60 consecutive high-precision current-RAW pictures. The 10-bit SPS and all decoded planar words match, including low bits on Y, Cb and Cr.", "builds": ["C1.70", "C1.62"], "evidence": ["emulated"], "hypothesis": "supported"},
     {"id": "question.nikon-depthwriter-filter", "label": "How would a high-precision model of the observed IIP filters differ from this separate integer area scaler?", "builds": ["C1.70", "C1.62"], "evidence": ["unverified"], "hypothesis": "open"}
   ],

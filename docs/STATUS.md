@@ -23,7 +23,7 @@ C1.70 and 300-frame C1.62 barrier repeats also verify process exit 0.
 [10-bit guest MOV](experiments/nikon-depthwriter.md) · separate
 software MIPU tap and integer box scaler, planar 4:2:0, lossless
 diagnostic AVC. Exact decoded words including both low bits on Y/Cb/Cr
-for 60/60 on both builds and 300/300 on C1.70. Distinct from an
+for 60/60 and 300/300 on both builds. Distinct from an
 8-bit upshift and from a measured physical W8 packing.
 
 [Reverse HPD](experiments/nikon-reverse-hpd.md) · connecting the
