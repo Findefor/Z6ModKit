@@ -290,15 +290,30 @@ def audit(lines, hits, build, arm, rows, observed):
     return proof, workers
 
 
-def compare_control(arm, raw, control, same_movie):
-    keys = ('TP ', 'RS ', 'RP ', 'OW ', 'BY ', 'VF ', 'AC ', 'PX ', 'LE ', 'RU ', 'LS ')
+PROJECTION = ('TP ', 'RS ', 'RP ', 'OW ', 'BY ', 'VF ', 'AC ', 'PX ', 'LE ', 'RU ', 'LS ')
+# Only the reference is sealed: original ledger, instrumented base, guest MOV.
+# A late treatment can have the same prefix as base until the early treatment.
+REFERENCE = {
+    'C1.70': ('886a05427d2fe5719fb6d6d321919e136143344a30dd53f819b25cda2e84ff04',
+              '2c74ba9ec0f570cd72a2360a1e647d66c20dde82ad05a03f11386db010ae9089',
+              '3764a21ade7d2f67628a69da748b75a915d8dbbfca9d594490336b265cb38f41'),
+    'C1.62': ('4e1f4cea0fefefbe0263bfc5be1671ff7e68bc6f315b45bf05616489ae7e7a04',
+              '101a4502c73a21484e49db1c6618bbb8ca1705cd5230a65ac63f8b4fc8a28442',
+              '24708e1be3dd0ea5dc5db7556ba9ee1e6d29ba44e2c6ec369a119883375bc767'),
+}
+
+
+def compare_control(arm, raw, control, same_movie, build, reference_movie):
+    keys = PROJECTION + ('FC ',)
+    a, b = ([s for s in log if s.startswith(keys)] for log in (control, raw))
+    ref = REFERENCE[build]
+    require(digest('\n'.join(a).encode()) == ref[int(arm != 'base')] and
+            digest(reference_movie) == ref[2], 'different reference projection or guest MOV')
     if arm == 'base':
-        a, b = ([s for s in log if s.startswith(keys)] for log in (control, raw))
+        b = [s for s in b if not s.startswith('FC ')]
         require(same_movie and a == b and not any(s.startswith('FC ') for s in control),
                 'observer changed control')
         return dict(matched=len(a), movie_equal=True)
-    keys += ('FC ',)
-    a, b = ([s for s in log if s.startswith(keys)] for log in (control, raw))
     i = next((i for i, pair in enumerate(zip(a, b)) if pair[0] != pair[1]), None)
     require(i is not None, 'no intervention witness')
     x, y = a[i].split(), b[i].split()
@@ -324,7 +339,8 @@ def verify(directory, arm, elf, plugin, master, model, iip, tape, baseline):
     old, control, *rest = active.evidence(baseline, ledger.LAUNCHER)
     require(old['build'] == build and old['initial'] == cfg['initial'] and host_status(old) == 'PASS',
             'different reference fixture')
-    projection = compare_control(arm, raw, control, movie.read_bytes() == rest[-1].read_bytes())
+    reference_movie = rest[-1].read_bytes()
+    projection = compare_control(arm, raw, control, movie.read_bytes() == reference_movie, build, reference_movie)
     events = [json.loads(s) for s in (movie.parent/'events.jsonl').read_text().splitlines()]
     frames = active.chain(lines, jobs, writes, banks, nals, 'color', times)
     rows = ledger.join(lines, build, events, jobs, frames, banks, active.programmed_rows(lines))

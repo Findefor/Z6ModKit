@@ -3,6 +3,7 @@ from copy import deepcopy
 from pathlib import Path
 import sys
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'scripts'))
 import check_nikon_fence as fence
@@ -65,10 +66,20 @@ class Fence(unittest.TestCase):
         first = 'FC 1 ack 0 0 0 0 7fc'+' 0'*10
         second = first.replace('7fc', '7bc')
         control = [tick, first]
-        self.assertEqual(fence.compare_control('run', [tick, second], control, False)['matched'], 1)
-        for alt in (control, [tick, second.replace('ack', 'irq')], [tick+'0', second]):
+        ref = ('', fence.digest('\n'.join(control).encode()), fence.digest(b'movie'))
+        with patch.dict(fence.REFERENCE, {'C1.70': ref}):
+            def compare(raw, baseline=control, movie=b'movie'):
+                return fence.compare_control('run', raw, baseline, False, 'C1.70', movie)
+
+            treatment = [tick, second]
+            self.assertEqual(compare(treatment)['matched'], 1)
+            for alt in (control, [tick, second.replace('ack', 'irq')], [tick+'0', second]):
+                with self.assertRaises(ValueError):
+                    compare(alt)
             with self.assertRaises(ValueError):
-                fence.compare_control('run', alt, control, True)
+                compare(treatment, control+['TP 456 iip 16 0'])
+            with self.assertRaises(ValueError):
+                compare(treatment, movie=b'different')
 
     def test_no_partial_or_cross_build_store(self):
         tag = dict(pc=0x10308bb4, address=144, width=4, seq=12, cpu=1)
