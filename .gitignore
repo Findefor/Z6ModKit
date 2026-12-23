@@ -715,3 +715,9 @@ camera_*
 !/tests/test_nikon_preroll_tail.py
 !/tests/test_nikon_reverse.py
 !/tests/test_nikon_source_phase.py
+
+# Offline Bayer spatial model comparison
+!/docs/experiments/nikon-spatial.md
+!/scripts/check_nikon_spatial.py
+!/scripts/nikon_spatial.c
+!/tests/test_nikon_spatial.py
