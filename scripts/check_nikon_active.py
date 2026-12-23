@@ -72,6 +72,9 @@ def current_bus(bus):
 
 
 def choose(mode, original, stores):
+    if mode == 'single':
+        require(len(stores) == 1, 'not a one-store control')
+        return original
     require(mode in ('off', 'color', 'w8', 'route', 'handoff') and len(stores) == 2, 'invalid selector')
     return stores[0] if mode in ('w8', 'route', 'handoff') and original not in stores else original
 
@@ -113,7 +116,8 @@ def rows(lines, jobs, writes, mode, destinations=None):
             require(take and row is None and not started and gen not in witness and
                     take[2:6] == [t, '0', turn, str((int(turn)-1) % 8)] and
                     take[6] == dst and take[-1] == old and j['pitch'] == 2016 and
-                    [v['ring'] for v in stores] == [0, 1] and gen not in resolved and
+                    ([v['ring'] for v in stores] in ([0], [1]) if mode == 'single'
+                     else [v['ring'] for v in stores] == [0, 1]) and gen not in resolved and
                     all(j['time'] == v['time'] < int(t) and v['rows'] == [1130, 565] and
                         int(v['c'], 16)-int(v['y'], 16) == 1130*2016 for v in stores)
                     and new == choose(mode, old, [v['y'] for v in stores]), 'unbound W8 selection')

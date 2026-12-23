@@ -744,3 +744,7 @@ camera_*
 !/scripts/relink_nikon_combined.py
 !/tests/test_nikon_word_route.py
 !/docs/experiments/nikon-word-route.md
+!/scripts/relink_nikon_single_store.py
+!/scripts/check_nikon_single_store.py
+!/tests/test_nikon_single_store.py
+!/docs/experiments/nikon-single-store.md
