@@ -33,6 +33,11 @@ class Binding(unittest.TestCase):
                 handoff.bindings(self.program+bad, self.banks, self.nals)
         with self.assertRaisesRegex(ValueError, 'programmed bank'):
             handoff.bindings(self.lines+self.program, self.banks, self.nals)
+        with self.assertRaisesRegex(ValueError, 'programmed bank'):
+            handoff.bindings(self.program+['TP 28 slot 1084 1 7']+self.lines, self.banks, self.nals)
+        with self.assertRaisesRegex(ValueError, 'out-of-order bind'):
+            handoff.bindings(self.program+['AC load 32 0 0 5 6 9 5 6 y c h']+self.lines,
+                             self.banks, self.nals)
 
     def test_lag_sweep_uses_common_support_and_excludes_foreign_sources(self):
         rows = [dict(original_y=str(i), pair=[str(i-3)], programmed=[str(i-3)],

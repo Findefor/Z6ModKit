@@ -95,8 +95,9 @@ def rows(lines, jobs, writes, mode, destinations=None):
             elif tag in ('iip', 'sync'):
                 require(path is None and len(witness) == completed, 'incomplete W1 before timer')
                 if tag == 'sync':
-                    sync = completed, latest_raw
+                    sync = (completed, latest_raw) if event[4] == '0' else None
                 else:
+                    require(sync is None, 'IIP timer between sync and AVC read')
                     take = row = bound = None
                     started = False
         elif s.startswith('RS take '):
@@ -174,12 +175,22 @@ def exclude_other_outputs(lines):
 
 
 def program_positions(lines):
-    return {s: i for i, s in enumerate(lines) if s.startswith('TP ') and s.split()[2:4] == ['slot', '1084']}
+    slots = {}
+    for i, line in enumerate(lines):
+        if line.startswith('TP '):
+            event = line.split()
+            if event[2:4] == ['slot', '1084']:
+                slots.setdefault(int(event[4]), []).append((i, int(event[1]), int(event[5])))
+    return slots
 
 
 def programmed_before(positions, slot, before):
-    return all(positions.get(f'TP {t} slot 1084 {slot["slot"]+j} {int(address, 16)}', before) < before
-               for j, (t, address) in enumerate(zip(slot['program_ns'], slot['pair'])))
+    for j, (stamp, address) in enumerate(zip(slot['program_ns'], slot['pair'])):
+        history = positions.get(slot['slot']+j, ())
+        latest = next((entry for entry in reversed(history) if entry[0] < before), None)
+        if latest is None or latest[1:] != (stamp, int(address, 16)):
+            return False
+    return True
 
 
 def chain(lines, jobs, writes, banks, nals, mode, times, destinations=None):

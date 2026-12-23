@@ -11,12 +11,16 @@ from relink_nikon_handoff import EXPECTED
 def bindings(lines, banks, nals):
     result = {}
     positions = active.program_positions(lines)
+    reads = 0
     for j, line in enumerate(lines):
+        if line.startswith('AC load '):
+            reads += 1
         if not line.startswith('AC bind '):
             continue
         _, _, stamp, gen, ix, slot, original, y, c = line.split()
         i, t, d = int(ix), int(stamp), int(gen)
-        require(i == len(result) and i < len(nals) and d not in result, 'duplicate or omitted bind')
+        require(i == reads == len(result) and i < len(nals) and d not in result,
+                'missing, repeated or out-of-order bind')
         bank = banks[i//3][i%3]
         require(j and lines[j-1].startswith('AC row '+stamp+' '+gen+' ') and
                 lines[j-1].split()[-1] == original and int(slot) == bank['slot'] and

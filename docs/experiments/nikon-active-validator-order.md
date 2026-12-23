@@ -15,12 +15,14 @@ remain valid observations.
 
 ## Inputs and observed results
 
-Against #101 main `ec38204`, the reduced row control was accepted and
-the old age report returned `status: PASS, newer_raw: 1`. No master
-or guest is needed for either regression test. The changed verifier
-rejects the late resolution, bind before slot programming, inverted path and
-DMA proof, and a read before completion; unbound control arms
-still do not require a synthetic bind. C1.70 and C1.62 use the same
+Against #101 main `ec38204`, the reduced row control was accepted,
+as was the same mutation of the W1 order and bus join on each original
+60-picture route replay. The old age report returned
+`status: PASS, newer_raw: 1`. No master or guest is needed for either
+reduced test. The changed verifier rejects the late resolution on both
+builds, a bind before programming or against an already superseded
+slot, inverted path and DMA proof, and a read before completion.
+Unbound control arms still do not require a synthetic bind. C1.70 and C1.62 use the same
 validators and existing build-specific #101 evidence at load base
 `0x10020000`. No new QEMU execution or device I/O is needed.
 
@@ -37,12 +39,25 @@ python3 -m unittest discover -s tests -p test_nikon_active.py
 python3 -m unittest discover -s tests -p test_nikon_handoff.py
 ```
 
+The 22 original #101 host reports (11 per build) reproduce all original
+fields, including the log hash, picture hashes, host status and MOV
+clock. This includes the six discontinuous off/color/W8 controls;
+they were not promoted to full-stream passes. For the other sixteen
+reports (route, handoff, word route and word handoff, 60 and 300 each),
+the observed intervals include both 33,356,944 and 33,370,000 ns:
+
+| Build | Host recheck | Fixed age | Actual period | Newest RAW at sync |
+|---|---:|---|---|---|
+| C1.70 | PASS 11/11 | PASS | PASS | PASS |
+| C1.62 | PASS 11/11 | FAIL on every sample | FAIL on every sample | FAIL on every sample |
+
 ## Evidence and limits
 
 Each W1 DMA path and complete receipt must follow the take and any
 resolution/bind in log order, even when their virtual timestamps
-are identical. The bound arm must see both programmed slot words
-before binding; all arms require them before sync. A frame consumes
+are identical. The bound arm must see both current programmed slot
+words before binding, after the previous sample's read; all arms
+require the current words before sync. A frame consumes
 only completions observed before sync, with matching virtual times,
 planes and hashes. The absence of a full W1 for a refused source is
 not a completed write. No change to source selection, period,

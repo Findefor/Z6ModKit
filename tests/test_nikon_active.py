@@ -115,6 +115,7 @@ class Active(unittest.TestCase):
                     [take, row, written, path, planes, sync, load],
                     [take, row, path, planes, written, sync, load],
                     [take, row, path, written, sync, load, planes],
+                    [*lines[:-1], 'TP 60 iip 4 0', load],
                     [take, row, path, written, planes, load, sync]):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 active.rows(bad, jobs, writes, 'route')
