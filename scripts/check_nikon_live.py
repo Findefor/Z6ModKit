@@ -61,10 +61,10 @@ def render(sensor, scene, sample, g):
     return live.render_scene(sensor, scene, sample, g)
 
 
-def queue(lines, start, expected):
+def queue(lines, start, expected, *, skipped=0):
     """Order by events, not by an association to the nearest timestamp."""
     stages, takes, nals = {}, [], []
-    latest = used = skipped = clock = 0
+    latest = used = clock = 0
     pending = None
     ended = False
     for s in lines:
