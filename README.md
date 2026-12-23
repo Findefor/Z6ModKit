@@ -97,7 +97,18 @@ cd Z6ModKit
 python3 scripts/check_repository.py
 ```
 
-To run the same public commands as [GitHub Actions](.github/workflows/checks.yml):
+[GitHub Actions](.github/workflows/checks.yml) runs the full public suite
+on Ubuntu with Python 3.12 for every pull request. Updates to the same PR
+cancel older runs. Pushing a branch or merging a PR does not start a second
+run. Direct pushes to the default branch are covered by the daily run.
+
+- Native sources, shell scripts, Dockerfiles and changes to recognized
+  OS or native-library calls in Python also select macOS 15 with Python 3.12.
+  Use the manual run for platform-sensitive changes outside those filters.
+- Dependency and CI changes, the daily run at 01:17 UTC and manual runs
+  select all three environments, including Ubuntu with Python 3.9.
+
+To run the same public commands locally:
 
 ```sh
 python3 -m venv .venv

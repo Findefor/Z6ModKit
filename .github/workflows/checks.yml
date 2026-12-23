@@ -1,28 +1,74 @@
 name: Repository checks
 
 on:
-  push:
   pull_request:
+  schedule:
+    - cron: '17 1 * * *'  # 01:17 UTC
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  select:
+    name: Select test environments
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.select.outputs.matrix }}
+    steps:
+      - if: github.event_name == 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: select
+        name: Check the merge result against its base
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        shell: python3 -I {0}
+        run: |
+          import json
+          import os
+          import subprocess
+
+          base = os.environ["BASE"]
+          full = native = True
+          if base:
+              # Include deleted paths and both sides of renames. No API file limit.
+              diff = ["git", "diff", "--no-renames", "--name-only", "-z"]
+              paths = subprocess.check_output(diff + [base, "HEAD"]).split(b"\0")
+              full = any(p.startswith((b".github/workflows/", b".github/actions/", b"requirements"))
+                         or p in (b"pyproject.toml", b"setup.py", b"setup.cfg", b"uv.lock")
+                         for p in paths)
+              native = any(p.lower().endswith((b".c", b".h", b".cpp", b".s", b".sh", b".dockerfile"))
+                           or p == b"scripts/check_repository.py" for p in paths)
+              if not (full or native):
+                  # Also catch OS-specific Python changes, including removals.
+                  pattern = (r"sys\.platform|platform\.|os\.(name|uname)|ctypes|\.CDLL|"
+                             r"\.dylib|darwin|win32|fcntl|posix|\.so\b|-dynamiclib|-shared")
+                  native = bool(subprocess.check_output(diff + ["-G", pattern, base, "HEAD", "--", "*.py"]))
+
+          jobs = [{"os": "ubuntu-24.04", "python": "3.12"}]
+          if full:
+              jobs.append({"os": "ubuntu-24.04", "python": "3.9"})
+          if full or native:
+              jobs.append({"os": "macos-15", "python": "3.12"})
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              print("matrix=" + json.dumps({"include": jobs}), file=out)
+
   check:
+    needs: select
     name: ${{ matrix.os }} / Python ${{ matrix.python }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-24.04
-            python: '3.9'
-          - os: ubuntu-24.04
-            python: '3.12'
-          - os: macos-15
-            python: '3.12'
+      matrix: ${{ fromJSON(needs.select.outputs.matrix) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
