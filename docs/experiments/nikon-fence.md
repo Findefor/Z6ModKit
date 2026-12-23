@@ -96,7 +96,11 @@ Start at CMD 800h (`edge`) or +440 enable (`run`), end at CMD 2000h.
 The first difference from the instrumented control in the ordered
 TP/RS/RP/OW/BY/VF/AC/PX/LE/RU/LS/FC projection is the ACK status
 operand: turn 0, 7BC→7FC after 195,464 / 197,318 equal records; or
-turn 15, 7FC→7BC after 200,289 / 202,146. The second contrast keeps
+turn 15, 7FC→7BC after 200,289 / 202,146. The prefix alone is insufficient:
+substituting the +440 arm for the control in the CMD contrast used
+to pass on both builds. Pin the **entire reference** projection
+(newline-separated records, no trailing newline) and guest MOV,
+not the treatment result. Both substitutions now fail. The second contrast keeps
 the same admission and initial AVC timing. Subsequent scheduling can
 diverge. This is a test of a mechanism, not a calibrated device fix.
 
@@ -201,6 +205,7 @@ cadence. Separate descriptor storage from pixel-surface reuse.
     {"id":"claim.nikon-fence-listener","label":"Bank 9 listener bit 0 can post the worker event without setting the refill flag; bit 2 can set the flag without posting.","hypothesis":"supported","evidence":["static","emulated"]},
     {"id":"claim.nikon-fence-release","label":"The last of two native owner clears leads to +94 release after two IIP ticks even when no refill runs.","hypothesis":"supported","evidence":["static","emulated"]},
     {"id":"claim.nikon-fence-edge","label":"Moving just channel 0 unit 4 to command bank entry restores all 60 intact W8 copies and fresh W1 reads.","hypothesis":"refuted","evidence":["emulated"]},
+    {"id":"claim.nikon-fence-reference","label":"A matching prefix up to the CMD edge identifies the original timing reference.","hypothesis":"refuted","evidence":["emulated"]},
     {"id":"claim.nikon-fence-depth","label":"A matching pass or fail branch uniquely verifies the builder count.","hypothesis":"refuted","evidence":["emulated"]},
     {"id":"claim.nikon-fence-row-one","label":"In the unmodified timing C1.70 short guest, one row-one request sees depth three and seven more miss the flag; neither changed timing arm has those misses.","builds":["C1.70"],"hypothesis":"supported","evidence":["emulated"]},
     {"id":"question.nikon-fence-obligation","label":"Does native +90 insertion carry a separate ownership obligation through the first use of its descriptor?","hypothesis":"open","evidence":["unverified"]}
@@ -212,6 +217,7 @@ cadence. Separate descriptor storage from pixel-surface reuse.
     ["claim.nikon-fence-release","supports","question.nikon-ledger-fence"],
     ["claim.nikon-fence-edge","depends_on","claim.nikon-supply-zero"],
     ["claim.nikon-fence-edge","depends_on","claim.nikon-fence-release"],
+    ["claim.nikon-fence-reference","depends_on","claim.nikon-fence-listener"],
     ["claim.nikon-fence-depth","depends_on","claim.nikon-supply-zero"],
     ["claim.nikon-fence-row-one","depends_on","claim.nikon-supply-no-attempt"],
     ["claim.nikon-fence-row-one","depends_on","claim.nikon-fence-listener"],
