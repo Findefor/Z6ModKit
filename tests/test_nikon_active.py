@@ -104,3 +104,11 @@ class Active(unittest.TestCase):
             active.avc.inputs.verify_timers(lines)
             with self.assertRaisesRegex(ValueError, 'programmed words'):
                 active.programmed_rows(lines)
+
+    def test_non_w1_chroma_overlap_on_actual_not_programmed_pair(self):
+        load = 'AC load 6 0 0 1000 2000 7 800000 9ffe00 h i j'
+        path = 'PX 0 path 4 3 1000 2000 1024 576 1024 1024'
+        active.exclude_other_outputs([path, load])
+        for base in ('800001', '9ffe01'):
+            with self.assertRaisesRegex(ValueError, 'overlaps'):
+                active.exclude_other_outputs([path.replace('2000', base), load])

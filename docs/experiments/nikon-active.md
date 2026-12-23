@@ -82,7 +82,10 @@ takes outside the selected span. Both mutations now fail per build.
 
 Join these original RS takes, two completed stores, their pitch/height,
 the resolved IIP row, actual consumer, W1 full-plane writes and the
-last unoverwritten Y/C pair at the actual encoder read. Require
+last unoverwritten Y/C pair at the actual encoder read. Exclude
+overlap with every observed non-W1 output on both actual planes,
+not just the programmed pair (the older PX-read check cannot see
+these new AC reads). Require
 5,343,106 current pixel byte reads (including repeated accesses),
 164,696 other bytes with the W3 cache or 164,256 when W1 evaluates
 2D directly, with the respective consumer split. Match both plane

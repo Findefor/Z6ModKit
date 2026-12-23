@@ -117,7 +117,24 @@ def rows(lines, jobs, writes, mode, destinations=None):
     return resolved, witness
 
 
+def exclude_other_outputs(lines):
+    """The legacy PX-read check does not see the new synchronous AC reads."""
+    other = []
+    inputs = set()
+    for line in lines:
+        if line.startswith('PX '):
+            r = line.split()
+            if r[2] == 'path' and r[4] != '1':
+                other.extend(fidelity.plane_ranges(*r[5:7], *map(int, r[7:])))
+        elif line.startswith('AC load '):
+            y, c = line.split()[8:10]
+            inputs.update(fidelity.plane_ranges(y, c, 1920, 1080, 1920, 1920))
+    for a, b in inputs:
+        require(all(b <= c or d <= a for c, d in other), 'other observed window overlaps AVC input')
+
+
 def chain(lines, jobs, writes, banks, nals, mode, times, destinations=None):
+    exclude_other_outputs(lines)
     resolved, witness = rows(lines, jobs, writes, mode, destinations)
     frames = []
     raw_times = [j['time'] for j in jobs.values()]
