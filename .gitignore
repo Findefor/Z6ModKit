@@ -765,3 +765,7 @@ camera_*
 !/scripts/check_nikon_ledger.py
 !/tests/test_nikon_ledger.py
 !/docs/experiments/nikon-ledger.md
+!/scripts/relink_nikon_single_store.py
+!/scripts/check_nikon_single_store.py
+!/tests/test_nikon_single_store.py
+!/docs/experiments/nikon-single-store.md
