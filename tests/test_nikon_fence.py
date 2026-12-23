@@ -79,6 +79,43 @@ class Fence(unittest.TestCase):
             with self.assertRaises(ValueError):
                 fn({}, e, {**tag, **change}, 100, 0, build)
 
+    def test_terminal_tail_proves_same_activation(self):
+        lanes = [hit(i, 'lane', r1=3, r4=80, r5=k, r10=80+8*k)
+                 for i, k in zip((1, 2, 3, 5, 6, 7), (2, 3, 1, 4, 5, 0))]
+        scan = hit(8, 'all_done', r0=11, r4=80)
+        tail = hit(9, 'tail', 1040, 77, r0=0x43080001, r1=80, r2=91)
+        terminal = hit(10, 'terminal', 1040, 77, r0=0x43080001, r1=80, r2=91)
+        member = hit(11, 'member', 1016, r4=55, r7=80, r8=99)
+        gate = hit(4, 'gate', 952, r4=55)
+        notify = hit(12, 'notify', 1016, r5=55, r7=80, r8=99)
+        rows = [*lanes, scan, tail, terminal, member, notify]
+        pc = dict(terminal=90)
+        fence.graph(rows, gate, notify, 99, pc)
+        for key in ('cpu', 'stack', 'lr', 'job', 'frame'):
+            changed = deepcopy(rows)
+            if key in ('cpu', 'stack'):
+                for e in changed[5:7]:
+                    if key == 'cpu':
+                        e.cpu ^= 1
+                    else:
+                        e.r[13] += 8
+            elif key == 'lr':
+                changed[7].r[14] ^= 4
+            else:
+                changed[-1].r[7 if key == 'job' else 8] += 8
+            with self.assertRaises(ValueError):
+                fence.graph(changed, gate, changed[-1], 99, pc)
+
+    def test_count_requires_exact_queue_not_just_success_branch(self):
+        for pos, expected, wrong in ((4, 3, 1), (5, 4, 99)):
+            e = hit(pos, 'depth', r0=expected, r1=123)
+            fence.verify_depth(e, 123, [2, 4], [3, 4])
+            with self.assertRaises(ValueError):
+                fence.verify_depth(e, 456, [2, 4], [3, 4])
+            e.r[0] = wrong
+            with self.assertRaises(ValueError):
+                fence.verify_depth(e, 123, [2, 4], [3, 4])
+
     def test_projection_preserves_ledger_positions(self):
         lines, hits = fence.project(['a', 'FC 1 gate'+' 0'*15, 'b'])
         self.assertEqual((lines, hits[0].pos, hits[0].cpu), (['a', 'b'], 1, 1))

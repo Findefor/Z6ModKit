@@ -160,7 +160,19 @@ projection records and byte-identical MOV versus the original ledger.
 ```
 
 Hide one of 26 required events in memory per original control, from
-ACK to destructor. All 52 changes rejected. A new C1.70 +440
+ACK to destructor. All 52 changes rejected. A separate review
+found that the first checker accepted **4→99** and **3→1** in the
+depth register on both builds: the branch direction was unchanged.
+Now require the exact pool and independent +90 depth immediately
+before each comparison, including failed attempts. All four mutations
+reject. A second review control moved the lane-0 store and scan
+together to another CPU or stack or changed only the tail link, job
+or frame. Require the four-byte unwind and nine-register pop at
+`1024549E / 10245362` through BX, unchanged LR at terminal entry and
+the same job and frame at notification. All ten formerly accepted
+changes now reject. The six original reports are unchanged.
+
+A new C1.70 +440
 overlap comes from the same Thumb STRD pattern at `10308BB4` as
 `10308AC2` on C1.62. Require the exact four-byte overlap and the
 ledger's post-return order. As with the earlier site the observer
@@ -189,6 +201,7 @@ cadence. Separate descriptor storage from pixel-surface reuse.
     {"id":"claim.nikon-fence-listener","label":"Bank 9 listener bit 0 can post the worker event without setting the refill flag; bit 2 can set the flag without posting.","hypothesis":"supported","evidence":["static","emulated"]},
     {"id":"claim.nikon-fence-release","label":"The last of two native owner clears leads to +94 release after two IIP ticks even when no refill runs.","hypothesis":"supported","evidence":["static","emulated"]},
     {"id":"claim.nikon-fence-edge","label":"Moving just channel 0 unit 4 to command bank entry restores all 60 intact W8 copies and fresh W1 reads.","hypothesis":"refuted","evidence":["emulated"]},
+    {"id":"claim.nikon-fence-depth","label":"A matching pass or fail branch uniquely verifies the builder count.","hypothesis":"refuted","evidence":["emulated"]},
     {"id":"claim.nikon-fence-row-one","label":"In the unmodified timing C1.70 short guest, one row-one request sees depth three and seven more miss the flag; neither changed timing arm has those misses.","builds":["C1.70"],"hypothesis":"supported","evidence":["emulated"]},
     {"id":"question.nikon-fence-obligation","label":"Does native +90 insertion carry a separate ownership obligation through the first use of its descriptor?","hypothesis":"open","evidence":["unverified"]}
   ],
@@ -199,6 +212,7 @@ cadence. Separate descriptor storage from pixel-surface reuse.
     ["claim.nikon-fence-release","supports","question.nikon-ledger-fence"],
     ["claim.nikon-fence-edge","depends_on","claim.nikon-supply-zero"],
     ["claim.nikon-fence-edge","depends_on","claim.nikon-fence-release"],
+    ["claim.nikon-fence-depth","depends_on","claim.nikon-supply-zero"],
     ["claim.nikon-fence-row-one","depends_on","claim.nikon-supply-no-attempt"],
     ["claim.nikon-fence-row-one","depends_on","claim.nikon-fence-listener"],
     ["claim.nikon-fence-release","supports","question.nikon-fence-obligation"]

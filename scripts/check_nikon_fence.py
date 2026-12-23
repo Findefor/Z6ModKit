@@ -1,6 +1,6 @@
 """Join the native IIP notification, frame retirement and actual scheduled W8 copy."""
 import argparse
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right
 from collections import Counter
 from dataclasses import dataclass
 import json
@@ -166,7 +166,8 @@ def joined_release(hits, pc, build, frame, release, returns):
     find, remove = (one(hits, name, lambda e: e.r[4] == frame) for name in ('find', 'remove'))
     local(bit, left, find, remove, cb)
     ordered(task, bit)
-    require(task.cpu == bit.cpu and task.sp == bit.sp+32 and mask and bit.r[1] == mask and
+    require(task.cpu == bit.cpu and task.sp == bit.sp+32 and mask and not mask & (mask-1) and
+            bit.r[1] == mask and
             find.r[0] == remove.r[1] != 0 and find.r[1] == frame and cb.r[:2] == [0x41a0008, cb.sp],
             'wrong secondary mask/list completion')
 
@@ -199,6 +200,8 @@ def graph(hits, gate, notify, frame, pc):
             all(e.r[1] == 3 and e.r[10] == job+e.r[5]*8 for e in lanes) and
             gate.cpu == lanes[3].cpu and gate.sp+48 == lanes[3].sp and
             gate.r[4] == member.r[4] == notify.r[5] and scan.r[0] == 11 and
+            scan.cpu == tail.cpu and scan.sp+40 == tail.sp and tail.lr == terminal.lr and
+            notify.r[7:9] == [job, frame] and
             tail.r[:3] == terminal.r[:3] == [0x43080001, job, pc['terminal'] | 1] and
             member.r[0] == 0 and member.sp+24 == terminal.sp and member.cpu == terminal.cpu,
             'wrong lane or group completion')
@@ -207,6 +210,14 @@ def graph(hits, gate, notify, frame, pc):
     local(tail, terminal)
     local(member, notify)
     return lanes
+
+
+def verify_depth(depth, pool, positions, depths):
+    # FC.pos points to the NEXT ordinary record. In particular a list
+    # mutation at exactly this index must not affect the sampled count.
+    i = bisect_left(positions, depth.pos)-1
+    require(i >= 0 and depth.r[1] == pool and depth.r[0] == depths[i],
+            'worker count differs from reconstructed W8 FIFO')
 
 
 def audit(lines, hits, build, arm, rows, observed):
@@ -220,7 +231,10 @@ def audit(lines, hits, build, arm, rows, observed):
     end, = [i for i, args in commands if args == ['3072', '8192']]
     begin = {'base': end, 'edge': cmd, 'run': running}[arm]
     require(cmd < running < end, 'wrong coding window')
-    events = {e.pos: e for e in ledger.observations(lines, build)}
+    observations = ledger.observations(lines, build)
+    events = {e.pos: e for e in observations}
+    pool = ledger.PARAM[build][0]
+    _, mutations, depths = supply.queue_prefixes(observations, pool, ledger.lists(observations, pool))
 
     def between(start, stop):
         return hits[bisect_right(positions, start):bisect_right(positions, stop)]
@@ -239,6 +253,8 @@ def audit(lines, hits, build, arm, rows, observed):
         window = between(ticks[index], ticks[index+1])
         wake = interrupt(window, pc, build, grouped)
         gate, depth, copies = service(window, wake, pc, build)
+        if depth is not None:
+            verify_depth(depth, pool, mutations, depths)
         if workers:
             require(turn == workers[-1]['turn']+1 and gate.r[0] == int(pending or grouped),
                     'interrupted service or wrong sticky refill state')
