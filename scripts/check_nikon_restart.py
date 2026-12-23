@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from check_nikon_live import (EXPECTED, KEYS, avc, digest, fidelity, late, live,
-                              pre, prove, queue, require, coverage, host_status)
+                              pre, prove, queue, require, coverage, host_status, clock_evidence)
 
 
 def admissions(trace, decisions):
@@ -47,6 +47,7 @@ def verify(directory, model, iip):
             and cfg['schedule'] == 'live_twice' and run['keys'] == KEYS['live_twice']
             and [s for s in lines if s.startswith('LAB-HPD ')] == ['LAB-HPD 1 22000', 'LAB-HPD 0 36000']
             and [x[0] for x in run['files']] == ['DSC_0001.MOV', 'DSC_0002.MOV'], 'wrong guest')
+    clock = clock_evidence(lines, cfg['end_at'])
     events, trace = [[json.loads(s) for s in (folder/(name+'.jsonl')).read_text().splitlines()]
                      for name in ('events', 'ddc')]
     require(events == run['events'], 'changed events')
@@ -80,8 +81,12 @@ def verify(directory, model, iip):
                     and r['state']['snapshot_tone'] == [1, 0, 0])
     epochs = pre.profiles(directory, folder, cfg, lines, dict(times[0], snapshot=snapshot))
     proof = prove(directory, cfg, lines, stages, model, iip)
-    return dict(build=cfg['build'], host=host_status(cfg), movies=movies,
-                epochs=epochs, proof=proof, log=digest(directory.with_suffix('.log').read_bytes()))
+    report = dict(build=cfg['build'], host=host_status(cfg), timing=clock, movies=movies,
+                  epochs=epochs, proof=proof, log=digest(directory.with_suffix('.log').read_bytes()))
+    for name in ('quit_resets', 'qmp_barriers', 'qemu_exit'):
+        if name in cfg:
+            report[name] = cfg[name]
+    return report
 
 
 if __name__ == '__main__':

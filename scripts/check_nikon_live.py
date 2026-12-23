@@ -11,6 +11,7 @@ from unittest.mock import patch
 import check_nikon_preroll as pre
 from check_nikon_preroll import avc, digest, fidelity, late, live, require, series
 from relink_nikon_live import EXPECTED
+from run_nikon_ddc import host_status
 from run_nikon_live import KEYS, ENDS
 
 IIP = {'iip_model.c': '91489d27bc439b5842f0842f0499cc29b87b918c0ffa033e4186fcaf2df0b105',
@@ -127,15 +128,65 @@ def coverage(lines, times, takes):
                 first_sync_delay_ns=takes[0]['sync_ns']-begin)
 
 
-def host_status(cfg):
-    cases = ['defaults', 'record']
-    if 'qmp_barriers' in cfg:
-        require([r[0] for r in cfg['qmp_barriers']] == cases and
-                all(r[1] != 'running' for r in cfg['qmp_barriers']), 'missing host barrier')
-    if 'qemu_exit' in cfg:
-        require('qmp_barriers' in cfg and cfg['qemu_exit'] == [[case, 0] for case in cases],
-                'unexpected emulator exit')
-    return 'FAIL' if cfg['quit_resets'] else 'PASS'
+KEY_EDGE = re.compile(r'expeed6\.keys: movie-record (?:down|up) at (\d+)\.(\d{3}) s')
+PAUSE = re.compile(r'z6ii: EMU_PAUSE_AT: pausing at virtual (\d+) ms')
+HPD = re.compile(r'LAB-HPD [01] (\d+)')
+MS = 1_000_000
+
+
+def clock_evidence(lines, end_at):
+    """Tie RAW and AVC times to interleaved controls and the programmed timers."""
+    floor = horizontal = vertical = raw = syncs = keys = terminal = 0
+    pauses = []
+    deadline = None
+    ending = False
+    for line in lines:
+        if line.startswith('TP '):
+            _, stamp, event, *args = line.split()
+            ns = int(stamp)
+            require(ns >= floor, 'virtual clock order or control anchor')
+            floor = ns
+            if event == 'raw':
+                raw += 1
+            if event == 'tg':
+                register, value = map(int, args)
+                if register == 0x3000:
+                    horizontal = value & 0xFFFF
+                if register == 0x3004:
+                    vertical = value
+            # The pinned model's EXPEED_H264=fe uses the live SIF TG period.
+            period = (horizontal+1)*(vertical+1)*1000//72
+            if event == 'arm':
+                register, command, due = map(int, args)
+                if register == 0x440 and command & 1:
+                    require(deadline is None and 10**9//240 <= period <= 10**9
+                            and due == ns+period, 'AVC start timer')
+                    deadline, ending = due, False
+                if register == 0xC00 and command == 0x2000:
+                    require(deadline is not None and not ending and due == ns+MS,
+                            'AVC ending timer')
+                    deadline, ending = due, True
+            if event == 'sync':
+                require(ns == deadline and args[1] == str(int(ending)), 'AVC sync deadline')
+                syncs += 1
+                terminal += int(ending)
+                deadline = None if ending else ns+period
+        elif (key := KEY_EDGE.fullmatch(line)):
+            # Key logs round virtual seconds to milliseconds.
+            ns = int(key[1])*10**9 + int(key[2])*MS
+            require(floor <= ns+MS//2, 'virtual clock order or REC anchor')
+            floor = max(floor, ns-MS//2)
+            keys += 1
+        elif (pause := PAUSE.fullmatch(line)) or (hpd := HPD.fullmatch(line)):
+            # These observers print truncated virtual milliseconds.
+            ns = int((pause or hpd)[1])*MS
+            require(floor < ns+MS, 'virtual clock order or pause/HPD anchor')
+            floor = max(floor, ns)
+            if pause:
+                pauses.append(ns)
+    require(raw and syncs and keys and terminal and deadline is None
+            and pauses == [10**10, end_at*10**9], 'incomplete virtual clock evidence')
+    return dict(raw=raw, syncs=syncs, key_edges=keys, terminal=terminal, pause_ns=pauses[-1])
 
 
 def prove(directory, cfg, lines, stages, model, iip, *, observe=None):
@@ -191,6 +242,7 @@ def single(directory, binary):
             and cfg['settings'] == list(map(list, live.request(1, 10, 'nlog')))
             and cfg['bars'] == '1' and cfg['medium'] == 'record' and cfg['dump_w1'] and set(cfg['quit_resets']) <= {'record', 'defaults'},
             'wrong diagnostic or reset')
+    clock = clock_evidence(lines, cfg['end_at'])
     run = json.loads((folder/'run.json').read_text())
     events, trace = [[json.loads(s) for s in (folder/(name+'.jsonl')).read_text().splitlines()]
                      for name in ('events', 'ddc')]
@@ -208,7 +260,7 @@ def single(directory, binary):
     stages, takes, nals = queue(lines, times['accepted'], expected)
     banks, end = avc.inputs.batches(lines, cfg['build'], events, nals, True)
     require(times['accepted'] < nals[0][0] < times['finished'] < end, 'wrong recording interval')
-    report = dict(build=cfg['build'], host=host_status(cfg), coverage=coverage(lines, times, takes),
+    report = dict(build=cfg['build'], host=host_status(cfg), timing=clock, coverage=coverage(lines, times, takes),
                 quit_resets=cfg['quit_resets'], schedule=KEYS[key], times=times, epochs=epochs, banks=len(banks),
                 log=digest(directory.with_suffix('.log').read_bytes()),
                 stages=len(stages), unused=[g for g in stages if g < takes[0]['source_fe'] or
