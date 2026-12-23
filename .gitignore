@@ -761,3 +761,7 @@ camera_*
 !/scripts/run_nikon_writer_service.py
 !/tests/test_nikon_writer_service.py
 !/docs/experiments/nikon-writer-service.md
+!/scripts/nikon_ledger.c
+!/scripts/check_nikon_ledger.py
+!/tests/test_nikon_ledger.py
+!/docs/experiments/nikon-ledger.md
