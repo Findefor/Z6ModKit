@@ -726,3 +726,4 @@ camera_*
 !/scripts/check_nikon_spatial.py
 !/scripts/nikon_spatial.c
 !/tests/test_nikon_spatial.py
+!/docs/nikon/native-comparison.md

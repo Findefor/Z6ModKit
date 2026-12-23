@@ -5,6 +5,9 @@ actually executed on C1.70 and C1.62. This directory is a **documentary**
 layer, not a simulator of the entire camera. No command below contacts a
 camera or downloads anything. Run at repository root; JSON goes to stdout.
 
+[Native pipeline and spatial fidelity: external comparison](native-comparison.md) ·
+Pinned cross-camera sources, RAW provenance, scoped findings and offline tests.
+
 ## Run a control
 
 ```sh
