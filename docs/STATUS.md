@@ -15,8 +15,9 @@ corresponding accepted START. First sync lags acceptance by about
 after STOP. Independent decode matches every diagnostic input.
 FHD 30000/1001, 8-bit 4:2:0, exact coded PCM duration. The edit
 hides the first picture of each clip; CTTS only covers the first third.
-Some long runs reset QMP at host quit after closure; check the
-separate host and barrier results, not just MOV hashes.
+Long runs without the host barrier reset QMP at quit after closure;
+the barrier repeats pass with byte-identical MOVs. The 360-frame
+C1.70 and 300-frame C1.62 barrier repeats also verify process exit 0.
 
 [Pre-clamp precision](experiments/nikon-precision10.md) →
 [10-bit guest MOV](experiments/nikon-depthwriter.md) · separate

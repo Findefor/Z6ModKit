@@ -123,6 +123,11 @@ Guest and host PASS at that scope. This probe is after VTIME-END;
 the comparison does not identify a socket-level cause. The initial
 barrier run did not capture process status; the current optional
 barrier also checks the quit reply and each actual QEMU exit code.
+The C1.70 360-frame and C1.62 300-frame barrier repeats **both PASS**:
+paused at both checkpoints, no reset, both QEMU processes exit 0.
+The per-frame ledgers, guest event times, banks and MOV bytes match
+their non-barrier controls. C1.70 360 SHA-256
+`afaec05ff38c69cffbf9df2e74432218eb2dbb46d099136cb04f5f2f94424610`.
 A failed host check cannot be excused by the media result.
 
 ## Private reproduction
