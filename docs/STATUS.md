@@ -1,8 +1,56 @@
 # Z6ModKit research status
 
-Updated 23 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
+Updated 24 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
-## Native buffer ownership and recording fidelity · offline model
+## Native buffer lifetime and frame ordering · offline model
+
+**No continuous 60-picture pass on original addresses.** All pairs
+are C1.70 / C1.62. Measurement and guest file publication are not
+the recording gate.
+
+* [Release context](experiments/nikon-ledger.md#release-context-recheck-after-102):
+  the old check accepted 18/20 CPU, stack and return-link mutations;
+  the new check rejects all 20. Twelve archived ledger, command and
+  single-store reports retain their previous fields. Common-free entry,
+  return to the caller, a subsequent heap write, pool reuse and last
+  pixel consumption are different observations.
+* [Native release](experiments/nikon-fence.md): the bank-9 listener
+  has separate per-frame wake and grouped refill signals. A graph
+  terminal and another task remove owner bits 2 and 1 in either order.
+  The last clear leads to +94 release two IIP ticks after +A8 assignment,
+  with or without a successful four-input copy.
+* [Quartet supply](experiments/nikon-supply.md): relative row 0 has
+  only three entries at return. On row 1 in the prior 300-picture
+  controls **68 / 55 of 75** miss despite four at the FIFO head.
+  The short C1.70 trace separates one early depth-three check from
+  seven skipped requests. Moving just unit 4 to bank entry from either
+  CMD or +440 restores row 1, **not** row 0. Both variants still give
+  only **10 / 10** intact current reads out of 60 and **10 / 0**
+  also newest RAW. Neither authorizes a longer or 10-bit trial.
+* [CMD order](experiments/nikon-command-order.md), separate archival
+  arm: predicted 3,1,2 and lag 0,3,3 at every coded position. On both
+  builds 60 object matches, 55 / 58 actual expected W1 writes read,
+  45 / 45 also intact through W8 copy. Losses at 3,4,11 modulo 12.
+  **59 distinct images** per 60 decoded; ten backward edges between
+  adjacent intact RAW generations, nine after the edit. Only 20
+  explicit composition offsets. Do not reinterpret older as newest.
+* [PCM lifetime](experiments/nikon-pcm-lifetime.md): the original
+  14,160-frame deficit corresponds to a 295-tick head cut. The
+  extended probes see a copy from a still-armed RX address and silence
+  **before** cancellation. In the separate 60/63 pre-roll close case
+  the fifth audio entry is never offered: 149 / 150 more tail ticks
+  would be needed under the measured split rule with a free slot.
+  This is not a shared audio/video root cause or proof of scene sync.
+* [Source review](nikon/native-comparison.md) includes Z7 II v0.42.0,
+  Wonder Lantern Z30 and qemu-expeed. No dependency change, camera
+  access or physical EXPEED inference. **Hardware NO-GO.**
+
+**Next:** trace an independent +90 lifetime obligation at insertion,
+transfer or cancellation. A different IRQ phase alone does not let a
+four-input request consume a descriptor before all four exist.
+
+
+## Previous native buffer ownership and recording fidelity · offline model
 
 **No consecutive unredirected N-Log stream.** All pairs below are
 C1.70 / C1.62. The [same-boot ledger](experiments/nikon-ledger.md)
@@ -43,13 +91,13 @@ store overlaps +2C after release and before the +90 consumer.
   [Writer readiness](experiments/nikon-writer-service.md), separate
   pre-roll close case: 60 waits with one video and zero audio entries,
   then flush without file service for 61–63. Added XQD latency acts
-  after the pop. The missing fifth audio entry remains unexplained.
+  after the pop. See the later PCM lifetime trace above for the missing fifth entry.
 * [External sources](nikon/native-comparison.md) refreshed separately;
   simulation pins unchanged. Guest firmware owns admission, queue and
   bank programming, and MOV/FAT. Synthetic input, FE55 color retention,
   modeled DMA/timing and diagnostic AVC remain. **Hardware NO-GO.**
 
-**Next:** identify the release signal two IIP ticks after frame
+**Earlier question:** identify the release signal two IIP ticks after frame
 assignment while the four-command consumer still needs its first
 sources. Do not equate acquisition, coded order and presentation.
 

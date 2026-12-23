@@ -62,3 +62,42 @@ class Ledger(unittest.TestCase):
         for change in (dict(address=0x12b), dict(width=2), dict(width=8)):
             with self.assertRaises(ValueError):
                 ledger.source_writer({}, src, dict(tag, **change), 0x100, 0, 'C1.62')
+
+
+    def test_release_activation_is_local_to_this_call(self):
+        for build, child_lr in (('C1.70', 0x102ce6c5), ('C1.62', 0x102ce311)):
+            def valid(cpu):
+                def site(pos, kind, r0, r4, sp, lr):
+                    e = event(pos, kind, {0: r0, 4: r4, 9: sp, 10: lr}, cpu)
+                    e.pc = ledger.sites(build)[kind]
+                    return e
+                end = ledger.sites(build)[10] | 1
+                return dict(frame=44, release=site(1, 9, 33, 44, 80, 0),
+                            child=site(2, 4, 22, 33, 72, child_lr),
+                            free=site(3, 4, 33, 44, 80, end),
+                            clear=site(4, 10, 0, 44, 80, end))
+            for cpu in (0, 1):
+                ledger.release_context(valid(cpu), build)
+            c = valid(1)
+            c['free'].cpu = c['clear'].cpu = 0
+            with self.assertRaisesRegex(ValueError, 'context'):
+                ledger.release_context(c, build)
+            for key in ('release', 'child', 'free', 'clear'):
+                for field in ('cpu', 'stack', 'frame', 'r8'):
+                    with self.subTest(build=build, key=key, field=field):
+                        c = valid(1)
+                        if field == 'cpu':
+                            c[key].cpu = 0
+                        else:
+                            c[key].r[dict(stack=9, frame=4, r8=8)[field]] += 8
+                        with self.assertRaisesRegex(ValueError, 'context'):
+                            ledger.release_context(c, build)
+            for key in ('child', 'free', 'clear'):
+                c = valid(0)
+                c[key].r[10] ^= 2
+                with self.assertRaises(ValueError):
+                    ledger.release_context(c, build)
+            c = valid(0)
+            del c['child']
+            with self.assertRaises(ValueError):
+                ledger.release_context(c, build)

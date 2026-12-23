@@ -105,6 +105,55 @@ is PolyForm Noncommercial 1.0.0, Git blob
 remain historical and do not describe the new head. Check applicable terms
 before any reuse; no external source code is incorporated here.
 
+## P5: lifetime and completion refresh — 23 December 2026
+
+Checked 21:00 UTC against GitHub default branches and immutable source. This
+is source review only: no code execution, new camera measurement or simulation
+pin change. Commit dates are distinct from the review and release dates.
+
+* **Z7 II v0.42.0:** [`44e63c8c0c1275fa5151d3374ff084ff5d4712d6`](https://github.com/JKWTCN/z7ii-extensions/tree/44e63c8c0c1275fa5151d3374ff084ff5d4712d6),
+  main commit 2026-12-23 14:50:01 UTC, [tag and release](https://github.com/JKWTCN/z7ii-extensions/releases/tag/v0.42.0)
+  published 14:56:49 UTC; root MIT, license blob
+  `011f20405c5d74de6edc0e65d1372a55277c2b13`. The
+  [nine-commit, 77-path comparison](https://github.com/JKWTCN/z7ii-extensions/compare/b613dc27e658a320467a0c33f255585796117fdb...44e63c8c0c1275fa5151d3374ff084ff5d4712d6)
+  changes AF, still-photo and shared-peer components, not the earlier movie
+  open-gate ownership file. The release reports an on-demand wake of the
+  second E6 worker with matched modules, and author-tested Z7 II still/AF
+  cases. In [AF peer source](https://github.com/JKWTCN/z7ii-extensions/blob/44e63c8c0c1275fa5151d3374ff084ff5d4712d6/extensions/sdk/core/subject_af_peer.c#L67-L116),
+  an unmatched reply prevents a new peer request from overwriting remote
+  pixels after timeout/cancellation; requests carry sequence and epoch and
+  the reply is checked separately from wake. This is a useful **negative
+  control design**, not evidence that Z6 II W1/AVC uses this mailbox, that
+  wake means completion, or that a stock return has occurred. The prior
+  [movie Y/UV reference accounting](../experiments/nikon-return-window.md#nikon-return-window)
+  remains the more directly relevant candidate; it is extension-specific.
+* **Wonder Lantern Z30:** [`e587d80082c1e907ddcfd3e796c4a5af2a07e7a2`](https://github.com/WonderLantern/wonder-lantern-z30/tree/e587d80082c1e907ddcfd3e796c4a5af2a07e7a2),
+  main 2026-12-23 16:06:45 UTC. [Five commits, 115 paths](https://github.com/WonderLantern/wonder-lantern-z30/compare/697a78ae84cd15fad2ec020029276a05dbf788d1...e587d80082c1e907ddcfd3e796c4a5af2a07e7a2)
+  primarily modify menu framework, AF and tracking. The changed
+  [video bitrate UI](https://github.com/WonderLantern/wonder-lantern-z30/blob/e587d80082c1e907ddcfd3e796c4a5af2a07e7a2/src/z30_extensions/features/video/bitrate_ui.py)
+  describes settings for subsequent native movie configurations, not active
+  encoder writes or completion; its own record marks physical verification
+  false. No new movie-buffer or PCM lifetime result is established by this
+  reviewed delta. Root [LICENSE](https://github.com/WonderLantern/wonder-lantern-z30/blob/e587d80082c1e907ddcfd3e796c4a5af2a07e7a2/LICENSE)
+  blob `df8c75cb6585917a4e9ee86a74c479c754577122` states MIT with sound and
+  white-box exclusions; the bitrate file itself carries a Community License
+  header, so check both file and notices before reuse. No code is reused here.
+* **qemu-expeed:** main remains
+  [`a1c3a4c17bb431e17543b1fd88cc19e0c400c82d`](https://github.com/abaeyens/qemu-expeed/tree/a1c3a4c17bb431e17543b1fd88cc19e0c400c82d),
+  2026-12-21 20:43:59 UTC; source and audio behavior as in P7 above. Its
+  [README](https://github.com/abaeyens/qemu-expeed/blob/a1c3a4c17bb431e17543b1fd88cc19e0c400c82d/README.md)
+  says GPL-2.0-or-later; inspect individual file headers as well. Model TX
+  snapshot and RX completion do not explain the missing fifth PCM entry or
+  establish physical audio/video clock alignment.
+
+**Next discriminating Z6 II question:** bind generation and both plane
+intervals to the final actual consumer read, completion/receipt, return and
+first overlapping write; compare delayed-consumer, cancellation and repeated
+address/absent-completion negatives. Independently join PCM source/read,
+completion, READY queue and close on the same timeline; do not identify decode
+order with capture or presentation order. These are proposed offline controls,
+not measurements from these external repositories.
+
 ## Discriminating offline questions — all open
 
 1. **Spatial provenance.** If the active movie window carries more scene

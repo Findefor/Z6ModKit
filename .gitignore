@@ -751,6 +751,11 @@ camera_*
 !/scripts/check_nikon_pcm_markers.py
 !/docs/experiments/nikon-pcm-markers.md
 !/tests/test_nikon_pcm_markers.py
+!/scripts/check_nikon_pcm_lifetime.py
+!/scripts/run_nikon_pcm_lifetime.py
+!/scripts/relink_nikon_pcm_lifetime.py
+!/tests/test_nikon_pcm_lifetime.py
+!/docs/experiments/nikon-pcm-lifetime.md
 !/scripts/run_nikon_pcm_neighbor.py
 !/scripts/relink_nikon_phase.py
 !/scripts/check_nikon_phase.py
@@ -773,3 +778,15 @@ camera_*
 !/scripts/check_nikon_model.py
 !/tests/test_nikon_model.py
 !/docs/experiments/nikon-model.md
+!/scripts/build_nikon_fence.py
+!/scripts/check_nikon_fence.py
+!/scripts/check_nikon_listener.py
+!/scripts/relink_nikon_fence.py
+!/tests/test_nikon_fence.py
+!/docs/experiments/nikon-fence.md
+!/scripts/check_nikon_command_order.py
+!/tests/test_nikon_command_order.py
+!/docs/experiments/nikon-command-order.md
+!/scripts/check_nikon_supply.py
+!/tests/test_nikon_supply.py
+!/docs/experiments/nikon-supply.md
