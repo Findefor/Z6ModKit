@@ -118,8 +118,8 @@ correct contemporaneous registers and RAW before calling it.
 [#95's actual path](../../patches/nikon-native-avc.patch) reads an 8-bit
 NV12 pair and forwards 3,110,400 bytes to FFmpeg on the sync. Feeding
 these larger planes through that interface would truncate or translate
-the input. The [existing verifier](../../scripts/check_nikon_native_avc.py)
-also requires the exact 8-bit `avcC`, and its geometry helper rejects
+the input. At the #99 baseline the [verifier](../../scripts/check_nikon_native_avc.py)
+also required the exact 8-bit `avcC`, and its geometry helper rejected
 nonzero depth-minus-eight fields. A separate model backend can pass
 these samples as `yuv420p10le`; to test the guest MOV, it must preserve
 the actual 10-bit SPS/PPS into `avcC`, budget the measured AU sizes,
@@ -129,6 +129,10 @@ not the source of the new payload. That full writer test, timing, PCM,
 real-time performance, sensor fidelity and hardware are outside this
 prototype. This card supplies an input and a discriminator, not a
 new REC route, 10-bit firmware switch, or native lease.
+
+**Follow-up:** [live diagnostic guest MOV](nikon-depthwriter.md)
+tests this boundary with an explicit 10-bit path. The default 8-bit
+checks remain strict. This does not change the scope of the host run.
 
 ## Reproduce locally
 

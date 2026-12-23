@@ -29,8 +29,10 @@ for 60/60 on both builds and 300/300 on C1.70. Distinct from an
 virtual sink during stock recording does **not** make new N-Log or
 HLG frames. Off persists through recording; delayed state update
 after close, no modeled automatic STOP. [Source phase](experiments/nikon-source-phase.md)
-· earlier W8 selection precedes the #99 gaps: all 16 on one phase
-on C1.70, but only 19 of 25 there on C1.62. No allocator attribution.
+· in the 81-tick #98 source, mismatched W8 selections precede all
+16 holds in phase 3 on C1.70; only 19 of 25 holds fall there on
+C1.62. The first 60 reproduce #99’s 13 and 15 holds, respectively.
+No allocator attribution.
 [Final triple](experiments/nikon-preroll-tail.md) · reconstructed
 61–63 payloads and descriptors survive bank ACK and terminal readback,
 but not in the file. Exact PCM does not certify publication or

@@ -76,7 +76,8 @@ published and bit-exact decoded word frames (299 presented), 480,480
 PCM frames, 10.010 coded seconds. SHA-256
 `bbf3728561469f76f4a04c62f3cbe161e978e433396d9ebca9dd8366b9ee54a5`.
 All 300 RAW and parallel byte-control hashes match the corresponding
-8-bit run. 71 syncs are time-identical, 171 later by 13,056 ns and
+8-bit run. 268 RAW timestamps and 71 syncs are time-identical. Of the other
+syncs, 171 are later by 13,056 ns and
 58 later by 26,112 ns. Age 31.933432–31.972600 ms. STOP notification
 3.190656 ms later; eight selected FE follow it. Ten initial active FE
 are not selected. Both QMP status replies say paused, no quit reset;
