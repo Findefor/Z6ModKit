@@ -686,6 +686,7 @@ camera_*
 !/docs/nikon/live-comparison.md
 !/scripts/check_nikon_depthwriter.py
 !/scripts/check_nikon_drain.py
+!/scripts/check_nikon_drain_stage.py
 !/scripts/check_nikon_live.py
 !/scripts/check_nikon_precision10.py
 !/scripts/check_nikon_preroll_tail.py
@@ -698,10 +699,12 @@ camera_*
 !/scripts/relink_nikon_drain.py
 !/scripts/relink_nikon_live.py
 !/scripts/relink_nikon_reverse.py
+!/scripts/run_nikon_drain_stage.py
 !/scripts/run_nikon_live.py
 !/scripts/run_nikon_reverse.py
 !/tests/test_nikon_depthwriter.py
 !/tests/test_nikon_drain.py
+!/tests/test_nikon_drain_stage.py
 !/tests/test_nikon_live.py
 !/tests/test_nikon_precision10.py
 !/tests/test_nikon_preroll_tail.py

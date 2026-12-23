@@ -34,10 +34,13 @@ after close, no modeled automatic STOP. [Source phase](experiments/nikon-source-
 16 holds in phase 3 on C1.70; only 19 of 25 holds fall there on
 C1.62. The first 60 reproduce #99’s 13 and 15 holds, respectively.
 No allocator attribution.
-[Final triple](experiments/nikon-preroll-tail.md) · reconstructed
-61–63 payloads and descriptors survive bank ACK and terminal readback,
-but not in the file. Exact PCM does not certify publication or
-source-scene synchronization. [External comparison](nikon/live-comparison.md).
+[Final triple](experiments/nikon-preroll-tail.md) · in the late #99
+control on both builds, samples 61–63 survive ACK and terminal readback.
+All 63 reach the guest callback and staging copy. The last three pass
+tail formatting and the fifth writer enqueue, but the observed file
+requests cover only four groups of 15. The exact dequeue decision
+remains open. Exact PCM does not certify publication or source-scene
+synchronization. [External comparison](nikon/live-comparison.md).
 
 **Boundary and next question**: Nikon executes admission, buffer service,
 START/STOP and MOV writing in the guest. The successful diagnostics
