@@ -361,8 +361,8 @@ C1.62 `01cd376d2b88071dab3d2b8c96b5ffad9425acc35a2a8dd701247d1f7ff2e097`.
 The analyzer rejects a wrong staging destination, changed threshold or
 tail count, failed final enqueue, shifted notice/FS/container pointer, and
 same-length altered callback data. No camera, publication or hardware
-behavior inferred. Next witness: the file worker's dequeue outcome and
-its decision before any file request for the final three pictures.
+behavior inferred. The [writer closure follow-up](nikon-writer-closure.md)
+observes the file worker's dequeue independently of this staging capture.
 
 <details>
 <summary>Evidence graph · staging through the file worker inlet</summary>
