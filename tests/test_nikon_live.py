@@ -19,6 +19,43 @@ def ledger():
             'TP 17 sync 2 1 0 8207']
 
 
+def clocked_ledger():
+    start = 40_000_000_000
+    period = 33_370_000
+    first, second = start+period, start+2*period
+    end = second+4_000_000
+    stamps = {11: start+1, 12: first-1, 13: first, 14: second-2, 16: second, 17: end}
+    rows = []
+    for line in ledger():
+        row = line.split()
+        index = 2 if row[0] == 'LV' else 1
+        row[index] = str(stamps[int(row[index])])
+        if row[:2] == ['LV', 'stage']:
+            rows.append(f'TP {row[2]} raw {row[3]}')
+        if row[:5] == ['TP', str(end), 'sync', '2', '1']:
+            rows.append(f'TP {end-1_000_000} arm 3072 8192 {end}')
+        rows.append(' '.join(row))
+    return ['z6ii: EMU_PAUSE_AT: pausing at virtual 10000 ms',
+            'TP 38900000000 tg 12288 30736853',
+            'TP 38900000024 tg 12292 5111',
+            'expeed6.keys: movie-record up at 39.100 s',
+            f'TP {start} arm 1088 33566723 {first}', *rows,
+            'expeed6.keys: movie-record down at 40.100 s',
+            'z6ii: EMU_PAUSE_AT: pausing at virtual 48000 ms']
+
+
+def offset_ledger(rows, start, delay, *, offset_deadlines=False):
+    for line in rows:
+        row = line.split()
+        if row[0] in ('TP', 'VF', 'LV'):
+            index = 2 if row[0] == 'LV' else 1
+            if int(row[index]) >= start:
+                row[index] = str(int(row[index])+delay)
+                if offset_deadlines and row[0] == 'TP' and row[2] == 'arm':
+                    row[-1] = str(int(row[-1])+delay)
+        yield ' '.join(row)
+
+
 class LiveTests(unittest.TestCase):
     def test_latest_only(self):
         stages, reads, nals = live.queue(ledger(), 10, 2)
@@ -49,6 +86,31 @@ class LiveTests(unittest.TestCase):
                  .replace('17 sync', '33370015 sync') for s in ledger()]
         with self.assertRaisesRegex(ValueError, 'old, future'):
             live.queue(lines, 10, 2)
+
+    def test_clock_is_not_derived_from_the_queue_under_test(self):
+        rows = clocked_ledger()
+        start = 39_999_000_000
+        times = dict(accepted=start, finished=40_175_000_000)
+        original = live.queue(rows, start, 2)[1]
+        self.assertEqual(live.clock_evidence(rows, 48),
+                         dict(raw=3, syncs=3, key_edges=2, terminal=1, pause_ns=48_000_000_000))
+        shifted = list(offset_ledger(rows, start, 100_000_000, offset_deadlines=True))
+        moved = live.queue(shifted, start, 2)[1]
+        self.assertEqual([x['age_ns'] for x in original], [x['age_ns'] for x in moved])
+        self.assertEqual([x['source_fe'] for x in original], [x['source_fe'] for x in moved])
+        before = live.coverage(rows, times, original)['first_sync_delay_ns']
+        after = live.coverage(shifted, times, moved)['first_sync_delay_ns']
+        self.assertEqual(after-before, 100_000_000)
+        with self.assertRaisesRegex(ValueError, 'REC anchor'):
+            live.clock_evidence(shifted, 48)
+
+    def test_sync_must_fire_at_the_independent_timer_deadline(self):
+        rows = clocked_ledger()
+        for bad in ([line for line in rows if ' arm 1088 ' not in line],
+                    [line.replace('40070740000 sync', '40070740001 sync') for line in rows],
+                    [line.replace('40070740000', '40070740001') for line in rows]):
+            with self.assertRaisesRegex(ValueError, 'AVC (sync deadline|ending timer)'):
+                live.clock_evidence(bad, 48)
 
     def test_extension_is_opt_in(self):
         self.assertNotIn('live300', run.ddc.SCHEDULES)
@@ -90,14 +152,27 @@ class HostTests(unittest.TestCase):
         self.assertEqual(probe.exit_code(), 0)
 
     def test_guest_output_cannot_erase_a_host_failure(self):
-        cfg = dict(quit_resets=['record'])
-        self.assertEqual(live.host_status(cfg), 'FAIL')
-        cfg.update(quit_resets=[], qmp_barriers=[['defaults', 'paused'], ['record', 'paused']],
-                   qemu_exit=[['defaults', 0], ['record', -9]])
-        with self.assertRaises(ValueError):
-            live.host_status(cfg)
-        cfg['qemu_exit'][1][1] = 0
+        cfg = dict(quit_resets=[], qmp_barriers=[['defaults', 'paused'], ['record', 'paused']],
+                   qemu_exit=[['defaults', 0], ['record', 0]])
         self.assertEqual(live.host_status(cfg), 'PASS')
+        self.assertEqual(live.host_status(dict(cfg, quit_resets=['record'])), 'FAIL')
+        for state in ('running', 'internal-error', 'shutdown', 'prelaunch', None):
+            with self.subTest(state=state):
+                witness = [['defaults', 'paused'], ['record', state]]
+                self.assertEqual(live.host_status(dict(cfg, qmp_barriers=witness)), 'FAIL')
+        for exit_code in (-9, 1, None, False, 0.0):
+            with self.subTest(exit_code=exit_code):
+                witness = [['defaults', 0], ['record', exit_code]]
+                self.assertEqual(live.host_status(dict(cfg, qemu_exit=witness)), 'FAIL')
+        self.assertEqual(live.host_status(dict(cfg, qemu_exit=cfg['qemu_exit'][::-1])), 'FAIL')
+
+    def test_legacy_missing_process_witness_is_not_a_pass(self):
+        self.assertEqual(live.host_status(dict(quit_resets=[])), 'BLOCKED')
+        self.assertEqual(live.host_status(dict(quit_resets=['record'])), 'FAIL')
+        self.assertEqual(live.host_status(dict(
+            quit_resets=[], qmp_barriers=[['defaults', 'paused'], ['record', 'paused']])), 'BLOCKED')
+        self.assertEqual(live.host_status(dict(
+            quit_resets=[], qemu_exit=[['defaults', 0], ['record', 0]])), 'FAIL')
 
     def test_drain_and_unselected_active_frames_are_not_hidden(self):
         rows = [f'TP {n} raw {n}' for n in range(1, 7)]

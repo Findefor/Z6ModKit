@@ -111,24 +111,30 @@ boots also have identical MOV bytes. Both long C1.70 launches, the
 C1.70 360-frame launch and C1.62 300-frame launch without a barrier
 record **host FAIL**: QMP connection reset at quit after VTIME-END.
 The verifier returns nonzero but retains the independent guest proof.
-The original short/restart hosts PASS means no recorded quit reset,
-not a captured process exit code. This is separate from the #99
-failure to publish an acknowledged final triple.
+The original short/restart hosts show no recorded quit reset, **not** a
+captured process exit code. This is separate from the #99 failure to publish
+an acknowledged final triple.
 
 A C1.70 300-frame A/B with a QMP query-status round trip just
 before quit returned paused on both boots, no quit reset, and the
 **identical** MOV SHA-256
 `56c6ff0cbd328d0293e149cffb010ebba2221a7dcd711b38a76ae426f8dd09d1`.
-Guest and host PASS at that scope. This probe is after VTIME-END;
-the comparison does not identify a socket-level cause. The initial
-barrier run did not capture process status; the current optional
-barrier also checks the quit reply and each actual QEMU exit code.
+Guest proof passes; **host BLOCKED** under the complete
+[host witness rule](nikon-live-verifier-gates.md) because that
+first barrier run did not capture process status. This probe is after
+VTIME-END; the comparison does not identify a socket-level cause.
 The C1.70 360-frame and C1.62 300-frame barrier repeats **both PASS**:
 paused at both checkpoints, no reset, both QEMU processes exit 0.
 The per-frame ledgers, guest event times, banks and MOV bytes match
 their non-barrier controls. C1.70 360 SHA-256
 `afaec05ff38c69cffbf9df2e74432218eb2dbb46d099136cb04f5f2f94424610`.
-A failed host check cannot be excused by the media result.
+The historical short/restart hosts are also **BLOCKED** under that rule.
+An incomplete or failed host check does not erase the media result.
+
+The verifier now also anchors RAW and sync timestamps to the ordered
+virtual controls and separately observed AVC timer programming. A common
+shift could preserve every decoded hash, age and ledger ordering while
+changing the absolute times. See the [clock controls](nikon-live-verifier-gates.md).
 
 ## Private reproduction
 
@@ -145,7 +151,7 @@ ELF SHA-256: `04eb865aebd4297a6ffbb6f08259e0aef9b893fd8b69bae50fd4b01ab75c77b6`.
 python3 /tools/relink_nikon_live.py
 # schedule / end-at: preroll_early 48, live300 56, live360 58, live_twice 56
 # STOP 41.96 / 49.968 / 51.97 / 41.96 then second REC 46 and 48.96 s.
-# Optional host barrier: LAB_QMP_BARRIER=1 in capture container.
+# Capture enables and requires the complete host barrier automatically.
 python3 /tools/run_nikon_live.py capture "$build" /master /vendor /out/replay \
   --arm late --observer rec --tone nlog --schedule "$schedule" --end-at "$end"
 # Host, sibling combined log. Use check_nikon_restart.py for live_twice.
@@ -169,7 +175,7 @@ without this private queue?
   "runs": {"C1.70": {"module": "eg1850_mas_01700", "sha256": "bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4", "status": "PASS"}, "C1.62": {"module": "eg1850_mas_0162a", "sha256": "cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b", "status": "PASS"}},
   "scripts": ["scripts/check_nikon_live.py", "scripts/check_nikon_restart.py", "scripts/relink_nikon_live.py", "scripts/run_nikon_live.py", "scripts/run_nikon_ddc.py", "scripts/check_nikon_preroll.py", "scripts/check_nikon_fidelity.py", "scripts/check_nikon_live_color.py", "scripts/check_nikon_native_avc.py", "scripts/check_nikon_lineage.py", "scripts/check_w8_full_movie.py", "scripts/check_nikon_cold.py"],
   "conditions": "Original Off admission after HPD disconnect. Single-slot model, FE55 N-Log calibration, fresh RAW at every synchronous IDR. 60, 300, two START/STOP cycles; 360 on C1.70.",
-  "limits": "Not stock N-Log. Off exposure, synthetic scene, 8-bit model, partial CTTS. Measure host quit independently from MOV closure.",
+  "limits": "Not stock N-Log. Off exposure, synthetic scene, 8-bit model, partial CTTS. Measure host quit independently from MOV closure; older runs without exit codes remain host BLOCKED.",
   "nodes": [
     {"id": "claim.nikon-live-calibration", "label": "Separate developer and IIP match the complete selected N-Log FE55 Y/C and W1 before disconnection.", "builds": ["C1.70", "C1.62"], "evidence": ["emulated"], "hypothesis": "supported"},
     {"id": "claim.nikon-live-continuity", "label": "The original MOV writer publishes 60 and 300 consecutive unique current-RAW diagnostic samples, with all decoded frames matching and exact coded PCM duration.", "builds": ["C1.70", "C1.62"], "evidence": ["emulated"], "hypothesis": "supported"},
@@ -182,6 +188,7 @@ without this private queue?
     ["claim.nikon-live-continuity", "depends_on", "claim.nikon-live-calibration"],
     ["claim.nikon-live-continuity", "depends_on", "claim.nikon-preroll-transition"],
     ["claim.nikon-live-continuity", "depends_on", "claim.nikon-native-avc-payload"],
+    ["claim.nikon-live-continuity", "depends_on", "claim.nikon-live-verifier-clock"],
     ["claim.nikon-live-extended", "depends_on", "claim.nikon-live-continuity"],
     ["claim.nikon-live-restart", "depends_on", "claim.nikon-live-continuity"],
     ["question.nikon-live-native", "depends_on", "claim.nikon-live-continuity"]

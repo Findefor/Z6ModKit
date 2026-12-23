@@ -261,6 +261,24 @@ def observer_case(medium, observer):
     return medium
 
 
+def host_status(config, case='record'):
+    """Classify process evidence separately from guest output."""
+    cases = ['defaults', case]
+    barriers = config.get('qmp_barriers')
+    exits = config.get('qemu_exit')
+    if config.get('quit_resets') != []:
+        return 'FAIL'
+    if 'qmp_barriers' not in config:
+        return 'FAIL' if 'qemu_exit' in config else 'BLOCKED'
+    if barriers != [[name, 'paused'] for name in cases]:
+        return 'FAIL'
+    if 'qemu_exit' not in config:
+        return 'BLOCKED'
+    if exits == [[name, 0] for name in cases] and all(type(row[1]) is int for row in exits):
+        return 'PASS'
+    return 'FAIL'
+
+
 class ProcessWitness:
     """Observe the driver-owned QEMU exit, not the status of an unrelated subprocess."""
     def __init__(self, module):
@@ -370,10 +388,9 @@ def launch(build, master, upstream, output, arm, medium, inputs, preflight=False
         # Opt-in host-only round trip after VTIME-END. Drain pending QMP
         # events before quit; never turn a failed quit into a successful one.
         if command == 'quit' and os.getenv('LAB_QMP_BARRIER') == '1':
-            reply = qmp(channel, 'query-status')
-            if 'return' not in reply or reply['return']['running']:
-                raise ValueError('guest not paused at QMP barrier')
-            config.setdefault('qmp_barriers', []).append([Path.cwd().name, reply['return']['status']])
+            reply = qmp(channel, 'query-status').get('return', {})
+            status = reply.get('status') if reply.get('running') is False else None
+            config.setdefault('qmp_barriers', []).append([Path.cwd().name, status])
         try:
             answer = qmp(channel, command, **options)
             if command == 'quit' and 'return' not in answer:
@@ -415,8 +432,6 @@ def launch(build, master, upstream, output, arm, medium, inputs, preflight=False
                 result = main()
             code = witness.exit_code()
             config.setdefault('qemu_exit', []).append([Path.cwd().name, code])
-            if code != 0:
-                raise ValueError('QEMU abnormal exit: '+str(code))
             return result
         return main()
 
@@ -501,6 +516,10 @@ def main():
     print(json.dumps(result, sort_keys=True))
     if result.get('quit_resets'):
         raise SystemExit('host FAIL: QMP quit reset; check guest closure separately')
+    if args.action == 'capture' and os.getenv('LAB_QMP_BARRIER') == '1':
+        status = host_status(result, result['case'])
+        if status != 'PASS':
+            raise SystemExit(f'host {status}: check QMP barrier and QEMU exits separately from guest output')
 
 
 if __name__ == '__main__':

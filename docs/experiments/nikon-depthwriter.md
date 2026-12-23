@@ -51,7 +51,8 @@ error. CTTS covers 20/60, not a full presentation proof. Same observed
 RAW, byte-control frame and encoder timestamp on **60/60** corresponding
 short samples vs the 8-bit arm per build. Upper STOP notification is 400,000 ns
 later on C1.70 and 692,512 ns later on C1.62; not identical guest timing.
-Short runs have no recorded quit reset. No source audio timing claim.
+Short runs have no recorded quit reset, but no complete process witness
+(host **BLOCKED**). See the [independent host and timing checks](nikon-live-verifier-gates.md). No source audio timing claim.
 
 | Build | Selected FE | MOV SHA-256 |
 |---|---|---|
@@ -81,7 +82,7 @@ syncs, 171 are later by 13,056 ns and
 58 later by 26,112 ns. Age 31.933432–31.972600 ms. STOP notification
 3.190656 ms later; eight selected FE follow it. Ten initial active FE
 are not selected. Both QMP status replies say paused, no quit reset;
-this first barrier revision did not record process return codes.
+this first barrier revision did not record process return codes (host **BLOCKED**).
 The longer clip is not a claim of real-time throughput.
 
 Regression: the [#95 repeated-header negative](nikon-native-avc.md)
@@ -98,7 +99,7 @@ Age 0.261608 ms. The same 300 RAW and byte-control hashes, but only
 110 RAW times and 177 sync times equal the paired 8-bit run; the
 other 123 syncs are 13,056 ns later, STOP notification 1,152 ns
 earlier. Both post-run checks saw paused and both QEMU exit codes
-were zero. MOV SHA-256
+were zero (host **PASS**). MOV SHA-256
 `6d0842f082a104e9ec3316b9aef350984f9ba6cb0951818fb90d4071b2d3ab58`.
 
 ## Reproduction and limits
