@@ -111,6 +111,33 @@ def queue(lines, start, expected, *, skipped=0):
     return stages, takes, nals
 
 
+def coverage(lines, times, takes):
+    """Do not mistake every sync for every FE between the original guest controls."""
+    begin, stop = times['accepted'], times['finished']
+    ticks = [(int(r[1]), int(r[3])) for line in lines if line.startswith('TP ')
+             and (r := line.split())[2] == 'raw']
+    selected = [(r['raw_ns'], r['source_fe']) for r in takes]
+    active = [g for t, g in ticks if begin < t <= stop]
+    require(active and selected[0][0] > begin and selected[0][0] <= stop and
+            [r for r in ticks if selected[0][0] <= r[0] <= selected[-1][0]] == selected,
+            'pre-START, absent or skipped scene generation')
+    used = {g for t, g in selected}
+    return dict(active=len(active), active_not_selected=[g for g in active if g not in used],
+                drain=[g for t, g in selected if t > stop],
+                first_sync_delay_ns=takes[0]['sync_ns']-begin)
+
+
+def host_status(cfg):
+    cases = ['defaults', 'record']
+    if 'qmp_barriers' in cfg:
+        require([r[0] for r in cfg['qmp_barriers']] == cases and
+                all(r[1] != 'running' for r in cfg['qmp_barriers']), 'missing host barrier')
+    if 'qemu_exit' in cfg:
+        require('qmp_barriers' in cfg and cfg['qemu_exit'] == [[case, 0] for case in cases],
+                'unexpected emulator exit')
+    return 'FAIL' if cfg['quit_resets'] else 'PASS'
+
+
 def prove(directory, cfg, lines, stages, model, iip, *, observe=None):
     path = [s for s in lines if not (s.startswith('TP ') and ' sync ' in s or
                                      s.startswith('VF ') and ' nal ' in s)]
@@ -181,12 +208,15 @@ def single(directory, binary):
     stages, takes, nals = queue(lines, times['accepted'], expected)
     banks, end = avc.inputs.batches(lines, cfg['build'], events, nals, True)
     require(times['accepted'] < nals[0][0] < times['finished'] < end, 'wrong recording interval')
-    report = dict(build=cfg['build'], host='FAIL' if cfg['quit_resets'] else 'PASS',
+    report = dict(build=cfg['build'], host=host_status(cfg), coverage=coverage(lines, times, takes),
                 quit_resets=cfg['quit_resets'], schedule=KEYS[key], times=times, epochs=epochs, banks=len(banks),
                 log=digest(directory.with_suffix('.log').read_bytes()),
                 stages=len(stages), unused=[g for g in stages if g < takes[0]['source_fe'] or
                                            g > takes[-1]['source_fe']], frames=takes)
 
+    for name in ('qmp_barriers', 'qemu_exit'):
+        if name in cfg:
+            report[name] = cfg[name]
     return report, cfg, lines, stages, movie, nals
 
 

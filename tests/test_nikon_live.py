@@ -88,3 +88,24 @@ class HostTests(unittest.TestCase):
         self.assertEqual(probe.exit_code(), -9)
         guest.returncode = 0
         self.assertEqual(probe.exit_code(), 0)
+
+    def test_guest_output_cannot_erase_a_host_failure(self):
+        cfg = dict(quit_resets=['record'])
+        self.assertEqual(live.host_status(cfg), 'FAIL')
+        cfg.update(quit_resets=[], qmp_barriers=[['defaults', 'paused'], ['record', 'paused']],
+                   qemu_exit=[['defaults', 0], ['record', -9]])
+        with self.assertRaises(ValueError):
+            live.host_status(cfg)
+        cfg['qemu_exit'][1][1] = 0
+        self.assertEqual(live.host_status(cfg), 'PASS')
+
+    def test_drain_and_unselected_active_frames_are_not_hidden(self):
+        rows = [f'TP {n} raw {n}' for n in range(1, 7)]
+        frames = [dict(raw_ns=n, sync_ns=n+1, source_fe=n) for n in (3, 4, 5)]
+        times = dict(accepted=1, finished=4)
+        self.assertEqual(live.coverage(rows, times, frames),
+                         dict(active=3, active_not_selected=[2], drain=[5], first_sync_delay_ns=3))
+        with self.assertRaises(ValueError):
+            live.coverage(rows, times, frames[::2])
+        with self.assertRaises(ValueError):
+            live.coverage(rows, dict(accepted=3, finished=4), frames)
