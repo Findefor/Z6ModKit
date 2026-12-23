@@ -286,3 +286,105 @@ or unequal data. Hardware remains NO-GO.
 }
 ```
 </details>
+
+<a id="nikon-preroll-native-staging"></a>
+## Native follow-up: the final bundle is queued but never requested from FS
+
+**C1.70 measurement PASS; C1.62 decisive regression PASS.** Both
+native observer guests preserve the same 63 emitted AUs, source
+selections, exact output-DMA readbacks and byte-identical 60-sample
+FAT MOV. The additional breakpoints shift some virtual timestamps;
+only within-guest observations are joined below. Both host QMP quits
+reset **after** the 48 s marker (**host FAIL**), independently of the
+successful guest closure and continuing **publication FAIL**.
+
+The [capture wrapper](../../scripts/run_nikon_drain_stage.py) adds the
+existing [read-only #41 native probes](avc-w8-finalization.md#final-method)
+to the same pre-roll recorder and readback ELF. This leaves the stock
+worker choices unchanged. Use separate trace files; the extra GDB
+probes read the type-4 callback descriptors/AUs, the staging copy,
+the staging threshold and end path, the output notice/accept, writer
+enqueue/return, FS request/return and container request/return.
+The [checker](../../scripts/check_nikon_drain_stage.py) binds every
+callback's original type/length/address records to the verified device
+writes and compares actual `stage.264` bytes against independently
+reconstructed Annex B AUs. It then joins the native copy destination
+and descriptor bytes, configured count, notices, writer groups,
+FS pointers and lengths, return values, container payload descriptors,
+and FAT samples in causal order. A byte count alone does not qualify
+as a callback match.
+
+On both builds the final 61–63 are **all** present at the callback and
+copied to the first three slots of the native staging array. Native
+signals **7 and 8 each see count 3**. The tail compare sees **3**, formats
+**3**, sends the fifth output notice with the three exact AU spans,
+gets a successful return, and returns with count **0**. The writer
+then sees the identical three spans after lifecycle notice `0x420C0001`
+and its fifth enqueue returns **1** (success). That tail is not
+rejected by the earlier `n<3` staging test observed in the separate
+25p control. All four earlier notices, writer enqueues, and FS requests
+cover 15 samples apiece; FS and container return success for each
+of samples 1–60. Two earlier groups still issue their FS requests after
+the fifth writer enqueue on each build; **no request for group 5** is
+observed before close. The first missing witness is after the successful
+writer enqueue and before the first FS sample request for that bundle.
+No dequeue was observed; do not identify a discard instruction or
+assume the fifth bundle was released, overwritten, or ever consumed.
+
+| Timed witness (virtual s) | C1.70 | C1.62 |
+| --- | ---: | ---: |
+| Last native type-4 callback / staging copy | 42.364303256 / 42.364476128 | 42.364989000 / 42.365858032 |
+| Tail compare / format | 42.383089808 / 42.383107296 | 42.383167936 / 42.383185088 |
+| Fifth output notice / tail return | 42.383120048 / 42.383282408 | 42.383197672 / 42.383289536 |
+| Fifth writer entry / enqueue return | 42.383408952 / 42.383449392 | 42.383392608 / 42.383456376 |
+| Last request for an earlier FS group | 42.510896816 | 42.510793248 |
+
+Capture with the same `preroll` schedule and readback ELF as above,
+replacing `run_nikon_preroll.py` with `run_nikon_drain_stage.py` for one
+fresh output per build. Compare with the readback-only negative:
+
+```sh
+"$py" scripts/check_nikon_drain_stage.py "$live/drain170" "$live/stage170" \
+  "$data/w170nlog/replay/record/DSC_0001.MOV"
+"$py" scripts/check_nikon_drain_stage.py "$live/drain162" "$live/stage162" \
+  "$data/w162nlog/replay/record/DSC_0001.MOV"
+"$py" -m unittest discover -s tests -p test_nikon_drain_stage.py
+```
+
+As above, exit 1 is the measured publication FAIL; exit 2 means the
+comparison or witness failed. Combined log SHA-256s: C1.70
+`df0966cf9c516e90c2e928214102a423431a43ccc5566cc6a91ba07fdf23e434`,
+C1.62 `6da78bf419cdb673356779c0ed123f8f0f7e17a082190eefde02c036aa5dfb2f`.
+Raw `stage.264` SHA-256s: C1.70
+`604657fcfe3e405128ca2ad823817bd626c377cfd8014f9a4bdf610b6ca9785e`,
+C1.62 `01cd376d2b88071dab3d2b8c96b5ffad9425acc35a2a8dd701247d1f7ff2e097`.
+The analyzer rejects a wrong staging destination, changed threshold or
+tail count, failed final enqueue, shifted notice/FS/container pointer, and
+same-length altered callback data. No camera, publication or hardware
+behavior inferred. Next witness: the file worker's dequeue outcome and
+its decision before any file request for the final three pictures.
+
+<details>
+<summary>Evidence graph · staging through the file worker inlet</summary>
+
+<!-- research-graph -->
+```json
+{
+  "id":"exp.nikon-preroll-native-staging",
+  "label":"Final pre-roll bundle reaches a successful writer enqueue but no FS sample request",
+  "anchor":"nikon-preroll-native-staging",
+  "runs":{"C1.70":{"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"},"C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"}},
+  "scripts":["scripts/check_nikon_drain_stage.py","scripts/run_nikon_drain_stage.py","scripts/run_w8_finalization.py","scripts/check_nikon_drain.py","scripts/check_nikon_preroll_tail.py"],
+  "conditions":"Same P4 STOP 42 s readback ELF, plus read-only native staging/writer/FS probes in independent C1.70 and C1.62 guests. Same AU bytes and FAT file; both QMP quits reset after guest completion.",
+  "limits":"Writer enqueue return is not dequeue or FS completion. No later guest or hardware behavior inference.",
+  "nodes":[
+    {"id":"claim.nikon-preroll-native-stage-enqueue","label":"All three missing AUs reach native recording staging, tail format and successful writer enqueue; no fifth FS sample request is observed and only the four earlier groups reach the container.","evidence":["emulated"],"hypothesis":"supported"},
+    {"id":"question.nikon-preroll-file-dequeue","label":"Does the file worker dequeue the successful final writer bundle, and why is there no FS request for it?", "evidence":["unverified"],"hypothesis":"open"}
+  ],
+  "edges":[
+    ["claim.nikon-preroll-native-stage-enqueue","depends_on","claim.nikon-preroll-drain-bytes"],
+    ["question.nikon-preroll-file-dequeue","depends_on","claim.nikon-preroll-native-stage-enqueue"]
+  ]
+}
+```
+</details>
