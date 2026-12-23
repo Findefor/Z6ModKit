@@ -736,3 +736,10 @@ camera_*
 !/scripts/check_nikon_handoff.py
 !/tests/test_nikon_handoff.py
 !/docs/experiments/nikon-handoff.md
+!/scripts/nikon_word_path.py
+!/scripts/check_nikon_word_route.py
+!/scripts/check_nikon_word_writer.py
+!/scripts/relink_nikon_wide.py
+!/scripts/relink_nikon_combined.py
+!/tests/test_nikon_word_route.py
+!/docs/experiments/nikon-word-route.md
