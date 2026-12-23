@@ -32,6 +32,10 @@ independently of the decoded pictures?
   deadlines are shifted too. Moving just the first sync by **1 ns** fails
   its original timer deadline on both builds. A synthetic regression
   also shifts valid timers and frame timestamps together across a REC edge.
+  This is not an absolute clock oracle. A coherent 1 ms translation
+  of TP and timer deadlines can stay within the control brackets;
+  the standalone clock gate accepted it on both active 300-frame traces.
+  Full traffic validation also checks TP against PX and VF witnesses.
 
 ## Inputs and result
 
@@ -96,7 +100,7 @@ observations before using their media as evidence.
   "limits": "Clock is model virtual time. PASS refers to verification and negative controls; not every archived host has a process witness. No new boots or physical claims.",
   "nodes": [
     {"id": "claim.nikon-live-verifier-host", "label": "The absence of a quit reset alone establishes a clean paused barrier and successful exits from both QEMU processes.", "evidence": ["static"], "hypothesis": "refuted"},
-    {"id": "claim.nikon-live-verifier-clock", "label": "A common clock displacement that preserves frame ages and ordering is rejected by independent clock anchors and programmed AVC deadlines.", "evidence": ["static", "emulated"], "hypothesis": "supported"}
+    {"id": "claim.nikon-live-verifier-clock", "label": "The tested 100 ms common clock displacement preserving frame ages and ordering is rejected against independent control anchors.", "evidence": ["static", "emulated"], "hypothesis": "supported"}
   ],
   "edges": [
     ["claim.nikon-live-verifier-clock", "depends_on", "claim.nikon-preroll-transition"]
