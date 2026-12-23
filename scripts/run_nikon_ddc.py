@@ -60,6 +60,7 @@ LONG_KEYS = dict(after_wide='v@20,r@35,r@38', hold_wide='v@20,r@25,r@38',
                  simultaneous='v@22,r@35,r@38', simultaneous_early='v@22,r@25,r@28',
                  simultaneous_hold='v@22,r@25,r@38', simultaneous_preview='v@22',
                  late_short='v@20,r@35,r@37.8', simultaneous_third='v@22,r@25,r@38,r@41')
+EXTENDED_ENDS = {}  # Only an explicitly registered schedule may extend the trace.
 SCHEDULES.update(LONG_KEYS)
 SCHEDULES['live_color'] = 'v@20,r@35'
 REC_SITES = {
@@ -260,16 +261,37 @@ def observer_case(medium, observer):
     return medium
 
 
+class ProcessWitness:
+    """Observe the driver-owned QEMU exit, not the status of an unrelated subprocess."""
+    def __init__(self, module):
+        self.module = module
+        self.guests = []
+
+    def __getattr__(self, name):
+        return getattr(self.module, name)
+
+    def Popen(self, cmd, *args, **kwargs):
+        process = self.module.Popen(cmd, *args, **kwargs)
+        if isinstance(cmd, list) and '-qmp' in cmd:
+            self.guests.append(process)
+        return process
+
+    def exit_code(self):
+        if len(self.guests) != 1 or self.guests[0].returncode is None:
+            raise ValueError('missing QEMU process status')
+        return self.guests[0].returncode
+
+
 def launch(build, master, upstream, output, arm, medium, inputs, preflight=False, factory=None,
            observer='ddc', schedule='normal', end_at=34):
     case_name = observer_case(medium, observer)
     # Keep the original state probes for the one-variable W8 STOP controls.
-    long_observer = observer in ('state', 'rec', 'decision', 'fields') and end_at == 48
+    long_observer = observer in ('state', 'rec', 'decision', 'fields') and end_at == EXTENDED_ENDS.get(schedule, 48)
     if (schedule == 'live_color' or end_at == 36) and not (
             schedule == 'live_color' and end_at == 36 and observer == 'rec'):
         raise ValueError('live_color requires the 36 s REC observer')
     if schedule in LONG_KEYS and not long_observer:
-        raise ValueError('late keys require a 48 s observation')
+        raise ValueError('late keys require their registered observation interval')
     delayed_state = long_observer or (schedule in ('half', 'stop_32', 'preview') and observer == 'state')
     if schedule != 'normal' and observer not in ('rec', 'decision') and not delayed_state:
         raise ValueError('schedule requires REC observer')
@@ -345,8 +367,18 @@ def launch(build, master, upstream, output, arm, medium, inputs, preflight=False
     config['quit_resets'] = []
 
     def final_reply(channel, command, **options):
+        # Opt-in host-only round trip after VTIME-END. Drain pending QMP
+        # events before quit; never turn a failed quit into a successful one.
+        if command == 'quit' and os.getenv('LAB_QMP_BARRIER') == '1':
+            reply = qmp(channel, 'query-status')
+            if 'return' not in reply or reply['return']['running']:
+                raise ValueError('guest not paused at QMP barrier')
+            config.setdefault('qmp_barriers', []).append([Path.cwd().name, reply['return']['status']])
         try:
-            return qmp(channel, command, **options)
+            answer = qmp(channel, command, **options)
+            if command == 'quit' and 'return' not in answer:
+                raise ValueError('QMP rejected quit')
+            return answer
         except ConnectionResetError:
             if command != 'quit':
                 raise
@@ -377,6 +409,15 @@ def launch(build, master, upstream, output, arm, medium, inputs, preflight=False
                 sys.argv[pos] = str(end_at-10)
                 config['end_at'] = end_at
             config['initial'] = {str(f): checksum(f) for f in files if f.is_file()}
+        if os.getenv('LAB_QMP_BARRIER') == '1':
+            witness = ProcessWitness(drive.subprocess)
+            with patch.object(drive, 'subprocess', witness):
+                result = main()
+            code = witness.exit_code()
+            config.setdefault('qemu_exit', []).append([Path.cwd().name, code])
+            if code != 0:
+                raise ValueError('QEMU abnormal exit: '+str(code))
+            return result
         return main()
 
     def checksum(f):
@@ -441,7 +482,7 @@ def main():
             run.add_argument('--factory', type=paths, help='previous local defaults store for journal readback only')
         run.add_argument('--medium', choices=('record', 'absent', 'unformatted', 'full'), default='record')
         run.add_argument('--observer', choices=('stock', 'plain', *DDC_OBSERVERS), default='ddc')
-        run.add_argument('--end-at', type=int, choices=(34, 36, 42, 48), default=34)
+        run.add_argument('--end-at', type=int, choices=(34, 36, 42, 48, *EXTENDED_ENDS.values()), default=34)
         run.add_argument('--schedule', choices=SCHEDULES, default='normal')
         run.add_argument('--arm', choices=ARMS, default='full')
         run.add_argument('--size', choices=('1080','2160'), default='1080')

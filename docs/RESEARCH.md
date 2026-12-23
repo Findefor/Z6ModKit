@@ -7,7 +7,10 @@ for the later work. This document describes offline analysis. It is not an insta
 The research goals include more flexible in-camera color and custom looks,
 investigating user-supplied 3D LUTs, and internal N-Log 10-bit recording. Host-side color tests are [available](experiments/host-tone-fit.md); custom
 in-camera LUTs and internal N-Log 10-bit recording have **not** been
-demonstrated. See the [research plans](../README.md#research-directions-and-contributions).
+demonstrated on hardware. In the offline model, [fresh recording](experiments/nikon-live-recording.md)
+and [software 10-bit MOV](experiments/nikon-depthwriter.md) use the
+original writer with a diagnostic color and encoder path, not stock
+N-Log admission. See the [research plans](../README.md#research-directions-and-contributions).
 Higher bitrate, HDMI output depth, HDMI RAW activation and internal 10-bit
 encoding are separate questions.
 

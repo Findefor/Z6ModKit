@@ -29,13 +29,13 @@ def exactly(rows, tag):
     return matches[0]
 
 
-def verify_flow(rows, build):
+def verify_flow(rows, build, *, free=FREE):
     """The unrelated early close and enqueue counts are not completion."""
     require(not any(r[0] in ('probe_error', 'dispatch2') for r in rows), 'invalid event')
     req = exactly(rows, 'request')
     require(req[1] and req[2] == (0x1045ab75 if build == 'C1.70' else 0x10459ca1), 'upper caller')
-    require(['slot', 0, 5, FREE] in rows[:rows.index(req)], 'no ready slot before request')
-    sequence = [req, ['admit', 1, 0, 1, 1, 1, 1, 5, FREE], ['start', req[1], 1],
+    require(['slot', 0, 5, free] in rows[:rows.index(req)], 'no ready slot before request')
+    sequence = [req, ['admit', 1, 0, 1, 1, 1, 1, 5, free], ['start', req[1], 1],
                 ['stop', 0], ['fs_close'], ['switch'], ['moov'], ['join'], ['joined', 0]]
     tags = {row[0] for row in sequence}
     require([r for r in rows if r[0] in tags] == sequence, 'upper START/STOP or close order')

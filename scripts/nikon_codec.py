@@ -68,8 +68,8 @@ class Geometry:
         return tuple(result)
 
 
-def _sps_geometry(nal):
-    """Read geometry of the progressive 8-bit 4:2:0 SPS subset used here."""
+def _sps_geometry(nal, *, depth=8):
+    """Read geometry of the progressive 8- or 10-bit 4:2:0 SPS subset used here."""
     if not nal or nal[0] & 31 != 7:
         raise ValueError('missing SPS NAL')
     bits = Bits(nal[1:].replace(b'\x00\x00\x03', b'\x00\x00'))
@@ -77,7 +77,8 @@ def _sps_geometry(nal):
     bits.read(8)
     level = bits.read(8)
     bits.ue()  # seq_parameter_set_id
-    if profile not in (100, 244) or bits.ue() != 1 or bits.ue() or bits.ue():
+    if (depth not in (8, 10) or profile not in ((100, 244) if depth == 8 else (244,))
+            or bits.ue() != 1 or bits.ue()+8 != depth or bits.ue()+8 != depth):
         raise ValueError('unsupported SPS profile/chroma/depth')
     bits.read(1)  # transform_bypass
     if bits.read(1):
@@ -112,7 +113,7 @@ def _sps_geometry(nal):
                 crop_units=[left, right, top, bottom], profile=profile, level=level)
 
 
-def inspect_geometry(path):
+def inspect_geometry(path, *, depth=8):
     """Compare QuickTime avc1 dimensions with the SPS stored in avcC."""
     def child(data, parent, kind, skip=0):
         return one(boxes(data, parent.body + skip, parent.end), kind)
@@ -138,7 +139,7 @@ def inspect_geometry(path):
             size, = struct.unpack_from('>H', avcc, 6)
             if not size or 8 + size >= len(avcc):
                 raise ValueError('truncated avcC SPS')
-            sps = _sps_geometry(avcc[8:8 + size])
+            sps = _sps_geometry(avcc[8:8 + size], depth=depth)
     except (AssertionError, struct.error, IndexError) as exc:
         raise ValueError('invalid or unsupported MOV atom') from exc
     if declared != (sps['width'], sps['height']):
