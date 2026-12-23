@@ -2,7 +2,56 @@
 
 Updated 23 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
-## Native pipeline convergence and spatial fidelity · offline model
+## Native buffer ownership and recording fidelity · offline model
+
+**No consecutive unredirected N-Log stream.** All pairs below are
+C1.70 / C1.62. The [same-boot ledger](experiments/nikon-ledger.md)
+links W8 and W1 to a common frame for every scheduled turn in 60-
+and 300-picture captures on both builds. With no W8 or W1 changes,
+**61 / 56 of 300** reads match the current development, not the
+279 / 284 distinct decoded pictures. Only **51 / 51** also have no
+observed premature W8 release, **51 / 0** also meet newest RAW at sync.
+These are subsets, not uninterrupted sequences. A W1 +A8 clear
+precedes the read but the next rotation follows the group ACK. For
+all 242 foreign scheduled W8 sources in the two long runs, a CPU
+store overlaps +2C after release and before the +90 consumer.
+
+* [Bank and phase controls](experiments/nikon-active-bank-phase.md):
+  932 of 1,094 misses match the next bank, not all. A fixed 24-position
+  correction fails. The IIP builder advances linearly, sometimes
+  replaced eight submissions later, while the programmed triple is
+  3,1,2. [One alternating MIPU store](experiments/nikon-single-store.md)
+  cannot repair consumer ownership.
+* [Command latch](experiments/nikon-model.md): holding the four commands
+  from preparation recovers **60/60 W1 object assignments in submission
+  order on each build** without consulting a desired address. Of those,
+  45 / 45 have an intact observed source lease and the actual post-START
+  read, 30 older and 15 current per build. Only 15 / 0 of the latter
+  are newest. Two always-on controls on C1.62 fail at 30/60.
+  Do not advance to 300 corrected-model pictures or extend the software
+  10-bit route under a failed 60-picture 8-bit gate.
+* [Causality and freshness](experiments/nikon-active-validator-order.md):
+  both #101 counterexamples reproduced and rejected, 22 archived
+  reports retain their original fields. A [−2 ms AVC start](experiments/nikon-phase.md)
+  restores newest RAW on both **bound** controls without changing the
+  60-picture MOV on either build, not continuity on original addresses.
+* [PCM markers](experiments/nikon-pcm-markers.md): exact duration,
+  only 81,936 of 96,096 fresh stereo samples; stale then silent tail,
+  0 of 48 common pulses within one sample before or after edits.
+  [Writer readiness](experiments/nikon-writer-service.md), separate
+  pre-roll close case: 60 waits with one video and zero audio entries,
+  then flush without file service for 61–63. Added XQD latency acts
+  after the pop. The missing fifth audio entry remains unexplained.
+* [External sources](nikon/native-comparison.md) refreshed separately;
+  simulation pins unchanged. Guest firmware owns admission, queue and
+  bank programming, and MOV/FAT. Synthetic input, FE55 color retention,
+  modeled DMA/timing and diagnostic AVC remain. **Hardware NO-GO.**
+
+**Next:** identify the release signal two IIP ticks after frame
+assignment while the four-command consumer still needs its first
+sources. Do not equate acquisition, coded order and presentation.
+
+## Previous native pipeline convergence and spatial fidelity · offline model
 
 **A single active developer now supplies the original guest MOV writer.**
 The [measured color hold](experiments/nikon-active.md) starts with
@@ -42,7 +91,7 @@ before IIP. Only 52 / 53 samples need neither address change.
   checks, not source-scene synchronization.
 * [External comparison](nikon/native-comparison.md) includes ZR
   shared439/441 and physical Z6 II stills; no transfer assumed.
-  **Next:** explain inconsistent W8/W1 ownership without either
+  **Then open:** explain inconsistent W8/W1 ownership without either
   model selector. A constant lag over the eight-row cycle fails.
   The original guest still admits Off only in this comparison.
   Diagnostic AVC and synthetic peripherals remain. Hardware NO-GO.

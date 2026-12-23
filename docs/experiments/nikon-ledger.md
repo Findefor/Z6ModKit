@@ -215,6 +215,7 @@ on a different schedule; never substitute the previously observed address.
     {"id":"question.nikon-ledger-fence","label":"What input causes the two-tick release before the four-row consumer is finished?","evidence":["unverified"],"hypothesis":"open"}
   ],
   "edges": [
+    ["claim.nikon-ledger-orders","depends_on","claim.nikon-active-bank-dma"],
     ["claim.nikon-ledger-orders","depends_on","claim.nikon-handoff-lag"],
     ["claim.nikon-ledger-orders","supports","question.nikon-handoff-owner"],
     ["claim.nikon-ledger-release","depends_on","claim.nikon-w8-retained-node"],

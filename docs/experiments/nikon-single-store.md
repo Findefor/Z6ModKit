@@ -84,6 +84,7 @@ can keep the source lease valid through the end of the consumer group?
     {"id":"question.nikon-single-ready","label":"Which producer readiness event spans the whole consumer interval?","evidence":["unverified"],"hypothesis":"open"}
   ],
   "edges": [
+    ["claim.nikon-single-store","depends_on","claim.nikon-ledger-release"],
     ["claim.nikon-single-store","depends_on","claim.nikon-active-color"],
     ["question.nikon-single-ready","depends_on","claim.nikon-single-store"]
   ]

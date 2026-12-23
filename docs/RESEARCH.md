@@ -14,6 +14,12 @@ N-Log admission. See the [research plans](../README.md#research-directions-and-c
 Higher bitrate, HDMI output depth, HDMI RAW activation and internal 10-bit
 encoding are separate questions.
 
+The [original ownership timeline](experiments/nikon-ledger.md)
+and [command latch](experiments/nikon-model.md) distinguish acquisition
+from coded order. Chronological W1 ownership can agree on both builds
+without continuous fresh data. The [PCM experiment](experiments/nikon-pcm-markers.md)
+likewise distinguishes exact duration from valid source samples.
+
 The current [single active developer](experiments/nikon-active.md)
 and [programmed-pair route](experiments/nikon-handoff.md) instead
 use the actual streaming windows. The [wider model](experiments/nikon-word-route.md)

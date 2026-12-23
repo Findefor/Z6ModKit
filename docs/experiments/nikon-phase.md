@@ -99,6 +99,7 @@ with phase even though the delivered bound movie does not.
     {"id":"question.nikon-phase-irq","label":"Which upstream release or publication events respond to an independently shifted first AVC timer?","evidence":["unverified"],"hypothesis":"open"}
   ],
   "edges": [
+    ["claim.nikon-phase-bound","depends_on","claim.nikon-active-validator-age"],
     ["claim.nikon-phase-bound","depends_on","claim.nikon-handoff-programmed"],
     ["claim.nikon-phase-color","depends_on","claim.nikon-active-color"],
     ["question.nikon-phase-irq","depends_on","claim.nikon-phase-bound"]
