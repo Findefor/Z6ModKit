@@ -111,7 +111,7 @@ def queue(lines, start, expected):
     return stages, takes, nals
 
 
-def prove(directory, cfg, lines, stages, model, iip):
+def prove(directory, cfg, lines, stages, model, iip, *, observe=None):
     path = [s for s in lines if not (s.startswith('TP ') and ' sync ' in s or
                                      s.startswith('VF ') and ' nal ' in s)]
     jobs, writes, _, _ = fidelity.traffic(path, False, long_session=True)
@@ -144,6 +144,8 @@ def prove(directory, cfg, lines, stages, model, iip):
             lib.frame(regs, raw, out)
             data = out.raw
             h = [digest(raw), digest(data[:Y]), digest(data[Y:MID]), digest(data[MID:])]
+            if observe is not None:
+                observe(g, regs, raw, data[:MID])
             if g == 55:
                 require(h[:3] == job['hashes'] and h[-1] == ref['sha256'], 'calibration is not byte exact')
             else:
@@ -153,14 +155,14 @@ def prove(directory, cfg, lines, stages, model, iip):
                 exposure_active=sorted({samples[g]['exposure'] for g in stages}))
 
 
-def verify(directory, model, iip):
+def single(directory, binary):
     cfg, folder, lines = fidelity.envelope(directory/'replay', directory.with_suffix('.log'))
     key = cfg['schedule']
     expected = dict(preroll_early=60, live300=300, live360=360)[key]
-    require(cfg['binary'] == EXPECTED and cfg['observer'] == 'rec' and cfg['end_at'] == ENDS.get(key, 48)
+    require(cfg['binary'] == binary and cfg['observer'] == 'rec' and cfg['end_at'] == ENDS.get(key, 48)
             and cfg['arm'] == 'late' and cfg['lane'] == cfg['build'].replace('C1.', '1')
             and cfg['settings'] == list(map(list, live.request(1, 10, 'nlog')))
-            and cfg['bars'] == '1' and cfg['medium'] == 'record' and cfg['dump_w1'] and not cfg['quit_resets'],
+            and cfg['bars'] == '1' and cfg['medium'] == 'record' and cfg['dump_w1'] and set(cfg['quit_resets']) <= {'record', 'defaults'},
             'wrong diagnostic or reset')
     run = json.loads((folder/'run.json').read_text())
     events, trace = [[json.loads(s) for s in (folder/(name+'.jsonl')).read_text().splitlines()]
@@ -179,12 +181,20 @@ def verify(directory, model, iip):
     stages, takes, nals = queue(lines, times['accepted'], expected)
     banks, end = avc.inputs.batches(lines, cfg['build'], events, nals, True)
     require(times['accepted'] < nals[0][0] < times['finished'] < end, 'wrong recording interval')
-    media = avc.movie(movie, nals, takes)
-    proof = prove(directory, cfg, lines, stages, model, iip)
-    return dict(build=cfg['build'], schedule=KEYS[key], times=times, epochs=epochs, banks=len(banks),
-                log=digest(directory.with_suffix('.log').read_bytes()), proof=proof, movie=media,
+    report = dict(build=cfg['build'], host='FAIL' if cfg['quit_resets'] else 'PASS',
+                quit_resets=cfg['quit_resets'], schedule=KEYS[key], times=times, epochs=epochs, banks=len(banks),
+                log=digest(directory.with_suffix('.log').read_bytes()),
                 stages=len(stages), unused=[g for g in stages if g < takes[0]['source_fe'] or
                                            g > takes[-1]['source_fe']], frames=takes)
+
+    return report, cfg, lines, stages, movie, nals
+
+
+def verify(directory, model, iip):
+    report, cfg, lines, stages, movie, nals = single(directory, EXPECTED)
+    report['movie'] = avc.movie(movie, nals, report['frames'])
+    report['proof'] = prove(directory, cfg, lines, stages, model, iip)
+    return report
 
 
 if __name__ == '__main__':
@@ -193,4 +203,7 @@ if __name__ == '__main__':
     parser.add_argument('--model', type=Path, required=True, help='pinned upstream qemu directory')
     parser.add_argument('--iip', type=Path, required=True, help='IIP sources from the linked model')
     args = parser.parse_args()
-    print(json.dumps(verify(args.directory, args.model, args.iip), indent=2, sort_keys=True))
+    result = verify(args.directory, args.model, args.iip)
+    print(json.dumps(result, indent=2, sort_keys=True))
+    if result['host'] != 'PASS' or result['movie']['clock'] != 'PASS':
+        raise SystemExit(1)
