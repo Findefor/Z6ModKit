@@ -711,3 +711,9 @@ camera_*
 !/tests/test_nikon_preroll_tail.py
 !/tests/test_nikon_reverse.py
 !/tests/test_nikon_source_phase.py
+
+!/docs/experiments/nikon-active.md
+!/scripts/check_nikon_active.py
+!/scripts/relink_nikon_active.py
+!/scripts/run_nikon_active.py
+!/tests/test_nikon_active.py
