@@ -57,7 +57,7 @@ jobs:
           if full:
               jobs.append({"os": "ubuntu-24.04", "python": "3.9"})
           if full or native:
-              jobs.append({"os": "macos-26", "python": "3.12"})
+              jobs.append({"os": "macos-15", "python": "3.12"})
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
               print("matrix=" + json.dumps({"include": jobs}), file=out)
 

@@ -103,7 +103,7 @@ cancel older runs. Pushing a branch or merging a PR does not start a second
 run. Direct pushes to the default branch are covered by the daily run.
 
 - Native sources, shell scripts, Dockerfiles and changes to recognized
-  OS or native-library calls in Python also select macOS 26 with Python 3.12.
+  OS or native-library calls in Python also select macOS 15 with Python 3.12.
   Use the manual run for platform-sensitive changes outside those filters.
 - Dependency and CI changes, the daily run at 01:17 UTC and manual runs
   select all three environments, including Ubuntu with Python 3.9.
