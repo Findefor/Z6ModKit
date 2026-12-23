@@ -1,6 +1,47 @@
 # Z6ModKit research status
 
-Updated 21 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
+Updated 23 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
+
+## Live N-Log recording and frame continuity · offline model
+
+[Live diagnostic recording](experiments/nikon-live-recording.md) ·
+**60/60 and 300/300 fresh unique pictures on C1.70 and C1.62**;
+360/360 on C1.70. Two START/STOP cycles in one cold guest yield
+60+30 on each build. The model keeps N-Log parameters, **not pictures**:
+its isolated MIPU/IIP matches pre-transition FE55 byte-for-byte, then
+processes current Off-exposed RAW. Every selected FE follows the
+corresponding accepted START. First sync lags acceptance by about
+381 ms, not all initial ticks are selected, and the guest drains
+after STOP. Independent decode matches every diagnostic input.
+FHD 30000/1001, 8-bit 4:2:0, exact coded PCM duration. The edit
+hides the first picture of each clip; CTTS only covers the first third.
+Some long runs reset QMP at host quit after closure; check the
+separate host and barrier results, not just MOV hashes.
+
+[Pre-clamp precision](experiments/nikon-precision10.md) →
+[10-bit guest MOV](experiments/nikon-depthwriter.md) · separate
+software MIPU tap and integer box scaler, planar 4:2:0, lossless
+diagnostic AVC. Exact decoded words including both low bits on Y/Cb/Cr
+for 60/60 on both builds and 300/300 on C1.70. Distinct from an
+8-bit upshift and from a measured physical W8 packing.
+
+[Reverse HPD](experiments/nikon-reverse-hpd.md) · connecting the
+virtual sink during stock recording does **not** make new N-Log or
+HLG frames. Off persists through recording; delayed state update
+after close, no modeled automatic STOP. [Source phase](experiments/nikon-source-phase.md)
+· earlier W8 selection precedes the #99 gaps: all 16 on one phase
+on C1.70, but only 19 of 25 there on C1.62. No allocator attribution.
+[Final triple](experiments/nikon-preroll-tail.md) · reconstructed
+61–63 payloads and descriptors survive bank ACK and terminal readback,
+but not in the file. Exact PCM does not certify publication or
+source-scene synchronization. [External comparison](nikon/live-comparison.md).
+
+**Boundary and next question**: Nikon executes admission, buffer service,
+START/STOP and MOV writing in the guest. The successful diagnostics
+still require **Off** admission and a separate model encoder. Can the
+native active-record path keep measured N-Log processing without a
+shadow developer? No stock internal N-Log, physical codec precision,
+real-time throughput or camera modification demonstrated. Hardware NO-GO.
 
 ## Separate Nikon documentation track
 
