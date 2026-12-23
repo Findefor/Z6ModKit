@@ -253,7 +253,7 @@ def source_writer(index, src, tag, obj, value, build):
         require((tag['address'], tag['width']) == (obj+44, 4), 'partial structure word')
         return 'structure_pc_only'
     # Thumb str r2,[r1,#4] and one observed word of strd r0,r1,[r6].
-    if build == 'C1.62' and tag['pc'] in (0x10370446, 0x10308ac2):
+    if tag['pc'] in {'C1.70': (0x10308bb4,), 'C1.62': (0x10370446, 0x10308ac2)}[build]:
         require((tag['address'], tag['width']) == (obj+44, 4), 'partial overlap word')
         return 'overlap_pc_only'
     # Structure initialization: str r4,[r0,#20].

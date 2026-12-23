@@ -778,3 +778,9 @@ camera_*
 !/scripts/check_nikon_model.py
 !/tests/test_nikon_model.py
 !/docs/experiments/nikon-model.md
+!/scripts/build_nikon_fence.py
+!/scripts/check_nikon_fence.py
+!/scripts/check_nikon_listener.py
+!/scripts/relink_nikon_fence.py
+!/tests/test_nikon_fence.py
+!/docs/experiments/nikon-fence.md
