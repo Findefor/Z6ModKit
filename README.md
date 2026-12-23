@@ -105,8 +105,9 @@ run. Direct pushes to the default branch are covered by the daily run.
 - Native sources, shell scripts, Dockerfiles and changes to recognized
   OS or native-library calls in Python also select macOS 15 with Python 3.12.
   Use the manual run for platform-sensitive changes outside those filters.
-- Dependency and CI changes, the daily run at 01:17 UTC and manual runs
-  select all three environments, including Ubuntu with Python 3.9.
+- Changes to dependency manifests or local actions, the daily run at
+  01:17 UTC and manual runs select all three environments, including
+  Ubuntu with Python 3.9. Workflow-only PRs run the Ubuntu 3.12 suite.
 
 To run the same public commands locally:
 

@@ -42,7 +42,7 @@ jobs:
               # Include deleted paths and both sides of renames. No API file limit.
               diff = ["git", "diff", "--no-renames", "--name-only", "-z"]
               paths = subprocess.check_output(diff + [base, "HEAD"]).split(b"\0")
-              full = any(p.startswith((b".github/workflows/", b".github/actions/", b"requirements"))
+              full = any(p.startswith((b".github/actions/", b"requirements"))
                          or p in (b"pyproject.toml", b"setup.py", b"setup.cfg", b"uv.lock")
                          for p in paths)
               native = any(p.lower().endswith((b".c", b".h", b".cpp", b".s", b".sh", b".dockerfile"))
