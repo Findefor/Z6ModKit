@@ -784,3 +784,9 @@ camera_*
 !/scripts/relink_nikon_fence.py
 !/tests/test_nikon_fence.py
 !/docs/experiments/nikon-fence.md
+!/scripts/check_nikon_command_order.py
+!/tests/test_nikon_command_order.py
+!/docs/experiments/nikon-command-order.md
+!/scripts/check_nikon_supply.py
+!/tests/test_nikon_supply.py
+!/docs/experiments/nikon-supply.md

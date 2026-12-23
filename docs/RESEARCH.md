@@ -14,6 +14,14 @@ N-Log admission. See the [research plans](../README.md#research-directions-and-c
 Higher bitrate, HDMI output depth, HDMI RAW activation and internal 10-bit
 encoding are separate questions.
 
+The [two-owner release trace](experiments/nikon-fence.md) and
+[W8 quartet audit](experiments/nikon-supply.md) separate a missing
+fourth input from an already eligible group awaiting the builder.
+[Per-picture CMD replay](experiments/nikon-command-order.md) separates
+the programmed object, actual W1 read, intact W8 source and decoded
+order. [PCM producer timing](experiments/nikon-pcm-lifetime.md) puts
+the stale copy before RX cancellation, not after it.
+
 The [original ownership timeline](experiments/nikon-ledger.md)
 and [command latch](experiments/nikon-model.md) distinguish acquisition
 from coded order. Chronological W1 ownership can agree on both builds
