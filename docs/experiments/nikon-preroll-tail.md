@@ -6,7 +6,9 @@ For each build, STOP 41.96 s publishes 60/60 diagnostic IDRs; STOP
 42.00 s publishes 60/63 (**publication FAIL**), with a byte-identical
 same-build MOV. Host quit at 42.00 s fails on C1.70, passes on C1.62.
 Guest closure and strict **coded** PCM duration pass independently.
-Source-scene A/V synchronization is **BLOCKED**. No new guest or hardware run.
+Source-scene A/V synchronization is **BLOCKED**. The first audit reuses
+archived guests; the readback follow-up below uses new offline guests,
+not hardware.
 
 ## Question and prediction
 
@@ -84,7 +86,8 @@ that these are the last positive and first missing witnesses. A failed
 output write that still allows the ACK, or a later guest-side drop, is
 not distinguished. A roughly three-second later file close is observed;
 that alone does not identify a timeout, discard instruction, or writer
-queue at fault. No physical last-use guarantee.
+queue at fault. That is the limit of the original captures; see the
+[new readback control](#nikon-preroll-drain). No physical last-use guarantee.
 
 ## Presentation, duration and original scene
 
@@ -152,10 +155,78 @@ Unit controls also reject a startup-only close, conflicting or missing
 probe times, absent terminal command, mixed MOVs, missing/borrowed frame
 identity and a false PASS for byte-identical negative publication.
 
-**Next witness:** independently observe the three output NAL descriptor
-writes and subsequent guest reads, then the native per-sample submit
-and consume counters across STOP. Do not infer this join from input
-queue stamps, ACK, closure or PCM. Hardware remains NO-GO.
+<a id="nikon-preroll-drain"></a>
+## Readback-only follow-up: the missing bytes are present at terminal
+
+**C1.70 primary and C1.62 decisive regression: PASS for DMA/readback,
+FAIL for complete publication.** The new observers reproduce the same
+archived late guest timing, slot/ACK history, saved W1 selections, all
+63 emitted VCLs and byte-identical 60-sample FAT MOVs. The archived
+41.96 s controls are rechecked independently. The 42 s C1.70 observer
+now quits normally; its missing triple is unchanged.
+
+The [relink](../../scripts/relink_nikon_drain.py) applies to the exact
+pre-roll C source after the #99 patches, then records `MemTxResult` for
+every existing `expeed6_h264_put` output-bank or output-descriptor
+write. It reads back the identical extent in the same model DMA address
+space and compares *all* bytes with `memcmp`. It keeps the last three
+write records, resampling each before the matching guest W1C and again
+at the ending one-shot before the ending status is set. No new native
+probe, mode, write or decision controls delivery. Two independent
+relinks from the same read-only Linux ARM64/QEMU 9.1.0 tree gave ELF
+SHA-256 `26553154c74465f8550f25c5d5c53252feff9ba531258799e4d7375b961659ef`.
+
+The [checker](../../scripts/check_nikon_drain.py) binds every record in
+log order to its sync, emitted VCL, W1C or ending event. It independently
+reconstructs the exact Annex B AU from the corresponding same-build
+[separate writer MOV](nikon-movie-bridge.md#private-reproduction), first
+matching its VCL digest to this guest. Each bank part must match that
+byte slice, and each 8-byte descriptor must reference the correct NAL
+start, exact length and type (AUD+IDR, with SPS/PPS at the GOP head).
+This compressed-byte comparison does **not** transfer source frame
+provenance across guests. Both writes and reads report `MEMTX_OK` and
+exact equality in all 199 immediate records, all 199 pre-W1C records,
+and all 11 terminal records on each build. Published samples 58–60
+are the same-guest positive control (9 write/read records and 9 W1C
+readbacks, matched to actual FAT samples); omitted samples 61–63 have
+11 of each and all 11 stay exact at terminal. The surviving last
+triple includes 3 bank writes and 8 descriptors.
+
+| Build | 61 / 62 / 63 Annex B bytes | New log SHA-256 |
+| --- | ---: | --- |
+| C1.70 | 4,194 / 4,218 / 4,293 | `dc23d44dd48b90135dd4cda104886fb22bb0b0b8b02ff4c4777569382c97088f` |
+| C1.62 | 3,897 / 3,915 / 3,915 | `2bb60cccde2a96afc063006786e1cfc4ff57716bc8cce6da31c52acebfe0989e` |
+
+This refutes output-DMA failure or a missing/changed payload at these
+three observation points **for the new guests**. It does not exclude
+a transient change between probes, prove CPU-cache visibility, prove
+that the guest consumed a NAL descriptor, or identify the native drop.
+The independent [staging-tail control](avc-w8-finalization.md#final-result)
+on a different 25p fixture shows that the native finalizer compares
+the *staged* result count with three, not the number of device syncs.
+There is no basis to transfer that count or say that the same branch
+dropped the #99 output. The next discriminator is native type-4
+callback → stage-copy → tail count → output notice and file submit.
+
+Reproduce with the [existing offline pre-roll harness](nikon-preroll.md#private-reproduction)
+and `relink_nikon_drain.py` replacing the prior relinker. Capture the
+`preroll` schedule at 42 s in a fresh directory per build, no `/feed`.
+Check it against both archived schedules plus the separate writer file:
+
+```sh
+"$py" scripts/check_nikon_drain.py "$data/e170" "$data/p170" "$live/drain170" \
+  "$data/w170nlog/replay/record/DSC_0001.MOV"
+"$py" scripts/check_nikon_drain.py "$data/e162" "$data/p162" "$live/drain162" \
+  "$data/w162nlog/replay/record/DSC_0001.MOV"
+"$py" -m unittest discover -s tests -p test_nikon_drain.py
+```
+
+The successful readback audit exits 1 because publication still fails;
+exit 2 means the matched observation was not established. Controls
+reject a common forged bank digest in all three phases, an adjacent
+AUD/IDR descriptor boundary altered without changing total length,
+a missing, shifted or reordered phase, and non-successful transactions
+or unequal data. Hardware remains NO-GO.
 
 <details>
 <summary>Evidence graph · pre-roll STOP differential</summary>
@@ -185,6 +256,30 @@ queue stamps, ACK, closure or PCM. Hardware remains NO-GO.
     ["question.nikon-preroll-tail-submit","depends_on","question.nikon-preroll-tail"],
     ["question.nikon-preroll-tail-submit","depends_on","claim.nikon-preroll-tail-ack"],
     ["question.nikon-preroll-tail-source-audio","depends_on","claim.nikon-preroll-tail-clock"]
+  ]
+}
+```
+</details>
+
+<details>
+<summary>Evidence graph · output DMA readback follow-up</summary>
+
+<!-- research-graph -->
+```json
+{
+  "id":"exp.nikon-preroll-drain",
+  "label":"Final pre-roll triple retains exact output-bank bytes and descriptors through terminal",
+  "anchor":"nikon-preroll-drain",
+  "runs":{"C1.70":{"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"},"C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"}},
+  "scripts":["scripts/check_nikon_drain.py","scripts/relink_nikon_drain.py","scripts/check_nikon_preroll_tail.py","scripts/relink_nikon_preroll.py","scripts/check_nikon_native_avc.py"],
+  "conditions":"Same-build STOP 42 s readback-only guests versus archived STOP 41.96/42 s; independent same-build MOV provides compressed bytes, not source lineage.",
+  "limits":"Readback in modeled DMA address space at three observed points. No native descriptor read or file-submit evidence, continuous survival guarantee, or physical inference.",
+  "nodes":[
+    {"id":"claim.nikon-preroll-drain-bytes","label":"All final three AU bank writes and eight NAL descriptors return MEMTX_OK and match at emission, W1C and terminal, but none reaches the closed MOV.","evidence":["emulated"],"hypothesis":"supported"}
+  ],
+  "edges":[
+    ["claim.nikon-preroll-drain-bytes","depends_on","claim.nikon-preroll-tail-ack"],
+    ["claim.nikon-preroll-drain-bytes","depends_on","exp.nikon-preroll-tail"]
   ]
 }
 ```

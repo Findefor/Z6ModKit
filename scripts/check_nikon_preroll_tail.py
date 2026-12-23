@@ -155,10 +155,10 @@ def media_details(data, coded, emitted):
                          source_scene_sync='BLOCKED'))
 
 
-def capture(directory, schedule):
+def capture(directory, schedule, *, binary=EXPECTED):
     log = directory.with_suffix('.log')
     cfg, folder, lines = fidelity.envelope(directory/'replay', log)
-    require(cfg['binary'] == EXPECTED and cfg['case'] == cfg['medium'] == 'record'
+    require(cfg['binary'] == binary and cfg['case'] == cfg['medium'] == 'record'
             and cfg['observer'] == 'rec' and cfg['end_at'] == 48 and cfg['arm'] == 'late'
             and cfg['schedule'] == schedule and cfg['bars'] == '1' and cfg['dump_w1']
             and cfg['settings'] == list(map(list, request(1, 10, 'nlog'))),
