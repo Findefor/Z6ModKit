@@ -197,7 +197,47 @@ def programmed_before(positions, slot, before):
     return True
 
 
+def transfer_order(lines):
+    """Check synchronous producer/consumer spans before using decoded summaries.
+
+    A time field alone cannot establish that the store or load was observed
+    before a later boundary. The word arm adds a single load to the byte span.
+    """
+    tick = None
+    clock = -1
+    for i, line in enumerate(lines):
+        if line.startswith(('TP ', 'OW ')):
+            event = line.split()
+            ns = int(event[1])
+            require(clock <= ns, 'bank receipt or timer out of order')
+            clock = ns
+            tick = event if event[0] == 'TP' else None
+        elif line.startswith('VF '):
+            event = line.split()
+            if event[2] == 'store' and event[8] == '2014':
+                require(tick and tick[1:4] == [event[1], 'dev', event[3]],
+                        'W8 store outside its development')
+        elif line.startswith('AC written '):
+            t, gen = line.split()[2:4]
+            span = [s.split() for s in lines[i+1:i+6]]
+            require(len(span) == 5 and span[0][:3] == ['VF', 'taps', gen] and
+                    span[1][:3] == ['VF', t, 'eval'] and span[2][:2] == ['BY', 'mem'] and
+                    span[3][:3] == ['TP', t, 'w1'] and span[4][0:1] == ['PX'] and span[4][2] == 'w1',
+                    'W1 receipt detached from DMA completion')
+        elif line.startswith('AC load '):
+            t, index = line.split()[2:4]
+            require(i > 0 and lines[i-1].split()[:5] == ['TP', t, 'sync', index, '0'],
+                    'AVC read detached from sync')
+            end = i+1
+            if end < len(lines) and lines[end].startswith('WB load '):
+                require(lines[end].split()[2:4] == [t, index], 'different word load')
+                end += 1
+            require(end < len(lines) and lines[end].split()[:4] == ['VF', t, 'nal', index],
+                    'AVC read detached from VCL')
+
+
 def chain(lines, jobs, writes, banks, nals, mode, times, destinations=None):
+    transfer_order(lines)
     exclude_other_outputs(lines)
     resolved, witness, reads = rows(lines, jobs, writes, mode, destinations)
     frames = []

@@ -51,6 +51,23 @@ the observed intervals include both 33,356,944 and 33,370,000 ns:
 | C1.70 | PASS 11/11 | PASS | PASS | PASS |
 | C1.62 | PASS 11/11 | FAIL on every sample | FAIL on every sample | FAIL on every sample |
 
+## Transfer boundaries found in integration review
+
+A separate review of the integration candidate found additional false
+passes despite correct timestamps. On each build's unredirected color
+control we moved (a) an FHD W8 store past the corresponding VCL, (b)
+the first bank status/ACK pair before sync, between sync and load, or
+between load and VCL, and (c) the W1 write receipt past its completion
+tick. All ten mutations passed before the fix with unchanged frame
+reports; all ten are now rejected. No input log was edited on disk.
+
+The validator checks the FHD store inside the matching development
+span, requires the W1 receipt before its synchronous completion
+witnesses and checks the uninterrupted sync → byte load → optional
+word load → VCL span. Bank receipts and timer events must also be
+monotone together. These checks use the pinned trace grammar, not a
+claim that real DMA executes synchronously.
+
 ## Evidence and limits
 
 Each W1 DMA path and complete receipt must follow the take and any
@@ -90,9 +107,11 @@ the phase difference across builds.
   "limits": "Host validation only. Fixed age, observed RAW interval and newest RAW in log order are independent of picture continuity and physical camera behavior.",
   "nodes": [
     {"id":"claim.nikon-active-validator-order","label":"A late row resolution or out-of-order W1 witness can satisfy the corrected active validator.","evidence":["static"],"hypothesis":"refuted"},
+    {"id":"claim.nikon-active-validator-span","label":"The tested deferred W8 store, late W1 receipt or premature bank receipt still passes the corrected active validator.","evidence":["static"],"hypothesis":"refuted"},
     {"id":"claim.nikon-active-validator-age","label":"The fixed 33,370,000 ns age limit alone can imply newest observed RAW at sync.","evidence":["static"],"hypothesis":"refuted"}
   ],
   "edges": [
+    ["claim.nikon-active-validator-span","depends_on","claim.nikon-active-validator-order"],
     ["claim.nikon-active-validator-order","depends_on","claim.nikon-handoff-programmed"],
     ["claim.nikon-active-validator-age","depends_on","claim.nikon-active-age"]
   ]

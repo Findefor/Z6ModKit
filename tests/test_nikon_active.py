@@ -149,3 +149,38 @@ class Active(unittest.TestCase):
         for base in ('800001', '9ffe01'):
             with self.assertRaisesRegex(ValueError, 'overlaps'):
                 active.exclude_other_outputs([path.replace('2000', base), load])
+
+
+class TransferOrder(unittest.TestCase):
+    def test_receipt_must_follow_load_and_vcl_in_log_order(self):
+        tick = 'TP 80 sync 2 0 0 15'
+        load = 'AC load 80 2 8 a b 7 a b x y z'
+        word = 'WB load 80 2 7 digest'
+        nal = 'VF 80 nal 2 1 1 vcl'
+        receipt = ['OW 81 status 3 65536', 'OW 82 ack 3 65536 65536']
+        for span in ([tick, load, nal], [tick, load, word, nal]):
+            active.transfer_order(span+receipt)
+            for i in range(len(span)):
+                with self.subTest(i=i), self.assertRaises(ValueError):
+                    active.transfer_order(span[:i]+receipt+span[i:])
+        with self.assertRaises(ValueError):
+            active.transfer_order([tick, load, word.replace('80 2', '80 3'), nal])
+
+    def test_w8_cannot_arrive_after_its_turn(self):
+        dev = 'TP 40 dev 7 0'
+        store = 'VF 40 store 7 0 100 200 2016 2014 1130 565'
+        turn = 'TP 50 iip 3 0'
+        active.transfer_order([dev, store, turn])
+        for bad in ([store, dev, turn], [dev, turn, store],
+                    [dev, store.replace('store 7', 'store 8'), turn]):
+            with self.assertRaises(ValueError):
+                active.transfer_order(bad)
+
+    def test_written_cannot_follow_completion(self):
+        written = 'AC written 50 7 cc dd hash'
+        rest = ['VF taps 7', 'VF 50 eval 4 7 a 1', 'BY mem 4 7 a',
+                'TP 50 w1 4 204 221', 'PX 0 w1 4 8 a cc dd']
+        active.transfer_order([written]+rest)
+        for i in range(1, len(rest)+1):
+            with self.assertRaises(ValueError):
+                active.transfer_order(rest[:i]+[written]+rest[i:])

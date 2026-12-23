@@ -107,7 +107,10 @@ TP/RS/RP/OW/BY/VF/AC/PX events and the entire MOV on each build.
 Under CMD every one of the 15 relative-row-zero sources per build is
 released before its +90 pop. No other relative row is. From +A8 to
 release there are two IIP ticks but to the first pop there are three.
-Of those 15 sources, 12 / 15 point outside the two completed stores.
+Of those 15, **12 / 15** point outside both stores in the at-sync
+window (turns 14–73), versus **12 / 14** in submission order (turns
+12–71). C1.62 turn 13 retained its initial word after release; turn 73
+had an allocator word. Only the latter is in the at-sync window.
 In the chronological join, seven / twelve alternate shapes are read;
 three / two allocator words prevent the intended DMA, as do two
 additional C1.70 zero words (samples 11 and 35 at 103086A2 and

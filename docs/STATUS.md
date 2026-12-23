@@ -32,7 +32,9 @@ store overlaps +2C after release and before the +90 consumer.
   10-bit route under a failed 60-picture 8-bit gate.
 * [Causality and freshness](experiments/nikon-active-validator-order.md):
   both #101 counterexamples reproduced and rejected, 22 archived
-  reports retain their original fields. A [−2 ms AVC start](experiments/nikon-phase.md)
+  reports retain their original fields. All ten additional store,
+  DMA completion and bank receipt order mutations fail validation.
+  A [−2 ms AVC start](experiments/nikon-phase.md)
   restores newest RAW on both **bound** controls without changing the
   60-picture MOV on either build, not continuity on original addresses.
 * [PCM markers](experiments/nikon-pcm-markers.md): exact duration,
