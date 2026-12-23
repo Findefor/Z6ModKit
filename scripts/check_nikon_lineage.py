@@ -210,15 +210,16 @@ def observe(data, row, lines, ledger, completed, jobs, passes):
                 read_events=[int(idx[0]), int(idx[-1])], **proof)
 
 
-def decoded(path, samples, hashes):
+def decoded(path, samples, hashes, *, depth=8):
+    layout, size = {8: ('nv12', 3110400), 10: ('yuv420p10le', 6220800)}[depth]
     # Include the coded but edit-hidden first picture; never manufacture host duplicates.
     text = subprocess.check_output(['ffmpeg', '-v', 'error', '-xerror', '-ignore_editlist', '1',
-                                    '-i', str(path), '-map', '0:v:0', '-vsync', '0', '-pix_fmt', 'nv12',
+                                    '-i', str(path), '-map', '0:v:0', '-vsync', '0', '-pix_fmt', layout,
                                     '-f', 'framehash', '-hash', 'sha256', '-'], text=True)
     records = [line.split(',') for line in text.splitlines() if not line.startswith('#')]
     require(len(records) == len(samples), 'decoder count')
     for fields, sample in zip(records, samples):
-        require(int(fields[-2]) == 3110400 and fields[-1].strip() == hashes[sample['source_read']],
+        require(int(fields[-2]) == size and fields[-1].strip() == hashes[sample['source_read']],
                 'decoded picture differs from AVC input')
     return len(records)
 

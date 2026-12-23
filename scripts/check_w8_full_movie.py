@@ -141,7 +141,7 @@ def validate_control(run):
     assert series('space')[-1][0] == 0 and 0 < series('space')[-1][1] < FREE
 
 
-def check_card(path, movie):
+def check_card(path, movie, *, ordinal=1):
     """Walk the known 8.3 path and both FAT copies, independently of mcopy."""
     with path.open('rb') as card:
         def read(off, length):
@@ -175,7 +175,9 @@ def check_card(path, movie):
                 number = word(fat, 4*number) & 0xfffffff
 
         number = word(boot, 44)
-        for name in (b'DCIM       ', b'100NZ6_2   ', b'DSC_0001MOV'):
+        assert ordinal in (1, 2)
+        filename = f'DSC_{ordinal:04d}MOV'.encode('ascii')
+        for name in (b'DCIM       ', b'100NZ6_2   ', filename):
             directory = b''.join(chain(number))
             entries = []
             for i in range(0, len(directory), 32):
@@ -186,7 +188,7 @@ def check_card(path, movie):
                     entries.append(row)
             assert len(entries) == 1
             entry = entries[0]
-            assert bool(entry[11] & 16) == (name != b'DSC_0001MOV')
+            assert bool(entry[11] & 16) == (name != filename)
             number = word(entry, 26, 2) | (word(entry, 20, 2) << 16)
         length = word(entry, 28)
         raw = b''.join(chain(number))
