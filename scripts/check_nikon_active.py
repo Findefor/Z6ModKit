@@ -27,7 +27,7 @@ def programmed_rows(lines):
     return avc.inputs.row_sources(lines)
 
 
-def evidence(directory, binary=EXPECTED):
+def evidence(directory, binary=EXPECTED, *, phase_ms=0):
     cfg, folder, lines = fidelity.envelope(directory/'replay', directory.with_suffix('.log'))
     key = cfg['schedule']
     expected = dict(preroll_early=60, live300=300)[key]
@@ -49,7 +49,7 @@ def evidence(directory, binary=EXPECTED):
     with patch.dict(pre.KEYS, ref.KEYS):
         times = pre.transition(cfg, trace, lines, pointer)
     epochs = pre.profiles(directory, folder, cfg, lines, times)
-    ref.clock_evidence(lines, cfg['end_at'])
+    ref.clock_evidence(lines, cfg['end_at'], phase_ms=phase_ms)
     programmed_rows(lines)
     path = [s for s in lines if not (s.startswith('TP ') and ' sync ' in s or
                                      s.startswith('VF ') and ' nal ' in s)]

@@ -744,3 +744,7 @@ camera_*
 !/scripts/relink_nikon_combined.py
 !/tests/test_nikon_word_route.py
 !/docs/experiments/nikon-word-route.md
+!/scripts/relink_nikon_phase.py
+!/scripts/check_nikon_phase.py
+!/tests/test_nikon_phase.py
+!/docs/experiments/nikon-phase.md
