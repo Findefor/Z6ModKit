@@ -2,7 +2,52 @@
 
 Updated 23 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
-## Live N-Log recording and frame continuity · offline model
+## Native pipeline convergence and spatial fidelity · offline model
+
+**A single active developer now supplies the original guest MOV writer.**
+The [measured color hold](experiments/nikon-active.md) starts with
+FE55 settings, not pictures. Holding color alone gives only 13 / 10
+current pictures in 60 on C1.70 / C1.62. Correcting only W8 gives
+60 distinct pictures but in the wrong order. With the
+[programmed-pair model](experiments/nikon-handoff.md), AVC reads the
+originally programmed guest Y/C pair at every sync. There is **no**
+parallel developer, pre-roll feed, independent picture queue or
+encoder-address fallback. In 300 eight-bit samples the model still
+resolves 93 / 130 W8 sources and redirects 215 / 203 W1 destinations
+before IIP. Only 52 / 53 samples need neither address change.
+
+* **60/60 and 300/300 unique post-START samples** on each build,
+  at 8 and [software 10 bits](experiments/nikon-word-route.md).
+  The wider path retains low bits from before MIPU byte storage,
+  through the modeled IIP instead of a box scaler. Actual memory holds
+  upper bytes, **not** a demonstrated physical 10-bit format. Removing
+  either W8 suffix bit with all upper bytes fixed changes Y, Cb and Cr.
+  Exact independent decode; the edit presents 59 / 299. Guest and
+  process PASS. The first ten active generations are not selected,
+  some pictures are collected in drain. Strict one-period age
+  PASS C1.70, **FAIL C1.62** (one newer RAW at sync).
+* [Spatial limits](experiments/nikon-spatial.md): the original quad
+  model collapses one-pixel H/V stripes. Full-color host alternatives
+  improve some edges but still alias; they are not in the MOVs.
+  [Exposure crossover](experiments/nikon-exposure-profile.md):
+  C1.70's ~3-stop change can clip the synthetic RAW before the
+  developer. The C1.62 fixed multiplier is a model limitation.
+  Neither calibration nor physical Nikon N-Log compliance follows.
+* [Verifier gates](experiments/nikon-live-verifier-gates.md):
+  the 13 earlier MOVs still pass guest checks, but just 3 of 11
+  original boots prove clean process exits; 8 lack evidence.
+  [Writer close](experiments/nikon-writer-closure.md): the older
+  60/63 failure is a successful release of the final packet by the
+  close flush without a video FS request. Silent PCM permits duration
+  checks, not source-scene synchronization.
+* [External comparison](nikon/native-comparison.md) includes ZR
+  shared439/441 and physical Z6 II stills; no transfer assumed.
+  **Next:** explain inconsistent W8/W1 ownership without either
+  model selector. A constant lag over the eight-row cycle fails.
+  The original guest still admits Off only in this comparison.
+  Diagnostic AVC and synthetic peripherals remain. Hardware NO-GO.
+
+## Previous live continuity result · separate developer
 
 [Live diagnostic recording](experiments/nikon-live-recording.md) ·
 **60/60 and 300/300 fresh unique pictures on C1.70 and C1.62**;

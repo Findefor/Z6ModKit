@@ -32,6 +32,9 @@ the corresponding IIP destination change.
 
 A C1.70 60-picture pilot used FE146–205 (12 W8 and 45 W1 changes);
 60/60 distinct, byte-exact inputs and VCLs against the read-override arm.
+The matching C1.62 verification used FE151–210, 17 W8 and 43 W1
+changes, also 60/60 with the same comparison. The strict one-period
+age test fails on every C1.62 sample including the short run.
 Both long runs also match their corresponding 8-bit route **per sample**
 on RAW, selected W8 address, complete encoder input and VCL SHA-256.
 The MOVs as files differ; do not infer container identity. All 300
