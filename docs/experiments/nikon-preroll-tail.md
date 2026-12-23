@@ -1,0 +1,191 @@
+<a id="nikon-preroll-tail"></a>
+# The final pre-roll triple is acknowledged but not published
+
+**C1.70 exploratory measurement PASS; C1.62 decisive regression PASS.**
+For each build, STOP 41.96 s publishes 60/60 diagnostic IDRs; STOP
+42.00 s publishes 60/63 (**publication FAIL**), with a byte-identical
+same-build MOV. Host quit at 42.00 s fails on C1.70, passes on C1.62.
+Guest closure and strict **coded** PCM duration pass independently.
+Source-scene A/V synchronization is **BLOCKED**. No new guest or hardware run.
+
+## Question and prediction
+
+The [pre-roll result](nikon-preroll.md#publication-and-the-missing-final-bank)
+bounded the lost 61–63 tail between VCL emission and file publication.
+If the input triple never drained or the model never signaled completion,
+its queue group, modeled bank receipt or subsequent reuse would be
+absent. If the receipt is not a file-delivery witness, the clocked
+triple may have all three observations and still be absent from `mdat`.
+The earlier STOP is the positive publication control; a closed, exact
+same-build MOV after later STOP is the negative control. The C1.62
+pair tests whether a host quit reset is necessary for the loss.
+
+## Inputs and method
+
+Original ARM/Thumb masters at runtime base `0x10020000` (subtract only
+for master code file offsets); see per-build hashes below and the
+[original setup](nikon-preroll.md#private-reproduction). Source commits,
+read-only reproduction recipe and model inputs are unchanged from `2e71a16`.
+The pinned Linux arm64 QEMU 9.1.0 pre-roll ELF is
+`4d02b9ccd991ba8e298c662a13f6a97c190822e7f2d4de83f16af5765f6c3d81`.
+The [model codec change](nikon-native-avc.md#inputs-and-boundary) uses
+synchronous FFmpeg/libx264 for 8-bit IDRs on each sync; the stock guest
+still runs the input queue, STOP and movie writer. Inputs are sealed
+saved N-Log W1, **not** the programmed native Y/C pair and **not** live
+N-Log output after START. Match initial manifests within each build.
+Read the pinned master from each archived flash image, rejoin recorded
+REC/cache decisions and key windows, verify W1 dump hashes against the
+archived plane ledger, and join VCL hashes to extracts from both FAT
+copies and to the full FFmpeg NV12 decode including the edit-hidden
+first sample. Full FE/MIPU replay remains the prior card's test; this
+checker does not rerun it or transfer pixels from a control guest.
+
+## First missing witness
+
+Virtual seconds, same guest per column. STOP is the native notification
+entry (R0 = 0), **not** proof of drain. Closure is observed as `fs_close →
+switch → moov → join → joined(0) → close(0)` after the ending sync.
+
+| Observation | C1.70 early | C1.70 late | C1.62 early | C1.62 late |
+| --- | ---: | ---: | ---: | ---: |
+| Native STOP | 41.965265176 | 42.001157720 | 41.967513312 | 42.002121664 |
+| Input copies / programmed triples / acknowledged triples | 69 / 22 / 20 | 72 / 23 / 21 | 69 / 22 / 20 | 72 / 23 / 21 |
+| Group 21 first slot write | 42.164293312 | 42.164791008 | 42.165254112 | 42.165752416 |
+| Group 20 ACK | 42.264124560 | 42.264117848 | 42.264785608 | 42.264788960 |
+| Group 21 last VCL | — | 42.364207040 | — | 42.364865104 |
+| Group 21 W1C ACK (`0x11080`) | — | 42.364216352 | — | 42.364888576 |
+| First same-bank refill (group 23) | — | 42.364321192 | — | 42.365793704 |
+| `+0xC00 ← 0x2000` / terminal sync | 42.281817704 / 42.282817704 | 42.381904776 / 42.382904776 | 42.281959920 / 42.282959920 | 42.381991808 / 42.382991808 |
+| `fs_close` / `moov` | 42.516555336 / 42.519610856 | 45.398503312 / 45.401675792 | 42.515194016 / 42.518469440 | 45.397798976 / 45.400953992 |
+| First successful close after join | 42.523709504 | 45.405729336 | 42.522987080 | 45.405552856 |
+
+On both late arms, input copies 61–63 reside in the 30-entry ring. Its
+read cursor reaches index 3 with that record cleared by copy 67; the
+observed grouped descriptor matches slots 0/4/8 in order **63/61/62**.
+The [queue observer](nikon-owner.md#provenance-and-boundaries) captures
+input descriptors, not readback of compressed output. Group 21's
+non-ending syncs produce three VCL records (FE103/104/105 on C1.70;
+FE103/104/104 on C1.62), then the guest reads/clears the bank-0 status
+bit `0x10000` and programs that bank again. Group 21 was programmed but
+never encoded in the earlier STOP control. Both schedules end with two
+programmed but unsynced groups and one more accepted but unprogrammed
+triple. Do not equate any of these input ordinals with source FE or
+published pictures. The slot pairs are not the diagnostic pixel source.
+
+In the [pinned model path](../../patches/nikon-native-avc.patch),
+`VF nal` precedes the output-bank and NAL descriptor-ring write attempts;
+the status for the third picture follows those calls. The model helper
+`expeed6_h264_put` does not report `address_space_write` results back to
+the caller. Neither the W1C word nor the input read cursor proves
+successful output DMA, a per-NAL descriptor read or file-worker submit.
+The missing tail is localized to **after the modeled triple completes
+and is acknowledged, before inclusion in the closed file**, in the sense
+that these are the last positive and first missing witnesses. A failed
+output write that still allows the ACK, or a later guest-side drop, is
+not distinguished. A roughly three-second later file close is observed;
+that alone does not identify a timeout, discard instruction, or writer
+queue at fault. No physical last-use guarantee.
+
+## Presentation, duration and original scene
+
+The same 60 VCLs match across schedules within a build; the two later
+files contain no additional sample or unclaimed `mdat` bytes. Each file
+has 60 valid IDRs with alternating `idr_pic_id` 0/1; its stored SPS uses
+POC type 2 and every published IDR has `frame_num=0`, POC 0 in its own
+reset epoch. No inter-picture POC reordering. `stss` contains only
+1, 16, 31, 46, not every IDR. The `stts` interval is 1,001 ticks at
+30,000, so unedited DTS is 0 through 59,059; media duration is 60,060.
+The 20 CTTS pairs `(0,3003),(1,0)` explicitly assign zero to **samples
+1–20 only**, not every third picture. Stored PTS for 21–60 is unknown.
+FFprobe's linear unedited PTS and edited 59-frame view (PTS 0–58,058)
+are consistent with extending zeros, not proof of a complete container
+composition clock. The video edit starts at media tick 1,001 and has
+length 60,060 movie ticks, so the first sample is excluded even though
+it decodes when edits are ignored.
+
+There are four 24,024-frame PCM chunks (96,096 stereo frames, 16-bit,
+48 kHz, no audio edit), with **all-zero payloads** on both builds.
+Strict duration compares actual PCM `stsz`/`stts` against coded video
+`stts` exactly: `96096/48000 = 60060/30000 = 2.002 s` (**PASS** in
+all four files). Comparing instead with the late *emitted* 63 would
+leave **−24,024/5 stereo sample frames** (−100.1 ms); this is a negative
+control, not a 63-frame file or a native PCM sizing-site observation.
+The closing count and PCM agreement cannot prove completeness, and
+PCM duration cannot validate the original scene clock. The pinned
+`NKSCENE1` fixture is a Bayer image without audio. The first stored W1
+was saved at 33.283251856 s and is emitted at 40.295384544 s (C1.70) or
+40.296042608 s (C1.62); the last published W1 save was at 35.251912128 s
+or 35.185172128 s, respectively, including explicit earlier-generation
+holds. These are source/model virtual timestamps, not movie PTS. There
+is no same-source audio marker or soundtrack to match.
+
+## Reproduce from archived inputs
+
+Run offline with Python 3.9.6, FFmpeg 6.0 and FFprobe 4.4 on macOS arm64
+(the replay also uses the repository's existing dependencies). `$data`
+holds the original capture folders and their sibling `.log` files as
+in the [pre-roll card](nikon-preroll.md#private-reproduction). No compiler,
+model root or new emulator run is needed. The replay exits **1** after
+reporting the expected publication FAIL and exits **2** if the audited
+control pair is not established; neither should be counted as a
+positive late recording. `measurement: PASS` means the differential
+was measured, not that every stage passed.
+
+```sh
+"$py" scripts/check_nikon_preroll_tail.py "$data/e170" "$data/p170"
+"$py" scripts/check_nikon_preroll_tail.py "$data/e162" "$data/p162"
+"$py" -m unittest discover -s tests -p test_nikon_preroll_tail.py
+```
+
+The original combined log SHA-256s identify the inputs:
+
+| Build | 41.96 s log | 42.00 s log | Both same-build MOVs |
+| --- | --- | --- | --- |
+| C1.70 | `9df1504e565c13dde34aef5efa6467c9d7169017c597bf5eb399b3a96e9980c1` | `c64347f7b4a6a610076bb79f75d0e2486d7d1185a3194d2cb473ff32d82b5efa` | `c4631938f1cdcf89f657d5d99b6eefad5561154cf46bd39598c2ad776ad5667f` |
+| C1.62 | `999e18b44bd5308a4874034ddea1c205131ac21adaacef5d0d7a25f74e6cd4fc` | `1fac4b9ac825d41547f18569b0490d28dee429901f8fee9add23f5f9b3ad2be4` | `fb8639a4d7bde1f37320846c5862f9eb06bf42f8c1790a293e40d10d4dbd995e` |
+
+On each late log, delete the group-21 ACK, change only its bank bit,
+change only the ending timer deadline by 1 ns, or replace both Y/C
+addresses for input 63 in both packet copies. Each is rejected. A
+nonmatching VCL digest is rejected against the original sample bytes.
+Unit controls also reject a startup-only close, conflicting or missing
+probe times, absent terminal command, mixed MOVs, missing/borrowed frame
+identity and a false PASS for byte-identical negative publication.
+
+**Next witness:** independently observe the three output NAL descriptor
+writes and subsequent guest reads, then the native per-sample submit
+and consume counters across STOP. Do not infer this join from input
+queue stamps, ACK, closure or PCM. Hardware remains NO-GO.
+
+<details>
+<summary>Evidence graph · pre-roll STOP differential</summary>
+
+<!-- research-graph -->
+```json
+{
+  "id":"exp.nikon-preroll-tail",
+  "label":"Pre-roll final triple: input queue, modeled ACK and absent MOV samples",
+  "anchor":"nikon-preroll-tail",
+  "runs":{"C1.70":{"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"},"C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"}},
+  "scripts":["scripts/check_nikon_preroll_tail.py","scripts/check_nikon_preroll.py","scripts/check_nikon_avc_inputs.py","scripts/check_nikon_owner.py","scripts/check_nikon_native_avc.py","scripts/check_nikon_mov_presentation.py","scripts/w8_recorded_mov.py"],
+  "conditions":"Matched same-build archived pre-roll controls at STOP 41.96 and 42.00 s; C1.70 primary and C1.62 decisive replay. PASS measures an expected late publication FAIL.",
+  "limits":"Input queue and model W1C are not compressed output DMA, native sample submit, physical behavior or scene sync. PCM is zero and CTTS only partially assigns video samples.",
+  "nodes":[
+    {"id":"claim.nikon-preroll-tail-ack","label":"The omitted 61–63 triple has a matching drained input group, modeled syncs, bank W1C and reuse, but no additional coded sample in the closed FAT file.","evidence":["emulated"],"hypothesis":"supported"},
+    {"id":"claim.nikon-preroll-tail-clock","label":"Exact coded PCM duration or byte-identical decoded MOV implies complete VCL publication across STOP schedules.","evidence":["emulated"],"hypothesis":"refuted"},
+    {"id":"claim.nikon-preroll-tail-presentation","label":"All published IDRs have independent POC reset epochs, while the MOV only marks every 15th sample in stss and leaves 40 PTS offsets unassigned.","evidence":["emulated"],"hypothesis":"supported"},
+    {"id":"question.nikon-preroll-tail-submit","label":"Do the final three output descriptors reach the native sample submit and consume sites before STOP finalization?", "evidence":["unverified"],"hypothesis":"open"},
+    {"id":"question.nikon-preroll-tail-source-audio","label":"How would original-scene audio markers align to held W1 generations? The Bayer fixture has no source audio witness.","evidence":["unverified"],"hypothesis":"open"}
+  ],
+  "edges":[
+    ["claim.nikon-preroll-tail-ack","depends_on","claim.nikon-preroll-tail"],
+    ["claim.nikon-preroll-tail-ack","depends_on","claim.nikon-owner-ack"],
+    ["claim.nikon-preroll-tail-clock","depends_on","claim.nikon-preroll-tail-ack"],
+    ["claim.nikon-preroll-tail-presentation","depends_on","claim.nikon-native-avc-ctts"],
+    ["question.nikon-preroll-tail-submit","depends_on","question.nikon-preroll-tail"],
+    ["question.nikon-preroll-tail-submit","depends_on","claim.nikon-preroll-tail-ack"],
+    ["question.nikon-preroll-tail-source-audio","depends_on","claim.nikon-preroll-tail-clock"]
+  ]
+}
+```
+</details>
