@@ -346,6 +346,13 @@ def launch(build, master, upstream, output, arm, medium, inputs, preflight=False
     config['quit_resets'] = []
 
     def final_reply(channel, command, **options):
+        # Opt-in host-only round trip after VTIME-END. Drain pending QMP
+        # events before quit; never turn a failed quit into a successful one.
+        if command == 'quit' and os.getenv('LAB_QMP_BARRIER') == '1':
+            reply = qmp(channel, 'query-status')
+            if 'return' not in reply or reply['return']['running']:
+                raise ValueError('guest not paused at QMP barrier')
+            config.setdefault('qmp_barriers', []).append([Path.cwd().name, reply['return']['status']])
         try:
             return qmp(channel, command, **options)
         except ConnectionResetError:

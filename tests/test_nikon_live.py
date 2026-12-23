@@ -56,3 +56,19 @@ class LiveTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'registered'):
                 run.ddc.launch('C1.70', None, None, None, 'late', 'record', [],
                                observer='rec', schedule='live300', end_at=48)
+
+class RestartTests(unittest.TestCase):
+    def test_each_admission_needs_the_live_off_cache(self):
+        from check_nikon_restart import admissions
+        trace = [['admit', 5, dict(inhibit=0)], ['admit', 5, dict(inhibit=0)]]
+        decisions = [dict(live=[0, 1, 0, 0, 0])] + [
+            dict(live=[1, 0, 0, 0, 0], cache=[5]) for _ in range(2)]
+        admissions(trace, decisions)
+        for i in (0, 1):
+            trace[i][2]['inhibit'] = 1
+            with self.assertRaises(ValueError):
+                admissions(trace, decisions)
+            trace[i][2]['inhibit'] = 0
+        decisions[2]['live'][0] = 0
+        with self.assertRaises(ValueError):
+            admissions(trace, decisions)
