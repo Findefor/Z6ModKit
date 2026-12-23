@@ -710,3 +710,5 @@ camera_*
 !/tests/test_nikon_preroll_tail.py
 !/tests/test_nikon_reverse.py
 !/tests/test_nikon_source_phase.py
+
+!/docs/nikon/native-comparison.md

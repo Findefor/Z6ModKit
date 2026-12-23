@@ -396,5 +396,24 @@
       "movie.codec"
     ],
     "discriminator": "Test all 16 residues at fixed upper codes before and after byte stores with matched pitches. Physical W8 needs independent read and write bytes."
+  },
+  {
+    "repo": "WonderLantern/zr-qemu",
+    "branch": "main",
+    "sha": "a188b3726b91eab6ae7ea217d0550f62887d10cf",
+    "utc": "2026-10-23T02:13:32Z",
+    "license": "GPL-2.0-or-later overlay; QEMU and third-party notices apply",
+    "license_path": "COPYING",
+    "license_blob": "8095135d50d970174ab0167816e259b677f4430a",
+    "locator": "docs/shared441.md#L20-L28",
+    "evidence": "source",
+    "delta": "shared441 direct ten-bit functional Bayer/YUV replaces the historical shared221 eight-effective-bit input; not a physical sensor or vendor ISP precision measurement.",
+    "comparison": null,
+    "focus": "question.nikon-precision-physical",
+    "rules": [
+      "hdmi.high-setting",
+      "movie.codec"
+    ],
+    "discriminator": "At fixed upper values vary low RAW bits and compare actual model writer and consumer bytes with independent decoded samples; use eight-bit upshift as a negative. This cannot identify physical W8 packing."
   }
 ]
