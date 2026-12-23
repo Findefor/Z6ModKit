@@ -142,8 +142,9 @@ def ledger(lines, frames, terminal, expected):
     require(not pending, 'orphan output observations')
     for row in report[-3:]:
         row.update(terminal_ns=terminal, terminal_ok=all(w.verified() for w in ending if w.frame == row['sample']-1))
-    return dict(samples=report, immediate_ok=all(r['immediate_ok'] for r in report),
-                ack_ok=all(r['ack_ok'] for r in report), terminal_ok=all(r['terminal_ok'] for r in report[-3:]))
+    checks = dict(immediate_ok=all(r['immediate_ok'] for r in report), ack_ok=all(r['ack_ok'] for r in report),
+                  terminal_ok=all(r['terminal_ok'] for r in report[-3:]))
+    return dict(samples=report, measurement='PASS' if all(checks.values()) else 'FAIL', **checks)
 
 
 def expected_access_units(path, frames):
@@ -194,11 +195,11 @@ def main():
         result = ledger(lines, report['frames'], report['banks']['terminal_sync_ns'], expected)
     except (AssertionError, KeyError, OSError, TypeError, ValueError, subprocess.SubprocessError) as error:
         parser.exit(2, f'Drain observation not established: {error}\n')
-    print(json.dumps(dict(**result, build=cfg['build'], measurement='PASS', publication=report['publication'],
+    print(json.dumps(dict(**result, build=cfg['build'], publication=report['publication'],
                           host=report['host'], baseline_host=baseline['late']['host'],
                           log_sha256=report['log_sha256'], movie_sha256=report['movie']['sha256'],
                           emitted=report['emitted'], coded=report['movie']['coded']), indent=2, sort_keys=True))
-    return 1  # The matched late guest is still a publication failure.
+    return 1 if result['measurement'] == 'PASS' else 2
 
 
 if __name__ == '__main__':

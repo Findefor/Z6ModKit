@@ -80,6 +80,7 @@ class DrainTests(unittest.TestCase):
         self.assertTrue(drain.ledger(lines+ending, frames, 400, expected)['terminal_ok'])
         result = drain.ledger(lines+ending[:-1]+[ending[-1].replace(' 0 0 1 ', ' 0 0 0 ')], frames, 400, expected)
         self.assertFalse(result['terminal_ok'])
+        self.assertEqual(result['measurement'], 'FAIL')
         for altered in (lines+ending[:-1], lines[:-1]+ending+lines[-1:]):
             with self.assertRaises(ValueError):
                 drain.ledger(altered, frames, 400, expected)

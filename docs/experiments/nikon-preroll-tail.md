@@ -169,8 +169,9 @@ The [relink](../../scripts/relink_nikon_drain.py) applies to the exact
 pre-roll C source after the #99 patches, then records `MemTxResult` for
 every existing `expeed6_h264_put` output-bank or output-descriptor
 write. It reads back the identical extent in the same model DMA address
-space and compares *all* bytes with `memcmp`. It keeps the last three
-write records, resampling each before the matching guest W1C and again
+space and compares *all* bytes with `memcmp`. It keeps records for the
+last three frames (11 writes in the final triple), resampling each
+write before the matching guest W1C and again
 at the ending one-shot before the ending status is set. No new native
 probe, mode, write or decision controls delivery. Two independent
 relinks from the same read-only Linux ARM64/QEMU 9.1.0 tree gave ELF
@@ -222,7 +223,8 @@ Check it against both archived schedules plus the separate writer file:
 ```
 
 The successful readback audit exits 1 because publication still fails;
-exit 2 means the matched observation was not established. Controls
+exit 2 means an observed readback failed (`measurement: FAIL`) or the
+matched observation was not established. Controls
 reject a common forged bank digest in all three phases, an adjacent
 AUD/IDR descriptor boundary altered without changing total length,
 a missing, shifted or reordered phase, and non-successful transactions
