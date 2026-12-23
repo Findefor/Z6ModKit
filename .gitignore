@@ -679,6 +679,7 @@ camera_*
 # Offline live recording and frame-continuity research
 !/docs/experiments/nikon-depthwriter.md
 !/docs/experiments/nikon-live-recording.md
+!/docs/experiments/nikon-live-verifier-gates.md
 !/docs/experiments/nikon-precision10.md
 !/docs/experiments/nikon-preroll-tail.md
 !/docs/experiments/nikon-reverse-hpd.md
