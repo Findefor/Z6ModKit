@@ -220,6 +220,8 @@ power-loss behavior or hardware recording is established here.
     {"id":"question.nikon-writer-mode","label":"Which settings, capacities and FS mode actually reach the writer on a single REC path?","evidence":["unverified"],"hypothesis":"open"}
   ],
   "edges":[
+    ["question.nikon-writer-mode","depends_on","claim.nikon-route-commands"],
+    ["question.nikon-writer-mode","depends_on","claim.nikon-command-order-pts-alias"],
     ["claim.nikon-writer-lengths","depends_on","object.nikon-writer-headers"],
     ["claim.nikon-writer-lengths","limited_by","condition.nikon-writer-fragments"],
     ["claim.nikon-writer-color","depends_on","object.nikon-writer-color"],

@@ -176,6 +176,9 @@ before actual AVC consumption without changing any address?
   ],
   "edges":[
     ["exp.nikon-route-scope","depends_on","claim.nikon-lower"],
+    ["question.nikon-route-writer","depends_on","question.nikon-recheck-order"],
+    ["question.nikon-route-writer","depends_on","claim.nikon-encoder-fields"],
+    ["question.nikon-route-writer","depends_on","claim.nikon-ledger-original-writer"],
     ["exp.nikon-route-scope","depends_on","claim.nikon-live-color-raw"],
     ["exp.nikon-route-scope","depends_on","claim.avc-w8-rec-fields"],
     ["exp.nikon-route-scope","depends_on","claim.nikon-w1-pointer-rotation"],

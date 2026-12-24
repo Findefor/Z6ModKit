@@ -137,6 +137,7 @@ and four contrasts; five public tests passed.
     {"id":"question.nikon-encoder-unpack","label":"Is there an independent stock format producer and a matching high-precision input unpacker?","evidence":["unverified"],"hypothesis":"open"}
   ],
   "edges":[
+    ["question.nikon-encoder-unpack","depends_on","claim.nikon-route-quartet"],
     ["exp.nikon-encoder-capability","depends_on","exp.avc-skip-model"],
     ["claim.nikon-encoder-fields","depends_on","object.nikon-encoder-init"],
     ["claim.nikon-encoder-fields","depends_on","object.nikon-encoder-depth"],

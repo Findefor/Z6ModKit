@@ -1,5 +1,10 @@
 # Nikon Z6 II research notes
 
+[Internal N-Log feasibility](nikon/internal-nlog-feasibility.md) separates
+the stock REC veto, the FHD image/encoder command intersection, hardware
+unknowns and the guest writer. Start with the [upper recheck](experiments/nikon-recheck.md)
+and [job 9 quartet](experiments/nikon-route-scope.md), not a long recording.
+
 The original November 2026 notes concern C1.70 unless a section names
 both C1.62 and C1.70. Start with [current results](STATUS.md) and the
 [dual-build movie replay](experiments/avc-stop-pending.md#avc-output-lane0)
