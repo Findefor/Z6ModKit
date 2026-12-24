@@ -68,6 +68,50 @@ Thus the 1/7..9 selector can be supplied by a lower preset, but is
 **not** the FHD30 pair in the four joined cases. Neither observation
 proves which branch a full guest uses during file creation.
 
+## Same replay: where would the first quartet be written?
+
+This is a **command intersection**. Under each of the four requests,
+run one additional producer window on the same CPU **at acquisition 4,
+before submit 4**. The first three have already been submitted. This
+is a chosen inspection point, **not** an attainable timing claim.
+
+1. With the actual frame mode byte and +144, run the two selector
+   fragments below. Original batch 10264CFC / 10264BC0, arguments
+   (frame,4,job+4). The card list +70 has queued four entries from
+   acquisition. The W8 and auxiliary lists are empty by construction:
+   supply the **fallback source** pointer to the constructed input.
+   The builder copies that single source, not four generations. It
+   consumes the four **real pool objects** at job+738, in order,
+   +70 count 4 → 0. No destination addresses or pointers are injected.
+2. With +7F4..7FC = 1,0,1 and fixture tile metadata (16×9, first
+   exponent word 0707h, otherwise zero), dispatch job 9 into its own
+   builder 102BA3DE / 102BA02A. Check the returned **20** nodes against
+   the job-9 publisher's table, not the 28-node UHD table. Reconstruct
+   links in decimal: 1→2→3→4→5→6→**7** for card and
+   4→8→9→10→14→17 on a sibling branch. With the stock allocator
+   and idle channels, nodes 1 and 7 map to channels 8 and 1.
+3. Read the actual range/command fields and execute the original
+   terminal writers into modeled registers. For each wide case node 6
+   and 14 limits +58,+60 = 4095, but +68 bits 7:4 = **4 vs 0**.
+   At 8 Off, 255 and 0 vs 0. The input terminal changes from
+   09000201h, pitch 2016, to 09010001h, pitch 3024. Card terminal
+   **09000201h, pitch 1920, 1920×1080** with the first acquired Y/C
+   pair in all four cases. This is evidence for a narrower card
+   representation, not a measured shift, rounding law or HDMI output.
+4. Invoke publisher 102BF070 / 102BECBC with (9,1,0,job) through
+   the shadow build before notify. Invoke the bank copy separately.
+   All four Y words at 20102304h + 40h×row equal the acquired Y
+   addresses in submission order, which also appear at AVC in coded
+   order. Check that the Y/C descriptor pairs did not change. Only Y
+   is measured in this row bank. **Busy control:** occupy channel 1
+   in just the N-Log allocation fixture. The card maps to 2; the
+   four Y writes move by one word, leaving the old column empty.
+   All 178 AVC writes still match. No inference of physical availability.
+
+Thus neither absence of a card descriptor nor exclusion from the
+FHD publisher is intrinsic to mode 21 in this fixture. It does **not**
+follow that W1 was written before an AVC read: no DMA occurs here.
+
 ## Does the stock job have identical setup?
 
 **No.** Separate `compare_hdmi_card` control, *not* the CPU above.
@@ -106,8 +150,8 @@ At clear the corresponding +90 depth is 4 late versus 0 intact; it
 reflects pop order, not proof the descriptor still owns the bytes.
 See [early F19](safety-ring.md#ring-refill) and the
 [separate IRQ contrast](nikon-fence.md). No phase or lifetime repair
-follows. Next: trace the tone graph's own W1 publisher through the
-changed job fields to the *same* acquired slot, not just its consumer.
+follows. Next: does a live W8 quartet feed the matching W1 destinations
+before actual AVC consumption without changing any address?
 
 <details>
 <summary>Evidence graph</summary>
@@ -119,12 +163,13 @@ changed job fields to the *same* acquired slot, not just its consumer.
   "label":"FHD N-Log snapshot through stock card and AVC command windows",
   "anchor":"nikon-route-scope",
   "runs":{"C1.70":{"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"},"C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"}},
-  "scripts":["scripts/check_nikon_route_scope.py","scripts/avc_producer_config.py","scripts/avc_producer_stream.py","scripts/check_avc_output.py","scripts/check_avc_pixels.py","scripts/check_nikon_joint.py","scripts/check_nikon_output.py","scripts/check_nikon_profile.py","scripts/avc_w8_frame.py","scripts/trace_card_avc.py","scripts/trace_avc_service.py","scripts/trace_mipu_image_wait.py","scripts/trace_mipu_wait.py","scripts/analyze_frame_producer.py","scripts/analyze_frame_input.py","scripts/compare_hdmi_card.py","scripts/check_nikon_supply.py"],
+  "scripts":["scripts/check_nikon_route_scope.py","scripts/avc_producer_config.py","scripts/avc_producer_stream.py","scripts/check_avc_output.py","scripts/check_avc_pixels.py","scripts/check_nikon_joint.py","scripts/check_nikon_output.py","scripts/check_nikon_profile.py","scripts/avc_w8_frame.py","scripts/trace_card_avc.py","scripts/trace_avc_service.py","scripts/trace_mipu_image_wait.py","scripts/trace_mipu_wait.py","scripts/analyze_frame_producer.py","scripts/analyze_frame_input.py","scripts/compare_hdmi_card.py","scripts/check_nikon_supply.py","scripts/check_nikon_w1_route.py","scripts/trace_card_format.py"],
   "conditions":"Same CPU within each arm. Synthetic EDID, explicit output and lower OPEN, phase, graph callback and service turns; separate geometry slices and archived supply census.",
   "limits":"No user REC in the slice; no W1 store, pixel DMA, codec response or newly generated movie. No physical timing claim.",
   "nodes":[
     {"id":"object.nikon-route-submit","label":"Call from node 77 to submit","space":"runtime-code","addresses":{"C1.70":"0x1026B232","C1.62":"0x1026B0F6"}},
     {"id":"claim.nikon-route-commands","label":"With supplied phase and OPEN, FHD job 9 under effective N-Log, HLG and both Off controls gives identical ordered AVC register writes through first wait.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.nikon-route-quartet","label":"The FHD job 9 builder consumes the same four acquired slots and posts their Y addresses to the selected card channel even in mode 21.","evidence":["static","emulated"],"hypothesis":"supported"},
     {"id":"condition.nikon-route-input","label":"Explicit lower stimuli and callback scheduling only. No card pixel writer or codec read measured."},
     {"id":"claim.nikon-route-raw","label":"One RAW edge between quartet readiness and position-one clear discriminates an intact pop from a late one.","evidence":["emulated"],"hypothesis":"refuted"},
     {"id":"question.nikon-route-writer","label":"Does the selected tone graph publish a narrower W1 to those exact slots in time?","evidence":["unverified"],"hypothesis":"open"}
@@ -138,6 +183,9 @@ changed job fields to the *same* acquired slot, not just its consumer.
     ["exp.nikon-route-scope","depends_on","claim.nikon-supply-no-attempt"],
     ["exp.nikon-route-scope","depends_on","claim.nikon-fence-release"],
     ["exp.nikon-route-scope","depends_on","exp.safety-ring"],
+    ["claim.nikon-route-quartet","limited_by","condition.nikon-route-input"],
+    ["claim.nikon-route-quartet","depends_on","claim.nikon-w1-next-fifo"],
+    ["question.nikon-route-writer","depends_on","claim.nikon-route-quartet"],
     ["claim.nikon-route-commands","depends_on","object.nikon-route-submit"],
     ["claim.nikon-route-commands","limited_by","condition.nikon-route-input"],
     ["question.nikon-route-writer","depends_on","claim.nikon-route-commands"],

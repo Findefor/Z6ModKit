@@ -9,7 +9,7 @@ from unicorn.arm_const import UC_ARM_REG_R6 as R6
 
 from analyze_frame_input import AVC_MMIO, NATIVE_ENCODER, SOURCE as FACTORY
 from analyze_frame_producer import BUILDS, CFG
-from avc_producer_config import acquire_fhd_slot, descriptor, prepare_fhd_pool
+from avc_producer_config import acquire_fhd_slot, card_allocator, descriptor, prepare_fhd_pool
 from avc_producer_stream import frame_addresses
 from avc_w8_frame import SITES as FRAME
 from check_avc_output import before_open, counts, session
@@ -17,10 +17,13 @@ from check_avc_pixels import LIMIT
 from check_nikon_joint import Input, Replay
 from check_nikon_output import apply_output
 from check_nikon_profile import apply_saved_profile, profile_snapshot
+from check_nikon_w1_route import BATCH, SITES as W1
+from compare_hdmi_card import SITES as JOBS
+from trace_card_format import assign_channels, write_terminal
 from trace_card_avc import (AVC_ACTIVE, ENCODER, GRAPH_SITES, PARAMETER, SCHEDULER,
                             SB, enqueue_slot)
 from trace_mipu_image_wait import run_slice
-from trace_mipu_wait import (LR, PC, R0, R1, R4, R5, R7, R8, REGISTRATION, code_hooks,
+from trace_mipu_wait import (LR, PC, R0, R1, R2, R3, R4, R5, R7, R8, REGISTRATION, code_hooks,
                              ensure_page, registers, return_from_service, word)
 
 MODES = {'eight': 6, 'off': 7, 'log': 21, 'hlg': 25}
@@ -108,11 +111,97 @@ def frame_window(t, build, card, n, held):
     return frame, arg, slot, (y, c)
 
 
+def publish_card(t, build, card, frame, slots, busy):
+    """Original four-row builder and job 9 publication; not a W8 lifetime test."""
+    job = 0x31000000
+    t.cpu.mem_map(job, 0x9000)
+    sites = JOBS[build]
+    selector = sites.job_selector
+    assert t.unpack(frame+0xd, 'B') == (card['mode'],)
+    t.run(selector+0x12c, stop=selector+0x234, regs=((R4, job), (R5, frame), (R6, 0)))
+    wide = card['mode'] != 6
+    assert t.unpack(job+0x7c4, '5I') == (int(card['mode'] < 10), 1, int(wide), 0, 0)
+    batch, publish = BATCH[build]
+    # Empty auxiliary and W8 lists. Provide the one fallback source, never
+    # a destination. Require four native acquired slots on the ready list.
+    w8, default, aux1, aux2, aux3, pool = t.unpack(batch+0x408, '6I')
+    for address in (w8, default, aux1, aux2, aux3):
+        ensure_page(t, address)
+    assert not any(word(t, p+0x18) for p in (w8, aux1, aux2, aux3))
+    assert not word(t, default)
+    t.put(default, 'I', card['source'])
+    assert pool == card['pool'] and word(t, pool+0x78) == 4
+    with card_allocator(t, build, card):
+        t.run(batch, frame, 4, job+4)
+    assert t.cpu.reg_read(R0) == 1 and word(t, job+4) == 4
+    assert t.unpack(job+0x738, '4I') == tuple(slots) and not word(t, pool+0x78)
+    t.run(selector+0x2d8, stop=selector+0x35e, regs=(
+        (R3, 1), (R4, job), (R5, frame), (R6, 0), (R7, job+0x1100)))
+    assert t.unpack(job+0x7f4, '3I') == (1, 0, 1)
+
+    # Tile geometry and workspace are fixtures, not a sensor readout.
+    tile = job+0x1500
+    t.put(job+0x788, 'I', tile)
+    t.put(tile, 'I', tile+0x200)
+    t.put(tile+0x144, 'II', 16, 9)
+    t.put(tile+0x204, 'I', tile+0x280)
+    t.put(tile+0x280, 'I', tile+0x300)
+    t.put(tile+0x320, 'H', 0x0707)
+    t.put(job+0x7e8, 'I', job+0x8000)
+    base = word(t, sites.job_dispatch+0xe0)
+    for i in range(3):
+        ensure_page(t, base+i*4096)
+    builder = sites.job_builder+0x53c
+    t.run(sites.job_dispatch, 9, job, 0, stop=builder)
+    args = registers(t.cpu, R0, R1, R2)
+    assert args[0] == job
+    t.run(builder, *args)
+    nodes, count = t.unpack(args[1], 'IB')
+    assert count == 20 and nodes == word(t, publish+0x1f8)
+    channels = assign_channels(t, build, nodes, count, busy=(1,) if busy else ())
+    assert channels[1] == 8 and channels[7] == 1+busy
+    entries = {t.unpack(n+2, 'B')[0]: n for n in range(nodes, nodes+16*count, 16)}
+    for parent, child in zip(range(1, 7), range(2, 8)):
+        assert (child in t.unpack(entries[parent]+7, '4B') or
+                parent in t.unpack(entries[child]+3, '4B'))
+    for parent, child in ((4, 8), (8, 9), (9, 10), (10, 14)):
+        assert (child in t.unpack(entries[parent]+7, '4B') or
+                parent in t.unpack(entries[child]+3, '4B'))
+    for port, terminal, reduction in ((6, 7, 4 if wide else 0), (14, 17, 0)):
+        node = entries[port]
+        assert t.unpack(node, 'B') == (10,) and terminal in t.unpack(node+7, '4B')
+        record = word(t, node+12)
+        for offset in (0x58, 0x60):
+            assert word(t, record+offset) == (4095 if wide else 255)
+        assert word(t, record+0x68) >> 4 & 15 == reduction
+    source = write_terminal(t, entries[1])
+    output = write_terminal(t, entries[7])
+    assert source[0] == (0x09010001 if wide else 0x09000201)
+    assert source[4:6] == card['source_descriptor']['pitch']
+    assert source[9:11] == card['source_descriptor']['planes']
+    assert (output[0], output[4:6], output[8]) == (0x09000201, (1920, 1920), 0x4380780)
+    assert output[9:11] == descriptor(t, slots[0])['planes']
+
+    # Stop before the hardware notify; execute the bank copy as a separate call.
+    shadow = base + 9*472 + 0x94
+    t.run(publish, 9, 1, 0, job, stop=publish+0x25c)
+    assert t.cpu.reg_read(R5) == shadow
+    assert word(t, shadow+0x100+4*channels[7]) == 1
+    channel = channels[7]
+    ys = [word(t, slot+0x2c) for slot in slots]
+    assert [word(t, shadow+i*64+4*channel) for i in range(4)] == ys
+    assert not any(word(t, 0x20102300+i*64+4*channel) for i in range(4))
+    t.run(W1[build][0]-0x20, 0, 1, shadow)
+    assert [word(t, 0x20102300+i*64+4*channel) for i in range(4)] == ys
+    if busy:
+        assert not any(word(t, 0x20102304+i*64) for i in range(4))
+
+
 def probe(image, build, tone, case):
     def configure(t, b):
         return prepare(t, b, image, tone)
 
-    stores, pairs = [], []
+    stores, pairs, slots = [], [], []
 
     def store(cpu, access, address, width, value, unused):
         assert width == 4 and cpu.reg_read(PC) == NATIVE_ENCODER[build].register_store
@@ -133,6 +222,10 @@ def probe(image, build, tone, case):
         locks = dict.fromkeys(ENCODER[build].ring_locks, return_from_service)
         for n in range(1, 7):
             frame, arg, slot, pair = frame_window(t, build, card, n, case == 'held')
+            slots.append(slot)
+            if n == 4:
+                publish_card(t, build, card, frame, slots, case == 'busy')
+                assert [descriptor(t, p)['planes'] for p in slots] == pairs + [pair]
             assert counts(t, s.encoder.queue) == ([0, n-1], list(range(n-1)))
             with code_hooks(t, locks):
                 if case == 'held':
@@ -181,5 +274,7 @@ if __name__ == '__main__':
     for tone in ('eight', 'log', 'hlg'):
         assert probe(image, args.build, tone, 'open') == reference
         print(args.build, tone, len(reference), 'writes identical to Off 10')
+    assert probe(image, args.build, 'log', 'busy') == reference
+    print(args.build, 'log: busy W1 moved to channel 2, same AVC writes')
     for case in ('held', 'closed'):
         print(args.build, 'log', case, probe(image, args.build, 'log', case))
