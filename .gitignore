@@ -790,3 +790,12 @@ camera_*
 !/scripts/check_nikon_supply.py
 !/tests/test_nikon_supply.py
 !/docs/experiments/nikon-supply.md
+!/docs/experiments/nikon-recheck.md
+!/docs/experiments/nikon-route-scope.md
+!/docs/experiments/nikon-encoder-capability.md
+!/docs/experiments/nikon-writer-scope.md
+!/scripts/check_nikon_recheck.py
+!/scripts/check_nikon_route_scope.py
+!/scripts/check_nikon_encoder_capability.py
+!/tests/test_nikon_encoder_capability.py
+!/docs/nikon/internal-nlog-feasibility.md

@@ -111,6 +111,16 @@ and `151,149` (C1.62), despite increasing demux PTS. Dropping picture 1
 removes that edge, not the other reversals. These are decoded picture
 observations, not claims about a physical display or a corrected stream.
 
+## Decoded timestamp recheck after #104
+
+The old frame check ignored a conflicting pkt_pts whenever pts matched
+the demux timestamp. Require at least one field and compare every
+reported integer timestamp. Either spelling alone and equal pairs pass.
+On each saved timing table, injecting pkt_pts one tick above matching
+pts rejects all 60 unedited and 59 edited samples at the timestamp
+check. Both full reports match #104. This tests the host decoder
+interface, not CTTS completeness or a new clock model.
+
 ## Reproduce privately
 
 Source: the original `boot{170,162}`, `prepare{170,162}` and
@@ -164,11 +174,13 @@ inferring any of them from that fence.
   "conditions": "Sealed CMD and +440 captures, C1.70 first; original pairs, synthetic scene, FE55 retention and diagnostic all-IDR AVC; no new guest.",
   "limits": "Model only. Continuous recording FAIL on both. Strict CTTS incomplete, no real display or native encoder order claim.",
   "nodes": [
+    {"id":"claim.nikon-command-order-pts-alias","label":"The revised decoded timestamp check accepts conflicting pts and pkt_pts.","evidence":["static"],"hypothesis":"refuted"},
     {"id":"claim.nikon-command-order-position","label":"Every CMD queue triple follows 3,1,2 relative to chronological IIP, for positional lags 0,3,3 and 20 current plus 40 older object episodes.","evidence":["emulated"],"hypothesis":"supported"},
     {"id":"claim.nikon-command-order-copy","label":"The observed W8 free has returned before the +90 pop only at coded positions 3,4,11 per twelve; all other 45 expected generations are read from W1 with an intact through-copy W8 lease.","evidence":["emulated"],"hypothesis":"supported"},
     {"id":"claim.nikon-command-order-decoded","label":"The 60 diagnostic images are in nondecreasing measured RAW order when restricted to adjacent images with intact through-copy W8 proof.","evidence":["emulated"],"hypothesis":"refuted"}
   ],
   "edges": [
+    ["claim.nikon-command-order-decoded","depends_on","claim.nikon-command-order-pts-alias"],
     ["claim.nikon-command-order-position","depends_on","claim.nikon-model-coded"],
     ["claim.nikon-command-order-copy","depends_on","claim.nikon-ledger-release"],
     ["claim.nikon-command-order-decoded","depends_on","claim.nikon-native-avc-payload"],

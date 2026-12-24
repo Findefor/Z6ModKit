@@ -31,6 +31,14 @@ def fixture():
 
 
 class CommandOrder(unittest.TestCase):
+    def test_decoded_timestamp_aliases_must_agree(self):
+        for frame in ({'pts': 0}, {'pkt_pts': 0}, {'pts': 0, 'pkt_pts': 0}):
+            check.check_decoded_pts(frame, 0)
+        for frame in ({}, {'pts': 0, 'pkt_pts': 1}, {'pts': 1, 'pkt_pts': 0},
+                      {'pts': 0, 'pkt_pts': None}, {'pts': False}):
+            with self.assertRaisesRegex(ValueError, 'decoded PTS'):
+                check.check_decoded_pts(frame, 0)
+
     def test_fixed_position_and_masks(self):
         rows = check.order_rows(fixture())
         self.assertEqual([row['ordinal'] for row in rows[:6]], [3, 1, 2, 6, 4, 5])

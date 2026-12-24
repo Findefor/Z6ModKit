@@ -2,6 +2,32 @@
 
 Updated 24 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
+## Can the stock camera record N-Log internally?
+
+**No demonstrated stock mode.** [Feasibility and evidence map](nikon/internal-nlog-feasibility.md)
+· C1.70 and C1.62, original EG replay, no hardware or firmware changes.
+
+* [REC](experiments/nikon-recheck.md): 3300 qualifies the profile
+  decision. At FHD30, N-Log adds 200h and HLG 400h; wide UHD takes
+  800h first. The key consumes the cached scalar. A separate upper
+  request rebuilds and tests again, even with a stale reader.
+* [FHD intersection](experiments/nikon-route-scope.md): supplied
+  lower OPEN and phase, fallback input. Under effective N-Log the
+  original job-9 builder selects four acquired card objects whose Y
+  addresses also reach the AVC driver. All 178 register writes match
+  Off 10. No DMA proof, natural REC or physical encoder response.
+  During [actual Off REC in the guest](experiments/nikon-lane.md#nikon-lane-contrasts)
+  the W8 input stays narrow. In 48 controls per build, +AC bit 2
+  separates dispatcher-phase selection from tone selection.
+* [Codec](experiments/nikon-encoder-capability.md): 34 lower presets,
+  no observed change of depth signaling. [Writer](experiments/nikon-writer-scope.md):
+  ten existing closed files, one color triplet. Keep metadata, pixel
+  identity and capability separate. [Upstream](nikon/native-comparison.md).
+* Next: can a nonempty native W8 queue and normal completion put
+  fresh log pixels into those exact W1 slots before AVC reads them?
+  The [ledger](experiments/nikon-ledger.md) and
+  [time checks](experiments/nikon-command-order.md) remain strict.
+
 ## Native buffer lifetime and frame ordering · offline model
 
 **No continuous 60-picture pass on original addresses.** All pairs
