@@ -1,7 +1,7 @@
 # Z6 II · query Nikon's documented behavior
+
 See [internal N-Log feasibility](internal-nlog-feasibility.md) for the
 crosswalk between published behavior, original code and diagnostic models.
-
 
 Use [the experiment](../experiments/nikon-documented-behavior.md) for what was
 actually executed on C1.70 and C1.62. This directory is a **documentary**

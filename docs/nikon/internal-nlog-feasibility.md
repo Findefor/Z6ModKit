@@ -35,7 +35,10 @@ flowchart TD
   B["HPD / DDC / CTA classification"] --> C
   C --> D["Effective 16A5 / 1688 / 16BF"]
   D --> E["RGB banks, matrices, FE controls"]
+  D --> U["Lane-qualified mode choice"]
+  V["Config +AC bit 2 and dispatcher phase"] --> U
   E --> F["MIPU → W8 → IIP"]
+  U --> F
   F --> G["HDMI / display branches"]
   F --> H["Card branch → W1"]
   D --> J["REC record and judge"]
@@ -163,12 +166,32 @@ dependencies of the mode, not proven consequences of the REC mask itself.
   HDMI and card pitches are 6048, 5760 and 3984. Different geometry,
   same qualitative asymmetry; no transfer of FHD address proof.
 
+### What the cold recording does differently
+
+**CONFIRMED negative control.** The [10-bit Off guests](../experiments/nikon-lane.md#nikon-lane-contrasts)
+show 62/62 narrow W8 jobs per build during REC. The [layout observations](../experiments/nikon-active-w8.md#nikon-active-w8-native)
+put wide W8 after STOP and the last sync, at flags 5 instead of 1.
+The preceding [wait](../experiments/nikon-lane-delay.md) is not proof
+that STOP causes the change. A 10-bit request is **not** evidence
+of concurrent wide W8 and active recording.
+
+**New, ROM + 48 controls per build.** The [FHD selector](../experiments/nikon-route-scope.md#countercheck-why-the-cold-10off-recording-is-not-this-setup)
+itself changes which inputs it reads. With +AC bit 2 clear it consults
+dispatcher phase, not the two tone bytes. With bit 2 set it consults
+tone instead. At +4D8=1 and phase 3, 10 Off goes from mode 10 to 11,
+log from 10 to 21, HLG from 10 to 25 as flags change 1→5. This
+reproduces the Off mode contrast on controlled inputs, not an observed
+active log state. Measure the actual lane, MIPU tables and job together;
+neither a phase nor the recorded profile indicator suffices.
+
 ### What survives a transition?
 
 [After denial](../experiments/nikon-movie-bridge.md) another 23 / 15
 scoped log W1 results appear without AVC enqueue or NAL. On
-[removal](../experiments/nikon-preroll.md), the last log generations
-precede Off admission. The stored sequence is diagnostic. In
+[removal](../experiments/nikon-preroll.md), cache permission returns near 36.083 s,
+**before** the last log jobs at 36.226 / 36.393 s (rounded). The first
+Off jobs precede the accepted START near 39.915 s. The stored sequence
+is diagnostic. In
 [reverse order](../experiments/nikon-reverse-hpd.md) the guest starts
 Off, closes normally and the override refresh is observed after closure;
 no measured mid-take log handoff. No proof of erasure or retention
@@ -179,7 +202,7 @@ needed explicit model interventions, not a stock path.
 
 | Hypothesis | Evidence for | Contrary evidence or missing test | Verdict |
 |---|---|---|---|
-| H1 Stock AVC can take the existing log result | Same acquired objects at card and AVC commands; FHD10 Off coexistence | No original active log REC, current write or device read in that replay | **PLAUSIBLE** for narrow AVC input, silicon **UNKNOWN** |
+| H1 Stock AVC can take the existing log result | Same acquired objects at card and AVC commands | Active 10 Off uses narrow W8; no original active log REC, current write or device read in the lower replay | **PLAUSIBLE** for narrow AVC input, silicon **UNKNOWN** |
 | H2 Incompatible HDMI/card processing is mandatory | Different graph tables, resource requests, terminal formats | Shared input and reachable card commands under log; no requirement that both outputs have identical pitch | Blanket software exclusion **REFUTED** in slices; physical concurrency **UNKNOWN** |
 | H3 Common color transform before distribution | Original RGB programming, same-RAW model contrast, shared job prefix | Pointers, downstream tables, packing and HDMI transfer not fully measured | **SUPPORTED**, not identity of final pixels |
 | H4 Simultaneous resources are the limiting factor | Extra setup in tone modes, UHD restriction, wider surfaces | Same FHD command list even with busy-channel reassignment; denial occurs before codec activity | **PLAUSIBLE** contributor, not demonstrated cause |
@@ -287,7 +310,8 @@ FAT did not test either transport.
 1. **First choice: close the producer/consumer gap for one FHD quartet.**
    In stock ROM replay replace the fallback *stimulus* with native
    nonempty W8 queue inputs and let the job scheduler reach its own
-   completion and node 77. Compare Off 10 vs N-Log with identical RAW
+   completion and node 77. First record +AC, +4D8, phase, actual mode
+   and RGB loads at each end. Compare Off 10 vs N-Log with identical RAW
    and explicit lower service conditions; withhold completion as the
    negative. Require ordered W8 generation, both W1 plane stores and
    no intervening writer before the same submitted pair is read.

@@ -16,6 +16,9 @@ Updated 24 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
   original job-9 builder selects four acquired card objects whose Y
   addresses also reach the AVC driver. All 178 register writes match
   Off 10. No DMA proof, natural REC or physical encoder response.
+  During [actual Off REC in the guest](experiments/nikon-lane.md#nikon-lane-contrasts)
+  the W8 input stays narrow. In 48 controls per build, +AC bit 2
+  separates dispatcher-phase selection from tone selection.
 * [Codec](experiments/nikon-encoder-capability.md): 34 lower presets,
   no observed change of depth signaling. [Writer](experiments/nikon-writer-scope.md):
   ten existing closed files, one color triplet. Keep metadata, pixel
