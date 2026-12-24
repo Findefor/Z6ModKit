@@ -182,3 +182,44 @@ not measurements from these external repositories.
 Start any future test on C1.70 with the graph context, smallest control and
 negative; repeat decisive results on C1.62, recording a separate build result.
 No device access or firmware writing is implied.
+
+## Stage 31 · P5 — 24 December 2026 UTC
+
+GitHub branch heads and license objects checked against the registry.
+The four new comparisons below are source reviews, not local replays.
+Dates identify commits; the camera reports concern earlier builds.
+
+* **Z6 II:** [xioi, 23 Dec, PolyForm Noncommercial 1.0.0](https://github.com/xioi/z6ii-cinematic/blob/c0cde579b9b6b68b4ad73edf1087b3a9c84440b1/docs/research-notes.md#L2436-L2439)
+  reports a 22 Dec camera run with modified build `dded145` on CFexpress A.
+  The concurrent MOV reportedly decoded fully: H.264, 1920×1080 at
+  60000/1001, 6,774 pictures in 113.013 s. The separate RAW stream
+  had 6,661 valid records out of 6,662, with a placeholder at ordinal 3.
+  The authors also note occasional delayed RAW starts. Neither count
+  establishes a frame match. In an [earlier Open Gate failure](https://github.com/xioi/z6ii-cinematic/blob/c0cde579b9b6b68b4ad73edf1087b3a9c84440b1/docs/research-notes.md#L2322)
+  counters advanced despite noisy preview, a stalled stop and no new MOV.
+  These are different configurations, not a controlled pair.
+* **Z7 II:** [JKWTCN, 24 Dec, MIT](https://github.com/JKWTCN/z7ii-extensions/blob/4fe230c0c92b049bbbc7d8525c338e8d12d25a4a/docs/movie-bitrate.md#L19-L30)
+  reports 50.11 versus 62.45 Mbps for 1080p60 motion samples on C1.70
+  with the separate r4 test module. The [v0.43.0 second-processor check](https://github.com/JKWTCN/z7ii-extensions/blob/4fe230c0c92b049bbbc7d8525c338e8d12d25a4a/Version.md#L90-L91)
+  concerns AF and JPEG LUT output after standby, not movie color.
+* **Z30:** [Wonder Lantern, 24 Dec](https://github.com/WonderLantern/wonder-lantern-z30/blob/6c721b98fe1a7e68e24cb48b59232521abc236ec/docs/bitrate-slowmo-uncap.md#L3-L21)
+  cites user confirmation on C1.20. The setting affects later recording
+  configurations, not an active encoder. The [MIT root has exceptions](https://github.com/WonderLantern/wonder-lantern-z30/blob/6c721b98fe1a7e68e24cb48b59232521abc236ec/README.en.md#L77-L79);
+  the bitrate UI carries the Community license. [Miku-Z, 23 Dec, MIT](https://github.com/Miku-Z/z30-direct-isp-tool/blob/9b7e315dd44eda5e0731d5c512b477f7989ea2eb/whitebox/np3_to_yf4.py#L516-L533)
+  computes per-channel black targets in a host converter, not camera samples.
+* **Unchanged:** Baeyens main remains at the P5 pin above. New-Beginner's
+  [Z6 II model, 8 Nov](https://github.com/new-Beginner/z62-qemu/blob/33c4cb609e3c088f22e1feb2cbfa92cd937c79c9/README.md#L35)
+  explicitly excludes internal 8-bit N-Log from delivered features.
+  Its [separate 28 Oct tree](https://github.com/new-Beginner/z62_qemu/tree/1a79b9dbdc7bef89f942baf0335b80cb6ba47e71)
+  remains an exposure model. Both have GPL-2.0 COPYING text. The registered
+  Z50 and Z30 open-gate branches and Z50 emulator are unchanged.
+  [Wonder Lantern Z5, 1 Dec](https://github.com/WonderLantern/z5-qemu/blob/1541c0221853da086b9350af7ab1cf184301f8c5/README.md#L1-L8)
+  (GPL-2.0-or-later overlay and tools) reports assisted C1.50 UI
+  navigation with host file substitutes, not camera-verified recording.
+
+The mixed recording supports an author-reported physical H.264 file, not
+a specific AVC backend, continuous source identity or internal N-Log.
+For each Z6 II build, compare fixed input under ordinary and requested
+profiles. Join effective profile, actual plane reads, coded pictures and
+closed file; use a rejected request and an interrupted close as negatives.
+No external address, model timing or dependency transfers.
