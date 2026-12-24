@@ -4,11 +4,11 @@ from contextlib import ExitStack
 from hashlib import sha256
 from pathlib import Path
 
-from unicorn import UC_HOOK_MEM_WRITE
+from unicorn import UC_HOOK_MEM_READ, UC_HOOK_MEM_WRITE
 from unicorn.arm_const import UC_ARM_REG_R6 as R6
 
 from analyze_frame_input import AVC_MMIO, NATIVE_ENCODER, SOURCE as FACTORY
-from analyze_frame_producer import BUILDS, CFG
+from analyze_frame_producer import BUILDS, CFG, OBJ, POOL, Trace
 from avc_producer_config import acquire_fhd_slot, card_allocator, descriptor, prepare_fhd_pool
 from avc_producer_stream import frame_addresses
 from avc_w8_frame import SITES as FRAME
@@ -18,7 +18,7 @@ from check_nikon_joint import Input, Replay
 from check_nikon_output import apply_output
 from check_nikon_profile import apply_saved_profile, profile_snapshot
 from check_nikon_w1_route import BATCH, SITES as W1
-from compare_hdmi_card import SITES as JOBS
+from compare_hdmi_card import SITES as JOBS, set_depth_state
 from trace_card_format import assign_channels, write_terminal
 from trace_card_avc import (AVC_ACTIVE, ENCODER, GRAPH_SITES, PARAMETER, SCHEDULER,
                             SB, enqueue_slot)
@@ -28,6 +28,56 @@ from trace_mipu_wait import (LR, PC, R0, R1, R2, R3, R4, R5, R7, R8, REGISTRATIO
 
 MODES = {'eight': 6, 'off': 7, 'log': 21, 'hlg': 25}
 TABLES = {'C1.70': (0xc2baf7d4, 0xc2bb12dc), 'C1.62': (0xc2baf628, 0xc2bb1130)}
+
+
+def selector_matrix(image, build):
+    """Separate FHD selector controls, not changes to a live configuration."""
+    sites = JOBS[build]
+    for depth, log, hlg in ((1, 0, 0), (0, 0, 0), (0, 1, 0), (0, 0, 1)):
+        for flags, option in ((1, 0), (1, 1), (5, 0), (5, 1)):
+            t = Trace(image, BUILDS[build][1])
+            t.construct(1, False, 1)
+            t.cpu.mem_write(CFG, bytes(0x500))
+            t.put(CFG, 'BB', 1, 0)
+            t.put(CFG+0xac, 'I', flags)
+            t.put(CFG+0xd8, 'h', 1080)
+            t.put(CFG+0xec, '4H', 0, 0, 1920, 1080)
+            set_depth_state(t, sites, depth, log, hlg)
+            t.put(CFG+0x4d4, '5B', 4, 1, 4, 4, option)
+            t.put(OBJ+4, 'I', POOL)
+            t.put(POOL, 'I', 0x60000001)
+            t.run(sites.input_surface, OBJ, CFG, 0x1a)
+            assert t.unpack(OBJ+0x1a, '2H') == ((3024,)*2 if flags == 5 and not depth else (2016,)*2)
+
+            dispatcher, other = t.unpack(sites.mode_selector-0x108, '2I')
+            assert dispatcher == word(t, FRAME[build].phase+0x248)
+            ensure_page(t, dispatcher)
+            ensure_page(t, other-0x38)
+            assert t.unpack(dispatcher+0x14, 'B') == (0,) and not word(t, other-0x38)
+            for phase in (0, 1, 3):
+                t.put(dispatcher+0x12, 'B', phase)
+                reads = []
+
+                def observe(cpu, access, addr, size, value, unused):
+                    reads.append(addr)
+
+                hook = t.cpu.hook_add(UC_HOOK_MEM_READ, observe)
+                try:
+                    t.run(sites.mode_selector, CFG)
+                finally:
+                    t.cpu.hook_del(hook)
+                mode = t.cpu.reg_read(R0)
+                t.run(sites.job_selector, mode)
+                if flags == 1:
+                    expected = (10 if option else 6) if phase else 29
+                elif log or hlg:
+                    expected = 21 if log else 25
+                else:
+                    expected = (10 if option else 6) + 1-depth
+                assert (mode, t.cpu.reg_read(R0)) == (expected, 6 if expected == 29 else 9)
+                assert (dispatcher+0x12 in reads) == (flags == 1)
+                assert (CFG+0x46e in reads) == (flags == 5)
+                assert (CFG+0x46f in reads) == (flags == 5 and not log)
 
 
 def prepare(t, b, image, tone):
@@ -270,6 +320,8 @@ if __name__ == '__main__':
     image = args.master.read_bytes()
     if not __debug__ or sha256(image).hexdigest() != BUILDS[args.build][0]:
         raise ValueError('use the matching extracted EG master and run without -O')
+    selector_matrix(image, args.build)
+    print(args.build, '48 FHD selector cases')
     reference = probe(image, args.build, 'off', 'open')
     for tone in ('eight', 'log', 'hlg'):
         assert probe(image, args.build, tone, 'open') == reference
