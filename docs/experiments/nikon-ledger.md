@@ -197,6 +197,21 @@ require the staged +2C word written by the copy before REL94, not
 just dispatch. This bounds consumption of that word, not last access
 to all pixels. Neither window proves continuous data until AVC.
 
+## Original writer recheck after #104
+
+On the saved short runs (C1.70 / C1.62), substitute the unlink PC
+101170C4 / 10117090 for the final +2C stamp wherever the original
+stream shape still supplies that word. Keep the sequence, CPU, span
+and value. The old join accepted 39 / 45 substitutions. The revised
+writer check rejects all 84 on the saved row witnesses. For a stamp at
+shape sequence + 1, match the shape PC and CPU before classifying the
+store. An overlap after the caller return can still have only a PC
+witness; it does not prove register data or allocation.
+
+The 60 and 300 ledgers and both grouped command reports retain their
+prior fields. The six [fence](nikon-fence.md) arms retain all 360
+joined rows against the #104 code. Host checks only, no guest rerun.
+
 ## Controls and reproduction
 
 Repeat [active capture](nikon-active.md#reproduce-privately) on the same
@@ -248,6 +263,7 @@ on a different schedule; never substitute the previously observed address.
   "conditions": "Cold 60 and 300 unredirected FHD captures on both builds with read-only pool, CPU, MMIO and group observations.",
   "limits": "Emulated diagnostic color and AVC. PC-only heap overlaps lack live register data. No physical lifetime inference.",
   "nodes": [
+    {"id":"claim.nikon-ledger-original-writer","label":"A PC-only overlap can replace the original stream writer at the same sequence in the revised check.","evidence":["static"],"hypothesis":"refuted"},
     {"id":"claim.nikon-ledger-context","label":"The two common-free entries and caller continuation match one stack and CPU per observed release.","evidence":["static","emulated"],"hypothesis":"supported"},
     {"id":"claim.nikon-ledger-orders","label":"Linear W1 submissions, occasional later publication and 3,1,2 grouped targets already differ before the DMA.","evidence":["emulated"],"hypothesis":"supported"},
     {"id":"claim.nikon-ledger-release","label":"Every foreign scheduled W8 in these active runs follows +94 release while the original +90 membership remains.","evidence":["emulated"],"hypothesis":"supported"},
@@ -255,6 +271,7 @@ on a different schedule; never substitute the previously observed address.
     {"id":"question.nikon-ledger-fence","label":"What input causes the two-tick release before the four-row consumer is finished?","evidence":["unverified"],"hypothesis":"open"}
   ],
   "edges": [
+    ["claim.nikon-ledger-release","depends_on","claim.nikon-ledger-original-writer"],
     ["claim.nikon-ledger-release","depends_on","claim.nikon-ledger-context"],
     ["claim.nikon-ledger-orders","depends_on","claim.nikon-active-bank-dma"],
     ["claim.nikon-ledger-orders","depends_on","claim.nikon-handoff-lag"],

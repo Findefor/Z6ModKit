@@ -234,6 +234,12 @@ def movie_timing(path, frames):
     return dict(poc_type=poc_type, timescale=30000, ctts=ctts, samples=samples)
 
 
+def check_decoded_pts(frame, expected):
+    timestamps = [frame[key] for key in ('pts', 'pkt_pts') if key in frame]
+    require(timestamps and all(type(value) is int and value == expected for value in timestamps),
+            'decoded PTS differs from demux')
+
+
 def decode_images(path, rows, timing, *, ignore_edit):
     inputs = ['-protocol_whitelist', 'file', '-f', 'mov', '-ignore_editlist', str(int(ignore_edit))]
     probe = subprocess.run(['ffprobe', '-v', 'error', *inputs, '-select_streams', 'v:0', '-show_frames',
@@ -252,7 +258,7 @@ def decode_images(path, rows, timing, *, ignore_edit):
                 require(int(probe_frame['pkt_pos']) == sample['packet_pos'] and probe_frame['pict_type'] == 'I'
                         and probe_frame['key_frame'] == 1, 'decoded frame order or type differs from coded order')
                 pts = sample['ffprobe_pts' if ignore_edit else 'edited_ffprobe_pts']
-                require(probe_frame.get('pts', probe_frame.get('pkt_pts')) == pts, 'decoded PTS differs from demux')
+                check_decoded_pts(probe_frame, pts)
                 image = runner.stdout.read(FRAME_BYTES)
                 result.append(image_witness(image, rows[sample['coded'] - 1]))
             require(not runner.stdout.read(1), 'extra decoded image')

@@ -48,6 +48,21 @@ class Ledger(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check(t)
 
+    def test_original_shape_cannot_be_a_pc_only_store(self):
+        shape = event(3, 5, {0: 37, 4: 0x100})
+        src = event(7, 1, {})
+        tag = dict(seq=shape.seq+1, cpu=shape.cpu, pc=shape.pc, address=0x12c, width=4)
+
+        def writer(stamp):
+            return ledger.source_writer({shape.seq: shape}, src, stamp, 0x100, 37,
+                                        'C1.70', original=shape)
+
+        self.assertEqual(writer(tag), 'stream')
+        for pc in (0x101170c4, 0x103086a2, 0x10308bb4, 0x10309136):
+            with self.assertRaisesRegex(ValueError, 'original W8 writer'):
+                writer(dict(tag, pc=pc))
+            self.assertTrue(writer(dict(tag, pc=pc, seq=12)).endswith('_pc_only'))
+
     def test_pc_only_does_not_claim_registers(self):
         tag = dict(seq=9, cpu=0, pc=0x10117090, address=0x12c, width=4)
         src = event(8, 12, {})

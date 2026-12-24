@@ -242,8 +242,11 @@ def publications(lines, events, build):
     return programmed
 
 
-def source_writer(index, src, tag, obj, value, build):
+def source_writer(index, src, tag, obj, value, build, *, original=None):
     """Match the exact final overlapping store, including the live register operand."""
+    if original is not None and tag['seq'] == original.seq+1:
+        require((tag['pc'], tag['cpu']) == (original.pc, original.cpu),
+                'original W8 writer differs from shape event')
     # ARM str r1,[r0,#4] inside list unlink. The TCG stamp observes
     # address/width, NOT this site's register data. Value comes from the pack.
     if tag['pc'] == {'C1.70': 0x101170c4, 'C1.62': 0x10117090}[build]:
@@ -380,7 +383,6 @@ def join(lines, build, events, jobs, frames, banks, takes, *, submission_order=F
         gen = int(row[3])
         stores = [int(s['y'], 16) for s in jobs[gen]['stores']]
         stamp8 = w8['stamp']
-        kind = source_writer(index, source, stamp8, w8['obj'], w8['value'], build)
         # FREE is an entry. CLR94 is the first instruction back in the
         # caller, not an allocator success code or proof of reallocation.
         early = wc['clear'].pos < popped.pos
@@ -390,6 +392,7 @@ def join(lines, build, events, jobs, frames, banks, takes, *, submission_order=F
         require(len(init) == 1 and init[0].r[0] in stores and len(stores) == len(set(stores)) == 2,
                 'missing initial W8 shape or stream stores')
         original = init[0].r[0]
+        kind = source_writer(index, source, stamp8, w8['obj'], w8['value'], build, original=init[0])
         if not early:
             require(original == w8['value'] and stamp8['seq'] == init[0].seq+1,
                     'unexplained change before frame release')
