@@ -112,6 +112,45 @@ Thus neither absence of a card descriptor nor exclusion from the
 FHD publisher is intrinsic to mode 21 in this fixture. It does **not**
 follow that W1 was written before an AVC read: no DMA occurs here.
 
+## Countercheck: why the cold 10/Off recording is not this setup
+
+In the two [cold 10/Off controls](nikon-lane.md#nikon-lane-contrasts),
+**62/62 jobs per build during REC have pitch 2016**. The second
+lane enable completes after STOP and final sync in those recordings;
+it also completes without any REC in separate controls. A different
+[layout observer](nikon-active-w8.md#nikon-active-w8-native) sees
+flags 1→5, mode 10→11 and pitch 2016→3024, depth fixed at zero.
+This is not the supplied flags 4, format 0/1/4 arm above.
+
+**New discrimination: does effective tone alone select mode 21?**
+No. On both masters run 48 additional isolated selectors per build:
+four effective tuples × flags 1/5 × byte +4D8 0/1 × dispatcher phase
+0/1/3. Use a separate geometry fixture, family 1, bytes 4/1/4/4
+at +4D4, +471 zero. As in compare_hdmi_card supply the asynchronous
+property results to the snapshot fragment. Set synthetic dispatcher
+D+12 (hex); D+14 and word D+148 are zero. D is the
+[existing phase object](avc-stop-pending.md#avc-w8-frame30), not a
+newly inferred REC latch. Invoke the input constructor then the mode
+and job selectors. During mode selection observe actual reads.
+
+| Flags | D+12 | +4D8 | modes decimal: 8 Off / 10 Off / log / HLG | job | input pitch |
+|---|---|---|---|---|---|
+| 1 | 0 | either | 29 / 29 / 29 / 29 | 6 | 2016 |
+| 1 | 1 or 3 | 0 | 6 / 6 / 6 / 6 | 9 | 2016 |
+| 1 | 1 or 3 | 1 | 10 / 10 / 10 / 10 | 9 | 2016 |
+| 5 | any tested | 0 | 6 / 7 / 21 / 25 | 9 | 2016 / 3024 / 3024 / 3024 |
+| 5 | any tested | 1 | 10 / 11 / 21 / 25 | 9 | 2016 / 3024 / 3024 / 3024 |
+
+The FHD selector at 1031587E / 10314F0A tests +AC bit 2. Clear:
+it reads D+12 via 1031584C / 10314ED8, **not** +46E or +46F.
+Set: it reads +46E and, unless log, +46F, **not** D+12. Thus the
+phase used for frame eligibility also participates in a different
+mode choice, conditional on the lane. The +4D8 and phase combinations
+are controls, not measurements of those bytes in a cold log guest.
+Skipping the tone fields here does not imply MIPU stops applying a
+curve. The next comparison needs both lane state and actual table
+loads across the recording transition.
+
 ## Does the stock job have identical setup?
 
 **No.** Separate `compare_hdmi_card` control, *not* the CPU above.
@@ -169,6 +208,7 @@ before actual AVC consumption without changing any address?
   "nodes":[
     {"id":"object.nikon-route-submit","label":"Call from node 77 to submit","space":"runtime-code","addresses":{"C1.70":"0x1026B232","C1.62":"0x1026B0F6"}},
     {"id":"claim.nikon-route-commands","label":"With supplied phase and OPEN, FHD job 9 under effective N-Log, HLG and both Off controls gives identical ordered AVC register writes through first wait.","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.nikon-route-phase","label":"In bounded FHD selectors, +AC bit 2 separates a dispatcher-phase read without tone reads from tone reads without a phase read.","evidence":["static","emulated"],"hypothesis":"supported"},
     {"id":"claim.nikon-route-quartet","label":"The FHD job 9 builder consumes the same four acquired slots and posts their Y addresses to the selected card channel even in mode 21.","evidence":["static","emulated"],"hypothesis":"supported"},
     {"id":"condition.nikon-route-input","label":"Explicit lower stimuli and callback scheduling only. No card pixel writer or codec read measured."},
     {"id":"claim.nikon-route-raw","label":"One RAW edge between quartet readiness and position-one clear discriminates an intact pop from a late one.","evidence":["emulated"],"hypothesis":"refuted"},
@@ -186,6 +226,10 @@ before actual AVC consumption without changing any address?
     ["exp.nikon-route-scope","depends_on","claim.nikon-supply-no-attempt"],
     ["exp.nikon-route-scope","depends_on","claim.nikon-fence-release"],
     ["exp.nikon-route-scope","depends_on","exp.safety-ring"],
+    ["claim.nikon-route-phase","depends_on","claim.avc-w8-rec-fields"],
+    ["claim.nikon-route-phase","depends_on","claim.nikon-active-w8-gate"],
+    ["claim.nikon-route-phase","depends_on","claim.nikon-lane-origin"],
+    ["question.nikon-route-writer","depends_on","claim.nikon-route-phase"],
     ["claim.nikon-route-quartet","limited_by","condition.nikon-route-input"],
     ["claim.nikon-route-quartet","depends_on","claim.nikon-w1-next-fifo"],
     ["question.nikon-route-writer","depends_on","claim.nikon-route-quartet"],
