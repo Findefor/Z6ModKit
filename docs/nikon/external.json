@@ -522,5 +522,80 @@
       "movie.stop"
     ],
     "discriminator": "Separate configuration application from the same-generation source read, completion and return; observe each separately on Z6 II and do not transfer the Z30 addresses or runtime."
+  },
+  {
+    "repo": "xioi/z6ii-cinematic",
+    "branch": "master",
+    "sha": "c0cde579b9b6b68b4ad73edf1087b3a9c84440b1",
+    "utc": "2026-12-23T13:32:15Z",
+    "license": "PolyForm Noncommercial 1.0.0; inspect per-file terms",
+    "license_path": "LICENSE",
+    "license_blob": "d0927ed6ca698aad1d1bda8bf25fc369c7dcd73b",
+    "locator": "docs/research-notes.md#L2436-L2439",
+    "evidence": "author_hardware",
+    "delta": "Modified Z6 II mixed recording: author reports full H.264 decode of 6774 pictures, but one ZRV placeholder and possible start lag. No profile or per-frame identity proof.",
+    "comparison": null,
+    "focus": "question.nikon-precision-physical",
+    "rules": [
+      "movie.codec",
+      "hdmi.high-setting"
+    ],
+    "discriminator": "Separate target configuration, actual reads, completion and closed file; compare matched inputs and retain interrupted runs."
+  },
+  {
+    "repo": "JKWTCN/z7ii-extensions",
+    "branch": "main",
+    "sha": "4fe230c0c92b049bbbc7d8525c338e8d12d25a4a",
+    "utc": "2026-12-24T16:24:47Z",
+    "license": "MIT",
+    "license_path": "LICENSE",
+    "license_blob": "011f20405c5d74de6edc0e65d1372a55277c2b13",
+    "locator": "docs/movie-bitrate.md#L19-L30",
+    "evidence": "author_hardware",
+    "delta": "Z7 II independent test module: reported 1080p60 motion samples average 50.11 versus 62.45 Mbps. This tests bitrate rather than profile or ownership.",
+    "comparison": null,
+    "focus": "question.nikon-w1-avc-lease",
+    "rules": [
+      "movie.codec"
+    ],
+    "discriminator": "Separate target configuration, actual reads, completion and closed file; compare matched inputs and retain interrupted runs."
+  },
+  {
+    "repo": "WonderLantern/wonder-lantern-z30",
+    "branch": "main",
+    "sha": "6c721b98fe1a7e68e24cb48b59232521abc236ec",
+    "utc": "2026-12-24T16:59:35Z",
+    "license": "MIT root; Community and noncommercial exceptions, see NOTICE and file headers",
+    "license_path": "LICENSE",
+    "license_blob": "271883e49abae995d10e095b66e3ba4e3701c004",
+    "locator": "docs/bitrate-slowmo-uncap.md#L3-L21",
+    "evidence": "author_hardware",
+    "delta": "Z30 C1.20 user report includes bitrate tiers. Settings affect later recording configurations; no live encoder or Z6 II pixel proof.",
+    "comparison": null,
+    "focus": "question.nikon-w1-avc-lease",
+    "rules": [
+      "movie.codec",
+      "movie.stop"
+    ],
+    "discriminator": "Separate target configuration, actual reads, completion and closed file; compare matched inputs and retain interrupted runs."
+  },
+  {
+    "repo": "Miku-Z/z30-direct-isp-tool",
+    "branch": "main",
+    "sha": "9b7e315dd44eda5e0731d5c512b477f7989ea2eb",
+    "utc": "2026-12-23T16:40:47Z",
+    "license": "MIT root; portions attributed to Wonder Lantern",
+    "license_path": "LICENSE",
+    "license_blob": "296af5e7c5d28c0ad057729fd9ec722255a483ff",
+    "locator": "whitebox/np3_to_yf4.py#L516-L533",
+    "evidence": "source",
+    "delta": "Per-channel RG01 black-point target inversion in a host converter, not a measured movie curve.",
+    "comparison": null,
+    "focus": "question.nikon-wide",
+    "rules": [
+      "movie.codec",
+      "nlog.curve"
+    ],
+    "discriminator": "Hold the RAW and matrix fixed. Require separate Y/C plane reads and a low-bit-sensitive consumer, not merely a different display LUT."
   }
 ]
