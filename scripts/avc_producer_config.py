@@ -141,7 +141,7 @@ def map_avc_preset(trace, build, dimension, rate):
 
 
 def prepare_fhd_pool(trace, build, *, backing=0xce000000, source=0x97000000, hdmi=0x99000000,
-                     rate=0, from_snapshot=False):
+                     rate=0, from_snapshot=False, tone_control=False):
     """Populate the native card pool at the bounded startup checkpoint.
 
     Buffer addresses are allocation fixtures, not data or live device addresses.
@@ -159,10 +159,14 @@ def prepare_fhd_pool(trace, build, *, backing=0xce000000, source=0x97000000, hdm
     else:
         mode, kind = select_movie_mode(trace, build, rate=rate, apply_snapshot_filter=True)
     depth, _, log, hlg = trace.unpack(CFG + 0x46c, '4B')
-    if rate == 4:
+    if tone_control:
+        assert from_snapshot and rate == 4 and depth == 0
+        assert (log, hlg) in ((1, 0), (0, 1))
+    elif rate == 4:
         assert depth in (0, 1) and not log and not hlg
     wide = rate == 4 and depth == 0
-    assert (mode, kind, word(trace, CFG + 0xac)) == (7 if wide else 6, 9, 4 if rate else 0)
+    expected = (21 if log else 25) if tone_control else (7 if wide else 6)
+    assert (mode, kind, word(trace, CFG + 0xac)) == (expected, 9, 4 if rate else 0)
     trace.put(CTX + 0xd, 'B', mode)
     trace.put(CTX + 0x144, 'I', CFG)
     if source is not None:
@@ -203,8 +207,17 @@ def prepare_fhd_pool(trace, build, *, backing=0xce000000, source=0x97000000, hdm
         trace.cpu.reg_write(SP, STACK)
         trace.advance(sites.pool_init, sites.pool_init + 10, thumb=True)
         assert word(trace, pool + 0x18) == 0
+        regs = [(R4, CTX)]
+        if tone_control:
+            # The tone arm also stores the resource lookup result at [R7+4].
+            scratch = ARG + 0x1000
+            ensure_page(trace, scratch)
+            trace.put(scratch + 4, 'I', 0xffffffff)
+            regs.append((R7, scratch))
         with code_hooks(trace, {branch: observe_branch}):
-            trace.run(sites.mode_switch, stop=backing_lookup, regs=((R4, CTX),))
+            trace.run(sites.mode_switch, stop=backing_lookup, regs=regs)
+        if tone_control:
+            assert word(trace, scratch + 4) == 0
         assert visited == ([] if wide else [branch])
         trace.run(backing_lookup, stop=sites.configured, regs=((R4, CTX),))
         assert trace.cpu.reg_read(R0) == 1
