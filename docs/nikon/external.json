@@ -597,5 +597,46 @@
       "nlog.curve"
     ],
     "discriminator": "Hold the RAW and matrix fixed. Require separate Y/C plane reads and a low-bit-sensitive consumer, not merely a different display LUT."
+  },
+  {
+    "repo": "abaeyens/qemu-expeed",
+    "branch": "main",
+    "sha": "e7482ad8bd1076e93b3f4a6655dbd743a737d5ca",
+    "utc": "2026-12-24T21:01:34Z",
+    "license": "GPL-2.0 text; or-later scope not established by COPYING alone",
+    "license_path": "COPYING",
+    "license_blob": "d159169d1050894d3ea3b98e1c965c4058208fe1",
+    "locator": "qemu/expeed6_dramwin.c",
+    "evidence": "source",
+    "delta": "Since a1c3a4c, 12 commits change 23 paths including DRAM-window and DDR models; no MIPU or AVC source path appears in this compare. Whole-system recording or pixel equivalence was not tested.",
+    "comparison": {
+      "base": "a1c3a4c17bb431e17543b1fd88cc19e0c400c82d",
+      "ahead": 12,
+      "changed_paths": 23
+    },
+    "focus": "question.nikon-w1-avc-lease",
+    "rules": [
+      "movie.stop"
+    ],
+    "discriminator": "Keep the old model pin fixed; on either revision join W8/W1 generation, native programmed reads and closed-file pixels under matched positive and negative controls. A changed memory model can affect whole-system behavior."
+  },
+  {
+    "repo": "WonderLantern/wonder-lantern-z30",
+    "branch": "main",
+    "sha": "5d27551d8932204f44def030f16082857c96bcde",
+    "utc": "2026-12-25T01:41:40Z",
+    "license": "MIT root; Community and noncommercial exceptions, see NOTICE and file headers",
+    "license_path": "LICENSE",
+    "license_blob": "271883e49abae995d10e095b66e3ba4e3701c004",
+    "locator": "docs/research/photo-lut-82.md#L3-L14",
+    "evidence": "author_hardware",
+    "delta": "Z30 C1.20 author camera timing for a full JPEG plus previews: 600.5 ms control vs 907.7 ms resident LUT. Single photos, not a streaming pipeline.",
+    "comparison": null,
+    "focus": "question.nikon-w1-avc-lease",
+    "rules": [
+      "movie.codec",
+      "nlog.curve"
+    ],
+    "discriminator": "Separate LUT loading, effect and save times. On Z6 II require a video job with matching input, actual W1 plane reads and a closed stream, not a still preview."
   }
 ]
