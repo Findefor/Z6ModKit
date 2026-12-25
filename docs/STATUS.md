@@ -1,30 +1,50 @@
 # Z6ModKit research status
 
-Updated 24 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
+Updated 25 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Can the stock camera record N-Log internally?
 
-**No demonstrated stock mode.** [Feasibility and evidence map](nikon/internal-nlog-feasibility.md)
+**One conditional log image read; no demonstrated stock mode.**
+[Stage 32: delivery and recording state](nikon/native-nlog-pixel-delivery.md)
+· [Feasibility and evidence map](nikon/internal-nlog-feasibility.md)
 · C1.70 and C1.62, original EG replay, no hardware or firmware changes.
 
 * [REC](experiments/nikon-recheck.md): 3300 qualifies the profile
   decision. At FHD30, N-Log adds 200h and HLG 400h; wide UHD takes
   800h first. The key consumes the cached scalar. A separate upper
   request rebuilds and tests again, even with a stale reader.
+* [Recording state](experiments/nikon-rec-state.md): on both builds
+  late HPD during accepted Off REC leaves the effective profile Off.
+  No entry to the measured evaluator between START and STOP; it runs
+  again after STOP in phase 7, then at the phase-zero log refresh.
+  With early HPD both keys reject effective N-Log before intent.
 * [FHD intersection](experiments/nikon-route-scope.md): supplied
   lower OPEN and phase, fallback input. Under effective N-Log the
   original job-9 builder selects four acquired card objects whose Y
   addresses also reach the AVC driver. All 178 register writes match
   Off 10. No DMA proof, natural REC or physical encoder response.
-  During [actual Off REC in the guest](experiments/nikon-lane.md#nikon-lane-contrasts)
-  the W8 input stays narrow. In 48 controls per build, +AC bit 2
+  In the guest, [early HDMI 10 Off](experiments/nikon-lane.md#nikon-lane-contrasts)
+  gives 62/62 active W8 jobs at pitch 2016 per build. [Late Off](experiments/nikon-late-rec.md#nikon-late-simultaneous)
+  gives 80/80 at 3024 with HDMI 10 and 80/80 at 2016 with HDMI 8
+  on each build. Wide W8 and REC coexist, not evidence of coded depth.
+  In 48 controls per build, +AC bit 2
   separates dispatcher-phase selection from tone selection.
 * [Codec](experiments/nikon-encoder-capability.md): 34 lower presets,
   no observed change of depth signaling. [Writer](experiments/nikon-writer-scope.md):
   ten existing closed files, one color triplet. Keep metadata, pixel
   identity and capability separate. [Upstream](nikon/native-comparison.md).
-* Next: can a nonempty native W8 queue and normal completion put
-  fresh log pixels into those exact W1 slots before AVC reads them?
+* [Lower delivery](experiments/nikon-delivery.md): with supplied phase,
+  OPEN and task turns, 15 matching RAW inputs across Off/N-Log/HLG
+  per build give distinct W1 planes. The first quartet reaches both
+  request lists; subsequent +70 refills are missing. The existing
+  AVC model actually reads pair 3; 14 skips. One distinct decoded
+  picture per file, not live N-Log REC. [Passthrough timestamps](experiments/nikon-delivery.md#delivery-time)
+  fail separately on all six. [Descriptor rotation](experiments/nikon-codec-order.md)
+  precedes the builder. [IIP +68](experiments/nikon-iip-nibble.md)
+  is not card-exclusive or a demonstrated pixel shift.
+* Next: [which worker](experiments/nikon-rec-state.md#nikon-rec-state-selector)
+  requests the output rebuild after HPD? Separate request, dispatch,
+  +44 candidate, actual 1688 publication and 3300 qualification.
   The [ledger](experiments/nikon-ledger.md) and
   [time checks](experiments/nikon-command-order.md) remain strict.
 

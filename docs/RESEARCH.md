@@ -1,5 +1,11 @@
 # Nikon Z6 II research notes
 
+[Native N-Log pixel delivery](nikon/native-nlog-pixel-delivery.md) ·
+one observed software IDR in a conditional session on each build.
+[Actual REC state](experiments/nikon-rec-state.md) is a different
+experiment: admission without log, or log without admission. Neither
+a 3024-byte row nor an AVC command proves fresh log recording.
+
 [Internal N-Log feasibility](nikon/internal-nlog-feasibility.md) separates
 the stock REC veto, the FHD image/encoder command intersection, hardware
 unknowns and the guest writer. Start with the [upper recheck](experiments/nikon-recheck.md)

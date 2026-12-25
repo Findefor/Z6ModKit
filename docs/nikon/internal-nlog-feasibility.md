@@ -2,6 +2,10 @@
 
 **24 December 2026 · Stage 31 · C1.70 primary, C1.62 confirmation · offline only**
 
+**Stage 32 follow-up:** [pixel delivery and REC state](native-nlog-pixel-delivery.md)
+extends the command-only finding below to one verified software IDR.
+It does not join that lower session to an admitted stock boot.
+
 **Not in the demonstrated stock mode.** The camera has a log image path
 and a card movie path. The original controller explicitly denies their
 requested combination. In a separate, bounded experiment, the **same four
@@ -124,6 +128,13 @@ Active D-Lighting and high-ISO NR, still capture and display restrictions.
 View Assist is a preview, not proof of recorded color. These are documented
 dependencies of the mode, not proven consequences of the REC mask itself.
 
+**Recording-state follow-up (stage 32).** The [same-guest trace](../experiments/nikon-rec-state.md)
+distinguishes HPD from the effective profile. After an Off START, the
+HPD handler runs in phase 3 with 3300 still zero and ordinary RGB
+windows. No evaluator entry between START and STOP. A distinct
+(0,2) evaluation follows STOP in phase 7, before the effective log
+refresh in phase 0. A saved log request is not an active log producer.
+
 ## 3. Image processing and the new intersection
 
 * **ROM + execution, CONFIRMED.** In [the FE55 controls](../experiments/nikon-live-color.md)
@@ -168,12 +179,22 @@ dependencies of the mode, not proven consequences of the REC mask itself.
 
 ### What the cold recording does differently
 
-**CONFIRMED negative control.** The [10-bit Off guests](../experiments/nikon-lane.md#nikon-lane-contrasts)
+**CONFIRMED early control.** The [early 10-bit Off guests](../experiments/nikon-lane.md#nikon-lane-contrasts)
 show 62/62 narrow W8 jobs per build during REC. The [layout observations](../experiments/nikon-active-w8.md#nikon-active-w8-native)
 put wide W8 after STOP and the last sync, at flags 5 instead of 1.
 The preceding [wait](../experiments/nikon-lane-delay.md) is not proof
-that STOP causes the change. A 10-bit request is **not** evidence
-of concurrent wide W8 and active recording.
+that STOP causes the change. The request alone does not determine the pitch.
+
+**CONFIRMED positive control.** In [late Off REC](../experiments/nikon-late-rec.md#nikon-late-simultaneous),
+the channel-8 commit and full store precede START. With lever and HPD
+at 22 s and keys at 35/38 s, both builds show **80/80** active W8 jobs
+at pitch **3024** with HDMI 10, versus **80/80 at 2016** with HDMI 8.
+The separate lever-20 late 10-bit arms also give 80/80 at 3024.
+Thus recording does not universally force narrow W8. These are
+upstream row strides, not a measure of AVC sample depth or proof of
+log admission. The [live color](../experiments/nikon-live-color.md)
+and [separate Off writer](../experiments/nikon-movie-bridge.md) do not
+supply the missing simultaneous log and REC observation.
 
 **New, ROM + 48 controls per build.** The [FHD selector](../experiments/nikon-route-scope.md#countercheck-why-the-cold-10off-recording-is-not-this-setup)
 itself changes which inputs it reads. With +AC bit 2 clear it consults
@@ -202,7 +223,7 @@ needed explicit model interventions, not a stock path.
 
 | Hypothesis | Evidence for | Contrary evidence or missing test | Verdict |
 |---|---|---|---|
-| H1 Stock AVC can take the existing log result | Same acquired objects at card and AVC commands | Active 10 Off uses narrow W8; no original active log REC, current write or device read in the lower replay | **PLAUSIBLE** for narrow AVC input, silicon **UNKNOWN** |
+| H1 Stock AVC can take the existing log result | Same acquired objects at card and AVC commands | Late 10 Off retains wide W8; no original active log REC, current write or device read in the lower replay | **PLAUSIBLE** for narrow AVC input, silicon **UNKNOWN** |
 | H2 Incompatible HDMI/card processing is mandatory | Different graph tables, resource requests, terminal formats | Shared input and reachable card commands under log; no requirement that both outputs have identical pitch | Blanket software exclusion **REFUTED** in slices; physical concurrency **UNKNOWN** |
 | H3 Common color transform before distribution | Original RGB programming, same-RAW model contrast, shared job prefix | Pointers, downstream tables, packing and HDMI transfer not fully measured | **SUPPORTED**, not identity of final pixels |
 | H4 Simultaneous resources are the limiting factor | Extra setup in tone modes, UHD restriction, wider surfaces | Same FHD command list even with busy-channel reassignment; denial occurs before codec activity | **PLAUSIBLE** contributor, not demonstrated cause |

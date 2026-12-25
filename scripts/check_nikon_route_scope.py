@@ -80,7 +80,7 @@ def selector_matrix(image, build):
                 assert (CFG+0x46f in reads) == (flags == 5 and not log)
 
 
-def prepare(t, b, image, tone):
+def prepare(t, b, image, tone, *, before_pool=None):
     depth, log, hlg = (int(tone == x) for x in ('eight', 'log', 'hlg'))
 
     class Control(Replay):
@@ -108,9 +108,11 @@ def prepare(t, b, image, tone):
         profile = bytes(t.cpu.mem_read(CFG + 0x4f0, 0x58))
     finally:
         g.detach()
+    if before_pool is not None:
+        before_pool(t, output)
     card = prepare_fhd_pool(t, b, rate=4, from_snapshot=True, tone_control=bool(log or hlg))
     assert (card['mode'], card['kind']) == (output['mode'], output['job']) == (MODES[tone], 9)
-    card.update(profile=profile, cells=cells, values=values, tone=pic['depth_tone'])
+    card.update(snapshot=pic, profile=profile, cells=cells, values=values, tone=pic['depth_tone'])
     return card
 
 
