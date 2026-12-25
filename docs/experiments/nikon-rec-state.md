@@ -104,6 +104,57 @@ controls delete, duplicate or move the phase-7 judge row into the
 active interval. All six changes across both builds fail TP order or
 coverage. No QEMU or guest code modification.
 
+<a id="nikon-rec-state-selector"></a>
+## The candidate changes before the file closes
+
+**ROM and existing logs only, PASS on both builds.** A delay in
+effective 1688 need not mean that the first eligible output record
+also waits for file closure. Look for the first post-handler value of
+record **+44**, not the HDMI selector or the REC cache. Within each
+guest match the PC stops to the original observer rows. Use the
+filtered report [1,18] at the display handler, verify the close
+sequence with `close_times`, and read the actual 1688 cell
+independently of the snapshot at profile dispatch.
+
+| Guest | HPD handler | First +44=0 | File close | Profile R1=2 | First log snapshot at REC commit |
+|---|---:|---:|---:|---:|---:|
+| C1.70, HPD 22 | 22336526392 | 22337673056 | — | 22344862928 | 22351396984 |
+| C1.62, HPD 22 | 22298139464 | 22299344160 | — | 22302468616 | 22304895136 |
+| C1.70, HPD 36 | 36506567896 | 38478060760 | 38562417072 | 38774790936 | 38777398064 |
+| C1.70, reduced | 36480829312 | 38451726656 | 38561389400 | 38776054024 | 38779906312 |
+| C1.62, HPD 36 | 36510412544 | 38452409216 | 38561578992 | 38775305096 | 38778026568 |
+
+Virtual ns. In the 22 s control the handler and +44 observation
+are both at phase 0, with 3300 already 1 at the latter. In the 36 s
+arms the handler runs in phase 3. No selector hit through STOP;
+the first +44=0 comes in **phase 6**, after STOP but before close,
+with **0/1/0/0** in both live cells and snapshot. There is no
+intervening selector hit before the first log commit. In phase 0
+the profile dispatch reads **0/0/1/0** in the cells, even though
+the snapshot still reads **0/1/0/0** in the reduced C1.70 and
+C1.62 arms. Thus neither file closure nor 3300=1 is required for
+the observed candidate, and 3300=1 is not needed for live N-Log
+here. It is the later REC qualification. Dropping the phase-6
+selector row from either expanded reverse trace fails PC coverage.
+
+**Separate code paths.** Check the [display report](avc-profile-state.md#state-event)
+matrix and the [output builder](avc-w8-selector-input.md#input-path).
+The handler calls 104DFAF6 / 104DC206, stores display +2D4 and,
+if present, branches through the callback at +2D0. There is no
+direct store to 1688 there. The post-store selector PCs
+106BF3C2 / 106C20DE read R4+44 after the two alternatives.
+The separate update compares that byte against 40000113 at
+10356512 / 103555D6; a difference invokes the setter at
+1026C828 / 1026C6EC and can add the key to the resolver.
+The profile dispatcher reads 1688 at 1035BE50 / 1035AEFC
+and can select 2. These are ROM dependencies, not an observed
+continuous chain of calls. Neither the update entry nor the
+dirty-key setter and scheduler are traced in these boots. The
+first missing transition is **what requests or defers the new
+builder pass after the report**; then distinguish delayed update
+from delayed property publication. Phase correlation alone does
+not identify a phase guard, a worker, or the causal effect of STOP.
+
 ## Reproduction
 
 Use the existing pinned offline Linux runner and private inputs from
@@ -151,7 +202,7 @@ replays, not six observed live transitions.
   "label":"Effective profile and evaluator calls across START and STOP",
   "anchor":"nikon-rec-state",
   "runs":{"C1.70":{"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"},"C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"}},
-  "scripts":["scripts/run_nikon_ddc.py","scripts/check_nikon_reverse.py","scripts/check_nikon_fidelity.py","scripts/check_nikon_rec.py","scripts/check_nikon_w8_transition.py","scripts/check_nikon_live_color.py","scripts/check_nikon_cold.py","scripts/check_nikon_recheck.py","scripts/check_nikon_route_scope.py","scripts/relink_nikon_reverse.py","scripts/relink_nikon_w1_series.py"],
+  "scripts":["scripts/run_nikon_ddc.py","scripts/check_nikon_reverse.py","scripts/check_nikon_fidelity.py","scripts/check_nikon_rec.py","scripts/check_nikon_w8_transition.py","scripts/check_nikon_live_color.py","scripts/check_nikon_cold.py","scripts/check_nikon_recheck.py","scripts/check_nikon_route_scope.py","scripts/relink_nikon_reverse.py","scripts/relink_nikon_w1_series.py","scripts/check_w8_selector_input.py","scripts/trace_avc_profile_state.py","scripts/run_w8_selector.py"],
   "conditions":"FHD30 N-Log saved, HDMI 10 request, virtual card. HPD at 22 or 36 s; keys at 35 and 38 s. Read-only entry observations.",
   "limits":"PASS for guest state only. Expanded host exits FAIL on QMP reset; reduced C1.70 reverse host PASS. No physical camera, no other paths inferred.",
   "nodes":[
@@ -160,6 +211,7 @@ replays, not six observed live transitions.
     {"id":"claim.nikon-rec-state-poll","label":"In the late HPD arms the measured evaluator runs between successful START and STOP.","hypothesis":"refuted","evidence":["emulated"]},
     {"id":"claim.nikon-rec-state-refresh","label":"After STOP the evaluator sees Off at phase 7, then log at phase zero before and after the 3300 qualification rises.","hypothesis":"supported","evidence":["static","emulated"]},
     {"id":"claim.nikon-rec-state-overlap","label":"In the tested HPD schedules the saved log selection becomes an active N-Log producer during admitted REC.","hypothesis":"refuted","evidence":["emulated"]},
+    {"id":"claim.nikon-rec-state-selector","label":"In the late HPD arms the first observed +44=0 follows STOP in phase 6 but precedes file close, with 1688 still zero. Profile 2 sees live 1688=1 later at phase zero, before 3300 rises.","anchor":"nikon-rec-state-selector","hypothesis":"supported","evidence":["static","emulated"]},
     {"id":"question.nikon-rec-state-worker","label":"Which original worker delays the effective override after HPD during REC?","hypothesis":"open","evidence":["unverified"]}
   ],
   "edges":[
@@ -171,6 +223,10 @@ replays, not six observed live transitions.
     ["claim.nikon-rec-state-refresh","depends_on","claim.nikon-rec-qualifier"],
     ["claim.nikon-rec-state-overlap","depends_on","claim.nikon-reverse-hpd-start"],
     ["claim.nikon-rec-state-overlap","depends_on","claim.nikon-live-color-raw"],
+    ["claim.nikon-rec-state-selector","depends_on","claim.avc-profile-publish"],
+    ["claim.nikon-rec-state-selector","depends_on","claim.avc-w8-input-source"],
+    ["claim.nikon-rec-state-selector","depends_on","claim.avc-profile-state"],
+    ["question.nikon-rec-state-worker","depends_on","claim.nikon-rec-state-selector"],
     ["question.nikon-rec-state-worker","depends_on","claim.nikon-rec-state-refresh"]
   ]
 }
