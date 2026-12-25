@@ -104,8 +104,10 @@ reuses mode 10; C1.62 passes through non-FHD mode 29 and rebuilds
 mode 10. Neither no-recording contrast issues an upper request, accepts
 START, reports STOP or produces a MOV. All eight host exits PASS.
 
-**Open:** what gates the long call internally, and can another admitted
-recording overlap a completed enable? Neither a STOP cause nor universal
+**Follow-up:** [late REC](nikon-late-rec.md#nikon-late-simultaneous)
+overlaps the completed enable: 80/80 active jobs at 3024 with HDMI 10
+Off and 80/80 at 2016 with HDMI 8 Off per build. The long call's
+internal gate remains open. Neither a STOP cause nor universal
 mutual exclusion follows from these controls. No physical packing,
 HDMI payload, encoded bit depth, pixel identity or uninterrupted per-row
 ownership follows from the format commit.
@@ -169,7 +171,8 @@ checks recorded envelopes and event order; hashes are not authentication.
     ["claim.nikon-lane-origin","limited_by","condition.nikon-lane-state"],
     ["claim.nikon-lane-stop-required","depends_on","claim.nikon-lane-origin"],
     ["claim.nikon-lane-alone","depends_on","claim.nikon-lane-origin"],
-    ["question.nikon-lane-delay","depends_on","claim.nikon-lane-origin"]
+    ["question.nikon-lane-delay","depends_on","claim.nikon-lane-origin"],
+    ["exp.nikon-lane-origin","depends_on","claim.nikon-late-simultaneous"]
   ]
 }
 ```
