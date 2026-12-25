@@ -1,4 +1,4 @@
-"""Stock mode-6/7 live IIP setup, card delivery and a bus-level freshness probe."""
+"""Stock FHD live IIP setup, card delivery and a bus-level freshness probe."""
 
 from contextlib import contextmanager
 import ctypes as ct
@@ -225,7 +225,7 @@ class Producer:
         rows = ports(dict(mmio=[dict(address=IIP + off, value=v) for _, off, v in self.mmio]))
         self.ports = [row for row in rows if row['channel'] in (8, 1)]
         assert [row['channel'] for row in self.ports] == [8, 1]
-        wide = self.src['mode'] == 7
+        wide = self.src['mode'] in (7, 21, 25)
         for port, surface, gap in zip(self.ports, ('source_descriptor', 'card_descriptor'),
                                       (0x342420 if wide else GAP, C_OFFSET)):
             desc = self.src[surface]
@@ -291,6 +291,11 @@ class Producer:
         wake = wait_state(t, self.flags, pending)
         assert wake['state'] == 1 and wake['result'] == 0 and wake['head'] != CARD_TASK, wake
         cpu.context_restore(context)
+        return self.dispatch(n, first, wake)
+
+    def dispatch(self, n, first, wake):
+        t = self.t
+        slot, pair = self.frames[n - 1][3:]
         t.advance(self.wait.restore_wait, t.s.submit)
         submit, triple, payload, rc = self.enqueue(slot)
         assert triple[0] == slot + 0x18 and t.unpack(triple[0] + 20, '2I') == pair

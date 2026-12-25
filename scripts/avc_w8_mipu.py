@@ -236,12 +236,7 @@ class Mipu:
             t.put(obj + 0x80, 'I', 0x9b000000 + i*0x400000)
             t.run(VIDEO[self.r.build].input_surface, obj, CFG, 0x1f)
             t.put(self.owner.static + 0x88 + i*4, 'I', obj)
-        isp = CFG + 0x93c
-        for off in (0x184, 0x18a, 0x190, 0x196):
-            t.put(isp + off, 'H', 256)
-        t.put(isp + 0x2b8, '9H', 1024, 0, 0, 0, 1024, 0, 0, 0, 1024)
-        t.put(isp + 0x2cc, 'H', 512)
-        t.put(isp + 0x352, 'H', 256)
+        self.isp_inputs(CFG + 0x93c)
         pending = self.owner.members(0x70)
         assert pending == self.owner.members(0x90) and len(pending) == 4
         with self.owner.services():
@@ -288,11 +283,18 @@ class Mipu:
             0x48, 0xa0, 0x300, 0x30c, 0x310, 0x314, 0x318, 0x31c, 0x400, 0x40c,
             0x488, 0x48c, 0x490, 0x494, 0x498, 0x49c, 0x4a0, 0x4a4, 0x4c8)]
 
+    def isp_inputs(self, isp):
+        t = self.t
+        for off in (0x184, 0x18a, 0x190, 0x196):
+            t.put(isp + off, 'H', 256)
+        t.put(isp + 0x2b8, '9H', 1024, 0, 0, 0, 1024, 0, 0, 0, 1024)
+        t.put(isp + 0x2cc, 'H', 512)
+        t.put(isp + 0x352, 'H', 256)
+
     def check_configuration(self):
         read = self.lib.w8_read
         assert read(0x48) == (RW << 16 | RH)
-        assert [read(off) for off in (0x708, 0x70c, 0xb00, 0xb64, 0xbac)] == [
-            0x01000100, 0x01000100, 1024, 512, 256]
+        self.check_isp(read)
         for i, row in enumerate(self.copies):
             assert (read(0x488+4*i), read(0x498+4*i)) == row['planes']
             assert read(0x310+4*i) == self.raw_addresses[i]
@@ -301,6 +303,10 @@ class Mipu:
         assert read(0x400) == (y << 16 | self.height) and read(0x40c) == (self.width << 16 | x)
         assert read(0x4c8) == self.stride
         assert not any(off == 8 and val & 1 for _, off, val in self.writes)
+
+    def check_isp(self, read):
+        assert [read(off) for off in (0x708, 0x70c, 0xb00, 0xb64, 0xbac)] == [
+            0x01000100, 0x01000100, 1024, 512, 256]
 
     def start(self):
         t, cpu = self.t, self.t.cpu
@@ -321,7 +327,7 @@ class Mipu:
     def resume_sender(self):
         """The original #26 control stops the sender at OS send."""
 
-    def check_bus(self, stage):
+    def check_bus(self, stage, *, expected_raw=None):
         """Check every transaction, not just first addresses or surface hashes."""
         width, height, stride = self.width, self.height, self.stride
         y, c = self.pairs[0]
@@ -336,7 +342,7 @@ class Mipu:
                                  ('W', c + i*stride, width)])
         if stage in ('job', 'change'):
             expected.extend(rows)  # model's separate retained LV develop
-            raw = packed('B' if stage == 'change' else 'A')
+            raw = expected_raw if expected_raw is not None else packed('B' if stage == 'change' else 'A')
             assert all(self.t.cpu.mem_read(addr, len(raw)) == raw for addr in self.raw_addresses)
         if stage in ('first', 'change'):
             for y, c in self.pairs:
@@ -380,6 +386,16 @@ class Mipu:
         traffic = self.check_bus(stage)
         generation = self.lib.w8_generation()
         assert generation == 1 + change
+        status, sets = self.notify(n)
+        if n in (1, 60, 61, 120):
+            variant = 'B' if change else 'A'
+            self.generations.append(dict(n=n, generation=generation, gain=0.5 if change else 1,
+                scene=digest(self.raw.tobytes()), raw=digest(packed(variant)), status=status,
+                counter=n, sets=sets, traffic=traffic, surfaces=self.surfaces(variant),
+                before_avc_frames=r.avc.frames, before_iip_peer_hits=self.lib.w8_hits()))
+
+    def notify(self, n):
+        t, r = self.t, self.r
         status = self.lib.w8_read(0x24)
         assert status == 0x1000
         before = len(r.flags.calls)
@@ -397,12 +413,7 @@ class Mipu:
             assert t.cpu.reg_read(R0) == 0
             self.refill_checks += 1
             t.cpu.context_restore(context)
-        if n in (1, 60, 61, 120):
-            variant = 'B' if change else 'A'
-            self.generations.append(dict(n=n, generation=generation, gain=0.5 if change else 1,
-                scene=digest(self.raw.tobytes()), raw=digest(packed(variant)), status=status,
-                counter=n, sets=sets, traffic=traffic, surfaces=self.surfaces(variant),
-                before_avc_frames=r.avc.frames, before_iip_peer_hits=self.lib.w8_hits()))
+        return status, sets
 
     def report(self):
         assert self.refill_checks == 30

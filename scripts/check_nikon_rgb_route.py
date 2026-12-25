@@ -70,47 +70,10 @@ def route(image, build, row, snapshot, base, *, refresh=True, vary_index=False, 
     helper = t.s.copy + 0x68
     cpu.hook_add(UC_HOOK_CODE, t.memory_helper, begin=helper, end=helper)
     cpu.mem_write(CFG, snapshot)
-    assert t.unpack(CFG+0x2ce5, 'B') == (1,)
-    reuse, _, narrow, _, cache, _, wide, args = reader_inputs(t, build, row['mode'], None)
-    s, p = SITES_READERS[build], SITES[build]
-    curve, serializer, profile_id, init = SITES_RGB[build]
-    t.run(p.profile_convert, CFG+0x4f0, wide+0x18, wide+0x26)
-    assert list(t.unpack(wide+0x1c, '3B')) == row['snapshot']['converted']
-    t.run(p.second_record, stop=p.second_record+0x2e,
-          regs=((R4, wide+0x76), (R5, CTX), (R8, 0), (R9, 1), (R11, 1)))
-    enum, = t.unpack(wide+0x7a, 'B')
-    assert enum == t.unpack(ARG+0xa00+0x57, 'B')[0]
-    assert enum == {7: 0, 21: 1, 25: 2}[row['mode']]
-    assert reuse == t.unpack(wide+0x7e, 'B')[0] == int(enum != 0)
-    t.run(s.mode_switch+0xde, stop=s.mode_switch+0x10c, regs=((R4, CTX), (R5, OBJ), (R8, 0)))
-    start = DRIVER[build].output_args
-    t.run(start, stop=start+0x12, regs=((R2, STACK+0x38), (R4, JOB)))
-    settings, = t.unpack(JOB+0xd4, 'I')
-    assert settings == CFG+0x1500
-    # Non-profile auxiliaries are synthetic zero records. The last is writable.
-    for i, off in enumerate((0x1c, 0x20, 0xc4, 0xc8, 0xec)):
-        t.put(JOB+off, 'I', ARG+0x2000+0x200*i)
-    if vary_cache:
-        t.put(cache+0xe, '3B', 19, 21, 23)
-    t.run(s.reuse, stop=s.reuse+0x38, regs=((R4, JOB), (R5, args)))
-    normalized, = t.unpack(JOB+0x148, 'I')
-    assert normalized == (cache if reuse else JOB+0x24)
-    t.run(profile_id, t.unpack(wide+0x18, 'H')[0])
-    t.put(JOB+0xf0, 'B', cpu.reg_read(R0))
-    if vary_index:
-        assert not enum and t.unpack(normalized+6, '2B') == (0, 0)
-        t.put(normalized+6, 'B', 1)
-    t.call(curve, JOB)
-    # Poison the serialized destinations; neither can pass as a stale zero.
-    for offset in (8, 0x52):
-        t.put(settings+offset, 'B', 0xa5)
-    t.run(serializer, JOB, stop=serializer+0x1f0)
-    index, = t.unpack(settings+0x52, 'B')
-    assert index == t.unpack(JOB+0x604, 'B')[0] == int(enum == 0 and not vary_index)
-    assert t.unpack(settings+8, 'B') == (enum,)
-    result = dict(mode=row['mode'], converted=row['snapshot']['converted'], narrow=narrow,
-                  reuse=reuse, triplet=t.unpack(normalized+0xe, '3B'), serialized=[enum, index],
-                  selector_input=t.unpack(normalized+6, '2B'), profile_sha256=digest(snapshot[0x4f0:0x548]), refresh=refresh)
+    result = serialize(t, build, row, snapshot, vary_index=vary_index, vary_cache=vary_cache)
+    enum = result['serialized'][0]
+    settings, init = CFG+0x1500, SITES_RGB[build][-1]
+    result['refresh'] = refresh
     cpu.mem_map(CONTEXT, 0x5000)
     t.put(CONTEXT+0x18, 'I', OUTPUT)
     t.put(CONTEXT+0x24, 'I', CONTEXT+0x4000)
@@ -146,6 +109,53 @@ def route(image, build, row, snapshot, base, *, refresh=True, vary_index=False, 
     assert writes == [(store, MIPU+off+k, 4) for off in RGB for k in range(0, WINDOW, 4)]
     result['rgb_sha256'] = [digest(tables[off:off+WINDOW]) for off in RGB]
     return bytes(tables), result
+
+
+def serialize(t, build, row, snapshot, *, vary_index=False, vary_cache=False):
+    """Run the original reader and serializer before any refresh request."""
+    cpu = t.cpu
+    assert t.unpack(CFG+0x2ce5, 'B') == (1,)
+    reuse, _, narrow, _, cache, _, wide, args = reader_inputs(t, build, row['mode'], None)
+    s, p = SITES_READERS[build], SITES[build]
+    curve, serializer, profile_id, _ = SITES_RGB[build]
+    t.run(p.profile_convert, CFG+0x4f0, wide+0x18, wide+0x26)
+    assert list(t.unpack(wide+0x1c, '3B')) == row['snapshot']['converted']
+    t.run(p.second_record, stop=p.second_record+0x2e,
+          regs=((R4, wide+0x76), (R5, CTX), (R8, 0), (R9, 1), (R11, 1)))
+    enum, = t.unpack(wide+0x7a, 'B')
+    assert enum == t.unpack(ARG+0xa00+0x57, 'B')[0]
+    assert enum == {7: 0, 21: 1, 25: 2}[row['mode']]
+    assert reuse == t.unpack(wide+0x7e, 'B')[0] == int(enum != 0)
+    t.run(s.mode_switch+0xde, stop=s.mode_switch+0x10c, regs=((R4, CTX), (R5, OBJ), (R8, 0)))
+    start = DRIVER[build].output_args
+    t.run(start, stop=start+0x12, regs=((R2, STACK+0x38), (R4, JOB)))
+    settings, = t.unpack(JOB+0xd4, 'I')
+    assert settings == CFG+0x1500
+    # Non-profile auxiliaries are synthetic zero records. The last is writable.
+    for i, off in enumerate((0x1c, 0x20, 0xc4, 0xc8, 0xec)):
+        t.put(JOB+off, 'I', ARG+0x2000+0x200*i)
+    if vary_cache:
+        t.put(cache+0xe, '3B', 19, 21, 23)
+    t.run(s.reuse, stop=s.reuse+0x38, regs=((R4, JOB), (R5, args)))
+    normalized, = t.unpack(JOB+0x148, 'I')
+    assert normalized == (cache if reuse else JOB+0x24)
+    t.run(profile_id, t.unpack(wide+0x18, 'H')[0])
+    t.put(JOB+0xf0, 'B', cpu.reg_read(R0))
+    if vary_index:
+        assert not enum and t.unpack(normalized+6, '2B') == (0, 0)
+        t.put(normalized+6, 'B', 1)
+    RouteTrace.call(t, curve, JOB)
+    # Poison the serialized destinations; neither can pass as a stale zero.
+    for offset in (8, 0x52):
+        t.put(settings+offset, 'B', 0xa5)
+    t.run(serializer, JOB, stop=serializer+0x1f0)
+    index, = t.unpack(settings+0x52, 'B')
+    assert index == t.unpack(JOB+0x604, 'B')[0] == int(enum == 0 and not vary_index)
+    assert t.unpack(settings+8, 'B') == (enum,)
+    result = dict(mode=row['mode'], converted=row['snapshot']['converted'], narrow=narrow,
+                  reuse=reuse, triplet=t.unpack(normalized+0xe, '3B'), serialized=[enum, index],
+                  selector_input=t.unpack(normalized+6, '2B'), profile_sha256=digest(snapshot[0x4f0:0x548]))
+    return result
 
 
 def profiles(image, build, base):

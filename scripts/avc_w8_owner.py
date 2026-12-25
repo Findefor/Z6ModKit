@@ -51,7 +51,7 @@ class W8Owner:
     def __init__(self, trace, build, *, profile=2, mode=6, rate=0):
         """Use a supplied resource profile, independent of the movie rate selector."""
         assert profile in range(2, 7)
-        assert (mode, rate) in ((6, 0), (6, 4), (7, 4))
+        assert (mode, rate) in ((6, 0), (6, 4), (7, 4), (21, 4), (25, 4))
         self.source_mode, self.rate_code = mode, rate
         self.trace, self.build, self.profile = trace, build, profile
         self.s = SITES[build]
@@ -118,7 +118,7 @@ class W8Owner:
         assert object_index == index and cached_base == span[0]
         assert trace.unpack(allocation, '2I') == span
         desc = descriptor(trace, obj)
-        wide = self.source_mode == 7
+        wide = self.source_mode != 6
         pitch, gap = (3024, 0x342420) if wide else (2016, 0x22c2c0)
         extent = (2014 if self.rate_code else 2012, 1130)
         assert desc == dict(tag=1 if wide else 2, format=2 if wide else 0,
@@ -165,8 +165,8 @@ class W8Owner:
                 assert cpu.reg_read(R0) == 1 and word(trace, r.registry + 4 * RESOURCE_ID) == base
             trace.run(stop + 6, stop=stop + 0x12, regs=((R5, profile_arg),))
             assert trace.unpack(self.profile_addr, 'B') == (self.profile,)
-            # Mode 7 uses the second reservation site on both pinned builds.
-            delta = 0x5c if self.source_mode == 7 else 0
+            # The tone arm rejoins resource 1A via a third BL to the same helper.
+            delta = {6: 0, 7: 0x5c, 21: 0x9e, 25: 0x9e}[self.source_mode]
             trace.run(s.mode6 + delta, stop=s.after_reserve + delta, regs=((R4, frame),))
             reserve_status = cpu.reg_read(R0)
             assert reserve_status == int(resource)
