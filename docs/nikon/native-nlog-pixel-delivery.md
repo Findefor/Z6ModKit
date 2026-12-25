@@ -55,6 +55,11 @@ experiment is not necessarily a successful recording.
 | 8 | Active N-Log survives admitted REC | **REFUTED** for both B schedules. No log OPEN in the early case; no log RGB during accepted late-HPD REC. **BLOCKED** for a positive stock demonstration. [Controller](../experiments/nikon-rec-state.md) |
 | 9 | Hardware limits established | **UNKNOWN**: actual W8 packing, IIP arithmetic, AVC input aperture and precision, last-use fence, concurrent resource and bandwidth margins. A physical incompatibility is not established by a conditional emulator or a menu veto. [Format evidence](../experiments/nikon-encoder-capability.md) |
 
+**Presentation timing fails separately.** All six files have monotonic
+packet DTS. Decoder output follows coded order, not PTS-sorted order;
+strict passthrough framehash fails. The pixel test uses a counter only
+on the verification pipe, not in the MOV. [Timing control](../experiments/nikon-delivery.md#delivery-time).
+
 ## What prevents recording?
 
 **An explicit software decision precedes the encoder.** The

@@ -138,6 +138,27 @@ separate from MIPU status 1000h and from the AVC bank notifications.
   packets by ffprobe and all 15 decoded frames by FFmpeg. Each equals
   assignment 3 after planar chroma separation, one unique picture.
 
+<a id="delivery-time"></a>
+### Does PTS sorting describe the actual decoder sequence?
+
+**No.** On all six files, ffprobe 4.4-tessus with
+`-show_entries frame=pts,pkt_pts,pkt_pos,best_effort_timestamp,pict_type:packet=pts,dts,pos`
+gives 15 unique packet positions. Decoded pkt_pos maps to coded samples
+**1…15**, not PTS-sorted order. Every reported pts or pkt_pts agrees
+with the corresponding packet (this build reports pkt_pts only).
+Packet DTS starts −1001,0,1001 and is monotonic. Decoded packet PTS
+starts **2002,0,1001**; best-effort starts **2002,1001,2002**. The
+writer's reorder metadata does not match an IDR followed by P skips
+with strictly increasing POC. Do not equate theoretical presentation
+order with player behavior.
+
+Strict FFmpeg 6.0 `-v error -xerror -i INPUT -map 0:v:0 -fps_mode passthrough -pix_fmt yuv420p -f framehash -hash sha256 pipe:1`
+**FAIL 6/6**, non-monotone **output** DTS 2→1. This is not a failure
+of input packet DTS. Add `-vf settb=1001/30000,setpts=N` for the
+pixel-only output pipe as in the [byte validator](../../scripts/verify_movie_file.py):
+15 hashes, one unique per file, **PASS 6/6**. No MOV rewrite. A pixel
+PASS must not imply a native-timestamp PASS.
+
 ## Tonal survival, not a camera calibration
 
 Values below are identical on both builds. At unity exposure, take
@@ -219,6 +240,7 @@ within the group. Retain the [boot lifetime](nikon-fence.md) and
     {"id":"claim.nikon-delivery-order","label":"The first 12 acquired pairs reach indexed commands in 312 645 978 12-10-11 order, not a measured read order.","evidence":["emulated"],"hypothesis":"supported"},
     {"id":"claim.nikon-delivery-read","label":"The existing model reads assignment 3 Y and C and the closed guest MOV decodes to that image. Matched RAW gives distinct Off, N-Log and HLG reads.","evidence":["emulated"],"hypothesis":"supported"},
     {"id":"claim.nikon-delivery-all","label":"Each of the 15 indexed pairs is actually read by the pinned H.264 model.","evidence":["emulated"],"hypothesis":"refuted"},
+    {"id":"claim.nikon-delivery-time","label":"The model IDR and P skips decode in PTS-sorted order under the guest writer timing.","anchor":"delivery-time","evidence":["emulated"],"hypothesis":"refuted"},
     {"id":"claim.nikon-delivery-tone","label":"A monotone 200-level N-Log model grey sweep survives into the eight-bit IDR with near-constant highlight increments per stop.","evidence":["emulated"],"hypothesis":"supported"},
     {"id":"condition.nikon-delivery-slice","label":"Explicit lower service and phase; no complete REC, release scheduling or physical codec; model mirrors W8 and consumes just one W1 pair."},
     {"id":"question.nikon-delivery-boot","label":"Can an admitted boot keep this tone and deliver a live native pair before its first overwrite?","evidence":["unverified"],"hypothesis":"open"}
@@ -236,6 +258,8 @@ within the group. Retain the [boot lifetime](nikon-fence.md) and
     ["claim.nikon-delivery-read","depends_on","claim.nikon-delivery-order"],
     ["claim.nikon-delivery-read","limited_by","condition.nikon-delivery-slice"],
     ["claim.nikon-delivery-all","depends_on","claim.nikon-delivery-read"],
+    ["claim.nikon-delivery-time","depends_on","claim.nikon-delivery-order"],
+    ["claim.nikon-delivery-time","depends_on","claim.nikon-delivery-all"],
     ["claim.nikon-delivery-tone","depends_on","claim.nikon-ramp"],
     ["claim.nikon-delivery-tone","depends_on","claim.nikon-delivery-read"],
     ["question.nikon-delivery-boot","depends_on","claim.nikon-rec-state-overlap"],

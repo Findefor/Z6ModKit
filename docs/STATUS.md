@@ -38,7 +38,8 @@ Updated 25 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
   per build give distinct W1 planes. The first quartet reaches both
   request lists; subsequent +70 refills are missing. The existing
   AVC model actually reads pair 3; 14 skips. One distinct decoded
-  picture per file, not live N-Log REC. [Descriptor rotation](experiments/nikon-codec-order.md)
+  picture per file, not live N-Log REC. [Passthrough timestamps](experiments/nikon-delivery.md#delivery-time)
+  fail separately on all six. [Descriptor rotation](experiments/nikon-codec-order.md)
   precedes the builder. [IIP +68](experiments/nikon-iip-nibble.md)
   is not card-exclusive or a demonstrated pixel shift.
 * Next: [which worker](experiments/nikon-rec-state.md#nikon-rec-state-selector)
