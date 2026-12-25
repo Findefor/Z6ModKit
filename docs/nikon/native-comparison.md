@@ -223,3 +223,50 @@ For each Z6 II build, compare fixed input under ordinary and requested
 profiles. Join effective profile, actual plane reads, coded pictures and
 closed file; use a rejected request and an interrupted close as negatives.
 No external address, model timing or dependency transfers.
+
+
+## Stage 32 · P6 — public metadata refresh
+
+Checked 2026-12-25 UTC through GitHub public API and pages; this is
+a read-only source review, not a local replay or physical camera test.
+
+* [xioi](https://github.com/xioi/z6ii-cinematic/tree/c0cde579b9b6b68b4ad73edf1087b3a9c84440b1)
+  master and [JKWTCN](https://github.com/JKWTCN/z7ii-extensions/tree/4fe230c0c92b049bbbc7d8525c338e8d12d25a4a)
+  main still match the Stage 31 pins; the mixed RAW/MOV and bitrate
+  numbers above remain author reports, not locally reproduced or evidence
+  of matching frame identity, native N-Log or transfer between cameras.
+  Their respective licenses are PolyForm Noncommercial 1.0.0 and MIT.
+* [qemu-expeed compare](https://github.com/abaeyens/qemu-expeed/compare/a1c3a4c17bb431e17543b1fd88cc19e0c400c82d...e7482ad8bd1076e93b3f4a6655dbd743a737d5ca):
+  main advanced 12 commits across 23 paths, including new DRAM-window
+  and DDR model files. No MIPU or AVC path appears in that comparison;
+  this does **not** establish whole-system equivalence. GPL-2.0 COPYING
+  text is unchanged in the comparison. The earlier “unchanged” statement
+  is historical to Stage 31; do not silently replace the experiment pin.
+* [new-Beginner main](https://github.com/new-Beginner/z62-qemu/tree/33c4cb609e3c088f22e1feb2cbfa92cd937c79c9)
+  remains at the earlier pin, with GPL-2.0 COPYING text. It is an original
+  firmware execution plus software media model, not physical video evidence.
+* [Wonder Lantern main](https://github.com/WonderLantern/wonder-lantern-z30/tree/5d27551d8932204f44def030f16082857c96bcde)
+  moved 149 commits since the prior pin `6c721b98fe1a7e68e24cb48b59232521abc236ec`.
+  The two untruncated recursive trees have 1,322 and 1,448 blobs;
+  268 paths differ by presence or blob SHA (a rename counts twice).
+  No C/C++ source or header change found under modules/ or src/ in
+  the checked .c/.cpp/.h/.S set. This is not a functional equivalence
+  test. The new [Z30 C1.20 author camera timing](https://github.com/WonderLantern/wonder-lantern-z30/blob/5d27551d8932204f44def030f16082857c96bcde/docs/research/photo-lut-82.md#L3-L14)
+  compares full-size JPEG plus previews: 600.5 ms with timing only
+  (4 shots), 907.7 ms with the resident Fuji Pro400H LUT (3), 1,415 ms
+  cold (1). These include saving, not just color processing. Separate
+  residency and processing cost in a video test; no streaming rate can
+  be transferred. MIT root with per-file exceptions.
+* [Miku-Z ISP tool](https://github.com/Miku-Z/z30-direct-isp-tool/tree/9b7e315dd44eda5e0731d5c512b477f7989ea2eb)
+  remains at the reviewed host-converter revision (MIT root, see
+  attributions). No direct evidence of Z6 II movie conversion.
+
+* [Weedn88](https://github.com/Weedn88/Nikon-Z6II-Z7II-Firmware-Research/blob/1dba4d1ea72cf3a5042678f94ea5f38270a479aa/README.md#L16-L17)
+  remains at the reviewed revision. The isolated HDMI decision tests
+  are not a physical link or a recording result. No repository-wide
+  documentation license is declared.
+
+The xioi camera report is a reason to test coexistence of distinct
+consumers, not a basis for equating them. Require one RAW episode,
+the same processing state and actual codec reads in one run.
+Hardware NO-GO.
