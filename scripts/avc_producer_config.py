@@ -274,7 +274,7 @@ def prepare_fhd_streaming(trace, build, frame, argument, *, mode=6):
     start, call, after, initialize, stream = STREAM[build]
     reg = REGISTRATION[build]
     input_job = CALLER[build].input_job
-    assert mode in (6, 7) and trace.unpack(frame + 0xd, 'B') == (mode,) and word(trace, argument + 0xc) == frame
+    assert mode in (6, 7, 21, 25) and trace.unpack(frame + 0xd, 'B') == (mode,) and word(trace, argument + 0xc) == frame
     slot = word(trace, frame + 0xa8)
     for address in (input_job, input_job + 0x800, stream, reg.handler_context):
         ensure_page(trace, address)
@@ -315,7 +315,7 @@ def refill_fhd_streaming(trace, build, frame, *, mode=6):
     field, bank_field = context + 0x90, context + 3
     input_job = CALLER[build].input_job
     stream = STREAM[build][-1]
-    assert mode in (6, 7) and trace.unpack(frame + 0xd, 'B') == (mode,) and word(trace, stream + 4) == 1
+    assert mode in (6, 7, 21, 25) and trace.unpack(frame + 0xd, 'B') == (mode,) and word(trace, stream + 4) == 1
     before_bank, = trace.unpack(bank_field, 'B')
     gate = word(trace, field)
     assert before_bank in (0, 1)
