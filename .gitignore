@@ -799,3 +799,12 @@ camera_*
 !/scripts/check_nikon_encoder_capability.py
 !/tests/test_nikon_encoder_capability.py
 !/docs/nikon/internal-nlog-feasibility.md
+!/docs/experiments/nikon-rec-state.md
+!/docs/experiments/nikon-delivery.md
+!/docs/experiments/nikon-codec-order.md
+!/docs/experiments/nikon-iip-nibble.md
+!/scripts/check_nikon_delivery.py
+!/scripts/check_nikon_codec_order.py
+!/scripts/check_nikon_iip_nibble.py
+!/tests/test_nikon_delivery.py
+!/docs/nikon/native-nlog-pixel-delivery.md

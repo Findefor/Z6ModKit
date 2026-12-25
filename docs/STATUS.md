@@ -1,10 +1,12 @@
 # Z6ModKit research status
 
-Updated 24 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
+Updated 25 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Can the stock camera record N-Log internally?
 
-**No demonstrated stock mode.** [Feasibility and evidence map](nikon/internal-nlog-feasibility.md)
+**One conditional log image read; no demonstrated stock mode.**
+[Stage 32: delivery and recording state](nikon/native-nlog-pixel-delivery.md)
+· [Feasibility and evidence map](nikon/internal-nlog-feasibility.md)
 · C1.70 and C1.62, original EG replay, no hardware or firmware changes.
 
 * [REC](experiments/nikon-recheck.md): 3300 qualifies the profile
@@ -31,8 +33,17 @@ Updated 24 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
   no observed change of depth signaling. [Writer](experiments/nikon-writer-scope.md):
   ten existing closed files, one color triplet. Keep metadata, pixel
   identity and capability separate. [Upstream](nikon/native-comparison.md).
-* Next: can a nonempty native W8 queue and normal completion put
-  fresh log pixels into those exact W1 slots before AVC reads them?
+* [Lower delivery](experiments/nikon-delivery.md): with supplied phase,
+  OPEN and task turns, 15 matching RAW inputs across Off/N-Log/HLG
+  per build give distinct W1 planes. The first quartet reaches both
+  request lists; subsequent +70 refills are missing. The existing
+  AVC model actually reads pair 3; 14 skips. One distinct decoded
+  picture per file, not live N-Log REC. [Descriptor rotation](experiments/nikon-codec-order.md)
+  precedes the builder. [IIP +68](experiments/nikon-iip-nibble.md)
+  is not card-exclusive or a demonstrated pixel shift.
+* Next: [which worker](experiments/nikon-rec-state.md#nikon-rec-state-selector)
+  requests the output rebuild after HPD? Separate request, dispatch,
+  +44 candidate, actual 1688 publication and 3300 qualification.
   The [ledger](experiments/nikon-ledger.md) and
   [time checks](experiments/nikon-command-order.md) remain strict.
 

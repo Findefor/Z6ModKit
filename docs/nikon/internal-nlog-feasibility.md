@@ -2,6 +2,10 @@
 
 **24 December 2026 · Stage 31 · C1.70 primary, C1.62 confirmation · offline only**
 
+**Stage 32 follow-up:** [pixel delivery and REC state](native-nlog-pixel-delivery.md)
+extends the command-only finding below to one verified software IDR.
+It does not join that lower session to an admitted stock boot.
+
 **Not in the demonstrated stock mode.** The camera has a log image path
 and a card movie path. The original controller explicitly denies their
 requested combination. In a separate, bounded experiment, the **same four

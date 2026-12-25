@@ -192,7 +192,10 @@ each HLG row, wrapping at row 1 (15). These are evidence controls,
 not writes to real frames. The public tests also cover an observer
 masquerading as a read, incomplete transfers and aliased slots.
 
-Next: what defers the effective profile until after STOP? A longer
+See the [independent rotation](nikon-codec-order.md),
+[nonexclusive command field](nikon-iip-nibble.md) and
+[separate guest state](nikon-rec-state.md). What defers the
+effective profile until after STOP? A longer
 run with this encoder cannot establish more than IDR-only consumption
 within the group. Retain the [boot lifetime](nikon-fence.md) and
 [strict ordering](nikon-command-order.md) gates.
@@ -227,6 +230,7 @@ within the group. Retain the [boot lifetime](nikon-fence.md) and
     ["exp.nikon-delivery","depends_on","claim.avc-w8-event"],
     ["claim.nikon-delivery-setup","depends_on","object.nikon-delivery-refresh"],
     ["claim.nikon-delivery-setup","limited_by","condition.nikon-delivery-slice"],
+    ["claim.nikon-delivery-order","depends_on","claim.nikon-codec-rotation"],
     ["claim.nikon-delivery-order","depends_on","claim.nikon-route-commands"],
     ["claim.nikon-delivery-order","depends_on","claim.nikon-delivery-setup"],
     ["claim.nikon-delivery-read","depends_on","claim.nikon-delivery-order"],
@@ -234,6 +238,9 @@ within the group. Retain the [boot lifetime](nikon-fence.md) and
     ["claim.nikon-delivery-all","depends_on","claim.nikon-delivery-read"],
     ["claim.nikon-delivery-tone","depends_on","claim.nikon-ramp"],
     ["claim.nikon-delivery-tone","depends_on","claim.nikon-delivery-read"],
+    ["question.nikon-delivery-boot","depends_on","claim.nikon-rec-state-overlap"],
+    ["question.nikon-delivery-boot","depends_on","question.nikon-rec-state-worker"],
+    ["question.nikon-delivery-boot","depends_on","question.nikon-iip-nibble-quantization"],
     ["question.nikon-delivery-boot","depends_on","claim.nikon-fence-release"],
     ["question.nikon-delivery-boot","depends_on","claim.nikon-delivery-read"]
   ]

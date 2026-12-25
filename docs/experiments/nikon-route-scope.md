@@ -195,8 +195,8 @@ At clear the corresponding +90 depth is 4 late versus 0 intact; it
 reflects pop order, not proof the descriptor still owns the bytes.
 See [early F19](safety-ring.md#ring-refill) and the
 [separate IRQ contrast](nikon-fence.md). No phase or lifetime repair
-follows. Next: does a live W8 quartet feed the matching W1 destinations
-before actual AVC consumption without changing any address?
+follows. The [nonempty-queue follow-up](nikon-delivery.md) observes one
+model IDR on the original assigned pair, not boot-level continuity.
 
 <details>
 <summary>Evidence graph</summary>
@@ -237,6 +237,7 @@ before actual AVC consumption without changing any address?
     ["claim.nikon-route-phase","depends_on","claim.nikon-lane-origin"],
     ["exp.nikon-route-scope","depends_on","claim.nikon-late-retain"],
     ["exp.nikon-route-scope","depends_on","claim.nikon-late-simultaneous"],
+    ["question.nikon-route-writer","depends_on","claim.nikon-delivery-read"],
     ["question.nikon-route-writer","depends_on","claim.nikon-route-phase"],
     ["claim.nikon-route-quartet","limited_by","condition.nikon-route-input"],
     ["claim.nikon-route-quartet","depends_on","claim.nikon-w1-next-fifo"],
