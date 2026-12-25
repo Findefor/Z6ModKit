@@ -122,6 +122,12 @@ it also completes without any REC in separate controls. A different
 flags 1→5, mode 10→11 and pitch 2016→3024, depth fixed at zero.
 This is not the supplied flags 4, format 0/1/4 arm above.
 
+**Late positive control:** [settled Off START](nikon-late-rec.md#nikon-late-simultaneous)
+after the channel commit and full store gives 80/80 active jobs at
+3024 for HDMI 10 and 80/80 at 2016 for HDMI 8 on **each** build.
+This refutes a general narrow-W8 requirement during REC. It does not
+demonstrate log admission, a wide W1 or higher encoded precision.
+
 **New discrimination: does effective tone alone select mode 21?**
 No. On both masters run 48 additional isolated selectors per build:
 four effective tuples × flags 1/5 × byte +4D8 0/1 × dispatcher phase
@@ -229,6 +235,8 @@ before actual AVC consumption without changing any address?
     ["claim.nikon-route-phase","depends_on","claim.avc-w8-rec-fields"],
     ["claim.nikon-route-phase","depends_on","claim.nikon-active-w8-gate"],
     ["claim.nikon-route-phase","depends_on","claim.nikon-lane-origin"],
+    ["exp.nikon-route-scope","depends_on","claim.nikon-late-retain"],
+    ["exp.nikon-route-scope","depends_on","claim.nikon-late-simultaneous"],
     ["question.nikon-route-writer","depends_on","claim.nikon-route-phase"],
     ["claim.nikon-route-quartet","limited_by","condition.nikon-route-input"],
     ["claim.nikon-route-quartet","depends_on","claim.nikon-w1-next-fifo"],

@@ -11,13 +11,21 @@ Updated 24 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
   decision. At FHD30, N-Log adds 200h and HLG 400h; wide UHD takes
   800h first. The key consumes the cached scalar. A separate upper
   request rebuilds and tests again, even with a stale reader.
+* [Recording state](experiments/nikon-rec-state.md): on both builds
+  late HPD during accepted Off REC leaves the effective profile Off.
+  No entry to the measured evaluator between START and STOP; it runs
+  again after STOP in phase 7, then at the phase-zero log refresh.
+  With early HPD both keys reject effective N-Log before intent.
 * [FHD intersection](experiments/nikon-route-scope.md): supplied
   lower OPEN and phase, fallback input. Under effective N-Log the
   original job-9 builder selects four acquired card objects whose Y
   addresses also reach the AVC driver. All 178 register writes match
   Off 10. No DMA proof, natural REC or physical encoder response.
-  During [actual Off REC in the guest](experiments/nikon-lane.md#nikon-lane-contrasts)
-  the W8 input stays narrow. In 48 controls per build, +AC bit 2
+  In the guest, [early HDMI 10 Off](experiments/nikon-lane.md#nikon-lane-contrasts)
+  gives 62/62 active W8 jobs at pitch 2016 per build. [Late Off](experiments/nikon-late-rec.md#nikon-late-simultaneous)
+  gives 80/80 at 3024 with HDMI 10 and 80/80 at 2016 with HDMI 8
+  on each build. Wide W8 and REC coexist, not evidence of coded depth.
+  In 48 controls per build, +AC bit 2
   separates dispatcher-phase selection from tone selection.
 * [Codec](experiments/nikon-encoder-capability.md): 34 lower presets,
   no observed change of depth signaling. [Writer](experiments/nikon-writer-scope.md):
