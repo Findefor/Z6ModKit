@@ -3,10 +3,11 @@
 
 **C1.70 PASS · C1.62 PASS · FHD 30000/1001 STANDARD · offline.**
 The streaming dispatcher builds job 9 before settled wide Off recording.
-That registration survives START. After N-Log withdrawal the guest
+That registration survives START. After N-Log withdrawal in C the guest
 instead builds a new stream for mode 10 before accepting START.
 The hypothesis that every accepted START needs fresh job-9 setup
-is **refuted** in these controls.
+is **refuted** in these controls. In [O on C1.62](#job-route-overlap),
+two mode-21 submissions precede the live 1688 clear.
 
 [Stage 33](nikon-start-inheritance.md#nikon-start-live) saw 240 selector
 entries but zero entries to the measured job-9 builder in each active
@@ -234,6 +235,78 @@ even after the job-9 release entry. The latter is not evidence that
 the stream is still registered. A pre-existing eligible frame can
 reach a later callback. No claim about its enqueue result.
 
+<a id="job-route-overlap"></a>
+## C1.62 only: which stream reaches the card call during the overlap?
+
+**O, PASS, emulated.** Same observer, N-Log and HPD withdrawal as C,
+but the REC presses are at 36.086 and 36.350 s; both releases are
+before acceptance. No later button press. The incomplete M pilot,
+which scheduled another press at 41 s, suggested this window; it is
+not the verification run. Do **not** extend this result to C1.70 or
+to an arbitrary disconnected state.
+
+If admission alone requires a fresh setup, the old mode-21 registration
+will end or another builder will run before the first eligible call.
+Instead O has one setup at F1 (second builder at 31846001600 ns),
+and runs through F170 with the same mode, extended node 1 operations
+and +AC / word +46C / +4D8 = 5 / 00010000 / 1. No mode-10 setup in O.
+Admission 36454198280, accepted 36675315032, live 1688 clear
+36805797888: **130.482856 ms** from acceptance to the clear. Five
+CPU1 job-9 publisher entries between acceptance and STOP: one before
+the clear, four afterwards, all before release and registered.
+
+| F | Refresh ns | +30 / +34 (decimal) | Submit BL ns | Slot RAM | Live 1688 |
+|---|---:|---|---:|---|---|
+| 149, 150 | 36682992880, 36715354536 | 0 / 0 | none | — | 1 |
+| 151 | 36750290296 | 1 / 1 | 36750819064 | C2D006F0 | 1 |
+| 152 | 36783259456 | 1 / 2 | 36783814528 | C2D00760 | 1 |
+| 153 | 36813961280 | 1 / 3 | 36819903928 | C2D007D0 | 0 |
+| 169 | 37348752736 | 1 / 19 | 37349782240 | C2CFD4D8 | 0 |
+| 170 | 37388048232 | 1 / 20 | none | — | 0 |
+
+All these refreshes are in phase 3. **Two** calls before the clear;
+**17** afterwards. Match each of the 19 calls to its ordered
+preparation, refresh, RGB initializer, wait and refill by frame and
+work, and check the same ordinal and slot+18 in the stack packet.
+F169 starts preparation before job-9 release entry (37348172752,
+S+4=1), reaches refresh and submit afterwards, then reaches the
+refill gate at 37350182272 with S+4=0. F170 still has preparation,
+refresh and RGB, but **no matching node-77 wait or submit**. A live
+cell, frame eligibility and a submit attempt have distinct lifetimes.
+None identifies pixels or proves a successful card enqueue.
+
+**Where does mode 21 persist?** Between the clear and release, the
+two selector calls at LRs 10315731 and 10321D2B show a change at the
+**same pointer within each pair**. For 16 pairs, (+AC, +46C, +46E)
+bytes change (5,1,0) → (5,0,1). The final pair changes
+(1,1,0) → (1,0,1); the comparison at 37347027224 is followed by
+the changed path (LR 103214D3). Bit 2 of +AC is now clear. This
+explains why a log byte can coexist with a change away from mode 21.
+Do not assign a selector pair to a specific refresh just by proximity.
+
+**Conditional ROM mechanism.** Run 10321C76 through the original
+comparison, stopping at 10321D52 (equal) or 10321D34 (changed).
+Synthetic R4 history, R5 D, R7 new CFG; D+D, +1B, +1C are zero,
++29=5, phase 3, previous mode 21. History+8 points to the prior
+family-1 CFG (5,00010000), new CFG has (5,1), shown as +AC and
+word +46C. With history+C zero, 103218E2 copies selected new fields
+including +AC to the prior block, **not** +46C. The opposite copy
+at 10321CE4 → 10305F36 (2F90 bytes, with pointer handling) restores
+the prior tone to the new CFG. Result (5,00010000), mode 21. Change
+only new +AC to 1: (1,00010000), mode 10. Instead change only
+history+C to 1: (5,1), mode 10. This reproduces the observed field
+pattern, not proof of those synthetic branch inputs in O.
+
+**STOP boundary.** After F170 the pool probe sees mode 10, then
+103EED8A sees R0=4. The same key handler 10247232 that saw [0,1]
+twice now gets [2,5] at 37692150416; 10247242 sees zero. The phase
+probe follows, then finished at 37692604248 in phase 4. No third
+modeled button press. At 10247292 the handler tests object+118:
+if nonzero, [2,5] routes to 10246EB6 with R1=5; if zero it can
+return without that call. The field and originating sender are not
+observed. Neither the decision value nor timing alone proves the
+cause of STOP. F1 of mode 29 follows at 37918559952, then jobs 8, 6.
+
 ### Reproduction and limits
 
 Use the [stock master extraction](mipu-avc-frame-identity.md#inputs-and-method)
@@ -250,7 +323,7 @@ The checker verifies actual probe PCs and order against TP through the existing 
 python3 scripts/check_nikon_job_route.py C1.70 "$M170" "$P33/170W" "$P33/170X" \
   --guests "$P/170A" "$P/170B" "$P/170C1" "$P/170H1"
 python3 scripts/check_nikon_job_route.py C1.62 "$M162" "$P33/162W" "$P33/162X" \
-  --guests "$P/162A" "$P/162B" "$P/162C" "$P/162H1"
+  --guests "$P/162A" "$P/162B" "$P/162C" "$P/162H1" --overlap "$P/162O"
 python3 -m unittest discover -s tests -p test_nikon_job_route.py
 ```
 
@@ -259,9 +332,9 @@ registration evidence and slot/ordinal agreement. No guest firmware
 or image data in the fixtures. Neither a stream publish entry nor a
 submit BL establishes card-plane writes, a successful enqueue, AVC
 consumption, effective bit depth or physical recording. **Hardware
-NO-GO.** Next: at a transition that actually admits active log, follow
-the first eligible frame through the submitted slot to both plane
-writes and reads before reuse.
+NO-GO.** Next: distinguish the sender of [2,5] and the object+118 branch
+from a parallel stop request; separately trace submitted slot data
+through both plane writes and reads before reuse.
 
 <details>
 <summary>Evidence graph · streaming vs active work</summary>
@@ -274,8 +347,8 @@ writes and reads before reuse.
   "anchor":"nikon-job-route",
   "runs":{"C1.70":{"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"},"C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"}},
   "scripts":["scripts/check_nikon_job_route.py","scripts/check_nikon_start_inheritance.py","scripts/check_nikon_route_scope.py","scripts/avc_producer_config.py","scripts/avc_w8_frame.py","scripts/trace_card_avc.py","scripts/trace_card_wait.py","scripts/trace_mipu_image_wait.py","scripts/trace_mipu_wait.py","scripts/analyze_frame_input.py","scripts/analyze_frame_producer.py","scripts/compare_hdmi_card.py","scripts/check_nikon_cold.py","scripts/run_nikon_ddc.py","scripts/check_nikon_lifecycle.py","scripts/run_nikon_lifecycle.py"],
-  "conditions":"Offline stock Thumb slices, synthetic FHD controls and independent cold W/X and A/B/C/H1 guests. Matched CPU, time, operation pointers, registration probes and submitted slot arguments.",
-  "limits":"The stream is not the graph template or the recording consumer. No pixel or hardware inference from publication and submit call sites. No admitted effective N-Log START.",
+  "conditions":"Offline stock Thumb slices, synthetic FHD controls and independent cold W/X and A/B/C/H1 guests, plus O on C1.62 only. Matched CPU, time, operation pointers, registration probes and submitted slot arguments.",
+  "limits":"The stream is not the graph template or the recording consumer. No pixel or hardware inference from publication and submit call sites. Live 1688 and a mode-21 submit in O do not prove active RGB output or successful recording.",
   "nodes":[
     {"id":"object.nikon-job-stream","label":"Original streaming dispatcher","anchor":"job-route-stream","space":"runtime-code","addresses":{"C1.70":"0x102BD486","C1.62":"0x102BD0D2"}},
     {"id":"object.nikon-job-registration","label":"Job 9 stream record, registration word at +4","anchor":"job-route-stream","space":"runtime-ram","addresses":{"C1.70":"0xC23780C8","C1.62":"0xC2375448"}},
@@ -283,6 +356,8 @@ writes and reads before reuse.
     {"id":"claim.nikon-job-work","label":"Each W/X interval has 80 ordered frame-work associations linking the extended graph, refresh, RGB initializer, wait and refill selector calls.","anchor":"job-route-work","hypothesis":"supported","evidence":["static","emulated"]},
     {"id":"claim.nikon-job-stream","label":"Cold wide Off uses the second job-9 builder at stream setup. The first dispatcher's zero hits do not mean IIP was bypassed.","anchor":"job-route-guest","hypothesis":"supported","evidence":["static","emulated"]},
     {"id":"claim.nikon-job-rebuild","label":"A settled wide Off stream must be rebuilt to start submitting eligible card frames.","anchor":"job-route-guest","hypothesis":"refuted","evidence":["emulated"]},
+    {"id":"claim.nikon-job-overlap","label":"In O, one mode-21 stream spans START. Two card submit calls precede the live 1688 clear, 17 follow. The final marked refresh has no submit.","anchor":"job-route-overlap","builds":["C1.62"],"hypothesis":"supported","evidence":["emulated"]},
+    {"id":"claim.nikon-job-history","label":"A stock conditional history copy can retain tone across an Off update until the +AC change selects mode 10, without a new job 9.","anchor":"job-route-overlap","builds":["C1.62"],"hypothesis":"supported","evidence":["static","emulated"]},
     {"id":"claim.nikon-job-restart","label":"After loss of qualification in C, a new mode-10 job-9 stream is built before accepted START. This is not retention of the mode-21 stream.","anchor":"job-route-guest","hypothesis":"supported","evidence":["static","emulated"]}
   ],
   "edges":[
@@ -295,6 +370,10 @@ writes and reads before reuse.
     ["claim.nikon-job-stream","depends_on","claim.nikon-iip-nibble-shared"],
     ["claim.nikon-job-stream","supports","question.nikon-start-job9"],
     ["claim.nikon-job-stream","refutes","claim.nikon-job-rebuild"],
+    ["claim.nikon-job-overlap","depends_on","claim.nikon-job-work"],
+    ["claim.nikon-job-overlap","depends_on","object.nikon-job-registration"],
+    ["claim.nikon-job-overlap","supports","question.nikon-lifecycle-overlap"],
+    ["claim.nikon-job-history","depends_on","claim.nikon-job-phase"],
     ["claim.nikon-job-restart","depends_on","claim.nikon-job-phase"],
     ["claim.nikon-job-restart","depends_on","object.nikon-job-registration"],
     ["claim.nikon-job-restart","depends_on","claim.nikon-job-stream"]

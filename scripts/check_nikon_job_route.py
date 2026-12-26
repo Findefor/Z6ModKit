@@ -251,7 +251,7 @@ def submissions(frames, sends, build, mode):
         x = send['regs']
         descriptor, one, zero, slot, submitted = send['packet34']
         require(m == mode and cfg and option == 1 and (flags, tone) ==
-                ((1, 1) if mode == 10 else (5, 0)) and r['cpu'] == 0 and send['cpu'] == 1
+                {10: (1, 1), 11: (5, 0), 21: (5, 0x10000)}[mode] and r['cpu'] == 0 and send['cpu'] == 1
                 and r['t'] < send['t'] and (n == len(marked) or send['t'] < marked[n]['t'])
                 and x[4] == f != 0 and ordinal == submitted == n, 'wrong eligible frame')
         require(x[14] == GRAPH_SITES[build].dispatch+3 and x[0] == x[13] != 0
@@ -426,11 +426,151 @@ def live(rows, build, arm):
                 attempts=len(sends), active_attempts=sum(r['phase'] == 3 for r in sends))
 
 
+def overlap_rom(image):
+    """Can a new comparison retain the old depth/tone despite the first selector?"""
+    build = 'C1.62'
+    require(__debug__ and sha256(image).hexdigest() == BUILDS[build][0], 'different EG master')
+    t = WaitTrace(image, BUILDS[build][1])
+    initialise(t, REGISTRATION[build])
+    d = word(t, 0x10321c40)
+    require(d == 0xc18685f0, 'dispatcher literal')
+    history, previous = RAM+0x200, RAM+0x5000
+    results = []
+    for flags, pending, mode in ((5, 0, 21), (1, 0, 10), (5, 1, 10)):
+        # Synthetic branch conditions; D+29 and history+C were not captured.
+        t.put(d+3, '2B', 21, 0)
+        t.put(d+0xd, 'B', 0)
+        t.put(d+0x12, 'B', 3)
+        t.put(d+0x1b, '2B', 0, 0)
+        t.put(d+0x29, 'B', 5)
+        t.put(history+8, '2I', previous, pending)
+        for cfg, ac, tone in ((CFG, flags, 1), (previous, 5, 0x10000)):
+            t.put(cfg, 'B', 1)
+            t.put(cfg+0xac, 'I', ac)
+            t.put(cfg+0x46c, 'I', tone)
+            t.put(cfg+0x4d4, '5B', 4, 1, 4, 4, 1)
+        t.run(0x10321c76, stop=0x10321d52 if mode == 21 else 0x10321d34,
+              regs=((R4, history), (R5, d), (R7, CFG)))
+        require(word(t, previous+0xac) == word(t, CFG+0xac) == flags
+                and word(t, previous+0x46c) == 0x10000
+                and word(t, CFG+0x46c) == (1 if pending else 0x10000)
+                and t.unpack(d+3, '2B') == (mode, 0 if mode == 21 else 21),
+                'changed history merge')
+        results.append((flags, pending, word(t, CFG+0x46c), mode))
+    return results
+
+
+def overlap_pairs(rows):
+    """Post-clear selectors on the same CFG, not on successive frame addresses."""
+    require(len(rows) == 35, 'different post-clear comparison count')
+    for n in range(17):
+        flags = 5 if n < 16 else 1
+        chunk = rows[n*2:n*2+(2 if n < 16 else 3)]
+        cfg = chunk[0]['regs'][0]
+        require(cfg and chunk[1]['regs'][5] == 0xc18685f0 and chunk[1]['regs'][7] == cfg
+                and all(a['t'] < b['t'] for a, b in zip(chunk, chunk[1:])), 'comparison context')
+        for j, r in enumerate(chunk):
+            require(r['regs'][14] == (0x10315731, 0x10321d2b, 0x103214d3)[j]
+                    and r['regs'][0] == cfg and r['cpu'] == 0 and r['phase'] == 3
+                    and r['0x1688'] == 0 and r['config'] ==
+                    [1, 0, 0, flags, int(j == 0), int(j != 0), 0, 1], 'comparison fields')
+
+
+def overlap_frames(rows, frames, sends, accepted, clear, release, stop):
+    """The final eligible refresh lacks a node-77 observation; do not drop it."""
+    build = 'C1.62'
+    require(len(frames) == 170 and len(sends) == 19, 'different overlap coverage')
+    for n, r in enumerate(frames, 1):
+        f, number, mode, eligible, count, mark, cfg, flags, tone, option = r['frame34']
+        require(f and cfg and number == n and mode == 21 and mark == 1
+                and (flags, tone, option) == (5, 0x10000, 1)
+                and r['regs'][2] == OPS[build][1][0]
+                and (eligible, count) == (int(n > 150), max(0, n-150)), 'broken log sequence')
+    active = frames[148:]
+    require(frames[147]['t'] < accepted < active[0]['t'] and active[3]['t'] < clear < active[4]['t']
+            and [r['0x1688'] for r in active] == [1]*4+[0]*18
+            and [r['0x1688'] for r in sends] == [1]*2+[0]*17
+            and all(r['phase'] == 3 for r in active+sends)
+            and sends[1]['t'] < clear < sends[2]['t']
+            and sends[-2]['t'] < release < frames[-2]['t'] < sends[-1]['t'] < frames[-1]['t'] < stop,
+            'different live or release boundary')
+    submissions(frames[:-1], sends, build, 21)
+    work = [r for r in rows if frames[149]['t'] < r['t'] < stop
+            and (r['tag'] in ('refresh', 'rgb_init') or
+                 r['tag'] == 'job_input' and r['regs'][14] in LINKS[build][:3])]
+    require(len(work) == 101 and [r['tag'] for r in work[:3]] == ['rgb_init', 'job_input', 'job_input']
+            and tuple(r['regs'][14] for r in work[1:3]) == LINKS[build][1:3]
+            and work[-8]['t'] < release,
+            'missing callbacks or extra work')
+    for n, send in enumerate(sends):
+        group = work[3+5*n:8+5*n]
+        frame, _ = work_group(group, build, 21, 3)
+        require(group[1] == frames[150+n] and frame == send['regs'][4]
+                and group[3]['t'] < send['t'] < group[4]['t'], 'unpaired log submission')
+    require([r['tag'] for r in work[-3:]] == ['job_input', 'refresh', 'rgb_init']
+            and first_rgb(rows, build, frames[-1]) == work[-1]['t'], 'missing final preparation')
+
+
+def overlap(rows):
+    build = 'C1.62'
+    rows = [r for r in rows if r['t'] >= 30*10**9]
+
+    def tagged(tag):
+        return [r for r in rows if r['tag'] == tag]
+
+    frames = [r for r in tagged('refresh') if r['frame34'][2] == 21]
+    sends = tagged('submit34')
+    edges = [r for r in rows if r['tag'] in ('admit', 'accepted', '0x1688', 'finished')
+             and r['t'] >= 36*10**9]
+    require([(r['tag'], r['phase'], r['0x1688']) for r in edges] ==
+            [('admit', 2, 1), ('accepted', 2, 1), ('0x1688', 3, 0), ('finished', 4, 0)],
+            'different admission or effective state')
+    admit, accepted, clear, stop = (r['t'] for r in edges)
+    init = tagged('stream_init')
+    require(all(r['frame34'][3:5] == [0, 0] for r in tagged('refresh') if r['frame34'][2] != 21)
+            and [r['regs'][0] for r in init] == [9, 8, 6] and not tagged('builder9')
+            and len(tagged('stream_builder')) == 1 and frames, 'different overlap stream')
+    setup = [r for r in rows if r == frames[0] or r == init[0] or r['tag'] == 'stream_builder'
+             or r['tag'] == 'job_input' and r['regs'][14] == LINKS[build][3] and r['regs'][0] == 21
+             or r['tag'] == 'stream_publish' and r['cpu'] == 0 and r['regs'][0] == 9]
+    activation(setup, build, 21)
+    end, = [r for r in tagged('stream_end') if r['regs'][0] == 9]
+    release = end['t']
+    pubs = [r for r in tagged('stream_publish') if accepted < r['t'] < stop]
+    require(first_rgb(rows, build, frames[0]) < setup[1]['t'] and setup[-1]['t'] < admit
+            and end['phase'] == 3 and end['regs'][4] == 21 and end['registered9'] == 1
+            and end['regs'][14] == LINKS[build][-1]+6 and end['cpu'] == 0
+            and len(pubs) == 5 and pubs[0]['t'] < clear < pubs[1]['t'] and pubs[-1]['t'] < release
+            and all(r['regs'][0] == 9 and r['cpu'] == 1 and r['registered9'] == 1
+                    and r['regs'][14] == REFILL[build][2]+0x35
+                    and r['regs'][3] == CALLER[build].input_job for r in pubs), 'log stream lifetime')
+    overlap_pairs([r for r in tagged('mode_input') if clear < r['t'] < release])
+    overlap_frames(rows, frames, sends, accepted, clear, release, stop)
+    gate, = [r for r in tagged('refill_gate') if release < r['t'] < stop]
+    require(gate['registered9'] == 0 and gate['refill'] == [1, 21, frames[-2]['frame34'][6]]
+            and gate['regs'][6] == frames[-2]['frame34'][0] and sends[-1]['t'] < gate['t'],
+            'different final gate')
+    preview_restart(tagged('refresh'), init[1:], build, stop)
+    alternate = [r for r in rows if frames[-1]['t'] < r['t'] < stop
+                 and r['tag'] in ('pool', 'decision', 'key', 'can', 'phase')]
+    require([r['tag'] for r in alternate] == ['pool', 'decision', 'key', 'can', 'phase']
+            and alternate[0]['mode'] == 10 and alternate[1]['regs'][0] == 4
+            and alternate[3]['regs'][0] == 0 and all(r['phase'] == 3 for r in alternate)
+            and alternate[2]['regs'][0] == tagged('key')[0]['regs'][0] == tagged('key')[1]['regs'][0]
+            and alternate[2]['regs'][1] == alternate[3]['regs'][4] != 0
+            and [r['args'] for r in tagged('key')] == [[0, 1], [0, 1], [2, 5]]
+            and tagged('key')[1]['t'] < admit, 'different stop path')
+    return dict(builder=setup[3]['t'], accepted=accepted, clear=clear, release=release,
+                live_submits=[r['t'] for r in sends[:2]], last_submit=sends[-1]['t'],
+                unmatched=frames[-1]['t'], stop=stop)
+
+
 def guest(root, build, arm):
     from check_nikon_producer import observed as capture
     cfg, folder, lines, rows = capture(root, build)
     connected = arm in ('A', 'H')
     schedule, keys = {'C': ('resume', 'v@20,r@39,r@42'),
+                      'O': ('single_162', 'v@20,r@36.086,r@36.35'),
                       'H': ('brief', 'v@20,r@39,r@40')}.get(arm, ('preview', 'v@20'))
     require(cfg['settings'] == list(map(list, settings(1, 10, 'off' if arm == 'H' else 'nlog')))
             and cfg['arm'] == ('late' if connected else 'drop')
@@ -439,6 +579,12 @@ def guest(root, build, arm):
             and [s for s in lines if s.startswith('LAB-HPD ')] ==
             ['LAB-HPD 1 22000', 'LAB-HPD %d 36000' % connected]
             and host_status(cfg) == 'PASS', 'wrong schedule, HPD or host')
+    if arm == 'O':
+        require(build == 'C1.62' and [s for s in lines if s.startswith('expeed6.keys: movie-record')] ==
+                ['expeed6.keys: movie-record %s at %s s' % (direction, when)
+                 for direction, when in zip(('down', 'up')*2, ('36.086', '36.186', '36.350', '36.450'))],
+                'different overlap keys')
+        return overlap(rows)
     return live(rows, build, arm)
 
 
@@ -449,12 +595,18 @@ def main():
     parser.add_argument('wide', type=Path)
     parser.add_argument('preview', type=Path)
     parser.add_argument('--guests', nargs=4, type=Path, metavar=('A', 'B', 'C', 'H1'))
+    parser.add_argument('--overlap', type=Path, metavar='O', help='C1.62 double request, no STOP key')
     args = parser.parse_args()
-    result = dict(rom=rom(args.master.read_bytes(), args.build),
+    if args.overlap and args.build != 'C1.62':
+        parser.error('--overlap is scoped to C1.62')
+    image = args.master.read_bytes()
+    result = dict(rom=rom(image, args.build),
                   archive=archive(args.wide, args.preview, args.build))
     if args.guests:
         for arm, path in zip('ABCH', args.guests):
             result['H1' if arm == 'H' else arm] = guest(path, args.build, arm)
+    if args.overlap:
+        result.update(history=overlap_rom(image), O=guest(args.overlap, args.build, 'O'))
     print(json.dumps(result, sort_keys=True))
 
 

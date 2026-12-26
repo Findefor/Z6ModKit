@@ -13,6 +13,35 @@ def row(tag, tick, cpu=0):
 
 
 class TestJobRoute(unittest.TestCase):
+    def test_post_clear_recheck_preserves_pointer_not_contents(self):
+        rows = []
+        for n in range(17):
+            cfg = 0x3000+0x100*(n % 3)
+            flags = 5 if n < 16 else 1
+            links = (0x10315731, 0x10321d2b, 0x103214d3)[:2 if n < 16 else 3]
+            for j, link in enumerate(links):
+                r = row('mode_input', len(rows))
+                r['regs'][0] = r['regs'][7] = cfg
+                r['regs'][14], r['regs'][5] = link, 0xc18685f0
+                r['0x1688'] = 0
+                r['config'] = [1, 0, 0, flags, int(not j), int(bool(j)), 0, 1]
+                rows.append(r)
+        route.overlap_pairs(rows)
+        for i, key, j in ((1, 'config', 4), (0, 'config', 5), (3, 'regs', 0),
+                          (-1, 'regs', 14), (-2, 'config', 3)):
+            other = copy.deepcopy(rows)
+            other[i][key][j] ^= 1
+            with self.assertRaises(ValueError):
+                route.overlap_pairs(other)
+        for other in (rows[:-1], [dict(rows[0], phase=4)]+rows[1:]):
+            with self.assertRaises(ValueError):
+                route.overlap_pairs(other)
+
+    def test_no_silent_removal_of_the_last_eligible_frame(self):
+        for frames, sends in ((169, 19), (170, 20), (170, 18)):
+            with self.assertRaisesRegex(ValueError, 'coverage'):
+                route.overlap_frames([], [{}]*frames, [{}]*sends, 1, 2, 3, 4)
+
     def test_bad_image(self):
         for build in route.BUILDS:
             with self.assertRaisesRegex(ValueError, 'different EG'):
