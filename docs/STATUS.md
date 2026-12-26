@@ -17,13 +17,22 @@ See the [lifecycle map](nikon/native-profile-lifecycle.md).
   PX15 reads both planes as zeros. Before it arrives, two failed
   input pops have already put the stock worker into state 7. The
   second IDR reaches the result ring but not staging.
-* [STOP owner](experiments/nikon-stream-stop.md): owner 4 is **not**
+* [Error relay](experiments/nikon-stream-boundary.md#stream-relay):
+  the refill error sets reason 5. On the next tick, callback 6
+  wakes the movie worker, which sends 43040109(3) before RX.
+  [STOP owner](experiments/nikon-stream-stop.md): owner 4 is **not**
   dispatcher phase 4. The internal key participates in posting the
   latter. [Delay one Ex MCU packet](experiments/nikon-stream-wire.md)
   and STOP moves by +408.411440 ms; graph release and end do not.
 * [Portability](experiments/nikon-stream-order.md): O handles the
   first key before withdrawal. S reverses that order and admits Off.
   The selected REC branches match after verified call relocation.
+  The [C1.70 G2 manager](experiments/nikon-stream-cfg.md#stream-cfg-same)
+  retires a preview targeting **21→21** before the display disable.
+* **Next:** capture both inputs and the first differing predicate of
+  the stock preview comparison on C1.70 G2 versus a retained pair.
+  Does it request replacement even with identical lane and tone?
+  Do not assume the C1.62 recording trigger applies in preview.
 
 ### Stage 34 · C1.62 baseline
 [Stage 34 overlap](experiments/nikon-overlap.md): after HDMI withdrawal

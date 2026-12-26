@@ -144,7 +144,7 @@ requires the same binary and a manifest differing only at the
   "label":"Periodic 09:03 reception and STOP ordering in the C1.62 overlap",
   "anchor":"nikon-stream-wire",
   "runs":{"C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"}},
-  "scripts":["scripts/check_nikon_stream_wire.py","scripts/check_nikon_exmcu_phase.py","scripts/nikon_exmcu_fifo.py","scripts/check_nikon_producer.py"],
+  "scripts":["scripts/check_nikon_stream_wire.py","scripts/check_nikon_exmcu_phase.py","scripts/nikon_exmcu_fifo.py","scripts/check_nikon_producer.py","scripts/run_nikon_stream.py","scripts/relink_nikon_stream.py"],
   "conditions":"Cold C1.62 overlap, single 09:03 instance at 37.6 versus 38.1 s, 48 s terminal checkpoint.",
   "limits":"Synthetic input and model only. XP order, bounded clocks, no physical result. No C1.70 replay of the C1.62-only admission.",
   "nodes":[

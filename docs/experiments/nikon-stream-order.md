@@ -116,7 +116,9 @@ specific observer as the cause.
 
 **C1.70 G BLOCKED.** The adjacent log was overwritten by a shell
 error. The fixture alone cannot bind CPU stops, input edges or
-virtual times. Exclude that guest and repeat the same inputs.
+virtual times. The independent G2 repeat below matched the surviving
+fixture, stream manifest, events, DDC and run ledgers byte for byte.
+Only G2 has a complete log and is used in the pair.
 
 **Emulated · C1.70 G2 PASS for order, guest closure BLOCKED.** The
 separate cold repeat uses the same inputs as S. Handler 36.083413880 →
@@ -180,7 +182,9 @@ Use both builds for the Thumb comparison.
     "scripts/check_nikon_stream_order.py",
     "scripts/check_nikon_producer.py",
     "scripts/check_nikon_rec.py",
-    "scripts/check_nikon_lifecycle.py"
+    "scripts/check_nikon_lifecycle.py",
+    "scripts/run_nikon_stream.py",
+    "scripts/nikon_stream_cfg_probe.py"
   ],
   "conditions": "Cold FHD30 STANDARD, HPD low at 36 s, matched O/S presses and separate J/L/M/P/R controls.",
   "limits": "Archive chronology and selected Thumb slices. G: C1.62 terminal stream only; C1.70 G log lost, excluded. G2 is a separate cold repeat. No causal scheduler or hardware result.",

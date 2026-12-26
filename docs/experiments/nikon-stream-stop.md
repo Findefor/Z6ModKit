@@ -252,12 +252,14 @@ changed the MOV (6,608,136 → 6,627,422 bytes); C1.70 retained
 the archived MOV SHA-256. The control is the *manual branch*,
 not automatic N-Log shutdown on C1.70 or a hardware result.
 
-**Limit / next test.** T confirms the intermediate data flow under
-a changed schedule. This is not a causal result linking the graph
-teardown to 43040109. Test whether the [previously seen timer
-path](nikon-ready-source.md) produces this 4000 wake in O,
-independently of the Ex MCU wait. Do not equate release
-of the CPU0 worker with creation of the ready notification.
+**Follow-up.** T confirms intermediate data flow under a changed
+schedule. In [passive E](nikon-stream-boundary.md#stream-relay) the
+refill failure and [timer path](nikon-ready-source.md) act together:
+1000 on the outer worker sets reason 5, then 10 invokes callback 6
+and sends 4000 to the movie worker. The resulting 43040109 precedes
+RX. This does not identify a kernel task from flag-wrapper values,
+nor prove that every graph change causes an underrun. Release of
+the CPU0 worker is not creation of the ready notification.
 
 **Checks.** C1.62 X, D and T STOP paths PASS. C1.62 / C1.70 archived and
 new brief H1, W31800 controls PASS. Private in-memory negative mutations: X
@@ -316,7 +318,7 @@ call+5. These controls are **not** the uninstrumented O archive.
   "label":"Distinguish movie owner 4, the UI request and CPU0 stage 4",
   "anchor":"nikon-stream-stop",
   "runs":{"C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"},"C1.70":{"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"}},
-  "scripts":["scripts/check_nikon_stream_stop.py","scripts/nikon_stream_stop_probe.py","scripts/check_nikon_producer.py","scripts/check_nikon_lifecycle.py","scripts/check_nikon_exmcu_phase.py","scripts/nikon_exmcu_fifo.py","scripts/check_nikon_stage_grid.py","scripts/run_nikon_producer.py","scripts/run_nikon_lifecycle.py","scripts/run_nikon_ddc.py"],
+  "scripts":["scripts/check_nikon_stream_stop.py","scripts/nikon_stream_stop_probe.py","scripts/check_nikon_producer.py","scripts/check_nikon_lifecycle.py","scripts/check_nikon_exmcu_phase.py","scripts/nikon_exmcu_fifo.py","scripts/check_nikon_stage_grid.py","scripts/run_nikon_producer.py","scripts/run_nikon_lifecycle.py","scripts/run_nikon_ddc.py","scripts/run_nikon_stream.py","scripts/relink_nikon_stream.py"],
   "conditions":"Independent cold REC guests. N-Log HPD fall with two keys on C1.62 only, push at 37.6 or 38.1; manual wide-Off keys at 39 and 40 s on each build. Private W31800 controls replayed separately.",
   "limits":"Read-only observations on unchanged masters in a model. No physical timing, real sensor or encoder result. No causal join across boots.",
   "nodes":[
@@ -333,6 +335,7 @@ call+5. These controls are **not** the uninstrumented O archive.
     ["claim.nikon-stream-stop-owner","depends_on","claim.nikon-ready-sender"],
     ["claim.nikon-stream-stop-early","depends_on","claim.nikon-stream-stop-owner"],
     ["claim.nikon-stream-stop-paired","depends_on","claim.nikon-stream-stop-owner"],
+    ["claim.nikon-stream-stop-paired","supports","question.nikon-overlap-stop"],
     ["claim.nikon-stream-stop-manual","depends_on","claim.nikon-stage-work"],
     ["exp.nikon-stream-stop","depends_on","claim.nikon-exmcu-stage4"],
     ["exp.nikon-stream-stop","depends_on","claim.nikon-stage-work"]

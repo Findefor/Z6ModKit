@@ -197,13 +197,17 @@ rejections and three adjacent passes. Unmodified O and the C1.70
 producer matrix including S replayed byte-identical JSON. S is a
 regression control, not a positive test of this O-only criterion.
 
-**What is still missing?** Firmware: a reproducible window on the
+**At the end of stage 34.** Firmware: a reproducible window on the
 primary build, its scheduler preconditions and the cause of the
 internal STOP. Model: uninterrupted input provenance beyond one IDR.
 Hardware: real sensor timing, packing, encoder reads and the camera's
 ability to sustain simultaneous work. Next compare the competing
 display and first-key handlers and the source of +AC on each side
 of that window, without overriding decisions or keeping a graph alive.
+See the follow-up [dispatch comparison](nikon-stream-order.md),
+[history and lane evidence](nikon-stream-cfg.md), [second IDR](nikon-stream-boundary.md)
+and [internal key](nikon-stream-stop.md). The latter is not evidence
+that a phase-4 job had already been posted.
 
 <details>
 <summary>Evidence graph</summary>
@@ -225,7 +229,7 @@ of that window, without overriding decisions or keeping a graph alive.
     {"id":"claim.nikon-overlap-w8-rows","builds":["C1.62"],"label":"The two W8 rings write disjoint active rows in each O job. All 21 pairs reuse those addresses at different times.","anchor":"overlap-w8-rows","hypothesis":"supported","evidence":["static","emulated"]},
     {"id":"claim.nikon-overlap-typed","builds":["C1.62"],"label":"The actual published source was acquired before 1688 cleared.","anchor":"overlap-pixels","hypothesis":"refuted","evidence":["emulated"]},
     {"id":"claim.nikon-overlap-continuous","builds":["C1.62"],"label":"All 15 stored samples in O have independently fresh sources.","anchor":"overlap-pixels","hypothesis":"refuted","evidence":["emulated"]},
-    {"id":"question.nikon-overlap-stop","builds":["C1.62"],"label":"Which original request produces the internal 2,5 key and STOP after the mode change?","hypothesis":"open","evidence":["unverified"]}
+    {"id":"question.nikon-overlap-stop","builds":["C1.62"],"label":"Does the observed refill-error path to the internal 2,5 key and STOP generalize beyond the O schedule?","hypothesis":"open","evidence":["unverified"]}
   ],
   "edges":[
     ["exp.nikon-overlap","depends_on","exp.nikon-producer"],
