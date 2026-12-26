@@ -808,3 +808,16 @@ camera_*
 !/scripts/check_nikon_iip_nibble.py
 !/tests/test_nikon_delivery.py
 !/docs/nikon/native-nlog-pixel-delivery.md
+!/scripts/check_nikon_output_request.py
+!/scripts/check_nikon_start_inheritance.py
+!/scripts/check_nikon_lifecycle.py
+!/scripts/check_nikon_movie_gate.py
+!/scripts/relink_nikon_lifecycle.py
+!/scripts/run_nikon_lifecycle.py
+!/tests/test_nikon_output_request.py
+!/tests/test_nikon_start_inheritance.py
+!/tests/test_nikon_lifecycle.py
+!/docs/experiments/nikon-output-request.md
+!/docs/experiments/nikon-start-inheritance.md
+!/docs/experiments/nikon-lifecycle.md
+!/docs/nikon/native-profile-lifecycle.md

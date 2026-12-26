@@ -108,6 +108,9 @@ questions. No external code or changed model pin entered A.
 
 ## Highest-value next discrimination
 
+**Follow-up:** [Stage 33](native-profile-lifecycle.md) resolves the
+worker and scheduler timing below; the stock log START remains open.
+
 The [existing C1.70 38 vs 42 s STOP contrast](../experiments/nikon-reverse-hpd.md)
 already rules out a fixed post-plug delay in that window. Do not replay
 it for timestamps alone. Use those schedules with new observations of the

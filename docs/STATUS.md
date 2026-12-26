@@ -1,10 +1,27 @@
 # Z6ModKit research status
 
-Updated 25 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
+Updated 26 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Can the stock camera record N-Log internally?
 
-**One conditional log image read; no demonstrated stock mode.**
+**No demonstrated internal log mode.** [Stage 33: profile lifecycle,
+evidence and mode matrix](nikon/native-profile-lifecycle.md)
+
+* [Connection and owner](experiments/nikon-output-request.md): a late
+  display report schedules connection retries. STOP independently
+  samples the display before the connection succeeds.
+* [Matched cold boots](experiments/nikon-lifecycle.md): on both
+  builds the STOP resolver queues 19 descriptors. The wake runs, but
+  80h inhibits the scheduler. After clear, direct owner re-entry
+  transfers those same 19 as the prefix of 216. Log tables arrive
+  after the last observed recording job. All 62 active short and
+  182 extended jobs per build in D and L were ordinary RGB.
+* [START versus preview](experiments/nikon-start-inheritance.md):
+  wide Off persists through accepted REC. The metadata copy is not
+  the live frame configuration. No admitted active log START observed.
+  Hardware NO-GO. [External comparison](nikon/native-comparison.md).
+
+### Prior delivery result: one conditional log image read
 [Stage 32: delivery and recording state](nikon/native-nlog-pixel-delivery.md)
 · [Feasibility and evidence map](nikon/internal-nlog-feasibility.md)
 · C1.70 and C1.62, original EG replay, no hardware or firmware changes.
@@ -42,9 +59,8 @@ Updated 25 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
   fail separately on all six. [Descriptor rotation](experiments/nikon-codec-order.md)
   precedes the builder. [IIP +68](experiments/nikon-iip-nibble.md)
   is not card-exclusive or a demonstrated pixel shift.
-* Next: [which worker](experiments/nikon-rec-state.md#nikon-rec-state-selector)
-  requests the output rebuild after HPD? Separate request, dispatch,
-  +44 candidate, actual 1688 publication and 3300 qualification.
+* Next: [can log survive loss of qualification](nikon/native-profile-lifecycle.md#highest-value-next-discrimination)
+  through a fresh upper recheck and an active developer job?
   The [ledger](experiments/nikon-ledger.md) and
   [time checks](experiments/nikon-command-order.md) remain strict.
 
