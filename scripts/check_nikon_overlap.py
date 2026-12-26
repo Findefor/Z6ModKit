@@ -68,6 +68,14 @@ def store_pair(job):
                 int(s['c'], 16) == int(s['y'], 16)+1130*3024 for s in job['stores']),
             'wrong W8 plane pair')
 
+    # Compare only bytes written by this job, not pitch padding or later reuse.
+    starts = sorted(int(store[plane], 16) + row * job['pitch']
+                    for store in job['stores']
+                    for plane, height in zip(('y', 'c'), store['rows'])
+                    for row in range(height))
+    require(all(b - a >= 2014 for a, b in zip(starts, starts[1:])),
+            'overlapping W8 active rows')
+
 
 def population(active, writes, reads, nals):
     """O only. A W1 miss is not evidence that either W8 store may be absent."""
