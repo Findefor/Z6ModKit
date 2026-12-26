@@ -430,3 +430,56 @@ stock N-Log nor proof of distinct source generations. For stock
 30000/1001, separate encoder activity, sample writes and file closure;
 require two independent fresh pairs in the same closed MOV, rejecting
 a repeated source or a skip even when counts increase.
+
+## Stage 36 · Source identity versus encoder activity
+
+Read-only review, 2026-12-26 UTC. GitHub commit searches for the
+[ledger](external.json) repositories returned already listed revisions
+apart from the Z7 II update below. The historical xioi name could not
+be queried separately; the current z6ii-cinematic master matched its
+ledger entry. This is a revision check, not a replay or a new
+validation of every historical claim.
+
+**Z7 II extension · static.** [v0.45.0](https://github.com/JKWTCN/z7ii-extensions/releases/tag/v0.45.0)
+and main resolved to [9aaa0af20945df3386811500343e7251e611c2ee](https://github.com/JKWTCN/z7ii-extensions/commit/9aaa0af20945df3386811500343e7251e611c2ee)
+([MIT](https://github.com/JKWTCN/z7ii-extensions/blob/9aaa0af20945df3386811500343e7251e611c2ee/LICENSE)).
+The [comparison with c25cdce4](https://github.com/JKWTCN/z7ii-extensions/compare/c25cdce49bbc672c154511508d58d48751ad648e...9aaa0af20945df3386811500343e7251e611c2ee)
+lists 189 changed paths over 26 commits, none in the Open Gate plugin
+or guide. Both revisions have record blob
+`0c39b8aa85d6fcb1b3176acbd08a06570de870b1` and guide blob
+`afbdb76eff7cbef6d166dd5bd8ee76952c19bd20`.
+
+The [record task](https://github.com/JKWTCN/z7ii-extensions/blob/9aaa0af20945df3386811500343e7251e611c2ee/extensions/plugins/movie_open_gate/open_gate_native_record.h#L285-L318)
+checks the Y slot, UV displacement and pending count, then retains
+per-slot multiplicities across a native call that can refill the
+descriptor. Only those counts are debited. This protects a particular
+extension queue, not a stock Nikon generation ID. Transfer the timing
+of the observation, not the offsets, release policy or slot layout.
+The [Z6 II boundary](../experiments/nikon-stream-boundary.md#nikon-stream-boundary)
+already distinguishes actual W1 reads from W8 production. Compare
+the two W1 interval owners and their generations at enqueue and each
+actual read in the same guest. A recycled address with a new owner,
+a stale UV plane or a new descriptor for an old pair must fail the
+freshness check. A matching pair alone does not explain the
+[21→21 preview decision](../experiments/nikon-stream-cfg.md#stream-cfg-same).
+
+**Modified Z6 II · hardware-reported, not independently verified.**
+The [xioi notes](https://github.com/xioi/z6ii-cinematic/blob/c0cde579b9b6b68b4ad73edf1087b3a9c84440b1/docs/research-notes.md#L2322)
+at master `c0cde579b9b6b68b4ad73edf1087b3a9c84440b1`
+([PolyForm Noncommercial 1.0.0](https://github.com/xioi/z6ii-cinematic/blob/c0cde579b9b6b68b4ad73edf1087b3a9c84440b1/LICENSE))
+describe two trials of build `f604745`: frame, byte and event counters
+rose, but STOP did not respond and no new MOV appeared. A
+[different build, dded145](https://github.com/xioi/z6ii-cinematic/blob/c0cde579b9b6b68b4ad73edf1087b3a9c84440b1/docs/research-notes.md#L2436-L2451),
+reportedly closed both files and decoded all 6774 FHD H.264 pictures at
+60000/1001. ZRV had 6661 valid records, one placeholder and a delayed
+start. The counts cannot pair individual images. For stock 30000/1001,
+require independent source identities, encoder reads, sample writes
+and normal closure in one run. Reject a repeat even in a decodable MOV.
+
+**Nikon · static.** The [Z 7II / Z 6II reference manual, HDMI output](https://onlinemanual.nikonimglib.com/z7II_z6II/ru/11_connecting_to_computers_and_hdmi_devices_02.html)
+specifies 10-bit HDMI for N-Log/HDR (HLG), external recording and no
+camera-card save for that setting. This is manufacturer documentation,
+not a repository revision or a guest trace. Check HDMI depth, W8
+representation and the decoded file's bit depth separately. Neither
+the modified-camera reports nor the manual establish physical internal
+N-Log on a stock Z6 II. Hardware remains NO-GO.
