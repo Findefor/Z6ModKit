@@ -140,3 +140,39 @@ class TestStreamStop(unittest.TestCase):
             parse([copy, copy])
         with self.assertRaisesRegex(ValueError, 'incomplete'):
             parse([test[:-2]])
+
+    def test_wire_fifo_full_copy_failure_and_wrap(self):
+        def probe(tag, **fields):
+            fields.update(line=len(records), pc=prior.SITES[tag][1])
+            records.append(prior.Probe(*(fields.get(name, 0) for name in prior.Probe._fields)))
+
+        records = []
+        cb = 0x10321ad5
+        for n in range(61):
+            probe('put', r0=0xc23d7274, r1=0x40, r2=92, sp=0x40, r4=cb, cb=cb, arg=n)
+            probe('ack', r0=int(n < 60), r4=cb, sp=0x40)
+        for n in range(60):
+            probe('get', r0=0xc23d728c+92*n, r1=cb, cb=cb, arg=n)
+        probe('put', r0=0xc23d7274, r2=92, r4=cb, cb=cb, arg=61)
+        probe('ack', r0=1, r4=cb)
+        probe('get', r0=0xc23d728c, r1=cb, cb=cb, arg=61)
+
+        def replay(events):
+            lines = ['XP %d ' % n+' '.join(f'{v:x}' for v in r[1:]) for n, r in enumerate(events)]
+            return stop.work_ring(prior.Trace('C1.62', lines), len(lines))
+
+        jobs, failed = replay(records)
+        self.assertEqual(len(failed), 1)
+        self.assertEqual(len(jobs), 61)
+        self.assertEqual(jobs[0]['behind'], 59)
+        self.assertEqual(jobs[118]['ahead'], 59)
+        self.assertEqual(jobs[182]['ahead'], 0)
+        for index, fields in [(0, dict(cb=1)), (1, dict(cpu=1)), (1, dict(r0=0)),
+                              (121, dict(r0=1)), (122, dict(arg=1)), (-1, dict(r0=0xc23d72e8))]:
+            bad = records.copy()
+            bad[index] = bad[index]._replace(**fields)
+            with self.assertRaises(ValueError):
+                replay(bad)
+        for bad in (records[1:], records[:-1], [records[0]]+records):
+            with self.assertRaises(ValueError):
+                replay(bad)

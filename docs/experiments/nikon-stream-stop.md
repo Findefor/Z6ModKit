@@ -152,6 +152,55 @@ reports an already enqueued phase 4. In T the internal key and the
 subsequent dispatch. A late packet cannot originate that key in T.
 This says nothing by itself about the wait or packet consumption in O.
 
+<a id="stream-stop-paired"></a>
+## C1.62, same owner path with the push moved to 38.100 (D)
+
+**Emulated.** X and D used the same observer, initial inputs, HPD
+and REC edges. Compare the observed RX, not the scheduled deadline.
+Times are virtual seconds. XP positions give order only; adjacent
+clock samples bound the successful prepare-copy return.
+
+| Observation | X | D |
+|---|---:|---:|
+| START | 36.675315032 | 36.675315032 |
+| RX | 37.600085696 | 38.100073512 |
+| 103EED8A observes 4 before STOP | 37.692122048 | not seen |
+| Internal key, phase still 3 | 37.692150416 | 37.668747728 |
+| Prepare copy return | 37.692195600–37.692567488 | 37.668794256–37.678326288 |
+| Unmatched successful copies at RX | 13 | 29 |
+| Earlier jobs at prepare / stage-4 copy return | 0 / 0 | 15 / 13 |
+| Phase-4 callback entry | 37.692567488 | 38.100990368 |
+| STOP | 37.692604248 | 38.101015688 |
+| Key → STOP | 0.453832 ms | 432.267960 ms |
+| Guest close | 37.795125648 | none by 48 s |
+
+D still executes 103EF364 → 103EB4F4 with owner 3. At 1020E62C
+the owner is **4**, R11=0410003E and dispatcher phase 3. The copy
+returned C1F7D3A0; the key used this guest's allocation+1C. Again
++118=1, handler reason 5, owner 5 at 103F2F22. There is no need to
+impute a 103EED8A hit in D. **Refuted** for D: this push initiated
+the key or the single-byte readiness job. Both precede RX. **Not
+refuted** by that order: a pending wait can delay the CPU0 dispatch.
+
+**Inferred from the ordered ring trace.** From each cold record boot
+through STOP, replay only successful 92-byte copies, require matching
+CPU, SP, saved registers and return, then check every dispatch against
+the next slot, callback and first argument word. Reject overlapping
+copies, any dispatch inside a copy, and a pending tail at STOP.
+There were 869 / 880 dispatches. Both have 44 zero returns **before**
+START with 60 jobs pending; none counts as an insertion. Unlike T
+or the earlier grid, X/D have no direct ring-header probe. Counts
+are outstanding successes at the observed sites, not hardware samples.
+
+In X the 13 jobs outstanding at RX dispatch before 04180101(3).
+In D, XP 7785–7786 copies the prepare job with 15 already ahead;
+13 more follow it by RX. After RX the 15 dispatch, then prepare
+(C23D7B88, XP 7870), choice 4 and stage copy (XP 7872, 7875).
+All 13 intervening dispatches use 10321AD5. Only then does CPU0
+take 00 04 at C23D8090 (XP 7891). The delay between key and STOP
+is not time spent executing the key handler. STOP passed; the
+guest reached phase 6 but did not close a MOV. No pixel conclusion.
+
 <a id="stream-stop-manual"></a>
 ## H1 manual control
 
@@ -169,10 +218,12 @@ path](nikon-ready-source.md) produces this 4000 wake in O,
 independently of the Ex MCU wait. Do not equate release
 of the CPU0 worker with creation of the ready notification.
 
-**Checks.** C1.62 X and T STOP paths PASS. C1.62 / C1.70 archived H1
+**Checks.** C1.62 X, D and T STOP paths PASS. C1.62 / C1.70 archived H1
 and W31800 controls PASS. Private in-memory negative mutations: X
-rejected 16 changes to owner, allocation, +118, handler, selection and
-both queue paths. T rejected 21 changes including key, CPU, reserve,
+and D each rejected 16 changes to owner, allocation, +118, handler, selection and
+both queue paths. Seven more per arm tested wrong owner observation,
+RX position, deadline, digest, competing argument, slot and success
+on a full ring. T rejected 21 changes including key, CPU, reserve,
 relay, work byte, stage record and STOP tail. No guest input was
 modified. File closure and pixel provenance are separate questions.
 
@@ -183,7 +234,9 @@ Base 6b7613e, pinned Python requirements. On the existing offline
 f06b134e575180e53e8fb24ec1a679c39acb8ced64e258a45464b12e0ede71dc.
 For X use the translated-code observer from
 `relink_nikon_stream.py` (e34abab26f90e23914b0348879cb89f8f89d44d8a0365b967a384e38da11f60c)
-and LAB_STREAM=wire instead. Use separate cold directories and sibling logs. No custom reply file,
+and LAB_STREAM=wire instead. For D keep that ELF and observer,
+set LAB_DUE=38100 instead of 37600. Use separate cold directories and
+sibling logs. No custom reply file,
 OPEN, pre-roll or changes to the dispatcher, inputs or graph. The
 read-only extension records task pointers and IDs on existing key and
 owner observations; extra breakpoints arm at accepted START. The CPU
@@ -221,14 +274,15 @@ call+5. These controls are **not** the uninstrumented O archive.
   "label":"Distinguish movie owner 4, the UI request and CPU0 stage 4",
   "anchor":"nikon-stream-stop",
   "runs":{"C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"},"C1.70":{"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"}},
-  "scripts":["scripts/check_nikon_stream_stop.py","scripts/nikon_stream_stop_probe.py","scripts/check_nikon_producer.py","scripts/check_nikon_lifecycle.py","scripts/check_nikon_exmcu_phase.py","scripts/check_nikon_stage_grid.py","scripts/run_nikon_producer.py","scripts/run_nikon_lifecycle.py","scripts/run_nikon_ddc.py"],
-  "conditions":"Independent cold REC guests. N-Log HPD fall with two keys on C1.62 only; manual wide-Off keys at 39 and 40 s on each build. Private W31800 controls replayed separately.",
+  "scripts":["scripts/check_nikon_stream_stop.py","scripts/nikon_stream_stop_probe.py","scripts/check_nikon_producer.py","scripts/check_nikon_lifecycle.py","scripts/check_nikon_exmcu_phase.py","scripts/nikon_exmcu_fifo.py","scripts/check_nikon_stage_grid.py","scripts/run_nikon_producer.py","scripts/run_nikon_lifecycle.py","scripts/run_nikon_ddc.py"],
+  "conditions":"Independent cold REC guests. N-Log HPD fall with two keys on C1.62 only, push at 37.6 or 38.1; manual wide-Off keys at 39 and 40 s on each build. Private W31800 controls replayed separately.",
   "limits":"Read-only observations on unchanged masters in a model. No physical timing, real sensor or encoder result. No causal join across boots.",
   "nodes":[
     {"id":"object.nikon-stream-stop-ui","label":"Conditional conversion of 0410003E into a key message","anchor":"stream-stop-owner","space":"runtime-code","addresses":{"C1.62":"0x1020E618","C1.70":"0x1020E644"}},
     {"id":"object.nikon-stream-stop-queue","label":"CPU0 stage work ring, distinct from owner FIFO","anchor":"stream-stop-queue","space":"runtime-ram","addresses":{"C1.62":"0xC23D7274","C1.70":"0xC23D9F14"}},
     {"id":"claim.nikon-stream-stop-owner","builds":["C1.62"],"label":"04160015(3) reaches the owner. The 3 to 4 movie transition and 0410003E lead to the internal UI key while the dispatcher is still in phase 3.","anchor":"stream-stop-trace","evidence":["static","emulated"],"hypothesis":"supported"},
     {"id":"claim.nikon-stream-stop-early","builds":["C1.62"],"label":"The observed 00 04 phase job was already queued before the internal key.","anchor":"stream-stop-trace","evidence":["emulated"],"hypothesis":"refuted"},
+    {"id":"claim.nikon-stream-stop-paired","builds":["C1.62"],"label":"With the push moved to 38.1, the owner requests prepare before RX. CPU0 dispatches prepare and only then requests phase 4 after RX.","anchor":"stream-stop-paired","evidence":["emulated","inferred"],"hypothesis":"supported"},
     {"id":"claim.nikon-stream-stop-manual","label":"Manual H1 reaches STOP without a preceding internal [2,5] key.","anchor":"stream-stop-manual","evidence":["emulated"],"hypothesis":"supported"}
   ],
   "edges":[
@@ -236,6 +290,7 @@ call+5. These controls are **not** the uninstrumented O archive.
     ["claim.nikon-stream-stop-owner","depends_on","claim.nikon-overlap-start"],
     ["claim.nikon-stream-stop-owner","depends_on","claim.nikon-ready-sender"],
     ["claim.nikon-stream-stop-early","depends_on","claim.nikon-stream-stop-owner"],
+    ["claim.nikon-stream-stop-paired","depends_on","claim.nikon-stream-stop-owner"],
     ["exp.nikon-stream-stop","depends_on","claim.nikon-exmcu-stage4"],
     ["exp.nikon-stream-stop","depends_on","claim.nikon-stage-work"]
   ]
