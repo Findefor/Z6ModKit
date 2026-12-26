@@ -3,7 +3,7 @@ import argparse
 import json
 from pathlib import Path
 
-from check_nikon_producer import (OWNER, TASK, KEYS, cycles, ddc, fidelity, life,
+from check_nikon_producer import (SCHEDULES, OWNER, TASK, KEYS, cycles, ddc, fidelity, life,
                                   master, observed, pick, require, windows)
 
 BASE = 0x10020000
@@ -47,6 +47,15 @@ def timeline(rows, trace):
         require(row['regs'][0] == verdict['scalar'], 'wrong condition')
     keys = [r for r in pick(rows, 'key') if r['args'] == [0, 1]]
     require(len(keys) >= len(checks), 'missing key')
+    for index, key in enumerate(keys):
+        limit = keys[index+1]['t'] if index+1 < len(keys) else None
+        span = [r for r in rows if r['t'] >= key['t'] and (limit is None or r['t'] < limit)]
+        if index < len(checks):
+            require(life.one(span, 'condition') is checks[index], 'wrong key association')
+            life.order(key, checks[index], life.one(span, 'result'))
+        else:
+            require(not pick(span, 'condition'), 'unexpected extra condition')
+    require([c['regs'][0] for c in checks] == [0]*(len(checks)-1)+[1], 'wrong acceptance')
     live = [r for r in rows if r['t'] >= 36_000_000_000]
     upper = [r for r in live if r['phase'] == 2]
     handler = life.one(live, 'handler')
@@ -58,13 +67,20 @@ def timeline(rows, trace):
     commit = life.one(upper, 'commit')
     start = life.one(live, 'accepted')
     life.order(handler, fall, depth, clear)
-    life.order(request, judge, commit, start)
+    intent = life.one(live, 'intent')
+    admit = life.one(upper, 'admit')
+    opener = life.one(upper, 'opener')
+    life.order(checks[-1], intent, request, judge, commit, admit, opener, start)
+    require(commit['dest'] == admit['regs'][0] and not commit['words'][42] and
+            start['0x1688'] == start['snap'][2] and
+            commit['0x1688'] == commit['snap'][2], 'unbound upper decision')
     require(handler['report'] == [0, 18] and
             [fall['0x3300'], depth['0x16a5'], clear['0x1688']] == [0, 1, 0] and
             judge['regs'][:2] == [0, 1] and commit['pair'] == [1, 0], 'wrong withdrawal')
     release = next(r for r in pick(live, 'stream_end') if r['regs'][0] == 9)
     require(release['registered9'] == 1 and release['regs'][4] == 21, 'wrong release')
-    return dict(release=release['t'], keys=[r['t'] for r in keys],
+    return dict(intent=intent['t'], admit=admit['t'], upper_log=commit['0x1688'],
+                release=release['t'], keys=[r['t'] for r in keys],
                 checks=[[r['t'], r['regs'][0], r['0x1688'], r['snap'][2]] for r in checks],
                 handler=handler['t'], fall=fall['t'], depth=depth['t'], clear=clear['t'],
                 commits=[[r['t'], *r['pair']] for r in pick(live, 'commit')],
@@ -95,12 +111,14 @@ def stopped(lines, loads):
 def check(root):
     build = 'C1.'+root.name[1:3]
     extra = {**OWNER, **TASK} if root.name == '162J' else None
-    if root.name in ('162G', '170G'):
+    if root.name in ('162G', '170G2'):
         from nikon_stream_cfg_probe import SITES
         extra = {**OWNER, **TASK, **SITES}
     cfg, folder, lines, rows = observed(root, build, extra)
     run = json.loads((folder/'run.json').read_text())
-    schedule = cfg['schedule']
+    arm = {'162G': 'O', '170G2': 'S'}.get(root.name, root.name[3:])
+    schedule = 'single_162' if arm == 'O' else SCHEDULES[arm]
+    require(cfg['schedule'] == schedule, 'wrong arm')
     keys = KEYS.get(schedule, ddc.SCHEDULES.get(schedule))
     presses = [round(float(s[2:])*1000) for s in keys.split(',')[1:]]
     edges = [f'expeed6.keys: movie-record {edge} at {ms/1000:.3f} s'
@@ -126,18 +144,41 @@ def check(root):
         require([e['name'] for e in epochs[:2]] == ['nlog', 'off'], 'different graph')
         halt, end, off = epochs[0]['off']['t'], epochs[0]['end'], epochs[1]['load']
     require(result['release'] < halt, 'late release')
-    result.update(inputs=presses, halt=halt, end=end, off=off, closed=bool(run['files']))
+    result.update(scene=cfg['initial']['../scene.bin'], binary=cfg['binary'],
+                  inputs=presses, halt=halt, end=end, off=off, closed=bool(run['files']))
     return image, result
+
+
+def contrast(archive, repeat):
+    """Report changes without treating unchanged chronology as equal clocks."""
+    require(all(archive[k] == repeat[k] for k in ('inputs', 'scene', 'binary')),
+            'different observer baseline')
+    fields = ('handler', 'fall', 'depth', 'clear', 'intent', 'request', 'judge',
+              'upper', 'admit', 'start', 'release', 'halt', 'end')
+    shifts = {k: repeat[k]-archive[k] for k in fields}
+    for key in ('keys', 'checks'):
+        values = lambda rows: [r[0] for r in rows] if key == 'checks' else rows
+        old, new = values(archive[key]), values(repeat[key])
+        shifts[key] = [b-a for a, b in zip(old, new)]
+    return dict(delta_ns=shifts, verdicts=[[r[1:] for r in guest['checks']]
+                                           for guest in (archive, repeat)],
+                upper_log=[guest['upper_log'] for guest in (archive, repeat)],
+                start_log=[guest['start_log'] for guest in (archive, repeat)])
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('captures', nargs='+', type=Path)
     images = {}
+    results = {}
     for root in parser.parse_args().captures:
         image, result = check(root)
         images[root.name[:3]] = image
+        results[root.name] = result
         print(root.name, json.dumps(result))
+    for archive, repeat in [('162O', '162G'), ('170S', '170G2')]:
+        if archive in results and repeat in results:
+            print(archive+'→'+repeat, json.dumps(contrast(results[archive], results[repeat])))
     if images.keys() == {'162', '170'}:
         compare([images['162'], images['170']])
 
