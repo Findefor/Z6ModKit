@@ -210,6 +210,11 @@ original fixture, input dumps, W1, register files and cumulative row
 journal. For the repeat B use the [G2 schedule](nikon-stream-cfg.md#stream-cfg-same)
 and the same observer. R uses the pinned passive decision ELF.
 The archived L is the [cross schedule](nikon-stream-order.md#order-archive).
+The [cadence witnesses](nikon-decision-graph.md#decision-rate) give
+three more independent checks: 170C vs 170R, 162R vs O and 162L vs
+the archived cross run. For each pair the entire frame report agrees
+except the observer and log hashes; compare within a boot before
+comparing reports. No generations are joined between captures.
 For H use late, Off, two_gops with the same
 stop observer as brief. O/X/W/E/D and G/T follow the
 [stream recipes](nikon-stream-boundary.md). No new guest is needed
@@ -252,6 +257,7 @@ of triplet six **before** its read while 19–21 are also available?
   "edges":[
     ["exp.nikon-decision-frames","depends_on","exp.nikon-stream-boundary"],
     ["claim.nikon-decision-queued","depends_on","claim.nikon-stream-same"],
+    ["claim.nikon-decision-queued","depends_on","claim.nikon-decision-command"],
     ["claim.nikon-decision-stale","depends_on","claim.nikon-owner-reuse"],
     ["claim.nikon-decision-cross","depends_on","claim.nikon-stream-preview"],
     ["claim.nikon-decision-sixth","depends_on","claim.nikon-stream-blank"],

@@ -1,5 +1,53 @@
 # Internal N-Log: where does compatibility actually get decided?
 
+## Stage 36 · The same HDMI event has two outcomes
+
+**Offline result.** A stock START and one internal read with measured
+N-Log settings coexist on C1.62. Two different log images visible in
+one closed file: **FAIL**. Continuous recording: **FAIL**. The physical
+Z6 II's encoder input, precision and sustained resource sharing remain
+**unverified**. HDMI 10-bit selection, W8 pitch 3024 and an 8-bit
+4:2:0 modeled AVC file describe different interfaces.
+
+The [source trace](../experiments/nikon-decision-graph.md#decision-rate)
+identifies an input **before** the later display lane change. With
+3300=1 the connected path maps 30 to code 4. With 3300=0 it skips
+the rate query and chooses code 6. This is not a switch to a 24 fps file.
+
+```text
+                  3300 low → element 1 → selector 2 → template+28 → CFG+D4
+                                             │
+  preview:  prior 4, new 6 → no transfer → compare 1 → service accepts
+            → teardown target 21 → idle → new request in phase 1 → 10 (C1.70)
+
+  live REC: prior 4, new 6 → partial copies 6 into prior → restore tone
+  (C1.62)   → compare 0 → selector 21 → fresh log W1 and first IDR
+            → later lane loss → partial copies +AC=1 → restore tone
+            → compare 0 → selector 10 → release → no live PX15 source
+```
+
+In the [original comparison](../experiments/nikon-decision-compare.md)
+changing the code alone flips the return on preview copies. It does
+**not** change the isolated mode selector. Conversely, in
+[admitted REC](../experiments/nikon-decision-graph.md#decision-active)
+the selector changes despite a zero comparison. Phase by itself is
+not the input that starts every transfer. On C1.70 keeping HDMI retains
+the producer but prevents both requests from reaching intent.
+
+The [Y/C ledger](../experiments/nikon-decision-frames.md) separates
+address capture from later consumption. The [file test](../experiments/nikon-decision-file.md)
+separates the coded pair, edit-list visibility and continuity. Both
+manual Off controls have two different pre-STOP sources, 14 and 15
+presentations, changes confined to the marker region. They demonstrate
+the test and guest writer, not a bypass of admission or a log recording.
+
+**Next discriminator:** trace the stock display worker between an
+admitted START and the lane-disable call. Compare the normal decisions
+on the two sides of the 3300 check with the same recording phase and
+measure whether a native path omits disable while still permitting
+intent. Require continued registration, a newly written pair for
+packet 18 and successful refill 19–21 independently. No forced state.
+
 ## Stage 35 · A recording can outlive its image producer
 
 **C1.62, emulated.** In the cold O control, neither changing 1688

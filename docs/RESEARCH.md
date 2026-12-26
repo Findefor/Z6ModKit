@@ -1,5 +1,13 @@
 # Nikon Z6 II research notes
 
+**Stage 36 · same mode, different lifetime.** Follow the
+[original field comparison](experiments/nikon-decision-compare.md),
+[registration, release and new command](experiments/nikon-decision-graph.md),
+[Y/C generations](experiments/nikon-decision-frames.md) and
+[coded versus presented sources](experiments/nikon-decision-file.md).
+The [source comparison](nikon/native-comparison.md#stage-36--source-identity-versus-encoder-activity)
+distinguishes captured pointers and counters from card evidence.
+
 **Stage 35 · why the second group is absent.** Start with the
 [cold control and row audit](experiments/nikon-overlap.md#overlap-w8-rows),
 then the [display update](experiments/nikon-stream-cfg.md) and

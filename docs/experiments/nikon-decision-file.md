@@ -67,7 +67,8 @@ fails the original before-STOP source check.
 <a id="n-log-regressions"></a>
 ## N-Log regressions
 
-**Emulated.** C1.62 O and W separately: host PASS, both QEMU
+**Emulated.** C1.62 O, W and the [cadence capture 162R](nikon-decision-graph.md#decision-active)
+separately: host PASS, both QEMU
 exits 0, closure PASS. The same MOV `dc6b3cdc4b3e…` contains 15
 samples, 24,024 PCM frames and one verified source. FE155 at
 37.018221376 s, W1 at 37.044426848, PX0 at 37.051658872, STOP
@@ -76,7 +77,7 @@ latest FE156. PX0 itself is hidden but its 14 skips show FE155.
 The model emits 329 NALs, not 329 published samples. The second
 group is missing from the file. G and T each exit 0 with no
 closed MOV at 48 s: host PASS, closure BLOCKED. Two coded sources,
-two visible sources and continuity **FAIL** for all four. Do not
+two visible sources and continuity **FAIL** for all five. Do not
 join their evidence.
 
 <a id="off-control"></a>
@@ -124,7 +125,9 @@ for both profiles. A missing second input in a 14/15 timeline
 leaves one verified visible source. Substituting the C1.70 log
 or the old C1.62 H1 log into the new C1.62 capture fails run or
 fixture identity. The pinned cadence observer is restricted to
-C1.62 single_162; the new capture remains untested here.
+C1.62 single_162. Its load hashes, RAW, both W8 stores, decoded
+output and file match O. These are repeated measurements, not
+additional sources within that movie.
 
 Next: test whether the
 N-Log withdrawal path can supply a second published group under
@@ -142,14 +145,15 @@ the same strict timing and visibility gate.
   "runs":{"C1.70":{"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"},"C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"}},
   "conditions":"Manual Off 39/40.300 on both builds; C1.62 O/W/G/T regression. Synthetic edit controls.",
   "limits":"Bounded file audit. No continuity or hardware claim.",
-  "scripts":["scripts/check_nikon_decision_file.py","scripts/check_nikon_stream.py","scripts/check_nikon_stream_stop.py","scripts/check_nikon_fidelity.py","scripts/w8_recorded_mov.py"],
+  "scripts":["scripts/check_nikon_decision_file.py","scripts/run_nikon_decision.py","scripts/check_nikon_stream.py","scripts/check_nikon_stream_stop.py","scripts/check_nikon_fidelity.py","scripts/w8_recorded_mov.py"],
   "nodes":[
     {"id":"claim.nikon-decision-off-file","label":"Off: two before-STOP sources, 14 and 15 presentations in a closed MOV.","anchor":"off-control","hypothesis":"supported","evidence":["emulated"]},
-    {"id":"claim.nikon-decision-log-file","builds":["C1.62"],"label":"In O/W/G/T two N-Log sources reach presentation in one closed MOV.","anchor":"n-log-regressions","hypothesis":"refuted","evidence":["emulated"]}
+    {"id":"claim.nikon-decision-log-file","builds":["C1.62"],"label":"In O/W/G/T or 162R two N-Log sources reach presentation in one closed MOV.","anchor":"n-log-regressions","hypothesis":"refuted","evidence":["emulated"]}
   ],
   "edges":[
     ["claim.nikon-decision-off-file","depends_on","claim.nikon-stream-off"],
-    ["claim.nikon-decision-log-file","depends_on","claim.nikon-stream-file"]
+    ["claim.nikon-decision-log-file","depends_on","claim.nikon-stream-file"],
+    ["claim.nikon-decision-log-file","depends_on","claim.nikon-decision-record"]
   ]
 }
 ```
