@@ -95,7 +95,7 @@ additional CFG observation. Expect C1.62 to deny before the handler
 then accept while live log remains, C1.70 to process withdrawal
 and clear before the first test with no second test. Compare each
 with its own archive first; a changed order would invalidate
-observer neutrality. **Unverified** until both new runs are checked.
+observer neutrality. The results below distinguish the predicted admission order from the later START state.
 
 <a id="order-pair"></a>
 ## Additional observation
@@ -118,6 +118,30 @@ specific observer as the cause.
 error. The fixture alone cannot bind CPU stops, input edges or
 virtual times. Exclude that guest and repeat the same inputs.
 
+**Emulated · C1.70 G2 PASS for order, guest closure BLOCKED.** The
+separate cold repeat uses the same inputs as S. Handler 36.083413880 →
+3300=0 at 36.083583040 → commit 1:0 at 36.084959688 → 16A5=1 at
+36.089652672 → 1688=0 at 36.089657344. Job 9 releases at
+36.090362120. First key 36.091891264 → condition 36.092246384
+accepts with live log clear and copied log still set. The next
+commit at 36.098359112 sees Off. Intent at 36.099641472 precedes
+the second key at 36.350311992, which has no condition. Halt
+36.094135512 → end 36.126753880. Upper request 39.601364504 →
+judge 39.602371344 → commit 39.602476536 → admission 39.602483528 →
+START 39.828068176 with log clear. Off upload completes at
+39.861366304. No guest file.
+
+**Paired result.** The prediction holds for the two admission
+paths. Same binary and scene hashes and same key edges; both
+handler and 3300 clocks repeat exactly within each build. The
+first condition is unchanged in C1.62 G and 0.231008 ms earlier
+in C1.70 G2 than in S. Clear moves earlier by 167.577928 ms and
+0.089616 ms respectively. START moves later by 0.671016 ms in G
+and earlier by 0.719096 ms in G2. Thus matched extra observation
+does not preserve the later C1.62 overlap. This is a difference
+between runs, not proof that a particular probe caused it. Neither
+repeat supplies a closed MOV.
+
 ## Reproduction
 
 From the repository root, pinned environment, stage 34 archives
@@ -127,8 +151,7 @@ the latest cache writer, the complete stream cycles and ROM uploads.
 Use both builds for the Thumb comparison.
 
 ```sh
-.venv/bin/python scripts/check_nikon_stream_order.py work/producer34/{162O,162L,162J,170S,170M,170P,170R}
-.venv/bin/python scripts/check_nikon_stream_order.py work/stream35/162G
+.venv/bin/python scripts/check_nikon_stream_order.py work/producer34/{162O,162L,162J,170S,170M,170P,170R} work/stream35/{162G,170G2}
 .venv/bin/python -m unittest discover -s tests -p test_nikon_stream_order.py
 ```
 
@@ -160,8 +183,15 @@ Use both builds for the Thumb comparison.
     "scripts/check_nikon_lifecycle.py"
   ],
   "conditions": "Cold FHD30 STANDARD, HPD low at 36 s, matched O/S presses and separate J/L/M/P/R controls.",
-  "limits": "Archive chronology and selected Thumb slices. G: C1.62 terminal stream only; C1.70 log lost, excluded. No causal scheduler or hardware result.",
+  "limits": "Archive chronology and selected Thumb slices. G: C1.62 terminal stream only; C1.70 G log lost, excluded. G2 is a separate cold repeat. No causal scheduler or hardware result.",
   "nodes": [
+    {
+      "id": "claim.nikon-stream-order-pair",
+      "label": "G and G2 preserve the different key and handler orders of O and S, but neither starts with live log.",
+      "anchor": "order-pair",
+      "evidence": ["emulated"],
+      "hypothesis": "supported"
+    },
     {
       "id": "claim.nikon-stream-order-g",
       "builds": ["C1.62"],
@@ -190,6 +220,8 @@ Use both builds for the Thumb comparison.
     }
   ],
   "edges": [
+    ["claim.nikon-stream-order-pair", "depends_on", "claim.nikon-stream-order"],
+    ["claim.nikon-stream-order-pair", "depends_on", "claim.nikon-stream-order-g"],
     ["claim.nikon-stream-order-g", "depends_on", "claim.nikon-overlap-start"],
     [
       "exp.nikon-stream-order",
