@@ -151,6 +151,13 @@ DI slot in place of PX, mismatched generation, invalid skip and
 altered slice. The workflow tests functional image provenance, not
 tamper-proof logging.
 
+Independent review found two false passes in the original O check:
+removing both FE145 stores still left a null marker, and truncating
+sync/read/NAL observations at index 30 preserved the closed MOV.
+Both are now rejected. Check **all** 21 W8 pairs, the 17 W1 outcomes
+by development, candidate, marker and status, and the complete 48 s
+population (329 emissions, 22 IDR reads), not only the published IDR.
+
 **What is still missing?** Firmware: a reproducible window on the
 primary build, its scheduler preconditions and the cause of the
 internal STOP. Model: uninterrupted input provenance beyond one IDR.
@@ -171,7 +178,7 @@ of that window, without overriding decisions or keeping a graph alive.
   "runs":{"C1.70":{"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"},"C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"}},
   "scripts":["scripts/check_nikon_overlap.py","scripts/check_nikon_producer.py","scripts/run_nikon_producer.py","scripts/relink_nikon_producer.py","scripts/check_nikon_rec.py","scripts/check_nikon_cold.py","scripts/check_nikon_lifecycle.py","scripts/check_nikon_reverse.py","scripts/check_nikon_fidelity.py","scripts/check_nikon_lineage.py","scripts/check_nikon_live_color.py","scripts/check_nikon_exposure_profile.py","scripts/check_nikon_nlog_scale.py","scripts/check_nikon_color_fidelity.py","scripts/check_w8_full_movie.py","scripts/w8_recorded_mov.py","scripts/run_nikon_ddc.py"],
   "conditions":"Ready virtual card, ordinary HPD fall at 36 s, REC keys at 36.086 and 36.350 s. O on C1.62 and S on C1.70.",
-  "limits":"Only O yields a positive. S is a negative admission-timing observation, not a closed file. Model sensor, MIPU, IIP and I_PCM/P_SKIP AVC. Not continuous, no hardware claim.",
+  "limits":"Only O yields a positive. Its 21 store pairs, 17 W1 outcomes and 329 emissions with 22 reads are replay checks, not publication counts. S is a negative admission-timing observation, not a closed file. Model sensor, MIPU, IIP and I_PCM/P_SKIP AVC. Not continuous, no hardware claim.",
   "nodes":[
     {"id":"claim.nikon-overlap-start","builds":["C1.62"],"label":"With 3300 clear and 1688 still live, O passes the key condition and upper recheck and reaches accepted START on the ready card.","anchor":"overlap-accept","hypothesis":"supported","evidence":["emulated"]},
     {"id":"claim.nikon-overlap-transfer","builds":["C1.70"],"label":"At the same key times S admits while 1688 remains live.","anchor":"overlap-controls","hypothesis":"refuted","evidence":["emulated"]},

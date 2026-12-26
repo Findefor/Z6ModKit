@@ -8,6 +8,30 @@ import check_nikon_overlap as probe
 
 
 class TestOverlap(unittest.TestCase):
+    def test_population_includes_unmatched_jobs_and_unpublished_tail(self):
+        active = [dict(raw=g, dev=g+3, time=g, pitch=3024, stores=[
+            dict(ring=k, time=g, y=hex(y), c=hex(y+3024*1130), rows=[1130, 565])
+            for k, y in enumerate((0x82000000, 0x83000000))]) for g in range(145, 166)]
+        writes = [dict(raw_candidate=g, develop=g+3, marker=marker,
+                       status='matched_scope' if marker else 'no_same_develop_store')
+                  for g, marker in enumerate((None, 146, 147, 148, None, 150, 151, 152, 0, 154,
+                                              155, 156, 0, 158, 159, 160, 0, 162, 163, 164), 145)
+                  if marker != 0]
+        reads = {i: dict(writer=None if i else 0) for i in range(0, 329, 15)}
+        nals = [(37*probe.NS+i*33_366_667, 'hash') for i in range(329)]
+        probe.population(active, writes, reads, nals)
+        for i in (0, 8, 20):
+            bad = active.copy()
+            bad[i] = dict(active[i], stores=[])
+            with self.assertRaisesRegex(ValueError, 'W8'):
+                probe.population(bad, writes, reads, nals)
+        for first in (dict(writes[0], status='ambiguous_marker'), dict(writes[0], develop=147)):
+            with self.assertRaisesRegex(ValueError, 'W1'):
+                probe.population(active, [first]+writes[1:], reads, nals)
+        for cutoff in (30, 328):
+            with self.assertRaisesRegex(ValueError, 'emission'):
+                probe.population(active, writes, {i: r for i, r in reads.items() if i < cutoff}, nals[:cutoff])
+
     def test_require_after_start_and_both_planes(self):
         stores = [dict(ring=k, time=30, y=hex(y), c=hex(y+3024*1130), rows=[1130, 565])
                   for k, y in enumerate((0x82000000, 0x83000000))]

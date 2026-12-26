@@ -60,6 +60,36 @@ def overlap(rows, pointer, decisions):
                 accepted=start['t'], clear=clear['t'], internal=internal['t'], stop=stop['t'])
 
 
+def store_pair(job):
+    require(job['pitch'] == 3024 and len(job['stores']) == 2 and
+            [s['ring'] for s in job['stores']] == [0, 1] and
+            len({int(s['y'], 16) for s in job['stores']}) == 2 and
+            all(s['time'] == job['time'] and s['rows'] == [1130, 565] and
+                int(s['c'], 16) == int(s['y'], 16)+1130*3024 for s in job['stores']),
+            'wrong W8 plane pair')
+
+
+def population(active, writes, reads, nals):
+    """O only. A W1 miss is not evidence that either W8 store may be absent."""
+    require([(j['raw'], j['dev']) for j in active] == [(g, g+3) for g in range(145, 166)],
+            'changed live interval')
+    expected = []
+    for j in active:
+        store_pair(j)
+        g = j['raw']
+        if g in (153, 157, 161, 165):
+            continue
+        missed = g in (145, 149)
+        expected.append((j['dev'], g, None if missed else g,
+                         'no_same_develop_store' if missed else 'matched_scope'))
+    require([(w['develop'], w['raw_candidate'], w['marker'], w['status'])
+             for w in writes if w['develop'] >= active[0]['dev']] == expected,
+            'different W1 population')
+    require(len(nals) == 329 and list(reads) == list(range(0, 329, 15))
+            and [k for k, v in reads.items() if v['writer'] is not None] == [0]
+            and 47*NS < nals[-1][0] <= 48*NS, 'different IDR or emission population')
+
+
 def picture(job, w, read, start, clear, stop):
     """An IDR from old data or a diagnostic-only DI tap is not a new picture."""
     g = job['raw']
@@ -70,12 +100,7 @@ def picture(job, w, read, start, clear, stop):
             and len(read['programmed']) == len(read['pair']) == 2
             and all(start < t < read['time'] and p == int(a, 16)
                     for (t, p), a in zip(read['programmed'], read['pair'])), 'not a fresh bound IDR')
-    require(job['pitch'] == 3024 and len(job['stores']) == 2 and
-            [s['ring'] for s in job['stores']] == [0, 1] and
-            len({s['y'] for s in job['stores']}) == 2 and
-            all(s['time'] == job['time'] and s['rows'] == [1130, 565] and
-                int(s['c'], 16) == int(s['y'], 16)+1130*3024 for s in job['stores']),
-            'wrong W8 plane pair')
+    store_pair(job)
 
 
 def replay(root, cfg, model, lines, jobs, w):
@@ -146,17 +171,13 @@ def check(root, model):
             and epochs[0]['t'] == wide[0]['time'] < EDGE and
             wide[-1]['time'] < epochs[0]['off']['t'] < epochs[0]['end'] < times['stop'] < epochs[1]['load'],
             'not one surviving log stream')
-    active = [j['raw'] for j in wide if times['accepted'] < j['time'] < times['stop']]
+    active = [j for j in wide if times['accepted'] < j['time'] < times['stop']]
+    population(active, writes, reads, nals)
     require([tuple(map(int, s.split()[1:])) for s in lines if s.startswith('FE34 ')
              and times['accepted'] < int(s.split()[1]) < epochs[0]['end']] ==
-            [(j['time'], j['raw'], 2022, 1138, 15) for j in wide if j['raw'] in active]
-            and active == list(range(145, 166))
-            and [j['raw'] for j in wide if times['accepted'] < j['time'] < times['clear']] == active[:4],
+            [(j['time'], j['raw'], 2022, 1138, 15) for j in active]
+            and [j for j in active if j['time'] < times['clear']] == active[:4],
             'changed live interval')
-    require([k for k, v in reads.items() if v['writer'] is not None] == [0]
-            and [w['marker'] for w in writes if w['develop'] >= 148] ==
-            [None, 146, 147, 148, None, 150, 151, 152, 154, 155, 156, 158, 159, 160, 162, 163, 164],
-            'different IDR or W1 population')
     require(run['events'].count(['enqueue', 1]) == 19 and
             sum(times['accepted'] < t < times['stop'] for t, _ in nals) == 20
             and sum(t < times['close'] for t, _ in nals) == 23,
