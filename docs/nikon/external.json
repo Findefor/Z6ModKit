@@ -85,7 +85,10 @@
       "changed_paths": 38
     },
     "focus": "question.nikon-w1-avc-lease",
-    "rules": ["movie.codec", "movie.stop"],
+    "rules": [
+      "movie.codec",
+      "movie.stop"
+    ],
     "discriminator": "For a single Z6 II guest and generation, compare the pre-completion Y/C tuple, last actual reads, receipt, notification, return and first overlapping writes. A later descriptor or a bank acknowledgement alone cannot witness the return."
   },
   {
@@ -750,22 +753,40 @@
     "discriminator": "Separate mode transition from capture. Check active rows and decoded markers independently of thumbnail aspect and encoder counters."
   },
   {
-    "repo": "abaeyens/qemu-expeed",
+    "repo": "JKWTCN/z7ii-extensions",
     "branch": "main",
-    "sha": "9f350dcae34a09c97e4c7d779d8bfd176cbbc71f",
-    "utc": "2026-12-26T12:22:12Z",
-    "license": "GPL-2.0 text; or-later scope not established by COPYING alone",
-    "license_path": "COPYING",
-    "license_blob": "d159169d1050894d3ea3b98e1c965c4058208fe1",
-    "locator": "docs/z6ii_pins.rst#L1-L5",
+    "sha": "7e122a318e514e9971f6d6cbc3fe42e1905f54ce",
+    "utc": "2026-12-26T17:26:47Z",
+    "license": "MIT",
+    "license_path": "LICENSE",
+    "license_blob": "011f20405c5d74de6edc0e65d1372a55277c2b13",
+    "locator": "extensions/plugins/pixel_merge/output.c#L935-L950",
     "evidence": "source",
-    "delta": "Master Expeed pin survey includes uncertain entries; no new pixel or queue model.",
+    "delta": "Z7 II still merge #57: failed peer close reserves the inbox; successful close allows return. No stock video inference.",
     "comparison": null,
     "focus": "question.nikon-w1-avc-lease",
     "rules": [
       "movie.codec"
     ],
-    "discriminator": "Keep the model pinned; compare actual plane reads and returns, not pin labels."
+    "discriminator": "Bind CPU, queue key and physical spans before comparing matched cancellation with a missing completion. Check the first reuse, not just the stop request."
+  },
+  {
+    "repo": "JKWTCN/z7ii-extensions",
+    "branch": "main",
+    "sha": "c25cdce49bbc672c154511508d58d48751ad648e",
+    "utc": "2026-12-26T18:12:41Z",
+    "license": "MIT",
+    "license_path": "LICENSE",
+    "license_blob": "011f20405c5d74de6edc0e65d1372a55277c2b13",
+    "locator": "extensions/plugins/movie_open_gate/open_gate_native_record.h#L285-L318",
+    "evidence": "source",
+    "delta": "Z7 II: record reference accounting unchanged from v0.44.0 through #61 and #58. Capture the plane pair before descriptor reuse.",
+    "comparison": null,
+    "focus": "question.nikon-w1-avc-lease",
+    "rules": [
+      "movie.codec"
+    ],
+    "discriminator": "Distinguish preview and AVC completion from the last read by tracking both plane generations across a queue turn."
   },
   {
     "repo": "WonderLantern/wonder-lantern-z30",
@@ -775,14 +796,32 @@
     "license": "MIT root; Community and noncommercial exceptions, see NOTICE and file headers",
     "license_path": "LICENSE",
     "license_blob": "271883e49abae995d10e095b66e3ba4e3701c004",
-    "locator": "tools/mf_overlay.py#L1-L4",
-    "evidence": "source",
-    "delta": "Z30 MF07 live view tool gains copyright and attribution lines, not a recording route.",
+    "locator": "docs/jpeg-precapture-queue.md#L47-L54",
+    "evidence": "author_model",
+    "delta": "Z30 C1.20 JPEG replay: stop request, native end, callback returns and empty file slots are separate conditions.",
     "comparison": null,
     "focus": "question.nikon-w1-avc-lease",
     "rules": [
       "movie.codec"
     ],
-    "discriminator": "Distinguish preview overlays from encoded content by comparing actual AVC input with and without a preview consumer."
+    "discriminator": "Compare manual and automatic STOP against queue drainage, final sample and close. A late return must not count as an earlier completion."
+  },
+  {
+    "repo": "abaeyens/qemu-expeed",
+    "branch": "main",
+    "sha": "9f350dcae34a09c97e4c7d779d8bfd176cbbc71f",
+    "utc": "2026-12-26T12:22:12Z",
+    "license": "GPL-2.0 text; or-later scope not established by COPYING alone",
+    "license_path": "COPYING",
+    "license_blob": "d159169d1050894d3ea3b98e1c965c4058208fe1",
+    "locator": "qemu/mipu_model.c#L428-L430",
+    "evidence": "source",
+    "delta": "Z6 II model: separate Y and C writes through memory callbacks. No queue or cache guarantee at this layer.",
+    "comparison": null,
+    "focus": "question.nikon-w1-avc-lease",
+    "rules": [
+      "movie.codec"
+    ],
+    "discriminator": "Join writes and consumer reads by physical range and generation. A notice without a fresh pair is a negative control."
   }
 ]
