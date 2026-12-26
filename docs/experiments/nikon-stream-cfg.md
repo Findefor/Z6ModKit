@@ -195,6 +195,57 @@ log. Its fixture cannot bind guest stops and model events without
 that log. Do not treat those counters or an unfinished inspection
 as a control. The archived S audit above is independent.
 
+<a id="stream-cfg-same"></a>
+### G2: preview rebuild without a mode-number change
+
+`static`, `emulated` · **C1.70 G2** (log f1590d4290e8) has its own
+complete observer log. With the extra CFG probes, will the old job
+retire only after switching 21→10, as it did in **C1.62 G**? **No.**
+The manager takes a rebuild request for 21 while still in preview.
+This is the target of **that request**, not the next running stream.
+
+| Guest ns | C1.70 S | C1.70 G2 |
+|---|---:|---:|
+| Initial selector on C3C5A040 | 36089376768 | 36089376768 |
+| Rebuild path, LR 10321E47 | 36089479272 | 36089488432 |
+| Live 1688 clear | 36089746960 | 36089657344 |
+| Release entry | 36090753000 | 36090362120 |
+| Final N-Log FE128 / develop 131 | 36093383880 | 36093383880 |
+| First disable request bracket | 36098893976–36100089432 | 36098394856–36099199120 |
+| MIPU end | 36126753880 | 36126753880 |
+| Next refresh sequence begins in mode 10 | 39760442080 | 39760613888 |
+
+G2 at 103225EA (36089422896) reads H+C=H+10=0, prior C3C57040
+and new C3C5A040 **both** 5/10000h, D+3/+4=21/21, live 1688=1.
+There is no restore, no 1032269A mode decision call or 103226A8
+readback. `inferred`: the nonzero branch after 103220A6 and the
+nonzero result at 10322674 lead via 10322684 to 103226AC. Neither
+the first difference among fields compared by 103220A6 nor its
+producer was sampled. An empty H+C does not force restoration.
+
+At post both G2 and C1.62 G show [state,mode,command,old]=[2,21,2,21].
+That is **not** enough to identify the target. Check the post stack
+with its CFG at word 10, saved returns at 9 and 19, and matching
+target at 12 and 20, then the consumer through teardown:
+
+| Independent guest | Post → take | Stack CFG / target | Manager state at take |
+|---|---|---|---|
+| C1.70 G2, phase 0 | 36090213472 → 36090302240 | C3C5A040 / 21 | [4,21,2,21] |
+| C1.62 G, phase 3 | 37247372128 → 37248253528 | C3C5D040 / 10 | [4,10,2,21] |
+
+S and G2 each have two trailing **unmarked** mode-21 previews,
+F131 and F132, without a card submit. Only F131 has the corresponding
+node-77 wait. G2 directly sees work+4=0 then 1 at 1026B012, +74=0
+both times; the S archive lacks that entry probe and the manager
+stack. Neither is the marked recording tail of C1.62 G/O.
+
+G2 retires 390880 ns earlier than S, with 243 rather than 244 later
+Off develops by 48 s. The last active log job, last matched W1
+(FE127) and end time agree. The checked model exposure is 2.095
+on S/G2 N-Log and about 16.765 on subsequent Off jobs, versus 1 on
+C1.62 G/O. This is not a matched-exposure test; no causal timing
+effect of exposure or hardware difference follows from the order.
+
 ### X: order-only probes
 
 **C1.62 X** (24e5bd717e0d) reproduces O's checked chronology,
@@ -280,7 +331,8 @@ from these cold guests.
 
 ## Reproduction and limits
 
-The O, L, S, C1.62 G, X and W host audits and both ROM checks **PASS**.
+The O, L, S, C1.62 G, X, W and C1.70 G2 host audits and both ROM
+checks **PASS**. The first C1.70 G audit remains **BLOCKED**.
 These are host audit outcomes, not claims about file closure or two
 pictures. Use intact private guest folders with the sibling .log from
 the same launch. Log SHA-256 prefixes: O c26fd9690ad4, repeat
@@ -297,6 +349,7 @@ Do not enable both observers to try to recreate either timing.
 "$py" scripts/check_nikon_stream_cfg.py S "$archive/170S" --rom
 "$py" scripts/check_nikon_stream_cfg.py O "$stage/162O"
 "$py" scripts/check_nikon_stream_cfg.py O "$stage/162G" --instrumented
+"$py" scripts/check_nikon_stream_cfg.py S "$stage/170G2" --instrumented
 "$py" scripts/check_nikon_stream_cfg.py X "$stage/162X"
 "$py" scripts/check_nikon_stream_cfg.py W "$stage/162W"
 "$py" -m unittest discover -s tests -p test_nikon_stream_cfg.py
@@ -334,7 +387,9 @@ to the field owner, pending pointer, mode, factory backing, wait
 word, either callback or terminal manager bit were all rejected.
 W rejected 11 in-memory edits to the manager branch and LR, SET mask
 and handle, both wait handles and return statuses, result words and
-output pointer. Real archives were not modified. **Hardware NO-GO.**
+output pointer. G2 rejected ten edits to the target stack, manager,
+history, mode, new CFG or either trailing callback. Real archives
+were not modified. **Hardware NO-GO.**
 Next: isolate the first differing field in the preview rebuild; a
 same-handle handoff in W does not explain that earlier decision.
 
@@ -349,13 +404,14 @@ same-handle handoff in W does not explain that earlier decision.
   "anchor":"nikon-stream-cfg",
   "runs":{"C1.70":{"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"},"C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"}},
   "scripts":["scripts/check_nikon_stream_cfg.py","scripts/nikon_stream_cfg_probe.py","scripts/check_nikon_job_route.py","scripts/check_nikon_producer.py","scripts/check_nikon_lane.py","scripts/check_nikon_output.py","scripts/run_nikon_producer.py","scripts/relink_nikon_producer.py","scripts/check_nikon_lifecycle.py","scripts/check_nikon_fidelity.py","scripts/trace_mipu_wait.py","scripts/analyze_frame_producer.py"],
-  "conditions":"Offline FHD STANDARD; original O, cold repeat, independent extra witnesses G, X and W on C1.62. Preview L and S controls and isolated stock Thumb controls by master.",
+  "conditions":"Offline FHD STANDARD; original O, cold repeat, independent extra witnesses G, X and W on C1.62. Preview L, S and extended C1.70 G2 controls and isolated stock Thumb controls by master.",
   "limits":"The sole O release is not a universal stop mechanism. Observer-specific witnesses are not samples in another guest. This audit makes no file, pixel delivery or hardware claim.",
   "nodes":[
     {"id":"object.nikon-stream-history","label":"Dispatcher history H, prior CFG at +8","anchor":"stream-cfg-lane","space":"runtime-ram","addresses":{"C1.62":"0xC1868670","C1.70":"0xC1868AF0"}},
     {"id":"claim.nikon-stream-lane","label":"The display disable withdraws mask 2, clearing bit 2 of the shared template from 5 to 1.","anchor":"stream-cfg-lane","evidence":["static","emulated"],"hypothesis":"supported"},
     {"id":"claim.nikon-stream-merge","label":"O restores the old tone on 17 post-clear blocks, but the last carries the new lane flag through restoration and exits mode 21.","anchor":"stream-cfg-merge","builds":["C1.62"],"evidence":["static","emulated","inferred"],"hypothesis":"supported"},
     {"id":"claim.nikon-stream-preview","label":"L and S enter job 9 release in preview before the lane disable request.","anchor":"stream-cfg-preview","evidence":["emulated"],"hypothesis":"supported"},
+    {"id":"claim.nikon-stream-same","label":"In C1.70 G2 the preview rebuild targets 21 at teardown, before lane disable. The next running refresh sequence starts in mode 10.","anchor":"stream-cfg-same","builds":["C1.70"],"evidence":["static","emulated"],"hypothesis":"supported"},
     {"id":"claim.nikon-stream-event","label":"Setting event bit 31 is sufficient to suppress both callback bodies in isolated stock mode-21 controls.","anchor":"stream-cfg-observer","evidence":["static","emulated"],"hypothesis":"supported"},
     {"id":"claim.nikon-stream-handle","label":"In W manager SET bit 31 and both F169/F170 waits use one handle; both waits succeed but only the latter reads the high bit and skips.","anchor":"stream-cfg-handle","builds":["C1.62"],"evidence":["static","emulated"],"hypothesis":"supported"},
     {"id":"claim.nikon-stream-tail","label":"In the extra C1.62 observations the final marked frame reaches node 77 with nonzero work+4; the preceding frame submits.","anchor":"stream-cfg-observer","builds":["C1.62"],"evidence":["static","emulated"],"hypothesis":"supported"}
@@ -367,6 +423,8 @@ same-handle handoff in W does not explain that earlier decision.
     ["claim.nikon-stream-merge","depends_on","claim.nikon-job-overlap"],
     ["claim.nikon-stream-merge","supports","claim.nikon-job-history"],
     ["claim.nikon-stream-preview","depends_on","claim.nikon-stream-lane"],
+    ["claim.nikon-stream-same","depends_on","claim.nikon-stream-preview"],
+    ["claim.nikon-stream-same","depends_on","object.nikon-stream-history"],
     ["claim.nikon-stream-handle","depends_on","claim.nikon-stream-tail"],
     ["claim.nikon-stream-handle","supports","claim.nikon-stream-event"],
     ["claim.nikon-stream-tail","depends_on","claim.nikon-stream-event"],

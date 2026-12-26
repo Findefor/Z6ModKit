@@ -237,6 +237,72 @@ def preview_control(rows, lane, build, release, request, clear):
     return dict(preview_path=b['t'], release=release['t'])
 
 
+def manager_handoff(live, release, build):
+    """The posted state contains the old mode. Check the stack and the consumer too."""
+    i = int(build == 'C1.62')
+    target, phase = (10, 3) if i else (21, 0)
+    before = [r for r in live if r['t'] < release['t']]
+    select = pick(before, 'mode_input')[-1]
+    manager = [r for r in before if select['t'] < r['t']]
+    post, mode, teardown = (one(manager, tag) for tag in ('post34', 'mode34', 'teardown34'))
+    take = one([s for s in manager if s['regs'][4] & 0x8000], 'take34')
+    order(select, post, take, mode, teardown, release)
+    stack = post['task_stack']
+    require(select['regs'][14] == LINK[build][3] and select['regs'][13] == post['regs'][13]+0x50
+            and stack[9:11] == [(0x103d3045, 0x103d2215)[i], select['regs'][0]]
+            and stack[12] == stack[20] == target and stack[19] == (0x10321f1b, 0x103215a7)[i]
+            and post['task34'] == [2, 21, 2, 21]
+            and post['regs'][:2] == [(0xc237a754, 0xc2377ad4)[i], 0x8000]
+            and all(s['cpu'] == 0 and s['phase'] == phase for s in
+                    (select, post, take, mode, teardown, release))
+            and all(s['task34'] == [4, target, 2, 21] for s in (take, mode, teardown))
+            and mode['regs'][:2] == [21, 1], 'different manager command or selector')
+    return dict(post=post['t'], take=take['t'], target=target)
+
+
+def preview_witness(live, release):
+    """C1.70 G2 only: distinguish the same-mode rebuild from a 21-to-10 comparison."""
+    before = [r for r in live if r['t'] < release['t']]
+    a, b = pick(before, 'mode_input')[-2:]
+    m = one(before, 'merge35')
+    cfg = a['regs'][0]
+    h = 0xc1868af0
+    order(a, m, b, one(before, '0x1688'), one(before, 'post34'), release)
+    require(not pick(before, 'changed35') and not pick(before, 'restore35') and
+            m['regs'][4:6] == [h, h-0x80] and m['regs'][7] == cfg and
+            a['regs'][13]+0xa8 == m['regs'][13] == b['regs'][13]+0xe0 and
+            all(r['cpu'] == 0 and r['tone35'] == 1 and r['control35'] == [21, 21, 0, 0, 0, 0]
+                and r['history35'] == [h, 0, 0, 0xc3c57040, 5, LOG]
+                and r['new35'] == [cfg, 5, LOG] for r in (a, m, b)), 'not same-mode preview')
+    return dict(merge=m['t'])
+
+
+def preview_tail(live, release, instrumented):
+    """S and G2 both finish two unmarked preview frames. Only G2 observes work+4."""
+    following = [r for r in pick(live, 'refresh') if r['t'] > release['t']]
+    first, last, restart = following[:3]
+    require(restart['frame34'][1:5] == [1, 10, 0, 0]
+            and not any(r['frame34'][2] == 21 for r in following[2:]), 'not the next preview')
+    tail = [r for r in live if release['t'] < r['t'] < restart['t']]
+    wait = one([r for r in tail if r['regs'][14] == LINKS['C1.70'][1]], 'job_input')
+    order(release, first, wait, last)
+    require(not pick(tail, 'submit34') and wait['cpu'] == 1 and
+            wait['regs'][5:7] == [first['frame34'][0], first['regs'][0]] and
+            all(frame['cpu'] == frame['phase'] == 0 and
+                frame['frame34'][1:5] == [131+i, 21, 0, 0] and frame['frame34'][7:] == [5, LOG, 1]
+                for i, frame in enumerate((first, last))), 'wrong preview tail')
+    result = dict(preview_frames=[first['t'], last['t']], wait=wait['t'], next_mode10=restart['t'])
+    if instrumented:
+        x, y = pick(tail, 'node77_35')
+        order(first, x, wait, last, y)
+        for i, (frame, cb) in enumerate(((first, x), (last, y))):
+            require(cb['cpu'] == 1 and cb['phase'] == 0 and
+                    cb['regs'][:3] == [frame['regs'][0], 0x1026b013, 0xc2bb10ac] and
+                    cb['node35'] == frame['frame34'][:5]+[i, 0], 'foreign preview callback')
+        result.update(skipped=y['t'])
+    return result
+
+
 def extended(live, accepted, release):
     changed, stop = one(live, 'changed35'), one(live, 'finished')
     require(changed['control35'] == [10, 21, 0, 0, 0, 0] and changed['regs'][0] == 10 and
@@ -449,7 +515,7 @@ def no_restart(lines, loads):
 
 def inspect(root, arm, instrumented=False):
     build = 'C1.70' if arm == 'S' else 'C1.62'
-    require(not instrumented or arm == 'O', 'C1.62 G uses single_162')
+    require(not instrumented or arm in ('O', 'S'), 'G or G2 requires the paired key schedule')
     extra = {**OWNER, **TASK, **SITES} if instrumented else {}
     wire = arm if arm in ('X', 'W') else None
     if wire:
@@ -501,6 +567,12 @@ def inspect(root, arm, instrumented=False):
                     release['t']-clocks['compare_entry'] == 1145528, 'different O release interval')
     else:
         clocks.update(preview_control(live, lane, build, release, request, clear))
+        if arm == 'S':
+            clocks.update(preview_tail(live, release, instrumented))
+            if instrumented:
+                clocks.update(preview_witness(live, release))
+    if instrumented:
+        clocks.update(manager_handoff(live, release, build))
     jobs, writes, _, _ = fidelity.traffic(lines, False, long_session=True, unbound=[])
     wide, narrow, _ = frames(root, lines, build, image, 'nlog', traffic=(jobs, writes))
     loads = windows(lines, build, image)
@@ -522,7 +594,9 @@ def inspect(root, arm, instrumented=False):
     if wire:
         clocks.update(cg_trace(lines, rows, dict(clocks, end=first['end']), inner=wire == 'W'))
         arm = wire
-    return dict(arm='G' if instrumented else arm, observer=('tcg' if wire else 'gdb' if instrumented else 'base'),
+    if instrumented:
+        arm = 'G2' if arm == 'S' else 'G'
+    return dict(arm=arm, observer=('tcg' if wire else 'gdb' if instrumented else 'base'),
                 build=build, host='PASS', clocks=clocks,
                 last_raw=wide[-1]['raw'], last_job=wide[-1]['time'], last_dev=wide[-1]['dev'],
                 last_w1=[last['time'], last['develop'], last['raw_candidate'], last['pair'], last['status']],
