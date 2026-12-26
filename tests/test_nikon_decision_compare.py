@@ -71,6 +71,28 @@ class TestComparison(unittest.TestCase):
             with self.assertRaises(ValueError):
                 list(decision.calls(lines[:4]+['Case: record']+lines[4:], s))
 
+    def test_same_address_different_history(self):
+        for s in decision.SITES.values():
+            lines = fixture(s)
+            first, second = decision.calls(lines+lines, s)
+            decision.check_successor(first, second, s, True)
+            last = first[-2]
+            different = decision.replace_byte(last.snap.prior, 0xd4, 6)
+            first[-2] = last._replace(snap=last.snap._replace(prior=different))
+            with self.assertRaises(ValueError):
+                decision.check_successor(first, second, s, True)
+
+    def test_partial_transfer_boundaries(self):
+        src = bytes([0xcd])*decision.LENGTH
+        dst = bytes([0x12])*decision.LENGTH
+        merged = decision.transferred(dst, src)
+        for i in (0x40, 0xac, 0xaf, 0xb4, 0xd4, 0xf3, 0x105, 0x108, 0x123, 0x3fb, 0x467, 0x4e2):
+            self.assertEqual(merged[i], src[i])
+        for i in (0x41, 0xb0, 0xb3, 0x109, 0x124, 0x3fc, 0x468, 0x46c, 0x46e, 0x4e3, 0x2be8):
+            self.assertEqual(merged[i], dst[i])
+        with self.assertRaises(ValueError):
+            decision.transferred(dst[:-1], src)
+
     def test_unpinned_master(self):
         for build in decision.SITES:
             with self.assertRaises(ValueError):

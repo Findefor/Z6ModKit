@@ -155,16 +155,20 @@ def static_check(image, build):
     return s
 
 
-def replay(image, s, snap, entry):
+def replay(image, s, snap, entry, *, stop=None):
     """No stubs. Map only ROM, dispatcher bytes, two input copies and an empty stack."""
     cpu = Uc(UC_ARCH_ARM, UC_MODE_THUMB)
     rom_size = (len(image)+4095) & ~4095
     cpu.mem_map(BASE, rom_size)
     cpu.mem_write(BASE, image)
     cpu.mem_protect(BASE, rom_size, UC_PROT_READ | UC_PROT_EXEC)
+    if stop is None:
+        require(entry.pc == s.entry, 'wrong comparator entry')
+        stop = s.compare+4
+    require(entry.regs[14] == stop+1, 'wrong Thumb link')
     sp = entry.regs[13]
     inputs = ((snap.old, snap.prior, 'old'), (snap.new, snap.candidate, 'new'),
-              (s.dispatcher, snap.d, 'D'), (sp-64, bytes(64), 'stack'))
+              (s.dispatcher, snap.d, 'D'), (sp-128, bytes(128), 'stack'))
     pages = set()
     for addr, data, name in inputs:
         for page in range(addr & ~4095, addr+len(data), 4096):
@@ -191,8 +195,8 @@ def replay(image, s, snap, entry):
 
     cpu.hook_add(UC_HOOK_CODE, step)
     cpu.hook_add(UC_HOOK_MEM_READ, read)
-    cpu.emu_start(s.entry | 1, s.compare+4, count=512)
-    require(cpu.reg_read(UC_ARM_REG_PC) == s.compare+4 and cpu.reg_read(UC_ARM_REG_SP) == sp,
+    cpu.emu_start(entry.pc | 1, stop, count=512)
+    require(cpu.reg_read(UC_ARM_REG_PC) == stop and cpu.reg_read(UC_ARM_REG_SP) == sp,
             'did not return to caller')
     return trace, reads, cpu.reg_read(UC_ARM_REG_R0), bytes(cpu.mem_read(snap.new, LENGTH))
 
@@ -366,6 +370,97 @@ def preview(rows, s, data, rebuild):
                 and check[0].regs[14] == s.service+0x2b, 'different service comparison')
 
 
+def transferred(prior, new):
+    """C1.62, 10321912..103219C6: adjacent stores coalesced, end exclusive."""
+    require(len(prior) == len(new) == LENGTH, 'short transfer')
+    merged = bytearray(prior)
+    for start, end in ((0x40, 0x41), (0xac, 0xb0), (0xb4, 0x109), (0x10c, 0x124),
+                       (0x12c, 0x138), (0x144, 0x3fc), (0x408, 0x468), (0x4e2, 0x4e3)):
+        merged[start:end] = new[start:end]
+    return bytes(merged)
+
+
+def recording(rows, s, image, data, rebuild, first=False):
+    """C1.62 recording pair. Check transfers before testing the effective inputs."""
+    require(s == SITES['C1.62'] and data['phase'] == 3 and data['mode'] == 21
+            and data['pending'] == [0, 0], 'not the recording pair')
+    (pre, post, compare, ret), _ = bind(rows, s)
+    p, q, effective = pre.snap, post.snap, ret.snap
+    lane = 1 if rebuild else 5
+    require(not (first and rebuild) and p.prior[0xd4] == (4 if first else 6)
+            and p.candidate[0xd4] == 6 and p.prior[0x50b:0x50e] == bytes([128]*3)
+            and p.candidate[0x50b:0x50e] == bytes([140, 136, 132])
+            and p.d[0x29] == p.d[0x14] == p.d[0xd] == 0, 'different pre-merge inputs')
+    require(p.candidate == q.candidate and q.prior == effective.prior and
+            compare.snap[3:] == effective[3:] and post.regs[0] == 1
+            and number(p.prior[0xac:0xb0]) == 5 and number(p.candidate[0xac:0xb0]) == lane
+            and q.prior == transferred(p.prior, p.candidate)
+            and number(p.candidate[0x46c:0x470]) == 1
+            and all(number(b[0x46c:0x470]) == 0x10000 for b in (p.prior, q.prior))
+            and effective.candidate ==
+            q.prior[:0x2be4]+q.candidate[0x2be4:0x2bec]+q.prior[0x2bec:],
+            'unexpected partial or reverse transfer')
+    path = {r.pc: r.regs for r in rows[:rows.index(compare)]}
+    require(path[0x10315990][3:5] == (128, 140) and 0x103159b4 in path
+            and path[0x10326ea6][0] == path[0x103219de][0] == 1
+            and (0x10326ee4 in path) == rebuild and path[0x103219e6][0] == 0
+            and path[0x103219f8][0] == 0 and path[0x10321a00][0] == 3
+            and 0x10321910 in path, 'not the phase-three merge')
+    require(path[0x10321918][0] == lane and path[0x10321918][4:6] == (p.new, p.old)
+            and path[0x10321932][:3] == (p.old+0xd4, p.new+0xd4, 0x20)
+            and path[0x10321cdc][1] == 0 and 0x10321cd2 not in path
+            and path[0x10321ce4][:2] == path[0x10305f36][:2] == (p.old, p.new)
+            and path[0x10305f36][14] == 0x10321ce9, 'wrong transfer sites or arguments')
+    require(data['result'] == 0 and data['factors']['d4'] == {'4': 1, '6': 0}
+            and data['route'] == dict(selector=10 if rebuild else 21, changed=rebuild),
+            'different REC path')
+
+    def test(start, end, snap):
+        first, last = ([r for r in rows if r.pc == pc] for pc in (start, end))
+        require(len(first) == len(last) == 1, 'missing or repeated helper')
+        begin, finish = rows.index(first[0]), rows.index(last[0])
+        entry = first[0]
+        observed = [(r.pc, r.regs) for r in rows[begin:finish]]
+        is_format = start == s.format
+        require(entry.regs[:2] == (p.old, p.new) if is_format else entry.regs[0] == p.new,
+                'wrong helper arguments')
+        report = {}
+        for offset in (None, 0xac, 0xd4, LENGTH-1):
+            cfg = snap.candidate
+            if offset is not None:
+                cfg = replace_byte(cfg, offset, cfg[offset] ^ (4 if offset == 0xac else 2))
+            trace, reads, result, _ = replay(image, s, snap._replace(candidate=cfg), entry, stop=end)
+            if offset is None:
+                # The guest watches the selector only up to the tail branch to 10314F0A.
+                actual = trace if is_format else [r for r in trace if 0x103150b8 <= r[0] < 0x10315354]
+                require(actual == observed and last[0].regs[0] == result,
+                        'different helper path or result')
+                baseline = trace
+            elif offset != 0xac:
+                require(baseline == trace and all(not (a <= offset < a+n)
+                        for _, name, a, n, _ in reads if name == 'new'), 'unexpected field use')
+            report['observed' if offset is None else hex(offset)] = result
+        if is_format:
+            for label, offsets in (('match_first', (0x50b,)), ('match_three', (0x50b, 0x50c, 0x50d)),
+                                   ('match_all', (0x50b, 0x50c, 0x50d, 0xac))):
+                cfg = snap.candidate
+                for i in offsets:
+                    cfg = replace_byte(cfg, i, snap.prior[i])
+                report[label] = replay(image, s, snap._replace(candidate=cfg), entry, stop=end)[2]
+            for i in (0x50b, 0x50c, 0x50d):
+                cfg = replace_byte(snap.prior, i, snap.candidate[i])
+                report[hex(i)] = replay(image, s, snap._replace(candidate=cfg), entry, stop=end)[2]
+        return report
+
+    fmt = test(s.format, 0x103219de, p)
+    mode = test(0x103150b8, 0x10321d2a, effective)
+    require(fmt['observed'] == fmt['0xac'] == fmt['match_first'] == 1
+            and all(fmt[hex(i)] == 1 for i in (0x50b, 0x50c, 0x50d))
+            and fmt['match_three'] == int(rebuild) and fmt['match_all'] == 0
+            and mode['0xac'] == (21 if rebuild else 10), 'different format or AC effect')
+    return dict(format=fmt, selector=mode)
+
+
 def control(image, s):
     """Synthetic matching video inputs, plus D4 alone and one unread byte."""
     old, new = 0xc3000000, 0xc3003000
@@ -384,47 +479,58 @@ def control(image, s):
     return report
 
 
+def check_successor(previous, current, s, record):
+    """Match the post-call history bytes, even when the candidate address is recycled."""
+    first, second = previous[0], current[0]
+    prior = bind(previous, s)[0][-1].snap
+    require(first.case_line == second.case_line and first.regs[13] == second.regs[13]
+            and prior.old == second.snap.old and prior.prior == second.snap.prior,
+            'different history, stack or guest')
+    if not record:
+        prefixes = []
+        for group in (previous, current):
+            entry = bind(group, s)[1][0]
+            prefixes.append([r.pc for r in group if r.line < entry.line])
+        require(prefixes[0] == prefixes[1], 'different preview partial path')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('build', choices=SITES)
     parser.add_argument('master', type=Path)
     parser.add_argument('log', type=Path, nargs='?', help='omit for isolated synthetic controls')
-    parser.add_argument('--preview-pair', action='store_true',
+    scope = parser.add_mutually_exclusive_group()
+    scope.add_argument('--record', action='store_true', help='C1.62 first post-clear and last two REC calls')
+    scope.add_argument('--preview-pair', action='store_true',
                         help='require two adjacent matched calls, continue then rebuild')
     parser.add_argument('--line', type=int, action='append', help='first BL line; omit to list calls')
     args = parser.parse_args()
     image = args.master.read_bytes()
     s = static_check(image, args.build)
+    paired = args.preview_pair or args.record
     if not args.log:
-        require(not args.line and not args.preview_pair, 'log required')
+        require(not args.line and not paired, 'log required')
         print(json.dumps(control(image, s)))
         return
-    if args.preview_pair:
-        require(args.line and len(args.line) == 2, 'two BL lines required')
+    if paired:
+        require(args.line and len(args.line) == (3 if args.record else 2), 'wrong BL line count')
     found = []
     pair = []
     with args.log.open() as stream:
         for rows in calls(stream, s):
-            if args.preview_pair and len(found) == 1:
-                require(rows[0].line == args.line[1], 'not adjacent comparisons')
+            if paired and len(pair) == len(args.line)-1:
+                require(rows[0].line == args.line[-1], 'not adjacent comparisons')
             if args.line and rows[0].line not in args.line:
                 continue
             data = audit(rows, s, image) if args.line else outline(rows, s)
-            if args.preview_pair:
-                preview(rows, s, data, bool(found))
+            if paired:
+                if args.record:
+                    data['record'] = recording(rows, s, image, data, len(found) == 2, first=not found)
+                else:
+                    preview(rows, s, data, bool(found))
+                if pair:
+                    check_successor(pair[-1], rows, s, args.record)
                 pair.append(rows)
-                if len(pair) == 2:
-                    first, second = pair
-                    prefixes = []
-                    for group in pair:
-                        entry = bind(group, s)[1][0]
-                        prefixes.append([r.pc for r in group if r.line < entry.line])
-                    require(first[0].case_line == second[0].case_line
-                            and first[0].snap.old == second[0].snap.old
-                            and first[0].snap.prior == second[0].snap.prior
-                            and first[0].regs[13] == second[0].regs[13]
-                            and prefixes[0] == prefixes[1],
-                            'different history, stack or partial path')
             print(json.dumps(data))
             found.append(rows[0].line)
     require(found and (not args.line or sorted(args.line) == found), 'missing requested call')
