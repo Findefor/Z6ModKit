@@ -41,7 +41,7 @@ just address. A repeated tail pair by itself does not identify a failed
 pop. For PX0/15/30 where present, verify marked sources against the
 sealed row journal, including earlier matched owners, the other
 sixth-triplet candidates and the last matched log W1 in each run.
-Each checked source has 3,390 active W8 stores,
+Each **matched** source checked has 3,390 active W8 stores,
 75,090 IIP reads through W3/2D and one developer. Trace the latest
 observed non-overwritten W1 separately at queue and bank time; neither is
 a memory tap at that instant. Check actual Y and C hashes, W1 bytes and
@@ -56,6 +56,8 @@ not necessarily the last RAW. No claim about unobserved bus masters.
 G2 and its separate cold repeat B (log SHA-256 prefixes
 `f1590d4290e8` / `c55948b76a70`) agree on the measured fields below:
 241 enqueues, 79 programmed triplets and 16 actual loads to 48 s.
+The passive R repeat (log `79d740c7edc4`, observer `aafa5d67a95b`)
+also agrees on all reported fields except log and observer hashes.
 The log epoch ends at 36.126753880 after FE128 and last matched W1
 FE127 (develop 130, 36.086070736).
 START 39.828068176 precedes the **Off** restart at 39.895279000.
@@ -85,7 +87,36 @@ The actual input still matches develop 135 at 40.022359856, despite
 FE169 and a newer W1 elsewhere. This reproduces the
 [missed refresh pattern](nikon-owner.md#nikon-owner-lifetime) in a
 different session. S also reads FE139 → 154 → 132. No guest file closure
-by 48 s in S/G2/B, and no implication that a viewer saw these reads.
+by 48 s in S/G2/B/R, and no implication that a viewer saw these reads.
+
+<a id="decision-cross"></a>
+## C1.62 · cross preview: a filled W1 with no unique RAW
+
+**Archived L** (cross, 36.086/42, log `47fa6a16edda`), not O.
+[Preview release](nikon-stream-cfg.md#stream-cfg-preview) separates
+the original N-Log producer from the later START. Three MIPU epochs:
+
+1. Last matched log W1 FE164 at 37.344730736. The later W1 evaluation
+   at 37.378100736 has no matching store from its developer. FE166
+   at 37.385252208 is the last log job; end 37.418609152.
+2. Off starts at 39.887341000, writes both 1508×846 rings at
+   39.920711000, ends at 42.089761000. No FHD W1.
+3. Off FHD restarts at 43.856285000, **before** START 43.942959832.
+   Packet 3 still points to a prior log W1 FE136 at slot programming;
+   PX0 at 44.323624688 reads Off FE180, latest FE181.
+
+PX15 at 44.824174688 really reads packet 18, 9107E000 / 9127DE00.
+Both nonblank planes agree with W1 develop 199 from 6.078 ms earlier.
+Nevertheless **FE195 attribution is refuted**. Turn 29 selected
+D00D6600, not either measured W8 base. Of 5,343,106 input bytes
+counted with repetitions, the sealed journal attributes 3,078,356
+to W3, 1,250,738 to W4, 731,774 to other windows, 282,238 to
+unseen writers and **zero to MIPU**. Across 75,090 reads, 262 rows
+have multiple owners. Latest RAW 196; no single RAW age to report.
+Triplet seven still gets the three distinct queued pairs 21,19,20.
+That is an MMIO witness, not a transfer of W's worker observations.
+PX30's Off FE202 cannot repair this gap. No STOP or closure by 48 s.
+The analysis does not infer a color profile for the mixed image.
 
 <a id="decision-sixth"></a>
 ## C1.62 · the sixth triplet is not a second GOP
@@ -163,7 +194,9 @@ This is a before-STOP control, not an N-Log source or file verdict.
 Run separately for each private capture, with its adjacent log and
 original fixture, input dumps, W1, register files and cumulative row
 journal. For the repeat B use the [G2 schedule](nikon-stream-cfg.md#stream-cfg-same)
-and the same observer. For H use late, Off, two_gops with the same
+and the same observer. R uses the pinned passive decision ELF.
+The archived L is the [cross schedule](nikon-stream-order.md#order-archive).
+For H use late, Off, two_gops with the same
 stop observer as brief. O/X/W/E/D and G/T follow the
 [stream recipes](nikon-stream-boundary.md). No new guest is needed
 for a regression replay.
@@ -191,12 +224,13 @@ of triplet six **before** its read while 19–21 are also available?
   "label":"Compare copied Y/C addresses with their W1 owners at programming and consumption",
   "anchor":"nikon-decision-frames",
   "runs":{"C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"},"C1.70":{"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"}},
-  "conditions":"Independent stock C1.70 G2/B and S, C1.62 O and passive repeats, D, G/T, manual Off controls. First IDRs, not arbitrary later substitutions.",
+  "conditions":"Independent stock C1.70 G2/B/R and S, C1.62 archived L, O and passive repeats, D, G/T, manual Off controls. First IDRs, not arbitrary later substitutions.",
   "limits":"Modeled production and consumption to 48 s. Passing replay does not establish a closed MOV, continuous log recording or hardware behavior.",
   "scripts":["scripts/check_nikon_decision_frames.py","scripts/check_nikon_owner.py","scripts/check_nikon_stream.py","scripts/check_nikon_stream_boundary.py","scripts/check_nikon_stream_cfg.py","scripts/check_nikon_stream_order.py","scripts/check_nikon_producer.py","scripts/check_nikon_fidelity.py","scripts/check_nikon_lineage.py","scripts/trace_nikon_stream_worker.py","scripts/run_w8_full_movie.py","scripts/check_w8_row_selection.py"],
   "nodes":[
     {"id":"claim.nikon-decision-queued","builds":["C1.70"],"label":"In G2 and B packet 18 names a prior log W1 at enqueue and slot programming but PX15 consumes the later Off replacement.","anchor":"decision-queued","hypothesis":"supported","evidence":["static","emulated"]},
     {"id":"claim.nikon-decision-stale","builds":["C1.70"],"label":"In G2 and B the running Off stream still gives FE132 after FE154 when packet 33 reuses packet 4 and turn 41 does not write W1.","anchor":"decision-stale","hypothesis":"supported","evidence":["emulated"]},
+    {"id":"claim.nikon-decision-cross","builds":["C1.62"],"label":"In archived cross L the nonblank second AVC input is attributable to a single current RAW generation.","anchor":"decision-cross","hypothesis":"refuted","evidence":["emulated"]},
     {"id":"claim.nikon-decision-sixth","builds":["C1.62"],"label":"W puts an unwritten pair first in triplet six. G and T each put the same completed packet 16 in all three positions after MIPU ends.","anchor":"decision-sixth","hypothesis":"supported","evidence":["emulated"]},
     {"id":"claim.nikon-decision-manual","builds":["C1.70"],"label":"The two_gops Off control consumes FE228 and FE251 after START and before manual STOP.","anchor":"decision-manual","hypothesis":"supported","evidence":["emulated"]},
     {"id":"claim.nikon-decision-frozen","label":"A successful queue copy freezes the image that the next corresponding IDR will consume.","anchor":"nikon-decision-frames","hypothesis":"refuted","evidence":["static","emulated"]}
@@ -205,6 +239,7 @@ of triplet six **before** its read while 19–21 are also available?
     ["exp.nikon-decision-frames","depends_on","exp.nikon-stream-boundary"],
     ["claim.nikon-decision-queued","depends_on","claim.nikon-stream-same"],
     ["claim.nikon-decision-stale","depends_on","claim.nikon-owner-reuse"],
+    ["claim.nikon-decision-cross","depends_on","claim.nikon-stream-preview"],
     ["claim.nikon-decision-sixth","depends_on","claim.nikon-stream-blank"],
     ["claim.nikon-decision-sixth","depends_on","claim.nikon-stream-underrun"],
     ["claim.nikon-decision-sixth","depends_on","claim.nikon-stream-second"],

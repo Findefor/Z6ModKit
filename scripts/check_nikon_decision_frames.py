@@ -116,6 +116,17 @@ def load(index, read, packet, jobs, writes, start, stop):
     return report
 
 
+def smaller_transition(epochs, preview, narrow, dev):
+    """Distinguish O's reduced restart from L's separate later Off FHD restart."""
+    require(len(epochs) == (3 if narrow else 2) and epochs[1]['name'] == 'off'
+            and epochs[0]['end'] < epochs[1]['t'] < preview, 'unexpected smaller restart')
+    if narrow:
+        require(preview < epochs[1]['end'] < epochs[2]['t'] == narrow[0]['time']
+                and epochs[2]['name'] == 'off' and len(narrow) >= 2
+                and narrow[0]['dev'] == dev+1 and not narrow[0]['stores']
+                and narrow[1]['stores'], 'wrong Off return after preview')
+
+
 def channels(root, cfg, image, lines, jobs, writes, reads):
     build = cfg['build']
     loads = prod.windows(lines, build, image)
@@ -136,8 +147,7 @@ def channels(root, cfg, image, lines, jobs, writes, reads):
     preview = None
     if small:
         preview = prod.preview(small, wide[-1]['dev']+1)
-        require(len(epochs) == 2 and epochs[1]['name'] == 'off' and not narrow
-                and first['end'] < epochs[1]['t'] < preview, 'unexpected smaller restart')
+        smaller_transition(epochs, preview, narrow, wide[-1]['dev']+1)
     require([r for r in fe if not r[1]] == ([(epochs[1]['t'], 0, 1516, 854, 0)] if small else []),
             'orphan smaller render')
     rows = [s.split() for s in lines if s.startswith('RS ')]
@@ -214,7 +224,7 @@ def verified_rows(root, lines, jobs, writes, reads, sixth, results, epochs):
     for t in sixth:
         earlier_planes(lines, t['pair'], t['at_px15'], reads[15]['time'])
     for index, read in reads.items():
-        if index > 30 or read['generation'] is None:
+        if index > 30 or read['writer'] is None:
             continue
         w = writes[read['writer']]
         targets.add(w['develop'])
@@ -224,7 +234,10 @@ def verified_rows(root, lines, jobs, writes, reads, sixth, results, epochs):
                 and [s for s in lines if s.startswith('DI ') and int(s.split()[2]) == index] ==
                 ['DI %d %d %d %s %s %s' % (read['time'], index, read['slot'], *read['pair'],
                                              fidelity.digest(frame))], 'different IDR tap or W1 bytes')
-    bound = {w['develop']: w for w in writes if w['develop'] in targets and w['status'] == 'matched_scope'}
+    selected_devs = {writes[r['writer']]['develop'] for k, r in reads.items()
+                     if k <= 30 and r['writer'] is not None}
+    bound = {w['develop']: w for w in writes if w['develop'] in targets
+             and (w['status'] == 'matched_scope' or w['develop'] in selected_devs)}
     if not bound:
         return {}
     seals = [(int(r[2]), int(r[3]), r[4]) for r in map(str.split, lines)
@@ -236,6 +249,13 @@ def verified_rows(root, lines, jobs, writes, reads, sixth, results, epochs):
         job, bus = jobs[dev], w['bus']
         row = dict(develop=dev, iip_turn=bus['turn'], w8_base=bus['base'], w1_ns=w['time'],
                    bytes=bus['bytes'], pitch=job['pitch'], stores=job['stores'], generation=job['raw'])
+        if w['status'] != 'matched_scope':
+            row['generation'] = None
+            proof = lineage.observe(data, row, lines, None, calls, jobs,
+                                    {v['develop']: v for v in writes})
+            results[dev] = dict(raw=None, reads=proof['read_count'], base=bus['base'],
+                                mixed_rows=proof['mixed_rows'], buckets=proof['buckets'])
+            continue
         proof = lineage.observe(data, row, lines, None, calls, jobs, {})
         prior = data[:proof['read_events'][0]]
         stores = prior[prior['kind'] == lineage.STORE+128+dev]
@@ -253,10 +273,11 @@ def verified_rows(root, lines, jobs, writes, reads, sixth, results, epochs):
 
 # Independently pinned passive decision observer; no CLI override.
 DECISION = 'aafa5d67a95b3efb44acf554972fadcb7909985d1e9de4d670710ad116437ebe'
+CADENCE = 'a49440c55774c1266dc4b127319f50666c2fefb6db111f1abf89282f43ef4449'
 
 
 def observer_matches(cfg):
-    if cfg['binary'] in (prod.EXPECTED, DECISION):
+    if cfg['binary'] in (prod.EXPECTED, DECISION, CADENCE):
         return True
     # Stage 35 passive witnesses are applicable only to the archived C1.62 withdrawal.
     return (cfg['build'], cfg['arm'], cfg['schedule']) == ('C1.62', 'drop', 'single_162') and \
