@@ -46,6 +46,17 @@ class StartInheritance(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'unknown EG master'):
             start.rom_checks(b'not firmware', self.build)
 
+    def test_format_read_window(self):
+        pointers = (0x1000, 0x2000, 0x3000)
+        reads = {0x1004, 0x2005}
+        start.check_format_reads(reads, *pointers)
+        for missing in (set(), {0x1004}, {0x2005}):
+            with self.assertRaisesRegex(ValueError, 'witness'):
+                start.check_format_reads(missing, *pointers)
+        for offset in (0xac, 0x46c, 0x46e, 0x46f, 0x4d8):
+            with self.assertRaisesRegex(ValueError, 'probe bytes'):
+                start.check_format_reads(reads | {0x3000+offset}, *pointers)
+
     def test_metadata_copy_mismatch(self):
         tags = ('admit', 'copy_src', 'copy_dst', 'lower', 'opener', 'accepted', 'finished')
         sequence = [dict(tag=tag, time_ns=i, state=dict(regs=[0]*16, copy='0'*64,

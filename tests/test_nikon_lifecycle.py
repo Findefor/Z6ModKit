@@ -10,6 +10,25 @@ from run_nikon_lifecycle import source
 
 
 class TestLifecycle(unittest.TestCase):
+    def test_rgb_after_link_not_just_after_chooser(self):
+        rows = [dict(tag=k, t=t) for k, t in [('profile', 10), ('0x3300', 20), ('selector', 25)]]
+        def verify(lo, hi, off_end=5):
+            life.check_loads([(1, off_end, 'off'), (lo, hi, 'nlog')], 'nlog', rows, 'Q', [])
+        verify(30, 40)
+        for times in [(12, 15), (19, 21), (21, 24), (25, 30), (30, 40, 11)]:
+            with self.assertRaises(ValueError):
+                verify(*times)
+
+    def test_early_log_must_be_complete_before_key_and_job(self):
+        rows = [dict(tag=k, t=t) for k, t in [('0x3300', 6), ('selector', 7), ('profile', 8), ('key', 12)]]
+        loads = [(1, 5, 'off'), (9, 11, 'nlog')]
+        life.check_loads(loads, 'nlog', rows, 'E', [['VF', '13']])
+        with self.assertRaisesRegex(ValueError, 'first job'):
+            life.check_loads(loads, 'nlog', rows, 'B', [['VF', '10']])
+        rows[-1]['t'] = 10
+        with self.assertRaisesRegex(ValueError, 'first key'):
+            life.check_loads(loads, 'nlog', rows, 'E', [['VF', '13']])
+
     def test_matched_inputs(self):
         base = {str(n): str(n) for n in range(8)}
         base['card.img'] = 'card'

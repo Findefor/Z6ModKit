@@ -219,6 +219,15 @@ retry, rule input key list, mask, owner, prefix, slot, BLX and cache);
 restored checks pass. The original [transition controls](../../scripts/check_nikon_movie_gate.py)
 do not simulate a card or RTOS.
 
+The initial chooser-only check accepted two false histories on each
+build: Q's last six RGB writes moved to 38.800 s (before 3300), and
+E's two N-Log uploads moved past the first key. Both now fail. Require
+complete log/HLG sets after selection, link qualification and the link
+selector; in B/E require the first complete set before the first job
+and in E before the first key. The stop, RGB and job clocks must agree
+with record-guest log order. The seven saved fields match at every
+sampled stop. All 24 original captures still pass.
+
 * Before the matched test, the four expanded and one reduced
   [previous runs](nikon-rec-state.md) passed guest replay again.
   Four host failures remain failures, one host PASS. Removing the
@@ -271,6 +280,7 @@ proves neither. Hardware NO-GO.
     {"id":"claim.nikon-lifecycle-stop","label":"STOP independently dispatches the first changed candidate even before the 3300 qualification rises.","anchor":"lifecycle-requests","hypothesis":"supported","evidence":["static","emulated"]},
     {"id":"claim.nikon-lifecycle-mask","label":"The STOP dirty wake executes but mask 80h vetoes scheduling; after clear the same 19 descriptors prefix the 216 transferred entries.","anchor":"lifecycle-gate","hypothesis":"supported","evidence":["static","emulated"]},
     {"id":"claim.nikon-lifecycle-active","label":"The tested late HPD schedules deliver N-Log RGB to an active recording developer job.","hypothesis":"refuted","evidence":["emulated"]},
+    {"id":"claim.nikon-lifecycle-upload","label":"In Q, the first complete log RGB upload follows 3300 qualification, not just the earlier profile choice.","anchor":"lifecycle-gate","hypothesis":"supported","evidence":["emulated"]},
     {"id":"question.nikon-lifecycle-overlap","label":"Can an unqualified log state reach both upper recheck and active RGB programming on a ready-card path?","hypothesis":"open","evidence":["unverified"]}
   ],
   "edges":[
@@ -286,6 +296,8 @@ proves neither. Hardware NO-GO.
     ["claim.nikon-lifecycle-mask","depends_on","claim.nikon-lifecycle-stop"],
     ["claim.nikon-lifecycle-mask","depends_on","claim.avc-profile-publish"],
     ["claim.nikon-lifecycle-active","depends_on","claim.nikon-lifecycle-mask"],
+    ["claim.nikon-lifecycle-upload","depends_on","claim.nikon-lifecycle-mask"],
+    ["question.nikon-lifecycle-overlap","depends_on","claim.nikon-lifecycle-upload"],
     ["question.nikon-lifecycle-overlap","depends_on","claim.nikon-lifecycle-active"],
     ["question.nikon-lifecycle-overlap","depends_on","claim.nikon-recheck-bl"]
   ]

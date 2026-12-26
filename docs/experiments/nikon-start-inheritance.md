@@ -69,6 +69,13 @@ of the four probe offsets or +4D8. Change only record +5 to 2 on
 the first case: **0**. The probe bytes are arbitrary metadata,
 not log activation. No conclusion about the upstream profile gate.
 
+**Observation control.** The first verifier stopped at the return and
+filtered out the callee by PC, so its empty read set was not evidence.
+On both masters the corrected hook spans the BL through its return,
+without a PC filter. All five calls per build read format +4 and the
+copied outer record +5; none reads the five inner probes. An empty set,
+either missing witness or any injected probe read fails the check.
+
 <a id="nikon-start-selector"></a>
 ## Independent live-format selectors
 
@@ -183,6 +190,11 @@ from TP, ignoring single steps. Match every selected DDC probe to
 that timeline and its recorded PC; use the W times only as absolute
 boundaries for X. Do not join the two executions.
 
+For W and X on both builds the two paused barriers and two normal
+process exits pass independently of guest results. Checking resets
+alone formerly accepted a nonzero record exit. In-memory replays now
+classify that exit as FAIL and absent exit evidence as BLOCKED.
+
 The copy input and output hashes match over the complete 33E8h
 payload; the observed bytes +0,+1,+107,+AC,+46C,+46E,+46F,+4D8
 are 2,0,0,0,0,0,0,0. A live mode input separately reads
@@ -285,11 +297,12 @@ a saved selection, a wide pitch or a metadata copy.
   "label":"Post-admission metadata, wide frame preparation and IIP selection across START",
   "anchor":"nikon-start-inheritance",
   "runs":{"C1.70":{"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"},"C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"}},
-  "scripts":["scripts/run_nikon_lifecycle.py","scripts/check_nikon_start_inheritance.py","scripts/check_nikon_late_rec.py","scripts/check_nikon_lane.py","scripts/check_nikon_fidelity.py","scripts/check_nikon_w8_transition.py","scripts/check_nikon_cold.py","scripts/compare_hdmi_card.py","scripts/run_w8_full_movie.py","scripts/movie_jpeg_consumer.py"],
+  "scripts":["scripts/run_nikon_lifecycle.py","scripts/run_nikon_ddc.py","scripts/check_nikon_start_inheritance.py","scripts/check_nikon_late_rec.py","scripts/check_nikon_lane.py","scripts/check_nikon_fidelity.py","scripts/check_nikon_w8_transition.py","scripts/check_nikon_cold.py","scripts/compare_hdmi_card.py","scripts/run_w8_full_movie.py","scripts/movie_jpeg_consumer.py"],
   "conditions":"Independent FHD30 Off cold guests with modeled HPD, card, sensor and codec, and separate stock post-admission copy and selector slices with synthetic RAM.",
   "limits":"The metadata copy is not the live frame configuration. No admitted effective N-Log START, physical signal, complete RGB upload or job-9 execution inferred from selector entries.",
   "nodes":[
     {"id":"object.nikon-start-copy","label":"Original 33E8h recording context copy call","anchor":"nikon-start-copy","space":"runtime-code","addresses":{"C1.70":"0x1045A710","C1.62":"0x1045983C"}},
+    {"id":"object.nikon-start-format","label":"Local format and family checker after the metadata copy","anchor":"nikon-start-copy","space":"runtime-code","addresses":{"C1.70":"0x1045A4E4","C1.62":"0x10459610"}},
     {"id":"claim.nikon-start-context","label":"The post-admission path copies and relinks the metadata context, then the local format check rejects a changed family but not the tested metadata probe bytes.","anchor":"nikon-start-copy","hypothesis":"supported","evidence":["static","emulated"]},
     {"id":"claim.nikon-start-phase","label":"In the isolated FHD wide Off selector with +4D8=1, phase 0 and 3 both give mode 11, job 9 and pitch 3024.","anchor":"nikon-start-selector","hypothesis":"supported","evidence":["static","emulated"]},
     {"id":"claim.nikon-start-replace","label":"An accepted START after a settled wide Off preview necessarily replaces the observed W8 pool or commits a new channel-8 layout by STOP.","anchor":"nikon-start-archive","hypothesis":"refuted","evidence":["emulated"]},
@@ -299,6 +312,8 @@ a saved selection, a wide pitch or a metadata copy.
   ],
   "edges":[
     ["exp.nikon-start-inheritance","depends_on","exp.nikon-late-rec"],
+    ["claim.nikon-start-context","depends_on","object.nikon-start-copy"],
+    ["claim.nikon-start-context","depends_on","object.nikon-start-format"],
     ["claim.nikon-start-phase","depends_on","claim.nikon-route-phase"],
     ["claim.nikon-start-replace","depends_on","claim.nikon-late-retain"],
     ["claim.nikon-start-init","depends_on","claim.nikon-start-replace"],

@@ -282,6 +282,27 @@ def recording(rows, trace, events, lines, cfg, arm, sources):
     return dict(accepted=a['t'], stop=f['t'], close=closes['close'])
 
 
+def check_loads(loads, tone, rows, arm, jobs):
+    """Keep property selection, link qualification and complete uploads distinct."""
+    require(loads[0][2] == 'off' and loads[-1][2] == tone
+            and all(0 < lo < hi <= 48*NS for lo, hi, _ in loads)
+            and all(a[1] < b[0] for a, b in zip(loads, loads[1:])), 'RGB commit order')
+    if tone == 'off':
+        require(all(k == tone for _, _, k in loads), 'unexpected RGB profile')
+        return
+    choice = pick(rows, 'profile')[-1]['t']
+    link = one(rows, '0x3300')['t']
+    selector = pick(rows, 'selector')[-1]['t']
+    require(all((k == 'off' and hi < choice) or
+                (k == tone and lo > max(choice, link, selector)) for lo, hi, k in loads),
+            'RGB load crossed selection or preceded qualification')
+    if arm in 'BE':
+        complete = next(hi for _, hi, k in loads if k == tone)
+        require(jobs and complete < int(jobs[0][1]), 'no complete upload before first job')
+        if arm == 'E':
+            require(complete < pick(rows, 'key')[0]['t'], 'no complete upload before first key')
+
+
 def rgb(lines, root, folder, cfg, arm, rows):
     build = cfg['build']
     with (folder/'flash.img').open('rb') as flash:
@@ -303,10 +324,11 @@ def rgb(lines, root, folder, cfg, arm, rows):
         loads.append((int(group[0][1]), int(group[-1][1]), color.once(matches, 'unknown ROM window')))
     tone = 'hlg' if arm == 'H' else 'nlog' if arm in 'BDELRUQ' else 'off'
     choice = pick(rows, 'profile')[-1]['t']
-    require(loads[0][2] == 'off' and loads[-1][2] == tone and
-            all(k == ('off' if lo < choice else tone) and hi <= 48*NS for lo, hi, k in loads) and
-            all(a[1] < b[0] for a, b in zip(loads, loads[1:])), 'RGB commit order')
     jobs = [l.split() for l in lines if l.startswith('VF ') and l.split()[2] == 'job']
+    check_loads(loads, tone, rows, arm, jobs)
+    stamps = [int(q[1]) for q in map(str.split, lines) if q[:1] == ['RGB33']
+              or (len(q) >= 3 and (q[0], q[2]) in (('TP', 'stop'), ('VF', 'job')))]
+    require(all(a <= b for a, b in zip(stamps, stamps[1:])), 'mixed RGB/CPU/job clock')
     expected = tone if arm in 'BE' else 'off'
     pitch = 3024 if arm in 'BEWX' else 2016
     names = {f'regs-{q[3]}.bin' for q in jobs}
@@ -499,6 +521,8 @@ def capture(root, build, arm):
         require(fidelity.digest((folder/name).read_bytes()) == cfg['initial'][name], 'changed input')
     events, trace = [list(map(json.loads, (folder/(name+'.jsonl')).read_text().splitlines()))
                      for name in ('events', 'ddc')]
+    require(all(s.get(hex(k)) == v for _, _, s in trace for k, v in cfg['settings']),
+            'saved settings changed during observation')
     run = json.loads((folder/'run.json').read_text())
     require(run['events'] == events and run['keys'] == ('v@20,r@35,r@42' if arm == 'L'
             else ddc.SCHEDULES[schedule]) and bool(run['files']) == (arm not in 'ABEX'),

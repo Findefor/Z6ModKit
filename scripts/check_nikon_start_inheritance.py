@@ -11,6 +11,7 @@ from unicorn.arm_const import (UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_R0, UC_A
                                UC_ARM_REG_SP)
 
 import check_nikon_late_rec as late
+from run_nikon_ddc import host_status
 from check_nikon_cold import MASTERS, require
 from compare_hdmi_card import SITES as SELECTORS
 from run_w8_full_movie import PC
@@ -31,6 +32,13 @@ LOGS = {
         'normal': '6d4598491a4fdc5b2e8927a21b68775150c990faee81689853636ecb1b2e8bc4',
         'preview': 'd2908b3eeaca0641e4f10846ab86c4a072e27c005e2e33a3929ac4b4b6b38319'},
 }
+
+
+def check_format_reads(reads, fmt, outer, destination):
+    """Require positive format/family reads in the same BL as the negative probes."""
+    require({fmt+4, outer+5} <= reads, 'missing format or family witness')
+    require(all(destination+k not in reads for k in (0xac, 0x46c, 0x46e, 0x46f, 0x4d8)),
+            'format test read probe bytes')
 
 
 def rom_checks(image, build):
@@ -58,10 +66,8 @@ def rom_checks(image, build):
     reads = set()
 
     def observe(uc, access, addr, size, value, user):
-        if entry+0x4e <= uc.reg_read(UC_ARM_REG_PC):
-            reads.update(range(addr-destination, addr-destination+size))
+        reads.update(range(addr, addr+size))
 
-    cpu.hook_add(UC_HOOK_MEM_READ, observe, begin=destination, end=destination+SIZE-1)
     result = {}
     for label, flags, depth, tone, hlg, family in (
             ('pattern_a', 5, 0, 0, 0, 1), ('pattern_b', 1, 1, 0, 0, 1),
@@ -85,16 +91,22 @@ def rom_checks(image, build):
         cpu.reg_write(UC_ARM_REG_R5, args)
         cpu.reg_write(UC_ARM_REG_R6, args)
         cpu.reg_write(UC_ARM_REG_SP, 0x2000ff00)
-        reads.clear()
-        cpu.emu_start(entry | 1, entry+0x4e, count=200000)
-        require(cpu.reg_read(UC_ARM_REG_PC) == entry+0x4e, 'copy did not reach format test')
+        cpu.emu_start(entry | 1, entry+0x4a, count=200000)
+        require(cpu.reg_read(UC_ARM_REG_PC) == entry+0x4a
+                and cpu.reg_read(UC_ARM_REG_R0) == fmt and cpu.reg_read(UC_ARM_REG_R1) == state+4,
+                'copy did not reach format BL with expected arguments')
         require(cpu.mem_read(state+4, 4) == pack('<I', destination)
                 and cpu.mem_read(state+8, 0x8c) == cpu.mem_read(record+4, 0x8c)
                 and cpu.mem_read(destination, SIZE) == snapshot, 'metadata copy mismatch')
-        cpu.emu_start((entry+0x4e) | 1, entry+0x4e+2, count=5000)
-        require(cpu.reg_read(UC_ARM_REG_PC) == entry+0x50, 'missing checker return')
+        reads.clear()
+        hook = cpu.hook_add(UC_HOOK_MEM_READ, observe)
+        try:
+            cpu.emu_start((entry+0x4a) | 1, entry+0x4e, count=5000)
+        finally:
+            cpu.hook_del(hook)
+        require(cpu.reg_read(UC_ARM_REG_PC) == entry+0x4e, 'missing checker return')
+        check_format_reads(reads, fmt, state+4, destination)
         result[label] = cpu.reg_read(UC_ARM_REG_R0)
-        require(not reads.intersection({0xac, 0x46c, 0x46e, 0x46f, 0x4d8}), 'format test read probe bytes')
     require(result == dict(pattern_a=1, pattern_b=1, pattern_c=1, pattern_d=1, wrong_family=0),
             'unexpected local format gate: '+str(result))
     # Independent selector inputs, not the upper metadata copy.
@@ -276,7 +288,7 @@ def observed(path, build, preview):
     require(len(commits) == (1 if preview else 2) and commits[0]['store']['time_ns'] < 32*10**9
             and all(c['mode'] == 11 and c['pitch'] == 3024 for c in commits), 'not settled wide')
     result = dict(log=sha256(log.read_bytes()).hexdigest(), commits=[c['bus_ns'] for c in commits],
-                  host='FAIL' if config.get('quit_resets') else 'PASS')
+                  host=host_status(config))
     edges = ('admit', 'copy_src', 'copy_dst', 'lower', 'opener', 'accepted', 'finished')
     sequence = [r for r in timeline if r['tag'] in edges]
     if preview:
