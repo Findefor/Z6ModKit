@@ -3,6 +3,7 @@ from copy import deepcopy
 from pathlib import Path
 import sys
 import unittest
+from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 import check_nikon_lifecycle as life
@@ -89,6 +90,41 @@ class TestLifecycle(unittest.TestCase):
                 life.copy_list(0, True, prefix, *changed)
         with self.assertRaises(ValueError):
             life.copy_list(0, True, prefix[::-1], *args)
+
+    def test_pending_fields_follow_observer(self):
+        tags = ('resolved', 'resolve', 'scheduler_in', 'scheduler_gate', 'phase',
+                'schedule', 'transfer', 'transferred', 'worklist', 'dirty_notify',
+                'gate_skip', 'mask_clear', 'profile')
+        cpu = SimpleNamespace(read_memory=lambda address, size: bytes(size))
+        for mode in ('', '1', '2', '3', '4', '5'):
+            namespace = {}
+            exec(source(mode), namespace)
+            for tag in tags:
+                row = dict(tag=tag)
+                namespace['observe33'](SimpleNamespace(tag=tag), row, lambda n: 0,
+                                       lambda address, size=4: 0, cpu, 0, {})
+                life.check_pending([row], bool(mode))
+                if mode and tag in tags[:10]:
+                    for missing in (('n',), ('pending',), ('n', 'pending')):
+                        damaged = dict(row, pending=[1])
+                        for key in missing:
+                            del damaged[key]
+                        with self.assertRaises(ValueError):
+                            life.check_pending([damaged], True)
+                else:
+                    with self.assertRaises(ValueError):
+                        life.check_pending([dict(row, n=0, pending=[])], bool(mode))
+
+    def test_pending_capacity_is_not_an_empty_queue(self):
+        for count in (0, 19, 210, 216, 515, 516, 0xffffffff):
+            pending = [0]*count if count <= 515 else []
+            row = dict(tag='phase', n=count, pending=pending)
+            life.check_pending([row], True)
+            with self.assertRaises(ValueError):
+                life.check_pending([dict(row, pending=pending+[1])], True)
+        for count in (-1, True, 0x100000000, '0'):
+            with self.assertRaises(ValueError):
+                life.check_pending([dict(tag='phase', n=count, pending=[])], True)
 
     def test_observer_variants(self):
         for mode in ('', '2', '3', '4', '5'):
