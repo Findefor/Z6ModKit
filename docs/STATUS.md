@@ -4,7 +4,28 @@ Updated 26 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Can the stock camera record N-Log internally?
 
-**One fresh N-Log source in a closed guest MOV, C1.62 only.**
+**Stage 35 · two N-Log sources in one closed MOV: FAIL.** One verified
+source in the C1.62 closed guest file. Two other boots each reach AVC
+with FE155 and FE160, but neither closes. No physical-camera result.
+See the [lifecycle map](nikon/native-profile-lifecycle.md).
+
+* [Original graph](experiments/nikon-stream-cfg.md): START clears
+  1688, not the applied log transform. A later display update removes
+  a lane. The history merge restores tone but carries +AC=1; mode
+  21 exits, job 9 is released and MIPU stops before STOP.
+* [Two independent checks](experiments/nikon-stream-boundary.md):
+  PX15 reads both planes as zeros. Before it arrives, two failed
+  input pops have already put the stock worker into state 7. The
+  second IDR reaches the result ring but not staging.
+* [STOP owner](experiments/nikon-stream-stop.md): owner 4 is **not**
+  dispatcher phase 4. The internal key participates in posting the
+  latter. [Delay one Ex MCU packet](experiments/nikon-stream-wire.md)
+  and STOP moves by +408.411440 ms; graph release and end do not.
+* [Portability](experiments/nikon-stream-order.md): O handles the
+  first key before withdrawal. S reverses that order and admits Off.
+  The selected REC branches match after verified call relocation.
+
+### Stage 34 · C1.62 baseline
 [Stage 34 overlap](experiments/nikon-overlap.md): after HDMI withdrawal
 both REC checks pass while 1688 is still live. The actual register
 set survives its clear. FE155 reaches one modeled IDR; the other 14
@@ -24,9 +45,8 @@ properties, active register image and card consumer are different witnesses.
 * [Pending check](experiments/nikon-lifecycle.md#lifecycle-pending-validation):
   missing snapshots now fail in the required modes. The original 24
   controls pass. [External comparison](nikon/native-comparison.md).
-* **Next:** explain why the key and withdrawal handlers run in different
-  orders, where live CFG+AC changes, and what generates the internal
-  stop request. Do not treat 1688 or an encoder counter as pixel proof.
+* The earlier questions about +AC and the internal key are addressed
+  above. Do not treat 1688 or an encoder counter as pixel proof.
 
 ### Stage 33: [profile lifecycle and mode matrix](nikon/native-profile-lifecycle.md)
 
