@@ -51,8 +51,9 @@ state 4. The following notification with selector 3E passes the
 address of owner+D. The UI subscriber 10204E3C receives 0410003E.
 Its device handler subtracts 04100030; case E checks method +88
 and, only on success, writes byte values 2 and 5 at SP+20 and +21.
-The 44-byte message starting at SP+4 carries command 05000000 at
-+10 and these bytes at +1C. Payload 3, owner 4 and [2,5] are not
+The clear at 1020E61C / 1020E648 sets length 0x44. This **0x44-byte
+(68 decimal) message** spans 17 words at SP+4, with command 05000000 at +10
+and the two bytes at +1C. Payload 3, owner 4 and [2,5] are not
 the same number encoded in three places.
 
 <a id="stream-stop-queue"></a>
@@ -211,6 +212,46 @@ the callback with the dispatcher still in phase 3 ran at 40.000895840 /
 These cold controls distinguish the button path without using O's LR
 as an identity test. Their records alone do **not** show +118.
 
+**Static.** There is another source of command 05000000: 1020ECE6 /
+1020ED2C and 1020ECEE / 1020ED34 put R4 and R7 into SP+20 and +21.
+The case for R8=0A can replace the second byte with 6. The call at
+1020EE5E / 1020EEA4 uses the same copier as the internal command,
+but not the same caller. At 102A77F8 / 102A7BAC the size is **0x44
+(68 bytes)**. The actual input at the copy site, not the static
+alternative or the eventual key LR, identifies this message.
+
+**Emulated.** Both new manual captures use **brief** (39/40),
+not the archive’s H schedule (39/42). From the second press to receipt, bind
+the full source, allocated record, device submission and delivery as
+in T. At the copier CPU0 task 0100001F had R1=05000000, R7=1.
+The stored pair was [0,1]. Task 0100001E handled that same allocation
++1C. With object +108/+114/+118 = 6/0/1, the active branch took
+R1=1 to the handler. No prior 04180101, 0410003E, internal formation
+or owner 4 store appeared in the active phase. CPU1 task 0100001D
+took the owner work with byte 0 and went directly **3 → 5**.
+CPU0 task 0100001B selected 4 after dispatching prepare. Both 92-byte
+jobs match through successful copy, signal and dispatch; neither
+control needed an internal key to reach that path.
+
+| Extra GDB arm, virtual s or address | C1.62 | C1.70 |
+|---|---:|---:|
+| START | 39.331036400 | 39.331803576 |
+| Allocated message | C1F7D290 | C1F7FD28 |
+| Key | 40.000836616 | 40.000711384 |
+| Owner 5 store | 40.001257112 | 40.001032448 |
+| Prepare slot | C23D77F0 | C23DA434 |
+| Select 4 | 40.001857504 | 40.001663696 |
+| Stage copy return | 40.001981048 | 40.001826640 |
+| Stage slot | C23D784C | C23DA490 |
+| STOP | 40.002068616 | 40.001941680 |
+| Guest close | 40.936450360 | 40.982824184 |
+
+Both original H1 runs and both extra controls closed a MOV. The
+instrumented runs differed in STOP and close times. C1.62 also
+changed the MOV (6,608,136 → 6,627,422 bytes); C1.70 retained
+the archived MOV SHA-256. The control is the *manual branch*,
+not automatic N-Log shutdown on C1.70 or a hardware result.
+
 **Limit / next test.** T confirms the intermediate data flow under
 a changed schedule. This is not a causal result linking the graph
 teardown to 43040109. Test whether the [previously seen timer
@@ -218,14 +259,15 @@ path](nikon-ready-source.md) produces this 4000 wake in O,
 independently of the Ex MCU wait. Do not equate release
 of the CPU0 worker with creation of the ready notification.
 
-**Checks.** C1.62 X, D and T STOP paths PASS. C1.62 / C1.70 archived H1
-and W31800 controls PASS. Private in-memory negative mutations: X
+**Checks.** C1.62 X, D and T STOP paths PASS. C1.62 / C1.70 archived and
+new brief H1, W31800 controls PASS. Private in-memory negative mutations: X
 and D each rejected 16 changes to owner, allocation, +118, handler, selection and
 both queue paths. Seven more per arm tested wrong owner observation,
 RX position, deadline, digest, competing argument, slot and success
 on a full ring. T rejected 21 changes including key, CPU, reserve,
-relay, work byte, stage record and STOP tail. No guest input was
-modified. File closure and pixel provenance are separate questions.
+relay, work byte, stage record and STOP tail. Each manual run rejected
+15 key-to-STOP changes and 12 sender, payload and branch changes. No
+guest input was modified. File closure and pixel provenance are separate questions.
 
 ## Reproduce
 
@@ -283,7 +325,7 @@ call+5. These controls are **not** the uninstrumented O archive.
     {"id":"claim.nikon-stream-stop-owner","builds":["C1.62"],"label":"04160015(3) reaches the owner. The 3 to 4 movie transition and 0410003E lead to the internal UI key while the dispatcher is still in phase 3.","anchor":"stream-stop-trace","evidence":["static","emulated"],"hypothesis":"supported"},
     {"id":"claim.nikon-stream-stop-early","builds":["C1.62"],"label":"The observed 00 04 phase job was already queued before the internal key.","anchor":"stream-stop-trace","evidence":["emulated"],"hypothesis":"refuted"},
     {"id":"claim.nikon-stream-stop-paired","builds":["C1.62"],"label":"With the push moved to 38.1, the owner requests prepare before RX. CPU0 dispatches prepare and only then requests phase 4 after RX.","anchor":"stream-stop-paired","evidence":["emulated","inferred"],"hypothesis":"supported"},
-    {"id":"claim.nikon-stream-stop-manual","label":"Manual H1 reaches STOP without a preceding internal [2,5] key.","anchor":"stream-stop-manual","evidence":["emulated"],"hypothesis":"supported"}
+    {"id":"claim.nikon-stream-stop-manual","label":"Manual H1 sends [0,1] from CPU0, takes the active +118 branch and goes from owner 3 directly to 5 before the same phase-4 path.","anchor":"stream-stop-manual","evidence":["static","emulated"],"hypothesis":"supported"}
   ],
   "edges":[
     ["claim.nikon-stream-stop-owner","supports","question.nikon-overlap-stop"],
@@ -291,6 +333,7 @@ call+5. These controls are **not** the uninstrumented O archive.
     ["claim.nikon-stream-stop-owner","depends_on","claim.nikon-ready-sender"],
     ["claim.nikon-stream-stop-early","depends_on","claim.nikon-stream-stop-owner"],
     ["claim.nikon-stream-stop-paired","depends_on","claim.nikon-stream-stop-owner"],
+    ["claim.nikon-stream-stop-manual","depends_on","claim.nikon-stage-work"],
     ["exp.nikon-stream-stop","depends_on","claim.nikon-exmcu-stage4"],
     ["exp.nikon-stream-stop","depends_on","claim.nikon-stage-work"]
   ]
