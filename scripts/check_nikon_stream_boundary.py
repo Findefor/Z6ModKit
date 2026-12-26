@@ -286,6 +286,81 @@ def inner(lines, events, nals):
                 fallback_order=[19, 19, 19], result_slots=[16, 17, 18], last_staged=15)
 
 
+def relay_sets(sets, flag, movie, first, second):
+    """Other flags may share a bit number; a competing SET may combine several bits."""
+    senders = [(k, v) for k, v in sets if (v[1] == flag and v[2] & 0x1000)
+               or (v[1] == movie and v[2] & 0x4000)]
+    require(senders == [first, second], 'missing or competing relay SET')
+
+
+def bridge(lines, source):
+    """Follow the error tail call through both flag workers to the registered recipient."""
+    sites = {0x104a41f4: 'fault', 0x104a4208: 'tail', 0x10487c36: 'set',
+             0x104878c6: 'outer', 0x10487b68: 'reason', 0x104879ee: 'poll',
+             0x104879f8: 'load', 0x10487a1e: 'call', 0x10488006: 'callback',
+             0x10488026: 'forward', 0x1048804a: 'alternate', 0x10488134: 'init',
+             0x10488346: 'send', 0x10487cf2: 'register'}
+    records = list(witnesses(lines, sites))
+    flag, movie = 0xc1f56358, 0xc1f565c8
+    callback = 0x10488007
+    registered = one(records, 'register')
+    fault, tail = one(records, 'fault'), one(records, 'tail')
+    error, = [r for r in records if r['tag'] == 'notice' and r['regs'][0] == 0x420c0082]
+    require(registered['regs'][0] == callback and registered['regs'][14] == 0x1048818d
+            and registered['pos'] < fault['pos'] < tail['pos'] < error['pos']
+            and fault['regs'][0] == 4 and fault['regs'][4:6] == [0xc1808d50, 0x240]
+            and tail['regs'] == error['regs'] and tail['regs'][:3] == [0x420c0082, 0, 0x10487c0b]
+            and all(x['cpu'] == 1 for x in (registered, fault, tail, error)), 'not the worker tail call')
+    scope = [x for x in records if error['pos'] < x['pos'] < source and x['tag'] in sites.values()]
+    require([x['tag'] for x in scope] == ['set', 'outer', 'outer', 'reason', 'outer', 'poll',
+                                         'load', 'call', 'callback', 'forward', 'set', 'outer', 'send']
+            and all(x['cpu'] == 1 for x in scope), 'missing or competing relay')
+    post, ack, take, reason, tick, poll, load, call, entry, forward, finish, end, send = scope
+    for x, word in zip(scope, [1]*4+[0x501]*2+[0x502]*6+[0x503]):
+        data = lines[x['pos']-1].split()
+        require(data[:1] == ['OT35'] and sites[int(data[1], 16)] == x['tag']
+                and [int(v, 16) for v in data[2:]] == [word, callback, 1, 0x10000cf, 0x10000ce],
+                'different state or flag wrapper')
+    require(post['regs'][:2] == [flag, 0x1000] and post['regs'][13] == error['regs'][13]-0x410
+            and [x['regs'][0] for x in scope if x['tag'] == 'outer'] == [0x100, 0x1040, 0x10, 0x80]
+            and all(x['regs'][4] == flag for x in (ack, take, tick, end)) and reason['regs'][0] == 5
+            and reason['regs'][4:6] == [0xc181177c, 0x1040]
+            and take['regs'][13] == tick['regs'][13] == reason['regs'][13]+48
+            and all(x['regs'][13] == reason['regs'][13] and x['regs'][4:6] == [0xc181177c, 0x10]
+                    for x in (poll, load, call, entry, forward))
+            and load['regs'][0] == 1 and call['regs'][:3] == entry['regs'][:3] == [6, 0, callback]
+            and entry['regs'][14] == forward['regs'][14] == 0x10487a21
+            and forward['regs'][:2] == [movie, 0x4000], 'different reason or callback')
+    sets = [(k, [int(v, 16) for v in s.split()[1:]]) for k, s in enumerate(lines) if s.startswith('OF35 ')]
+    ready, = [r for r in records if r['tag'] == 'notice' and r['regs'][0] == 0x420c0003]
+    prior = [r for r in records if r['tag'] == 'notice' and r['regs'][0] == 0x420c0002
+             and r['pos'] < ready['pos']]
+    require(prior, 'missing consumption before group')
+    retired = prior[-1]
+    consumed, group, first, clock, second, done = [(k, v) for k, v in sets
+                                                  if retired['pos'] < k < send['pos']]
+    relay_sets(sets, flag, movie, first, second)
+    require(post['pos'] < first[0] < ack['pos'] and reason['pos'] < clock[0] < tick['pos']
+            and forward['pos'] < second[0] < send['pos']
+            and consumed[0] < ready['pos'] < group[0] < fault['pos']
+            and consumed[1] == [1, flag, 0x100, retired['regs'][13]-0x410, 0x10487c3b]
+            and group[1] == [1, flag, 0x40, ready['regs'][13]-0x410, 0x10487c3b]
+            and first[1] == [1, flag, 0x1000, post['regs'][13], 0x10487c3b]
+            and clock[1][:3] == [0, flag, 0x10] and clock[1][4] == 0x10373043
+            and second[1] == [1, movie, 0x4000, entry['regs'][13], 0x10487a21]
+            and second[0] < finish['pos'] < done[0] < end['pos']
+            and finish['regs'][:2] == [flag, 0x80]
+            and done[1] == [1, flag, 0x80, finish['regs'][13], 0x10487c3b], 'unrelated SET')
+    xp = [s.split() for s in lines[second[0]:source+1] if s.startswith('XP ')]
+    wake, receive = [[int(v, 16) for v in x[2:]] for x in xp]
+    r = send['regs']
+    require(wake[:3] == [0x104881ca, 1, 0x4000] and wake[6] == movie and wake[10] == r[13]+32
+            and r[:3] == [0, 0x43040109, 3] and r[4:6] == [0xc1811798, 0x4000]
+            and receive[:4] == [0x10491620, 1, 0x43040109, 3] and receive[10:12] == [r[13], 0x1048834b]
+            and send['pos']+1 == source, 'different movie sender or recipient')
+    return dict(error='420c0082', outer='1040', reason=5, callback=6, movie='4000', code=3)
+
+
 def check(original, guest):
     a, _, before, _, _, _, original_closed = envelope(original)
     cfg, folder, lines, rows, events, start, closed = envelope(guest)
@@ -307,6 +382,11 @@ def check(original, guest):
                destination=destination(lines, events, writes, reads, nals, times))
     if cfg['binary'] in (INNER, OUTER):
         out['underrun'] = inner(lines, events, nals)
+    if cfg['binary'] == OUTER:
+        import check_nikon_stream_stop as manual
+        path = manual.wire(lines, rows)
+        out['relay'] = bridge(lines, path['lines']['source'])
+        out['phase'] = {k: path[k] for k in ('decision', 'key', 'dispatch', 'stop')}
     return out
 
 
