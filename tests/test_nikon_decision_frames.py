@@ -97,10 +97,23 @@ class TestDecisionFrames(unittest.TestCase):
 
     def test_only_pinned_observers_and_scoped_archives(self):
         cfg = dict(build='C1.70', arm='drop', schedule='same_pair')
-        for binary in (frames.DECISION, frames.prod.EXPECTED):
+        for binary in (frames.DECISION, frames.CADENCE, frames.prod.EXPECTED):
             self.assertTrue(frames.observer_matches(dict(cfg, binary=binary)))
         for binary in ('0'*64, frames.INNER, frames.WIRE, frames.OUTER):
             self.assertFalse(frames.observer_matches(dict(cfg, binary=binary)))
         archive = dict(build='C1.62', arm='drop', schedule='single_162', binary=frames.INNER)
         self.assertTrue(frames.observer_matches(archive))
         self.assertFalse(frames.observer_matches(dict(archive, arm='late')))
+
+    def test_preview_can_end_before_a_distinct_fhd_restart(self):
+        epochs = [dict(end=4), dict(name='off', t=6, end=12), dict(name='off', t=15)]
+        fhd = [dict(time=15, dev=171, stores=[]), dict(time=16, dev=172, stores=[1, 2])]
+        frames.smaller_transition(epochs[:2], 8, [], 170)
+        frames.smaller_transition(epochs, 8, fhd, 170)
+        for t, dev in ((6, 170), (12, 170), (8, 169)):
+            with self.assertRaises(ValueError):
+                frames.smaller_transition(epochs, t, fhd, dev)
+        with self.assertRaises(ValueError):
+            frames.smaller_transition(epochs[:2], 8, fhd, 170)
+        with self.assertRaises(ValueError):
+            frames.smaller_transition(epochs, 8, [], 170)
