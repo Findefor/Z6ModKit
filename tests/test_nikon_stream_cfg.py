@@ -130,3 +130,54 @@ class TestStreamCfg(unittest.TestCase):
             altered[row] = tuple(args)
             with self.assertRaises(ValueError):
                 cfg.event_wait(altered, marked, result, event, handle)
+
+    def test_manager_handoff_needs_stack_and_later_state(self):
+        for build, phase, target, request, caller, relay in (
+                ('C1.70', 0, 21, 0xc237a754, 0x103d3045, 0x10321f1b),
+                ('C1.62', 3, 10, 0xc2377ad4, 0x103d2215, 0x103215a7)):
+            tags = ['mode_input', 'post34', 'take34', 'mode34', 'teardown34', 'stream_end']
+            rows = [dict(t=i, tag=k, cpu=0, phase=phase, regs=[0]*16, task34=[4, target, 2, 21])
+                    for i, k in enumerate(tags)]
+            select, post, take, mode, _, release = rows
+            select['regs'][0] = 0x8000
+            select['regs'][13:15] = [0x2050, cfg.LINK[build][3]]
+            post['task34'] = [2, 21, 2, 21]
+            post['regs'][:2] = [request, 0x8000]
+            post['regs'][13] = 0x2000
+            stack = post['task_stack'] = [0]*21
+            stack[9:11] = [caller, 0x8000]
+            stack[12] = stack[20] = target
+            stack[19] = relay
+            take['regs'][4] = 0x8000
+            mode['regs'][:2] = [21, 1]
+            self.assertEqual(cfg.manager_handoff(rows, release, build)['target'], target)
+            for i, name, j in ((0, 'regs', 0), (1, 'task_stack', 10), (1, 'task_stack', 12),
+                               (1, 'task_stack', 20), (2, 'task34', 1), (3, 'regs', 1),
+                               (4, 'task34', 3)):
+                altered = copy.deepcopy(rows)
+                altered[i][name][j] ^= 1
+                with self.assertRaises(ValueError):
+                    cfg.manager_handoff(altered, altered[-1], build)
+
+    def test_preview_tail_requires_unmarked_work(self):
+        tags = ['stream_end', 'refresh', 'node77_35', 'job_input', 'refresh', 'node77_35']
+        rows = [dict(t=cfg.EDGE+i, tag=tag, cpu=int(tag in ('node77_35', 'job_input')),
+                     phase=0, regs=[0]*16) for i, tag in enumerate(tags)]
+        release, first, x, wait, last, y = rows
+        for i, (frame, cb) in enumerate(((first, x), (last, y))):
+            work = frame['regs'][0] = 0x4000+i*0x100
+            frame['frame34'] = [0x8000+0x800*i, 131+i, 21, 0, 0, 1, 0x5000, 5, cfg.LOG, 1]
+            cb['regs'][:3] = [work, 0x1026b013, 0xc2bb10ac]
+            cb['node35'] = frame['frame34'][:5]+[i, 0]
+        wait['regs'][14] = cfg.LINKS['C1.70'][1]
+        wait['regs'][5:7] = [first['frame34'][0], first['regs'][0]]
+        restart = dict(tag='refresh', t=y['t']+1, frame34=[0x9000, 1, 10, 0, 0])
+        rows.append(restart)
+        self.assertEqual(cfg.preview_tail(rows, release, True)['skipped'], y['t'])
+        self.assertNotIn('skipped', cfg.preview_tail([release, first, wait, last, restart], release, False))
+        for i, name, j in ((1, 'frame34', 3), (2, 'regs', 0), (3, 'regs', 5), (4, 'frame34', 4),
+                           (5, 'node35', 5), (5, 'node35', 6), (6, 'frame34', 2)):
+            altered = copy.deepcopy(rows)
+            altered[i][name][j] ^= 1
+            with self.assertRaises(ValueError):
+                cfg.preview_tail(altered, altered[0], True)
