@@ -3,7 +3,7 @@ import argparse
 import json
 from pathlib import Path
 
-from check_nikon_stream import WIRE, INNER, OUTER, envelope, fidelity, one, prod, require
+from check_nikon_stream import WIRE, INNER, OUTER, envelope, fidelity, one, prod, require, stable_inputs
 from run_nikon_drain_stage import finalization, TAGS
 
 
@@ -300,6 +300,7 @@ def check(original, guest):
     times = controller(lines, rows, epoch, start['t'], stop)
     times.update(stop=stop, **prod.life.close_times(lines, cfg['build'], stop))
     _, writes, reads, nals = fidelity.traffic(lines, False, long_session=True, unbound=[])
+    stable_inputs(lines, writes, reads)
     require([sum(t < times[k] for t, _ in nals) for k in ('stop', 'close')] == [20, 23]
             and len(nals) == 329 and len(reads) == 22, 'emission population changed')
     out = dict(common=unchanged(before, lines), controller=times, writer=delivery(lines, nals),
