@@ -30,12 +30,13 @@ original binary, GPIO schedule and 48 s terminal checkpoint. Same
 | Closed MOV | dc6b3cdc4b3e7e9babde8ee631dfd5b64c2d74644b5dc6a51af9100423b505d0 |
 
 X adds order-only translated-code probes; W also observes the refill,
-two result cursors, worker and manager. Each independently matches
+two result cursors, worker and manager. E adds the flag relay to W.
+Each independently matches
 O's initial and final manifests (including events, DDC, run record
 and MOV) and **42,378** common lines in order through the tail.
 X's optional UI sample treated scalar R1 as an address. The observer
 guard rejected it before any memory read (22×3 diagnostics in defaults,
-30×3 in record). Do not use these words. W reads R0 instead, no
+30×3 in record). Do not use these words. W and E read R0 instead, no
 such diagnostics. This is measured agreement, not a guarantee of
 noninterference. G and T below change scheduling.
 
@@ -141,6 +142,43 @@ branch targets and neutralizing their encodings. Check controller
 and buffer literals separately. This does not transfer a runtime
 underrun, mode decision or recording outcome to C1.70.
 
+<a id="stream-relay"></a>
+## From refill failure to the internal STOP request
+
+**Prediction.** If the error drives the movie notification, the
+same boot must show reason 5, then callback 6 on the registered
+object, not the other 4000h path (callback 4) or initialization.
+A periodic wake alone would not explain the reason byte.
+
+**Static + emulated · C1.62 E, PASS.** Repeat the whole W check,
+then follow the relay and [STOP owner](nikon-stream-stop.md#stream-stop-trace)
+in E itself. The unclocked relay lies between the last slot write
+at 37.519093904 and SIF at 37.544898512, **before** PX15 and RX.
+Use CPU, register, stack and object observations, not those times
+as timestamps for individual branches. Hex masks below.
+
+| Executing path | Evidence on this boot |
+|---|---|
+| CPU1 refill worker | 104A41F4 sees state 4 and 240. After the state-7 store, 104A4208 tail-calls 10487C0A with (420C0082,0), same registers. 10487C36 sets **1000** on C1F56358. The preceding 420C0002 and 420C0003 set 100 and 40, respectively. |
+| CPU1 outer worker | 104878C6 receives 100, then **1040**. 10487B50 tests bit 12; 10487B68 stores **5** at C181177C+1. The low halfword changes 0001→0501. |
+| CPU0 → CPU1 | A subsequent **10** on the same wrapper (LR 10373043, compare the [timer path](nikon-ready-source.md)) wakes the worker. At 104879EE / 104879F8 the halfword advances 0501→0502. With reason 5, 10487A1E calls **6** via C1811780=10488007, the callback registered at 10487CF2. |
+| CPU1 callback | Entry 10488006, LR 10487A21, same SP and arguments. 10488026 sets **4000** on **C1F565C8**. The later 420C0001 sets 80 on the first wrapper. Neither 1048804A nor 10488134 supplies this wake. |
+| CPU1 movie worker | 104881CA receives 4000. 10488346 calls 1057B32A(0,43040109,3); receiver 10491620 sees 43040109(3), same SP and LR 1048834B. The next 1000 is on **C296B570**, a third object. |
+
+No competing SET for either critical bit on its own wrapper in
+the observed record. The snapshots 010000CF/010000CE describe
+the two wrappers, not independent proof of kernel task identity.
+Changing relay witnesses or adding competing SETs rejected 23/23
+private mutations. This links the two failed pops to an internal
+request, not to an immediate phase-4 post. **Inferred:** loss of
+production can explain the finite input queue; the observation
+does not prove an underrun is unavoidable whenever a graph retires.
+There is no need to invoke an Ex MCU response to explain this wake.
+
+**Static, both builds.** Twelve additional relay slices match with
+13 more direct branch checks (17 slices / 43 branches total), plus
+per-build literals. This is not a dynamic C1.70 error observation.
+
 <a id="stream-two"></a>
 ## Counterexample: two reads after one START, no closed file
 
@@ -207,7 +245,8 @@ Use the [producer recipe](nikon-producer.md), including its flags,
 unchanged pinned offline build, fresh private outputs and read-only
 inputs. O uses the original runner (SHA-256
 a12f920c31f5264a75820aada1a9bd33722dab219de3b6c89d158c824fc0ff76).
-For X/W relink with `relink_nikon_stream.py` / `--inner` respectively;
+Use `relink_nikon_stream.py` with no argument for X, `--inner`
+for W, or `--outer` for E (includes the inner observations);
 mount the existing patches at /patch and /owner. ELF hashes are
 pinned in the relinker. Use `run_nikon_stream.py` (SHA-256
 c5946c1e928d09d173739d485dedc144dde5ce4ab5a7c29d8d29a419a0f34fb1),
@@ -251,14 +290,15 @@ input starvation using a stock recording control with ongoing work.
   "label":"Separate lane teardown, an unfilled W1, stock refill failure and guest MOV publication",
   "anchor":"nikon-stream-boundary",
   "runs":{"C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"},"C1.70":{"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"}},
-  "conditions":"O cold replay; X/W passive and G/T GDB controls. Paired worker and manual H1 checks; S is a negative.",
+  "conditions":"O cold replay; X/W/E passive and G/T GDB controls. Paired worker and manual H1 checks; S is a negative.",
   "limits":"Run PASS is a bounded audit. Two-source file FAIL. Not hardware.",
   "scripts":["scripts/check_nikon_overlap.py","scripts/check_nikon_stream.py","scripts/check_nikon_stream_boundary.py","scripts/check_nikon_stream_stop.py","scripts/relink_nikon_stream.py","scripts/run_nikon_stream.py","scripts/trace_nikon_stream_worker.py","scripts/check_nikon_producer.py","scripts/check_nikon_fidelity.py","scripts/check_nikon_lineage.py","scripts/check_nikon_cold.py","scripts/nikon_stream_cfg_probe.py","scripts/nikon_stream_stop_probe.py","scripts/run_nikon_drain_stage.py"],
   "nodes":[
     {"id":"claim.nikon-stream-cold","builds":["C1.62"],"label":"The cold repeat and passive repeats reproduce O's closed single-source MOV.","anchor":"stream-cold","hypothesis":"supported","evidence":["emulated"]},
     {"id":"claim.nikon-stream-retirement","builds":["C1.62"],"label":"The changed selection reaches the manager, job 9 release and matched MIPU cancellation before STOP.","anchor":"stream-retirement","hypothesis":"supported","evidence":["emulated"]},
     {"id":"claim.nikon-stream-blank","builds":["C1.62"],"label":"PX15 loads zero Y and C from an assigned pair never taken before channel shutdown.","anchor":"stream-slot","hypothesis":"supported","evidence":["emulated"]},
-    {"id":"claim.nikon-stream-worker","label":"Selected refill, result and staging code matches after direct branch normalization.","anchor":"stream-worker","hypothesis":"supported","evidence":["static"]},
+    {"id":"claim.nikon-stream-worker","label":"Selected refill, result, staging and notification code matches after direct branch normalization.","anchor":"stream-worker","hypothesis":"supported","evidence":["static"]},
+    {"id":"claim.nikon-stream-relay","builds":["C1.62"],"label":"The 420C0082 error sets reason 5. The next tick invokes callback 6, leading to 43040109(3) before RX.","anchor":"stream-relay","hypothesis":"supported","evidence":["static","emulated"]},
     {"id":"claim.nikon-stream-underrun","builds":["C1.62"],"label":"In W two failed pops signal 200h. The worker completes group one then enters state 7 before the next IDR result.","anchor":"stream-worker","hypothesis":"supported","evidence":["static","emulated"]},
     {"id":"claim.nikon-stream-staging","builds":["C1.62"],"label":"The second IDR failed only after staging at the guest filesystem.","anchor":"stream-worker","hypothesis":"refuted","evidence":["emulated"]},
     {"id":"claim.nikon-stream-second","builds":["C1.62"],"label":"In separate G and T guests two different log sources reach AVC; the second reads a completed W1 after MIPU ends.","anchor":"stream-two","hypothesis":"supported","evidence":["emulated"]},
@@ -273,6 +313,9 @@ input starvation using a stock recording control with ongoing work.
     ["claim.nikon-stream-retirement","depends_on","claim.nikon-stream-handle"],
     ["claim.nikon-stream-blank","depends_on","claim.nikon-stream-retirement"],
     ["claim.nikon-stream-underrun","depends_on","claim.nikon-stream-worker"],
+    ["claim.nikon-stream-relay","depends_on","claim.nikon-stream-underrun"],
+    ["claim.nikon-stream-relay","supports","claim.nikon-stream-stop-owner"],
+    ["claim.nikon-stream-relay","supports","question.nikon-overlap-stop"],
     ["claim.nikon-stream-underrun","refutes","claim.nikon-stream-staging"],
     ["claim.nikon-stream-second","depends_on","claim.nikon-overlap-w8-rows"],
     ["claim.nikon-stream-second","depends_on","claim.nikon-stream-intact"],

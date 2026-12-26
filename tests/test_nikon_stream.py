@@ -15,6 +15,16 @@ import run_nikon_stream as capture
 
 
 class TestStream(unittest.TestCase):
+    def test_notice_relay_checks_combined_masks_and_wrapper(self):
+        error = (5, [1, 100, 0x1000, 20, 33])
+        movie = (8, [1, 200, 0x4000, 40, 55])
+        other = (9, [1, 300, 0x1000, 40, 55])
+        boundary.relay_sets([error, movie, other], 100, 200, error, movie)
+        for bad in ([movie], [movie, error], [error, movie, (10, [0, 200, 0x4040, 0, 0])],
+                    [error, movie, (11, [1, 100, 0x1001, 0, 0])]):
+            with self.assertRaises(ValueError):
+                boundary.relay_sets(bad, 100, 200, error, movie)
+
     def test_pair_is_not_a_count(self):
         a = dict(index=0, verified=True, raw=3, raw_ns=70, load=90, digest='a')
         b = dict(index=15, verified=True, raw=17, raw_ns=101, load=111, digest='b', changes={'cb': 2})
