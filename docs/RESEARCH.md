@@ -1,5 +1,17 @@
 # Nikon Z6 II research notes
 
+**Stage 35 · why the second group is absent.** Start with the
+[cold control and row audit](experiments/nikon-overlap.md#overlap-w8-rows),
+then the [display update](experiments/nikon-stream-cfg.md) and
+[consumer boundary](experiments/nikon-stream-boundary.md). Loss
+of a fresh W1 and failure to stage another IDR have different
+witnesses. The [internal key](experiments/nikon-stream-stop.md)
+is not an already queued STOP. A [single packet shift](experiments/nikon-stream-wire.md)
+separates input timing from teardown; the [paired comparison](experiments/nikon-stream-order.md)
+separates admission order from image exposure. See the [external
+ledger](nikon/native-comparison.md#stage-35--queue-ownership-and-stop-acknowledgements)
+for hardware reports versus simulation.
+
 **Stage 34 · one original-START guest image, not continuous video.**
 [Producer lifecycle](experiments/nikon-producer.md) corrects the
 unqualified gap claim in #99. [Streaming dispatcher](experiments/nikon-job-route.md)

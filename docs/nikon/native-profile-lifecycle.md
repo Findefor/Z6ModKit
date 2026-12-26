@@ -1,5 +1,57 @@
 # Internal N-Log: where does compatibility actually get decided?
 
+## Stage 35 · A recording can outlive its image producer
+
+**C1.62, emulated.** In the cold O control, neither changing 1688
+nor running out of movie samples identifies the shutdown request.
+The [source and history audit](../experiments/nikon-stream-cfg.md)
+and [channel and worker observations](../experiments/nikon-stream-boundary.md)
+separate three decisions. Passive repeats retain the original file
+and timed records; extra GDB stops do not. Edges below describe the
+reproduced schedule, not all HDMI changes.
+
+```text
+accepted REC → START recalculation → live 1688=0, applied log survives
+display disable → template 5→1 → candidate → prior → restored candidate
+                  (tone restored, lane lost) → 21→10 → job 9 release
+                                                   ├─ IIP gated, row 1 not taken
+                                                   │       → PX15 reads zeros
+                                                   └─ MIPU cancel, ack, drain
+19 source entries → refill misses 20 and 21 → 0x240 → group one published
+                                             └────→ state 7, no group two
+                                                    → 420C0082 → reason 5
+next tick → callback 6 → movie wake 4000h → 43040109(3) before RX
+```
+
+In the [closed MOV](../experiments/nikon-stream-boundary.md#stream-slot)
+the only source remains FE155. The **first missing sample** reaches
+the result ring, not the staging queue. In two other boots a completed
+W1 is still readable after end: FE155 and FE160 are distinct actual
+AVC inputs with different test-bar pixels. Neither boot closes the
+file. Those IDRs cannot be added to the successful control.
+
+The [error relay](../experiments/nikon-stream-boundary.md#stream-relay)
+connects the observed misses to the internal request, not just
+their timestamps. That every graph change must exhaust the queue
+is **unverified**. The [movie owner](../experiments/nikon-stream-stop.md)
+is distinct from the phase worker. Its internal key [2,5]
+is a consequence of an earlier owner decision and participates
+in a later STOP. The [delayed packet](../experiments/nikon-stream-wire.md)
+lets the key and prepare post occur before RX but delays dispatch
+until the CPU0 wait returns. There is no fixed RX-to-STOP latency.
+
+**C1.70.** The [first key and HDMI report](../experiments/nikon-stream-order.md)
+are processed in the opposite order in S. Other C1.70 guests show
+that a first refusal alone does not preserve log until the second
+check. This is a control-plane difference, not a consequence of
+2.095 versus 1.0 modeled N-Log exposure. In the C1.70 G2 repeat the
+[preview manager](../experiments/nikon-stream-cfg.md#stream-cfg-same)
+already retires the stream while targeting 21 again. The display
+disable comes later. The first field that necessitates this rebuild
+is unknown. This compares different states, not proof of a new veto
+in the newer build. No C1.70 positive transfer or physical recording
+is established.
+
 ## Stage 34 · A ready card, two checks and two different clocks
 
 **C1.62 O, confirmed in the model only.** A first rejected key
@@ -38,9 +90,8 @@ smaller preview. On both builds the guest cancels an outgoing
 producer, not simply a menu flag. A typical later START therefore
 uses new Off work, not the previously settled log configuration.
 
-**Next:** find the prerequisite for the long interval in O using
-the first-key/handler dispatch and the source of +AC. Link the
-internal [2,5] request to its caller before attributing STOP.
+**Follow-up:** see stage 35 above for the first-key/handler order,
+the source of +AC and the internal [2,5] call.
 The [external reports](native-comparison.md) motivate independent
 reader checks; none establishes this stock mode on hardware.
 

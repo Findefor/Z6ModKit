@@ -6,6 +6,8 @@ from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
 
+import numpy as np
+
 from check_nikon_producer import (EDGE, KEYS, NS, OFF, color, cycles, ddc, fidelity, frames, life,
                                   master, observed, one, order, pick, require, snapshot,
                                   verify_flow, verify_transport, windows)
@@ -68,6 +70,14 @@ def store_pair(job):
                 int(s['c'], 16) == int(s['y'], 16)+1130*3024 for s in job['stores']),
             'wrong W8 plane pair')
 
+    # Compare only bytes written by this job, not pitch padding or later reuse.
+    starts = sorted(int(store[plane], 16) + row * job['pitch']
+                    for store in job['stores']
+                    for plane, height in zip(('y', 'c'), store['rows'])
+                    for row in range(height))
+    require(all(b - a >= 2014 for a, b in zip(starts, starts[1:])),
+            'overlapping W8 active rows')
+
 
 def population(active, writes, reads, nals):
     """O only. A W1 miss is not evidence that either W8 store may be absent."""
@@ -103,7 +113,19 @@ def picture(job, w, read, start, clear, stop):
     store_pair(job)
 
 
-def replay(root, cfg, model, lines, jobs, w):
+def recorded_pair(data, dev, job, before):
+    """Require the sealed row transactions on both rings, not just two summaries."""
+    store_pair(job)
+    selected = data[:before]
+    writes = selected[selected['kind'] == color.lineage.STORE+128+dev]
+    expected = np.sort(np.concatenate([int(s['y'], 16)+np.arange(1695)*job['pitch']
+                                       for s in job['stores']]))
+    require(len(writes) == len(expected) and np.all(writes['dev'] == dev)
+            and np.all(writes['size'] == 2014) and np.all(writes['ns'] == job['time'])
+            and np.array_equal(np.sort(writes['addr']), expected), 'missing sealed ring rows')
+
+
+def replay(root, cfg, model, lines, jobs, w, *, index=0):
     dev = w['develop']
     job = jobs[dev]
     g = job['raw']
@@ -126,8 +148,9 @@ def replay(root, cfg, model, lines, jobs, w):
                bytes=bus['bytes'], pitch=job['pitch'], stores=job['stores'], generation=g)
     proof = lineage.observe(data, row, lines, None, lineage.producer_calls(lines), jobs, {})
     require(proof['reader'] == 3 and not proof['mixed_rows'], 'not the shared IIP route')
+    recorded_pair(data, dev, job, proof['read_events'][0])
     surface = (root/f'w1-{dev}.bin').read_bytes()
-    require(len(surface) == color.W1_Y*3//2 and surface == (root/'input-0.bin').read_bytes()
+    require(len(surface) == color.W1_Y*3//2 and surface == (root/f'input-{index}.bin').read_bytes()
             and w['planes'] == [color.digest(surface[:color.W1_Y]), color.digest(surface[color.W1_Y:])]
             and w['taps'] == [surface[1920*525+260+200*i] for i in range(8)], 'different W1 planes')
     return color.digest(surface), proof['read_count']

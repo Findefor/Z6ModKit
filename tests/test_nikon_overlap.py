@@ -25,6 +25,25 @@ class TestOverlap(unittest.TestCase):
             bad[i] = dict(active[i], stores=[])
             with self.assertRaisesRegex(ValueError, 'W8'):
                 probe.population(bad, writes, reads, nals)
+        for i in (0, 8, 20):
+            first, second = active[i]['stores']
+            # Start Y1 on C0, at its last two/one bytes, or just beyond it.
+            # Also check the last C0 row.
+            for row in (0, 564):
+                for offset in (0, 2012, 2013, 2014):
+                    with self.subTest(raw=active[i]['raw'], row=row, offset=offset):
+                        y = int(first['c'], 16) + row * 3024 + offset
+                        other = dict(second, y=hex(y), c=hex(y + 1130 * 3024))
+                        bad = active.copy()
+                        bad[i] = dict(active[i], stores=[first, other])
+                        if row == 564 and offset == 2014:
+                            probe.store_pair(bad[i])
+                            probe.population(bad, writes, reads, nals)
+                        else:
+                            with self.assertRaisesRegex(ValueError, 'overlapping W8'):
+                                probe.store_pair(bad[i])
+                            with self.assertRaisesRegex(ValueError, 'overlapping W8'):
+                                probe.population(bad, writes, reads, nals)
         for first in (dict(writes[0], status='ambiguous_marker'), dict(writes[0], develop=147)):
             with self.assertRaisesRegex(ValueError, 'W1'):
                 probe.population(active, [first]+writes[1:], reads, nals)

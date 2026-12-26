@@ -158,13 +158,56 @@ Both are now rejected. Check **all** 21 W8 pairs, the 17 W1 outcomes
 by development, candidate, marker and status, and the complete 48 s
 population (329 emissions, 22 IDR reads), not only the published IDR.
 
-**What is still missing?** Firmware: a reproducible window on the
+<a id="overlap-w8-rows"></a>
+### Stage 35 · Are the two W8 stores independent within each job?
+
+**Static and emulated, C1.62 O.** Distinct Y bases do not imply
+disjoint writes. Predict that moving ring 1 onto ring 0's final C
+row will pass the old check but fail the revised check even for one
+shared byte. Exact adjacency must still pass. This is a validator
+test, not a change to the guest.
+
+The model writes each Y row and, for the first 565 rows, its C row.
+The [store observer](../../patches/nikon-fidelity.patch) counts
+successful writes per plane. For each of 21 jobs, compare 3,390
+half-open intervals starting at plane base + row × 3024, length
+2014. Exclude the 1010 padding bytes. All jobs use the same two
+disjoint address spans, including the gaps between rows:
+
+| Ring | Y | C | End exclusive |
+|---|---|---|---|
+| 0 | EDB82C00 | EDEC5020 | EE065E3E |
+| 1 | EF5A6A00 | EF8E8E20 | EFA89C3E |
+
+The same addresses recur at 21 strictly increasing job times.
+Each pair is written in order 0 then 1 at the same virtual time.
+FE165 is the last observed writer in this W8 population, not
+necessarily the last writer across all devices. The FE155 read
+history above is separate evidence. No simultaneous cross-ring
+alias in O; no inference about other layouts or hardware.
+
+On synthetic jobs and the parsed O population, move Y1 to C0
+and adjust C1 by the same displacement. For FE145, 153 and 165
+the original checks accepted all cases. Both revised checks reject
+the first C row and the final row with 2014, two or one shared
+bytes. Starting exactly after the final row passes. Starting after
+the first row still hits subsequent rows. The full O checker with
+the same final-row edits to in-memory store records gave nine
+rejections and three adjacent passes. Unmodified O and the C1.70
+producer matrix including S replayed byte-identical JSON. S is a
+regression control, not a positive test of this O-only criterion.
+
+**At the end of stage 34.** Firmware: a reproducible window on the
 primary build, its scheduler preconditions and the cause of the
 internal STOP. Model: uninterrupted input provenance beyond one IDR.
 Hardware: real sensor timing, packing, encoder reads and the camera's
 ability to sustain simultaneous work. Next compare the competing
 display and first-key handlers and the source of +AC on each side
 of that window, without overriding decisions or keeping a graph alive.
+See the follow-up [dispatch comparison](nikon-stream-order.md),
+[history and lane evidence](nikon-stream-cfg.md), [second IDR](nikon-stream-boundary.md)
+and [internal key](nikon-stream-stop.md). The latter is not evidence
+that a phase-4 job had already been posted.
 
 <details>
 <summary>Evidence graph</summary>
@@ -183,9 +226,10 @@ of that window, without overriding decisions or keeping a graph alive.
     {"id":"claim.nikon-overlap-start","builds":["C1.62"],"label":"With 3300 clear and 1688 still live, O passes the key condition and upper recheck and reaches accepted START on the ready card.","anchor":"overlap-accept","hypothesis":"supported","evidence":["emulated"]},
     {"id":"claim.nikon-overlap-transfer","builds":["C1.70"],"label":"At the same key times S admits while 1688 remains live.","anchor":"overlap-controls","hypothesis":"refuted","evidence":["emulated"]},
     {"id":"claim.nikon-overlap-picture","builds":["C1.62"],"label":"FE155 after START and after the typed clear still uses the measured log registers. Its current W8 and W1 feed the IDR in the closed guest MOV.","anchor":"overlap-pixels","hypothesis":"supported","evidence":["emulated"]},
+    {"id":"claim.nikon-overlap-w8-rows","builds":["C1.62"],"label":"The two W8 rings write disjoint active rows in each O job. All 21 pairs reuse those addresses at different times.","anchor":"overlap-w8-rows","hypothesis":"supported","evidence":["static","emulated"]},
     {"id":"claim.nikon-overlap-typed","builds":["C1.62"],"label":"The actual published source was acquired before 1688 cleared.","anchor":"overlap-pixels","hypothesis":"refuted","evidence":["emulated"]},
     {"id":"claim.nikon-overlap-continuous","builds":["C1.62"],"label":"All 15 stored samples in O have independently fresh sources.","anchor":"overlap-pixels","hypothesis":"refuted","evidence":["emulated"]},
-    {"id":"question.nikon-overlap-stop","builds":["C1.62"],"label":"Which original request produces the internal 2,5 key and STOP after the mode change?","hypothesis":"open","evidence":["unverified"]}
+    {"id":"question.nikon-overlap-stop","builds":["C1.62"],"label":"Does the observed refill-error path to the internal 2,5 key and STOP generalize beyond the O schedule?","hypothesis":"open","evidence":["unverified"]}
   ],
   "edges":[
     ["exp.nikon-overlap","depends_on","exp.nikon-producer"],
@@ -193,6 +237,7 @@ of that window, without overriding decisions or keeping a graph alive.
     ["claim.nikon-overlap-start","depends_on","claim.nikon-recheck-bl"],
     ["claim.nikon-overlap-start","depends_on","exp.nikon-output-request"],
     ["claim.nikon-overlap-picture","depends_on","claim.nikon-job-overlap"],
+    ["claim.nikon-overlap-picture","depends_on","claim.nikon-overlap-w8-rows"],
     ["claim.nikon-overlap-transfer","depends_on","claim.nikon-producer-drop"],
     ["claim.nikon-overlap-picture","depends_on","claim.nikon-overlap-start"],
     ["claim.nikon-overlap-picture","depends_on","claim.nikon-live-color-raw"],
