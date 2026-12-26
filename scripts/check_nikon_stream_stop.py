@@ -322,7 +322,68 @@ def stamp(lines, row):
                            'missing native timestamp')
 
 
-def wire(lines, rows):
+def work_ring(trace, end):
+    """Cold C1.62 X/D prefix. Reject interleaved copies: XP does not sample the header."""
+    pc = trace.pc
+    events = sorted(r for tag in ('put', 'ack', 'get') for r in trace.matches(tag, -1, end))
+    pending, jobs, failed = [], {}, []
+    active = None
+    for r in events:
+        if r.pc == pc['put']:
+            require(active is None and r.r0 == 0xc23d7274 and r.r1 == r.sp
+                    and r.r2 == 92 and r.cb == r.r4, 'overlap or unexpected work copy')
+            active = r
+        elif r.pc == pc['ack']:
+            require(active is not None and r.cpu == active.cpu and r.sp == active.sp and
+                    (r.r4, r.r5, r.r6, r.r7) == (active.r4, active.r5, active.r6, active.r7)
+                    and r.r0 == int(len(pending) < 60),
+                    'unmatched copy return or unexpected queue capacity')
+            if r.r0:
+                pending.append((active, r, len(pending)))
+            else:
+                failed.append(r)
+            active = None
+        else:
+            require(active is None and pending and r.cpu == 0, 'unbound work dispatch')
+            put, ack, ahead = pending.pop(0)
+            require((r.r1, r.cb, r.arg) == (put.cb, put.cb, put.arg)
+                    and r.r0 == 0xc23d728c + 92*(len(jobs) % 60),
+                    'different work order, payload or slot')
+            jobs[put.line] = dict(ack=ack.line, get=r.line, ahead=ahead, behind=len(pending), cb=put.cb)
+    require(active is None and not pending, 'work still pending at STOP')
+    return jobs, failed
+
+
+def contrast(trace, result, packet):
+    """Compare each observed branch with its own RX, never an RX from the other arm."""
+    at = result['lines']
+    rx, due = packet['rx_line'], packet['due_ns']
+    require(rx is not None and packet['sha'] == xp.origin.PUSH_SHA and not packet['reuse']
+            and due in (37_600_000_000, 38_100_000_000), 'wrong packet')
+    jobs, failed = work_ring(trace, at['stop'])
+    ready, stage = (jobs[at[tag]] for tag in ('submit', 'push'))
+    require(ready['get'] == at['get'] and stage['get'] == at['take']
+            and len(failed) == 44 and all(r.line < at['start'] for r in failed),
+            'wrong dispatch or failed work copies')
+    require(not any(put < rx < j['ack'] for put, j in jobs.items()), 'RX inside a work copy')
+    waiting = [j for j in jobs.values() if j['ack'] < rx < j['get']]
+    shape = (len(jobs), len(waiting), ready['ahead'], ready['behind'], stage['ahead'], stage['behind'])
+    if due == 37_600_000_000:
+        xp.ordered(at['source'], rx, at['movie'], at['key'], ready['ack'], at['get'])
+        require(result['decision'] is not None and shape == (869, 13, 0, 0, 0, 0)
+                and max(j['get'] for j in waiting) < at['movie'], 'different X queue or owner read')
+    else:
+        xp.ordered(at['source'], at['movie'], at['key'], ready['ack'], rx, at['get'])
+        require(result['decision'] is None and shape == (880, 29, 15, 13, 13, 0)
+                and waiting[15] is ready and all(j['cb'] == 0x10321ad5 for j in waiting[16:])
+                and all(stage['ack'] < j['get'] < stage['get'] for j in waiting[16:]),
+                'different D queue or owner read')
+    return dict(rx=packet['rx_ns'], depth_at_rx=len(waiting), dispatches=len(jobs),
+                ahead=[ready['ahead'], stage['ahead']], copy_bounds=xp.bracket(trace.lines, ready['ack']),
+                key_to_stop=result['stop']-result['key'])
+
+
+def wire(lines, rows, packet=None):
     """C1.62 translated-code arm: check the key and both jobs within this boot."""
     start, stop = one(rows, 'accepted'), one(rows, 'finished')
     key = pick(rows, 'key')[-1]
@@ -391,11 +452,15 @@ def wire(lines, rows):
                stamp(lines, invocation), phase.line, notice.line, hi, end.line)
     require(put.r6 == wrap.r0 and push.r6 == call.r1 and end.sp == stop['regs'][13]
             and end.lr == stop['regs'][14], 'wrong queue source or stop')
-    return dict(start=start['t'], key=key['t'], obj=hex(entry.regs[0]), active=test.regs[0],
-                decision=decision[0]['t'] if decision else None, dispatch=invocation['t'],
-                message=hex(copied.regs[0]), ready_slot=hex(get.r0), slot=hex(take.r0), stop=stop['t'],
-                lines=dict(movie=msg.line, key=kt, submit=put.line, get=get.line, choose=choose.line,
-                           push=push.line, take=take.line, stop=hi))
+    positions = dict(start=lo, source=source.line, movie=msg.line, key=kt, submit=put.line,
+                     get=get.line, choose=choose.line, push=push.line, take=take.line, stop=hi)
+    result = dict(start=start['t'], key=key['t'], obj=hex(entry.regs[0]), active=test.regs[0],
+                  decision=decision[0]['t'] if decision else None, dispatch=invocation['t'],
+                  message=hex(copied.regs[0]), ready_slot=hex(get.r0), slot=hex(take.r0),
+                  stop=stop['t'], lines=positions)
+    if packet is not None:
+        result['queue'] = contrast(x, result, packet)
+    return result
 
 
 def check(root, build, control=None):
@@ -405,7 +470,9 @@ def check(root, build, control=None):
         require(build == 'C1.62' and stream['deadline'] in (37600, 38100), 'unknown passive arm')
         with patch.object(producer, 'EXPECTED', WIRE):
             cfg, folder, lines, rows = observed(root, build)
-        xp.ledger(lines, stream['timed'])
+        data = xp.ledger(lines, stream['timed'])
+        packet, = [p for p in data['packets'] if p['due_ns'] == stream['deadline']*1_000_000
+                   and p['sha'] == xp.origin.PUSH_SHA]
     else:
         require(stream['observer'] == 'stop' and stream['deadline'] == 37600, 'wrong observer')
         with patch.object(life, 'bind', bind):
@@ -427,7 +494,7 @@ def check(root, build, control=None):
     require(start['0x1688'] == int(auto) and
             [r['args'] for r in pick(rows, 'key')] == ([[0, 1], [0, 1], [2, 5]] if auto else [[0, 1], [0, 1]]),
             'wrong profile or incoming keys')
-    result = wire(lines, rows) if passive else analyze(rows, int(build == 'C1.62'), auto)
+    result = wire(lines, rows, packet) if passive else analyze(rows, int(build == 'C1.62'), auto)
     if run['files']:
         verify_flow(run['events'], build)
         close = life.close_times(lines, build, result['stop'])['close']
@@ -440,6 +507,8 @@ def check(root, build, control=None):
                 [e for e in after if e[0] in ('start', 'stop', 'fs_close', 'switch', 'moov', 'join', 'joined', 'close')]
                 == [['start', req[1], 1], ['stop', 0]], 'not a bounded STOP without closure')
         close = None
+    if passive:
+        require(bool(run['files']) == (stream['deadline'] == 37600), 'different X/D closure branch')
     if control:
         original, _, other, ref = observed(control, build)
         require(cfg['initial'] == original['initial'] and cfg['schedule'] == original['schedule']
