@@ -298,3 +298,49 @@ No external code ran and no dependency pin moved.
   establish a stock video curve.
 
 Hardware NO-GO.
+
+## Stage 34 · P5
+
+Read-only review of four GitHub projects. [Registry](external.json) links
+the exact commits, license blobs and open local questions. No external
+code ran, no dependency changed and no camera was accessed.
+
+**Z7 II.** [v0.44.0](https://github.com/JKWTCN/z7ii-extensions/releases/tag/v0.44.0)
+resolves to [dca7ab525ecb7f94f68f527086f4ba75521adb30](https://github.com/JKWTCN/z7ii-extensions/commit/dca7ab525ecb7f94f68f527086f4ba75521adb30),
+not the subsequent main merge. The guide, MIPU and writer blobs match
+the Stage 33 main revision. The [authors report](https://github.com/JKWTCN/z7ii-extensions/blob/dca7ab525ecb7f94f68f527086f4ba75521adb30/docs/movie-open-gate.md#L65-L68)
+that stills in standby and REC no longer show corruption and that a
+standby shot no longer resets 1372P to 1080p. Stills are 1920×1080;
+video remains 2058×1372. This is a Z7 II hardware report, not a local
+replay. The [still reader](https://github.com/JKWTCN/z7ii-extensions/blob/dca7ab525ecb7f94f68f527086f4ba75521adb30/extensions/plugins/movie_open_gate/open_gate_mipu.h#L258-L266)
+shifts both planes inside the expanded frame. The [writer](https://github.com/JKWTCN/z7ii-extensions/blob/dca7ab525ecb7f94f68f527086f4ba75521adb30/extensions/plugins/movie_open_gate/open_gate_native_writer.h#L131-L136)
+uses separate padded storage. Neither the common input nor the reported
+photo fix establishes a common release event or a shared color profile.
+
+**Modified Z6 II.** [xioi](https://github.com/xioi/z6ii-cinematic/blob/c0cde579b9b6b68b4ad73edf1087b3a9c84440b1/docs/research-notes.md#L2450-L2451)
+reports Open Gate MOV and extended MOV+ZRV recording, but pink noise
+on leaving the mode and a 16:9 thumbnail despite 3:2 playback. Keep
+the [earlier negative](https://github.com/xioi/z6ii-cinematic/blob/c0cde579b9b6b68b4ad73edf1087b3a9c84440b1/docs/research-notes.md#L2322):
+encoder counters advanced while preview failed, STOP did not respond
+and no MOV appeared. The [6774-picture mixed run](https://github.com/xioi/z6ii-cinematic/blob/c0cde579b9b6b68b4ad73edf1087b3a9c84440b1/docs/research-notes.md#L2436-L2439)
+was FHD, not proof of Open Gate frame identity. Master remains at the
+PolyForm Noncommercial 1.0.0 revision.
+
+**Other changes.** [qemu-expeed](https://github.com/abaeyens/qemu-expeed/blob/9f350dcae34a09c97e4c7d779d8bfd176cbbc71f/docs/z6ii_pins.rst#L1-L5)
+documents master pin assignments, including guesses. It adds no video
+queue evidence. [Wonder Lantern](https://github.com/WonderLantern/wonder-lantern-z30/blob/d17804c9d81e8b59c9b38392a299e06d1e5c3393/tools/mf_overlay.py#L1-L4)
+adds attribution to three MIT MF07 tools; the overlay is a live-view
+guide, not a codec input.
+
+**Offline discriminator.** On stock C1.70, hold the source generation
+and profile fixed. Compare standby, REC and STOP with and without a
+still request where admitted. Track graph creation, binding, teardown
+and re-entry separately for preview, still and recording. For each
+reader log active rows, Y/C intervals, stride, applied coefficients,
+actual reads and completion. Follow AVC enqueue, dequeue, return and
+first overwrite across a slot turn. A delayed return distinguishes
+independent leases from release on preview completion. Change size and
+profile separately; use padding, crop-only and metadata-only controls
+against marked pixels. A rejected request is not a second consumer.
+Repeat decisive cases on C1.62. The [direct-transfer rejection](../experiments/open-gate-transfer.md#open-gate-transfer)
+still stands. Hardware NO-GO.

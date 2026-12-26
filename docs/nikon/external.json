@@ -712,5 +712,77 @@
       "nlog.curve"
     ],
     "discriminator": "Hold RAW and profile fixed; compare sector boundaries and neutral controls against actual movie plane reads, not host output alone."
+  },
+  {
+    "repo": "JKWTCN/z7ii-extensions",
+    "branch": "main",
+    "sha": "dca7ab525ecb7f94f68f527086f4ba75521adb30",
+    "utc": "2026-12-25T17:57:43Z",
+    "license": "MIT",
+    "license_path": "LICENSE",
+    "license_blob": "011f20405c5d74de6edc0e65d1372a55277c2b13",
+    "locator": "docs/movie-open-gate.md#L65-L68",
+    "evidence": "author_hardware",
+    "delta": "Z7 II v0.44.0: authors report clean FHD stills in standby and REC, retained 1372P and 2058×1372 video.",
+    "comparison": null,
+    "focus": "question.nikon-w1-avc-lease",
+    "rules": [
+      "movie.codec"
+    ],
+    "discriminator": "Compare preview, still and AVC reads by generation before and after a still request. Check that the selected mode survives and that each reader completes before reuse."
+  },
+  {
+    "repo": "xioi/z6ii-cinematic",
+    "branch": "master",
+    "sha": "c0cde579b9b6b68b4ad73edf1087b3a9c84440b1",
+    "utc": "2026-12-23T13:32:15Z",
+    "license": "PolyForm Noncommercial 1.0.0; inspect per-file terms",
+    "license_path": "LICENSE",
+    "license_blob": "d0927ed6ca698aad1d1bda8bf25fc369c7dcd73b",
+    "locator": "docs/research-notes.md#L2450-L2451",
+    "evidence": "author_hardware",
+    "delta": "Modified Z6 II: reported Open Gate MOV and mixed recording success, but pink noise on exit and 16:9 thumbnails despite 3:2 playback.",
+    "comparison": null,
+    "focus": "question.open-gate-window",
+    "rules": [
+      "movie.codec"
+    ],
+    "discriminator": "Separate mode transition from capture. Check active rows and decoded markers independently of thumbnail aspect and encoder counters."
+  },
+  {
+    "repo": "abaeyens/qemu-expeed",
+    "branch": "main",
+    "sha": "9f350dcae34a09c97e4c7d779d8bfd176cbbc71f",
+    "utc": "2026-12-26T12:22:12Z",
+    "license": "GPL-2.0 text; or-later scope not established by COPYING alone",
+    "license_path": "COPYING",
+    "license_blob": "d159169d1050894d3ea3b98e1c965c4058208fe1",
+    "locator": "docs/z6ii_pins.rst#L1-L5",
+    "evidence": "source",
+    "delta": "Master Expeed pin survey includes uncertain entries; no new pixel or queue model.",
+    "comparison": null,
+    "focus": "question.nikon-w1-avc-lease",
+    "rules": [
+      "movie.codec"
+    ],
+    "discriminator": "Keep the model pinned; compare actual plane reads and returns, not pin labels."
+  },
+  {
+    "repo": "WonderLantern/wonder-lantern-z30",
+    "branch": "main",
+    "sha": "d17804c9d81e8b59c9b38392a299e06d1e5c3393",
+    "utc": "2026-12-26T13:05:23Z",
+    "license": "MIT root; Community and noncommercial exceptions, see NOTICE and file headers",
+    "license_path": "LICENSE",
+    "license_blob": "271883e49abae995d10e095b66e3ba4e3701c004",
+    "locator": "tools/mf_overlay.py#L1-L4",
+    "evidence": "source",
+    "delta": "Z30 MF07 live view tool gains copyright and attribution lines, not a recording route.",
+    "comparison": null,
+    "focus": "question.nikon-w1-avc-lease",
+    "rules": [
+      "movie.codec"
+    ],
+    "discriminator": "Distinguish preview overlays from encoded content by comparing actual AVC input with and without a preview consumer."
   }
 ]
