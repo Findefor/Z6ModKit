@@ -833,3 +833,17 @@ camera_*
 !/scripts/check_nikon_overlap.py
 !/tests/test_nikon_overlap.py
 !/docs/experiments/nikon-overlap.md
+!/docs/experiments/nikon-stream-cfg.md
+!/docs/experiments/nikon-stream-order.md
+!/docs/experiments/nikon-stream-stop.md
+!/docs/experiments/nikon-stream-wire.md
+!/scripts/check_nikon_stream_cfg.py
+!/scripts/check_nikon_stream_order.py
+!/scripts/check_nikon_stream_stop.py
+!/scripts/check_nikon_stream_wire.py
+!/scripts/nikon_stream_cfg_probe.py
+!/scripts/nikon_stream_stop_probe.py
+!/tests/test_nikon_stream_cfg.py
+!/tests/test_nikon_stream_order.py
+!/tests/test_nikon_stream_stop.py
+!/tests/test_nikon_stream_wire.py
