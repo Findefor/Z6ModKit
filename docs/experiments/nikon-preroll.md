@@ -50,7 +50,9 @@ every job, not pitch alone. Times are virtual seconds in each run.
 | First Off / pitch 2016 | FE133 at 39.829615000 | FE138 at 39.828601000 |
 | Accepted START | 39.914516184 | 39.914585744 |
 
-No MIPU jobs cover the gap between the last N-Log and first Off jobs.
+No **registered 2014×1130 VF jobs** cover that gap. The stronger
+original wording ("No MIPU jobs") was wrong: [stage 34](nikon-producer.md#producer-gap)
+finds a 1508×846 preview development, 136 / 141, written to both rings.
 The table bounds application; it does not timestamp the internal
 reconfiguration itself. A snapshot alone is not a pixel witness.
 The live path does **not** maintain N-Log through this transition.
@@ -143,7 +145,7 @@ python3 /tools/run_nikon_preroll.py capture "$build" /master /vendor /out/replay
   "conditions":"One record guest, in-process diagnostic pre-roll, HPD 22/36 s, REC 35/39 s. Same-cache commits and timed key presses. STOP 41.96 s on both builds plus C1.70 repeat. STOP 42 s publication negative on both builds.",
   "limits":"N-Log input was captured before disconnection. START only after Off. Not live or stock internal N-Log. Model 8-bit, explicit holds, partial CTTS; no hardware inference.",
   "nodes":[
-    {"id":"claim.nikon-preroll-transition","label":"After HPD removal, the cache admits before the snapshot changes; last observed N-Log job follows the snapshot. The first observed Off job precedes accepted START.","builds":["C1.70","C1.62"],"evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.nikon-preroll-transition","label":"After HPD removal, the cache admits before the snapshot changes; last measured FHD N-Log job follows the snapshot. The first measured FHD Off job precedes accepted START.","builds":["C1.70","C1.62"],"evidence":["static","emulated"],"hypothesis":"supported"},
     {"id":"claim.nikon-preroll-closed","label":"A single guest at STOP 41.96 s publishes all 60 diagnostic in-memory pre-roll frames and each decodes exactly to its proved N-Log W1.","builds":["C1.70","C1.62"],"evidence":["emulated"],"hypothesis":"supported"},
     {"id":"claim.nikon-preroll-tail","label":"At STOP 42 s the closed file contains every IDR emitted before AVC reset.","builds":["C1.70","C1.62"],"evidence":["emulated"],"hypothesis":"refuted"},
     {"id":"question.nikon-preroll-tail","label":"What bounds publication of the final post-STOP bank between VCL emission and mdat?","builds":["C1.70","C1.62"],"evidence":["unverified"],"hypothesis":"open"}
