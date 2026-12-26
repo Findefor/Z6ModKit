@@ -344,3 +344,89 @@ profile separately; use padding, crop-only and metadata-only controls
 against marked pixels. A rejected request is not a second consumer.
 Repeat decisive cases on C1.62. The [direct-transfer rejection](../experiments/open-gate-transfer.md#open-gate-transfer)
 still stands. Hardware NO-GO.
+
+## Stage 35 · Queue ownership and stop acknowledgements
+
+Read-only review, 2026-12-26 UTC. The [revision ledger](external.json)
+records commit times, license blobs and proposed stock controls. No
+dependency changes or independent external runs. The following comparisons
+are candidates, not evidence that the stock Z6 II shares these mechanisms.
+
+**Z7 II, MIT.** Across [v0.44.0](https://github.com/JKWTCN/z7ii-extensions/releases/tag/v0.44.0),
+[17940c783449f382fac959970426ac56851c05e1](https://github.com/JKWTCN/z7ii-extensions/commit/17940c783449f382fac959970426ac56851c05e1)
+and [main c25cdce49bbc672c154511508d58d48751ad648e](https://github.com/JKWTCN/z7ii-extensions/commit/c25cdce49bbc672c154511508d58d48751ad648e),
+the guide and the MIPU, writer and record files have identical blob IDs.
+The still crop, padded movie queue and
+[record completion](https://github.com/JKWTCN/z7ii-extensions/blob/c25cdce49bbc672c154511508d58d48751ad648e/extensions/plugins/movie_open_gate/open_gate_native_record.h#L285-L318)
+are distinct. Record takes a snapshot of the Y/UV references before
+the native task can reuse its descriptor. Only the captured counts are
+debited; a zero count can wake a waiting writer. This is source evidence,
+not a shared release signal for preview, still and AVC. The author's
+v0.44.0 photo result above does not test that distinction.
+
+[PR 50](https://github.com/JKWTCN/z7ii-extensions/commit/5834963fd8d2c384b2c806b0defe90c071b218b1)
+retains the self-timer lamp stop and completion even when the light is
+suppressed. [PR 51](https://github.com/JKWTCN/z7ii-extensions/commit/c2e25ecd3f359a6aa262c6bf7289caa4072047b1)
+defers still release-mode persistence while shooting is busy.
+[PR 52](https://github.com/JKWTCN/z7ii-extensions/commit/37ff838470192711b198b4adab450768266f008e)
+changes exposure display only. None establishes a movie queue edge.
+The endpoint merges #61 and #58 concern AF, not recording.
+
+**Z7 II stills, MIT.** [PR 57](https://github.com/JKWTCN/z7ii-extensions/pull/57)
+merged at [7e122a318e514e9971f6d6cbc3fe42e1905f54ce](https://github.com/JKWTCN/z7ii-extensions/commit/7e122a318e514e9971f6d6cbc3fe42e1905f54ce).
+The peer checks the mapped window and nonce. The worker seals a strip
+after row work and reads back the seal; the master
+[invalidates and checks the tail](https://github.com/JKWTCN/z7ii-extensions/blob/7e122a318e514e9971f6d6cbc3fe42e1905f54ce/extensions/plugins/pixel_merge/core/ps_merge_post_master.h#L107-L139).
+A bad seal falls back to reading the strip. JPEG uses the old route.
+[Whole-band cleaning](https://github.com/JKWTCN/z7ii-extensions/blob/7e122a318e514e9971f6d6cbc3fe42e1905f54ce/extensions/plugins/pixel_merge/post_slave.c#L432-L443)
+matters because dirty lines beyond compressed output can overwrite the
+next strip. [Peer close](https://github.com/JKWTCN/z7ii-extensions/blob/7e122a318e514e9971f6d6cbc3fe42e1905f54ce/extensions/plugins/pixel_merge/output.c#L935-L950)
+returns the inbox only after confirmation; a missing reply keeps it
+reserved until power-off. A cancellation request alone is insufficient.
+
+The author reports byte-identical reference output on camera for 4 and
+16 shots in four standard formats and fast, plus a cancelled DNG with
+no file left. The earlier JPEG/NEFX damage was seen on camera, but its
+attribution to v0.44.0 is simulated. A simulator without the slave cache
+missed it. Adaptive is **model only**: a stale adjacent 32-byte region
+could be written back with an alignment update. With four real NEFs the
+corrected dual-processor DNG matched the single-processor result.
+Neither this nor simulated late-peer and bad-seal controls proves a
+physical cache effect in Z6 II video.
+
+**Z6 II boundary.** The [producer trace](../experiments/nikon-producer.md#producer-owner)
+binds CPU0 publication and CPU1 cancellation to the same request and
+queue on each master. It does not show a second EXPEED servicing W1.
+First map the actual queue, descriptors and Y/C spans to CPU and bus
+views; do not transplant the Z7 II window. Compare the matched reason
+with a different key, then separate halt, acknowledgement, last reader,
+return and first reuse. A coherent memory model cannot exclude dirty
+writeback on hardware. The [next W1 FIFO](../experiments/nikon-w1-next.md#nikon-w1-next)
+is not itself the earlier AVC receipt.
+
+**Z6 II model.** [qemu-expeed](https://github.com/abaeyens/qemu-expeed/blob/9f350dcae34a09c97e4c7d779d8bfd176cbbc71f/qemu/mipu_model.c#L428-L430)
+(GPL-2.0-or-later for this file) writes two Y rows and a C row through
+memory callbacks. The [map](https://github.com/abaeyens/qemu-expeed/blob/9f350dcae34a09c97e4c7d779d8bfd176cbbc71f/docs/address_map.rst#L118-L124)
+labels a PMU event FIFO, not a video ready queue. Neither source proves
+cache visibility or completion order. Join actual plane writes to reads
+by generation and contrast a notice without a fresh pair.
+
+**Z30 C1.20.** [Wonder Lantern](https://github.com/WonderLantern/wonder-lantern-z30/blob/d17804c9d81e8b59c9b38392a299e06d1e5c3393/docs/jpeg-precapture-queue.md#L47-L54)
+(MIT root, see exceptions in the ledger) reports a JPEG replay with
+substituted services. Out-of-order completions are allowed. A stop
+request precedes native end; processing waits for all returns, idle
+file slots and unchanged media. Timeout does not authorize reuse.
+Compare manual and automatic STOP against the final sample, queue
+drain and successful close, including a late return. This is not a
+hardware movie test.
+
+**Modified Z6 II, PolyForm Noncommercial 1.0.0.** The
+[xioi negative](https://github.com/xioi/z6ii-cinematic/blob/c0cde579b9b6b68b4ad73edf1087b3a9c84440b1/docs/research-notes.md#L2322)
+reports rising encoder, byte and event counters without a new MOV.
+The [mixed run](https://github.com/xioi/z6ii-cinematic/blob/c0cde579b9b6b68b4ad73edf1087b3a9c84440b1/docs/research-notes.md#L2436-L2451)
+reports a decodable FHD 60000/1001 MOV alongside ZRV. The authors
+distinguish direct writes from file-service contention. This is neither
+stock N-Log nor proof of distinct source generations. For stock
+30000/1001, separate encoder activity, sample writes and file closure;
+require two independent fresh pairs in the same closed MOV, rejecting
+a repeated source or a skip even when counts increase.
