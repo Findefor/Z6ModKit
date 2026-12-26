@@ -152,7 +152,7 @@ def pair_verdict(sources):
     return 'PASS', 'two sources, not continuity'
 
 
-def source(root, cfg, model, lines, jobs, writes, read, start, stop, index, image):
+def source(root, cfg, model, lines, jobs, writes, read, start, stop, index, image, *, tone='nlog'):
     frame = (root/f'input-{index}.bin').read_bytes()
     digest = color.digest(frame)
     require(len(frame) == color.W1_Y*3//2 and
@@ -182,12 +182,47 @@ def source(root, cfg, model, lines, jobs, writes, read, start, stop, index, imag
             ['FE34 %d %d 2022 1138 15' % (job['time'], job['raw'])], 'not one fresh FE render')
     regs = (root/f'regs-{job["raw"]}.bin').read_bytes()
     sample = color.render(lines, job, job['raw'])
-    prod.profile(regs, image, cfg['build'], 'nlog', sample)
+    prod.profile(regs, image, cfg['build'], tone, sample)
     checked, count = replay(root, cfg, model, lines, jobs, w, index=index)
     require(digest == checked and count == 75090, 'different encoder image or incomplete IIP batch')
     return dict(result, verified=True, develop=dev, iip_reads=count, exposure=sample['exposure'],
                 taps=w['taps'],
                 raw_ns=job['time'], age_ns=read['time']-job['time'], w1_age_ns=read['time']-w['time']), frame
+
+
+def manual_control(root, model):
+    """Positive control for the two-group writer; explicitly not an N-Log input."""
+    import check_nikon_stream_stop as manual
+    cfg, folder, lines = fidelity.envelope(root/'replay', root.with_suffix('.log'))
+    require(cfg['schedule'] == 'brief' and cfg['arm'] == 'late' and
+            cfg['settings'] == list(map(list, ddc.request(1, 10, 'off'))), 'not the Off control')
+    timing = manual.check(root, cfg['build'])
+    movie, = folder.glob('*.MOV')
+    fidelity.cold.check_card(folder/'card.img', movie)
+    report = inspect_movie(movie)
+    media = fidelity.cold.verify_fhd(report)
+    jobs, writes, reads, nals = fidelity.traffic(lines, False, long_session=True, unbound=[])
+    stable_inputs(lines, writes, reads)
+    timeline = fidelity.publication(report['video']['samples'], movie.read_bytes(), reads, nals)
+    owners = [e[7][5:7] for e in json.loads((folder/'run.json').read_text())['events'] if e[0] == 'owner']
+    close = prod.life.close_times(lines, cfg['build'], timing['stop'])
+    require((media['coded'], media['presented'], media['distinct_idrs']) == (30, 29, 2)
+            and list(reads) == [0, 15] and timeline[-1]['ns'] < close['fs_close'], 'unexpected control file')
+    image = prod.master(folder, cfg['build'])
+    verified = []
+    for k in (0, 15):
+        # Allow post-STOP drain only in this separately named negative.
+        s, _ = source(root, cfg, model, lines, jobs, writes, reads[k], timing['start'],
+                      close['fs_close'], k, image, tone='off')
+        require(s['verified'] and s['raw'] == (251 if k else 228)
+                and [j+1 for j, p in enumerate(owners) if p == [int(a, 16) for a in s['pair']]] == [3+k],
+                'different Off consumer')
+        verified.append(s)
+    require(verified[0]['load'] < timing['stop'] < verified[1]['raw_ns'], 'not the Off drain')
+    color.lineage.decoded(movie, timeline, {s['index']+1: s['digest'] for s in verified})
+    return dict(build=cfg['build'], host=ddc.host_status(cfg), guest='PASS', profile='off',
+                two_sources='FAIL', reason='Off, second RAW after STOP', media=media, sources=verified,
+                stop=timing['stop'], close=timing['close'], owners=len(owners))
 
 
 def check(root, model):
@@ -246,5 +281,7 @@ if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('capture', type=Path)
     cli.add_argument('--model', type=Path, required=True)
+    cli.add_argument('--off-control', action='store_true', help='manual 39/40 STOP observer, not a log test')
     args = cli.parse_args()
-    print(json.dumps(check(args.capture, args.model), sort_keys=True))
+    audit = manual_control if args.off_control else check
+    print(json.dumps(audit(args.capture, args.model), sort_keys=True))

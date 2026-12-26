@@ -174,6 +174,33 @@ Similarly the single delayed packet in D yields no close. C1.70 S
 starts Off, not a log source. No claim about physical DMA, cache,
 10-bit input, uninterrupted ownership or real-camera timing.
 
+<a id="stream-off"></a>
+## Positive writer control, negative N-Log control
+
+**Emulated, both builds.** Use the new [manual H1 observers](nikon-stream-stop.md#stream-stop-manual)
+(Off, 39/40, **not** 39/42). If 15 is a hard limit of the writer,
+these files cannot contain a verified second group. If 3024 pitch
+means N-Log, the log reference must match these surfaces. Both
+predictions fail. Check the actual Off register fingerprint, gain
+4102, replayed FE/MIPU hashes, both rings, 75,090 reads per source,
+W1, read, VCL, FAT and decoded planes separately.
+
+| Guest | Enqueues with owners | PX0 / PX15 time (s) | Newest RAW at each load | STOP (s) |
+|---|---:|---|---|---:|
+| C1.62 | 39 | 39.728325456 / 40.228836288 | 236 / 251 | 40.002068616 |
+| C1.70 | 40 | 39.762585888 / 40.263083664 | 237 / 252 | 40.001941680 |
+
+Both MOVs bind packet 3 and packet 18 to FE228 and FE251, two
+different decoded IDRs in 30 coded / 29 presented samples (28
+skips). **Not a positive recording result:** the second Off RAW
+itself occurs after STOP, at 40.196381088 / 40.196467144.
+The control alone permits drain through file service. Do not
+weaken the before-STOP log gate. Modeled exposure 1 / 16.765.
+The historic C1.62 H1 is different: 27 coded, 26 presented and two
+decoded sources, but the strict equal-clock check fails (43,240 PCM
+frames vs 27,027 video ticks). Keep that failure; no audio repair.
+Historic C1.70 H1 has the same MOV as the new C1.70 control.
+
 ## Reproduction and controls
 
 Use the [producer recipe](nikon-producer.md), including its flags,
@@ -191,6 +218,7 @@ cfg/stop, respectively. Leave LAB_OWNER34 and LAB_TASK34 unset.
 ```sh
 "$py" scripts/check_nikon_overlap.py "$O" --model "$model"
 "$py" scripts/check_nikon_stream.py "$guest" --model "$model"
+"$py" scripts/check_nikon_stream.py "$manual_observer" --off-control --model "$model"
 "$py" scripts/check_nikon_stream_boundary.py "$O" "$passive"
 "$py" scripts/trace_nikon_stream_worker.py "$master162" "$master170"
 "$py" -m unittest discover -s tests -p test_nikon_stream.py
@@ -223,9 +251,9 @@ input starvation using a stock recording control with ongoing work.
   "label":"Separate lane teardown, an unfilled W1, stock refill failure and guest MOV publication",
   "anchor":"nikon-stream-boundary",
   "runs":{"C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"},"C1.70":{"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"}},
-  "conditions":"O cold replay; X/W passive and G/T GDB controls. C1.70 is the worker comparison and S negative only.",
+  "conditions":"O cold replay; X/W passive and G/T GDB controls. Paired worker and manual H1 checks; S is a negative.",
   "limits":"Run PASS is a bounded audit. Two-source file FAIL. Not hardware.",
-  "scripts":["scripts/check_nikon_overlap.py","scripts/check_nikon_stream.py","scripts/check_nikon_stream_boundary.py","scripts/relink_nikon_stream.py","scripts/run_nikon_stream.py","scripts/trace_nikon_stream_worker.py","scripts/check_nikon_producer.py","scripts/check_nikon_fidelity.py","scripts/check_nikon_lineage.py","scripts/check_nikon_cold.py","scripts/nikon_stream_cfg_probe.py","scripts/nikon_stream_stop_probe.py","scripts/run_nikon_drain_stage.py"],
+  "scripts":["scripts/check_nikon_overlap.py","scripts/check_nikon_stream.py","scripts/check_nikon_stream_boundary.py","scripts/check_nikon_stream_stop.py","scripts/relink_nikon_stream.py","scripts/run_nikon_stream.py","scripts/trace_nikon_stream_worker.py","scripts/check_nikon_producer.py","scripts/check_nikon_fidelity.py","scripts/check_nikon_lineage.py","scripts/check_nikon_cold.py","scripts/nikon_stream_cfg_probe.py","scripts/nikon_stream_stop_probe.py","scripts/run_nikon_drain_stage.py"],
   "nodes":[
     {"id":"claim.nikon-stream-cold","builds":["C1.62"],"label":"The cold repeat and passive repeats reproduce O's closed single-source MOV.","anchor":"stream-cold","hypothesis":"supported","evidence":["emulated"]},
     {"id":"claim.nikon-stream-retirement","builds":["C1.62"],"label":"The changed selection reaches the manager, job 9 release and matched MIPU cancellation before STOP.","anchor":"stream-retirement","hypothesis":"supported","evidence":["emulated"]},
@@ -235,6 +263,7 @@ input starvation using a stock recording control with ongoing work.
     {"id":"claim.nikon-stream-staging","builds":["C1.62"],"label":"The second IDR failed only after staging at the guest filesystem.","anchor":"stream-worker","hypothesis":"refuted","evidence":["emulated"]},
     {"id":"claim.nikon-stream-second","builds":["C1.62"],"label":"In separate G and T guests two different log sources reach AVC; the second reads a completed W1 after MIPU ends.","anchor":"stream-two","hypothesis":"supported","evidence":["emulated"]},
     {"id":"claim.nikon-stream-intact","builds":["C1.62"],"label":"No observed intervening W8 active rows overwrite the two input surfaces in G or T.","anchor":"stream-two","hypothesis":"supported","evidence":["emulated"]},
+    {"id":"claim.nikon-stream-off","label":"The manual Off controls publish two different decoded sources; the second RAW follows STOP.","anchor":"stream-off","hypothesis":"supported","evidence":["emulated"]},
     {"id":"claim.nikon-stream-file","builds":["C1.62"],"label":"The tested arms deliver two verified N-Log sources in one closed MOV.","anchor":"stream-two","hypothesis":"refuted","evidence":["emulated"]}
   ],
   "edges":[
@@ -247,6 +276,7 @@ input starvation using a stock recording control with ongoing work.
     ["claim.nikon-stream-underrun","refutes","claim.nikon-stream-staging"],
     ["claim.nikon-stream-second","depends_on","claim.nikon-overlap-w8-rows"],
     ["claim.nikon-stream-second","depends_on","claim.nikon-stream-intact"],
+    ["claim.nikon-stream-off","depends_on","claim.nikon-stream-stop-manual"],
     ["claim.nikon-stream-file","depends_on","claim.nikon-stream-second"],
     ["claim.nikon-stream-file","depends_on","claim.nikon-stream-cold"]
   ]

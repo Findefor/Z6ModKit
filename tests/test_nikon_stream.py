@@ -25,6 +25,18 @@ class TestStream(unittest.TestCase):
                            ('changes', {'cb': 0}), ('verified', False)):
             self.assertEqual(stream.pair_verdict([a, dict(b, **{key: value})])[0], 'FAIL')
 
+    def test_log_cannot_use_post_stop_drain(self):
+        frame = bytes(3110400)
+        digest = stream.color.digest
+        read = dict(writer=0, generation=251, pair=['10', '20'], slot=32, time=90, latest_raw=252,
+                    planes=[digest(frame[:2073600]), digest(frame[2073600:])])
+        lines = ['DI 90 15 32 10 20 '+digest(frame)]
+        with patch.object(Path, 'read_bytes', return_value=frame):
+            rejected, _ = stream.source(Path('.'), {}, None, lines, {3: dict(time=70)},
+                                        [dict(develop=3, time=80)], read, 10, 60, 15, None)
+        self.assertFalse(rejected['verified'])
+        self.assertEqual(rejected['reason'], 'not inside recording')
+
     def test_nv12_samples(self):
         n = stream.color.W1_Y
         x = bytes(3*n//2)
