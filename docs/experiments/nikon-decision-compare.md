@@ -194,27 +194,107 @@ C1.62 for this isolated control; **PASS** on C1.70 for the
 two complete guest comparisons. A C1.62 preview event is not
 inferred from matching instruction behavior.
 
+<a id="decision-compare-record"></a>
+## C1.62 162R: why the same +D4 update survives REC
+
+**Emulated · PASS · supported.** The preview explanation alone does **not**
+explain the [O recording exit](nikon-stream-cfg.md#stream-cfg-merge).
+Here the first post-clear candidate does contain 6 instead of 4. But
+the dispatcher **updates the prior block before comparing**. The first
+phase-3 comparison below is the control immediately before that change.
+The others are post-clear calls 1, 16 and 17. All belong to 162R only.
+
+| First BL line | New CFG | +D4 old/new before → at compare | +AC old/new before → at compare | Partial / compare / selected mode (decimal) |
+|---:|---|---|---|---|
+| 625710 | C3C60080 | 4/4 → 4/4 | 5/5 → 5/5 | 0 / 0 / 21 |
+| 627682 | C3C5A040 | **4/6 → 6/6** | 5/5 → 5/5 | 1 / 0 / 21 |
+| 646907 | C3C5A040 | 6/6 → 6/6 | 5/5 → 5/5 | 1 / 0 / 21 |
+| 648479 | C3C5D040 | 6/6 → 6/6 | **5/1 → 1/1** | 1 / 0 / 10 |
+
+**Why the partial copy runs even though D+29=0.** At 10321900
+the shortcut for 5 is *not* taken. For both CFG[0] bytes equal to 1,
+103219DA calls 10326E48. Its component check 1031596A compares
++540 (16 bits), +54C (32), +50A (8) then **+50B (8)**. At
+10315990/92 the control sees 80/80h; the three post-clear calls see
+80/8Ch and branch to 103159B4. The helper returns one at 10326EA6.
+At 10326EDE, old and new +AC bit 2 are 1/1, 1/1 and 1/0; only the last
+takes 10326EE4, setting an already positive result. +D4 is not read.
+
+* Control: 103219DE sees zero → 10321A04. D+14=0 and D+15=0,
+  no transfer, despite phase 3. **Phase alone is not sufficient.**
+* Three post-clear calls: 103219DE sees one → 103219E0.
+  D+14 byte zero takes 103219E6 → 103219F4. 1031F10A returns zero
+  at 103219F8; 103219FA falls through to 103219FC. The D+12 byte
+  is 3, unsigned ≥2, so 10321A00 takes 10321910. Neither a forced
+  state nor a positive service return is needed on this path.
+* 10321918 writes new +AC into prior C3C57040; 10321932 copies
+  20h bytes starting at new +D4 to prior +D4. Check every partial
+  range against the complete prior and candidate snapshots: 21, 0,
+  1 old bytes change respectively, no new bytes change. A copy need
+  not produce a difference. All three exclude +46C and +50B..+50D.
+* 10321C80 returns 1. D+1B/+1C and D+D are zero; 10321CB2 goes to
+  10321CD8. H+C is **observed** zero at 10321CDC, not just inferred.
+  10321CE4 calls 10305F36(prior,new); after the reverse copy the new
+  tone word is 00010000h instead of 1. The block matches the updated
+  prior except for the preserved destination pointer byte at +2BE9
+  (wrapper saves +2BE4/+2BE8). The isolated comparison never reads it.
+* All three 10321732 executions match the guest PC and R0–R14 at
+  every instruction (186 each). All 46 predicates follow the equal
+  route, including +D4=6/6 at 10321868 → 1032186A → 1032186E.
+  10321CF4 takes 10321D24; no nonzero service path. In the last call
+  10321D2C compares 21 against 10. 10321D2E falls through, 10321D32
+  writes 10 to D+3 and 10321D38 takes the rebuild path.
+
+**Isolated controls on the three actual pairs.** At the *format*
+helper, matching +50B alone still returns 1. Each of +50B/C/D
+(80h → 8C/88/84h respectively) suffices on an otherwise equal pair.
+Matching all three on the actual inputs yields 0/0/1; also matching
++AC yields 0/0/0. At the *main comparison*, changing only the effective
+new +D4 from 6 back to 4 yields 1/1/1 against prior 6. Thus equality,
+not the absolute value 4 or 6, matters. At the *selector*, toggling
+only +AC bit 2 yields 10/10/21 instead of 21/21/10. Changing +D4
+or the unread +2F8F leaves both format and selector paths unchanged.
+
+**Static / emulated limits.** Format-helper execution is matched in
+full. For 103150B8 only the guest prefix through 10315130 and caller
+return are checked against the isolated selector. In the isolated
+tail, 10314F20 branches on bit 2 of +AC: set takes the +46E test
+leading to 1031503E; clear branches via 10315002 → 10315088,
+where phase 3 qualifies, then +4D8=1, +4D6=4 and +4D4=4 lead to
+1031506A **without testing +46E**. These tail PCs are not additional
+guest probes. The earlier component bytes have a static candidate:
+10354A54/10354AC4 pass CFG+4F0 to 103541F2, and 1035421C →
+103D8366 copies 2A4h bytes from C298DF7C at 103D8382, placing
+C298DF97 at +50B. +50C/D have possible later stores at 10315622/3E.
+The final producer of this component block was not sampled; the
+field-level result does not assign a physical meaning to the bytes.
+
 ## Reproduction and limits
 
 Base 32563a70 plus this change and the stage 36 DC36/CF36 observer,
 pinned Capstone 5.0.9 and Unicorn 2.1.4. 170R: cold drop, same_pair,
 10-bit HDMI request, N-Log, end 48 s. Private log SHA-256
 `79d740c7edc45c860f44c3cb3adea5bb2666793e862d7024ecd4dc596fc1ac01`.
-Use the recorded lines only with this exact log. Omit the line filters
+162R: cold drop, single_162, same output request, end 48 s. Private log SHA-256
+`492340d20b45ff21c5354fdc1a25c14555c511d7390c4ec14bf023b439c50fc4`.
+Use the recorded lines only with their exact logs. Omit the line filters
 and pair option to list calls in another run. This script checks the
 comparison, not the provenance of a whole guest or its file.
 
 ```sh
 python3 scripts/trace_nikon_decision.py C1.70 "$M170" "$stage/170R.log" \
   --preview-pair --line 817275 --line 818489
+python3 scripts/trace_nikon_decision.py C1.62 "$M162" "$stage/162R.log" --line 625710
+python3 scripts/trace_nikon_decision.py C1.62 "$M162" "$stage/162R.log" \
+  --record --line 627682 --line 646907 --line 648479
 python3 scripts/trace_nikon_decision.py C1.70 "$M170"
 python3 scripts/trace_nikon_decision.py C1.62 "$M162"
 python3 -m unittest discover -s tests -p test_nikon_decision_compare.py
 ```
 
-**Next boundary:** identify the last producer of +D4 before the
-comparison. A changed byte cannot by itself identify an HDMI event,
-ongoing job registration, the next running mode or an AVC consumer.
+**Next boundary:** bind the pre-merge +50B change to a sampled producer.
+A changed byte cannot by itself identify an HDMI event, ongoing job
+registration, the next running mode or an AVC consumer.
 
 <details>
 <summary>Evidence graph · configuration comparator</summary>
@@ -227,16 +307,19 @@ ongoing job registration, the next running mode or an AVC consumer.
   "anchor":"nikon-decision-compare",
   "runs":{"C1.70":{"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"},"C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"}},
   "scripts":["scripts/trace_nikon_decision.py","scripts/analyze_frame_producer.py","scripts/check_nikon_producer.py"],
-  "conditions":"Isolated Thumb comparison on both masters. C1.70 only: two adjacent cold 170R preview comparisons, FHD STANDARD HDMI withdrawal.",
+  "conditions":"Isolated Thumb comparison on both masters. Cold FHD STANDARD withdrawal: C1.70 170R preview and C1.62 162R recording, not the same phase.",
   "limits":"The caller exit is not proof of graph identity, fresh frames or recording. No inference of a C1.62 preview event from synthetic controls.",
   "nodes":[
     {"id":"object.nikon-decision-compare","label":"Original configuration comparison","anchor":"decision-compare-path","space":"runtime-code","addresses":{"C1.70":"0x103220A6","C1.62":"0x10321732"}},
     {"id":"claim.nikon-decision-d4","label":"An isolated new +D4 change from 4 to 6 suffices for comparison result one on the matched synthetic inputs.","anchor":"decision-compare-controls","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.nikon-decision-record","label":"In 162R the phase-three merge carries +D4 into history before comparison. The later +AC change selects mode 10 despite restored tone.","anchor":"decision-compare-record","builds":["C1.62"],"evidence":["static","emulated"],"hypothesis":"supported"},
     {"id":"claim.nikon-decision-branch","label":"In 170R preview +D4 is the first differing predicate. The service accepts the rebuild while the mode byte stays 21.","anchor":"decision-compare-pair","builds":["C1.70"],"evidence":["static","emulated"],"hypothesis":"supported"}
   ],
   "edges":[
     ["exp.nikon-decision-compare","depends_on","exp.nikon-stream-cfg"],
     ["claim.nikon-decision-d4","depends_on","object.nikon-decision-compare"],
+    ["claim.nikon-decision-record","depends_on","claim.nikon-decision-d4"],
+    ["claim.nikon-decision-record","supports","claim.nikon-stream-merge"],
     ["claim.nikon-decision-branch","depends_on","claim.nikon-decision-d4"],
     ["claim.nikon-decision-branch","supports","claim.nikon-stream-same"]
   ]
