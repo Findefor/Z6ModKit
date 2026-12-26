@@ -111,6 +111,12 @@ class TestStreamStop(unittest.TestCase):
             with self.assertRaises(ValueError):
                 stop.key_copy(*bad)
 
+        short = deepcopy(rows)
+        for event in short[:3]:
+            event['record35'] = event['record35'][:11]  # 44 decimal, not 0x44
+        with self.assertRaisesRegex(ValueError, 'different UI record'):
+            stop.key_copy(*short)
+
     def test_bind_only_observed_caller_callee_and_cpu(self):
         sites = {'s35_get': 0x10, 'phase': 0x20, 's35_copy': 0x30}
         src = ['TP 100 stop 0 16 0', 'TP 108 stop 0 32 7']
@@ -176,3 +182,33 @@ class TestStreamStop(unittest.TestCase):
         for bad in (records[1:], records[:-1], [records[0]]+records):
             with self.assertRaises(ValueError):
                 replay(bad)
+
+    def test_manual_sender_and_unchanged_key_fields(self):
+        for i, lr in enumerate((0x1020eea9, 0x1020ee63)):
+            raw = [0]*17
+            raw[4], raw[7] = 0x05000000, 0x100
+            sent = raw.copy()
+            sent[1:3] = [2, 0x400]
+            t = 40_000_000_000
+            rows = [
+                dict(row(t, 's35_copy', r0=0x70, r1=raw[4], r4=0x60, r7=1, r13=0x64, r14=lr),
+                     record35=raw),
+                dict(row(t+1, 's35_copied', r0=0x400, r13=0x64), record35=raw.copy()),
+                dict(row(t+2, 's35_device_send', r0=0x60, r1=0x400, r13=0x6c, r14=lr),
+                     record35=raw.copy()),
+                dict(row(t+3, 's35_device', r0=0x60, r1=0x400), record35=sent),
+                dict(row(t+4, 'key', r1=0x41c, r5=0x60, r7=0x400), msg35=sent[:10],
+                     args=[0, 1], movie35=3)]
+            for r in rows[:3]:
+                r['tasks35'][0][1] = 0x100001f
+            self.assertEqual(stop.manual(rows, rows[-1], i)['message'], '0x400')
+            for n, field, index in [(0, 'regs', 14), (0, 'regs', 0), (1, 'regs', 13),
+                                    (2, 'record35', 16), (2, 'regs', 0), (3, 'record35', 7)]:
+                bad = deepcopy(rows)
+                bad[n][field][index] ^= 1
+                with self.assertRaises(ValueError):
+                    stop.manual(bad, bad[-1], i)
+            with self.assertRaisesRegex(ValueError, 'prior automatic'):
+                stop.manual(rows+[row(t+5, 'movie_store', r4=4)], rows[-1], i)
+            with self.assertRaisesRegex(ValueError, 'sender'):
+                stop.manual(rows, dict(rows[-1], movie35=4), i)
