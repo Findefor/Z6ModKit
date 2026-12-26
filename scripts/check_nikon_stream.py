@@ -72,6 +72,50 @@ def envelope(root):
     return cfg, folder, lines, rows, events, start, closed
 
 
+def hits_rows(lo, hi, base, pitch, width, rows):
+    """First row whose active end is strictly beyond lo; ignore padding."""
+    first = max(0, (lo-base-width)//pitch+1)
+    return first < rows and base+first*pitch < hi
+
+
+def stable_inputs(lines, writes, reads):
+    """Close the gap after the IIP journal seal, including preview and blank reads."""
+    stores, completed, actual, paths = [], [], {}, 0
+    for pos, line in enumerate(lines):
+        if not line.startswith(('VF ', 'PX ')):
+            continue
+        s = line.split()
+        if s[0] == 'VF' and s[2] == 'store':
+            pitch, width, y, c = map(int, s[7:])
+            require((pitch, width, y, c) in ((3024, 2014, 1130, 565), (2016, 2014, 1130, 565),
+                                             (1520, 1508, 846, 423)), 'unknown observed store')
+            for ptr, rows in zip(s[5:7], (y, c)):
+                addr = int(ptr, 16)
+                require(0 < addr <= 2**32-(rows-1)*pitch-width, 'wrapped plane')
+                stores.append((pos, int(s[1]), addr, pitch, width, rows))
+        elif s[0] == 'PX' and s[2] == 'path' and s[4] == '1':
+            paths += 1
+        elif s[0] == 'PX' and s[2] == 'w1':
+            completed.append(pos)
+        elif s[0] == 'PX' and s[2] == 'read':
+            actual[int(s[3])] = pos
+    require(len(completed) == paths == len(writes) and actual.keys() == reads.keys(),
+            'orphan W1 destination or read')
+    # traffic() already binds every W1 to a preceding path and rejects
+    # later partial W1 writes and overlapping non-W1 windows.
+    for i, read in reads.items():
+        w = read['writer']
+        start, ns = (-1, -1) if w is None else (completed[w], writes[w]['time'])
+        slabs = list(fidelity.plane_ranges(*read['pair'], 1920, 1080, 1920, 1920))
+        require(all(0 < a < b <= 2**32 for a, b in slabs)
+                and (slabs[0][1] <= slabs[1][0] or slabs[1][1] <= slabs[0][0])
+                and start < actual[i], 'invalid or overlapping AVC planes')
+        for pos, stamp, base, pitch, width, rows in stores:
+            if start < pos < actual[i] or ns <= stamp <= read['time']:
+                require(not any(hits_rows(a, b, base, pitch, width, rows) for a, b in slabs),
+                        'MIPU write into AVC input before consumption')
+
+
 def contrast(a, b):
     """Byte differences, not just changing metadata or a generation label."""
     y = color.W1_Y
@@ -150,6 +194,7 @@ def check(root, model):
     cfg, folder, lines, rows, events, start, closed = envelope(root)
     host = ddc.host_status(cfg)
     jobs, writes, reads, nals = fidelity.traffic(lines, False, long_session=True, unbound=[])
+    stable_inputs(lines, writes, reads)
     result = dict(build=cfg['build'], host=host, accepted=start['t'], typed=start['0x1688'],
                   emitted=len(nals), idr_reads=len(reads), enqueue=events.count(['enqueue', 1]))
     stop = one(rows, 'finished')['t'] if prod.pick(rows, 'finished') else None

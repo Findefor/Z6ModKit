@@ -36,6 +36,28 @@ class TestStream(unittest.TestCase):
         with self.assertRaises(ValueError):
             stream.contrast(x, x[:-1])
 
+    def test_intervening_store_after_w1_or_before_blank_read(self):
+        path = 'PX 37 path 160 1 a15af800 a17af600 1920 1080 1920 1920'
+        out = 'PX 37 w1 160'
+        load = 'PX 38 read 15'
+        w = [dict(time=37)]
+        r = {15: dict(pair=['a15af800', 'a17af600'], time=38, writer=0)}
+        original = 'VF 37 store 164 0 edb82c00 edec5020 3024 2014 1130 565'
+        stream.stable_inputs([path, out, original, load], w, r)
+        for ptr in ('a15af800', 'a17af600', 'a15af7ff', 'a18ac7ff'):
+            overlap = original.replace('edb82c00', ptr)
+            for s in (overlap, overlap.replace('3024 2014 1130 565', '1520 1508 846 423'),
+                      overlap.replace('VF 37', 'VF 45'), path):
+                with self.assertRaises(ValueError):
+                    stream.stable_inputs([path, out, s, load], w, r)
+            with self.assertRaises(ValueError):
+                stream.stable_inputs([overlap, load], [], {15: dict(r[15], writer=None)})
+            stream.stable_inputs([overlap.replace('VF 37', 'VF 36'), path, out, load], w, r)
+            stream.stable_inputs([path, out, load, overlap.replace('VF 37', 'VF 39')], w, r)
+        self.assertFalse(stream.hits_rows(2014, 3024, 0, 3024, 2014, 2))
+        self.assertTrue(stream.hits_rows(2013, 3024, 0, 3024, 2014, 2))
+        self.assertTrue(stream.hits_rows(2014, 3025, 0, 3024, 2014, 2))
+
     def test_nonselected_ring_also_needs_real_stores(self):
         dev = 14
         starts = [0x81000000, 0x83000000]

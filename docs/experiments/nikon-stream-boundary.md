@@ -123,8 +123,8 @@ the blank IDR; it is not evidence that Nikon rejected black pixels.
    follows. The separate 420C0001 lifecycle notice is not another VCL.
 4. Verify the slice hash in the actual callback, not just model
    output. PX15 makes result slot 16 (196-byte record, after-copy
-   witness 104A3DE0). At 104A4190 state **7 ≥ 6** bypasses the
-   staging call via 104A419E → 104A39D8. The next two callbacks
+   witness 104A3DE0). At 104A4190 state **7 ≥ 6** takes 104A4192
+   → 104A41A2, skipping 104A419E BL 104A39D8. The next two callbacks
    advance to slots 17 and 18; consumer stays 15 and count zero.
    **First missing transition: result ring → staging**, not FAT.
 5. 20 model emissions before STOP, 23 before close, 329 through
@@ -202,7 +202,13 @@ STOP sender and the recorded length. It does not choose a better
 later IDR. It reports process, closure and picture verdicts separately.
 Public negatives include repeated or reversed generations, a shifted
 group, missing non-selected ring rows, FIFO substitution and corrupted
-triplets. Private in-memory edits to controller, channel cutoff, VCL,
+triplets. Review exposed a gap between IIP seal and AVC: moving
+a later W8 store over either retained plane or inserting an orphan
+W1 path used to pass the source checks. Check every observed MIPU
+store (including preview) against both active AVC planes by line
+order **or** clock interval, from W1 or since boot for blank reads.
+Reject unmatched W1 paths. This cannot exclude unmodeled bus masters.
+Private in-memory edits to controller, channel cutoff, VCL,
 group/file records, refill, event and result witnesses: 82/82 rejected
 on X and 156/156 on W. Next: separate initial lane withdrawal from
 input starvation using a stock recording control with ongoing work.
@@ -228,6 +234,7 @@ input starvation using a stock recording control with ongoing work.
     {"id":"claim.nikon-stream-underrun","builds":["C1.62"],"label":"In W two failed pops signal 200h. The worker completes group one then enters state 7 before the next IDR result.","anchor":"stream-worker","hypothesis":"supported","evidence":["static","emulated"]},
     {"id":"claim.nikon-stream-staging","builds":["C1.62"],"label":"The second IDR failed only after staging at the guest filesystem.","anchor":"stream-worker","hypothesis":"refuted","evidence":["emulated"]},
     {"id":"claim.nikon-stream-second","builds":["C1.62"],"label":"In separate G and T guests two different log sources reach AVC; the second reads a completed W1 after MIPU ends.","anchor":"stream-two","hypothesis":"supported","evidence":["emulated"]},
+    {"id":"claim.nikon-stream-intact","builds":["C1.62"],"label":"No observed intervening W8 active rows overwrite the two input surfaces in G or T.","anchor":"stream-two","hypothesis":"supported","evidence":["emulated"]},
     {"id":"claim.nikon-stream-file","builds":["C1.62"],"label":"The tested arms deliver two verified N-Log sources in one closed MOV.","anchor":"stream-two","hypothesis":"refuted","evidence":["emulated"]}
   ],
   "edges":[
@@ -239,6 +246,7 @@ input starvation using a stock recording control with ongoing work.
     ["claim.nikon-stream-underrun","depends_on","claim.nikon-stream-worker"],
     ["claim.nikon-stream-underrun","refutes","claim.nikon-stream-staging"],
     ["claim.nikon-stream-second","depends_on","claim.nikon-overlap-w8-rows"],
+    ["claim.nikon-stream-second","depends_on","claim.nikon-stream-intact"],
     ["claim.nikon-stream-file","depends_on","claim.nikon-stream-second"],
     ["claim.nikon-stream-file","depends_on","claim.nikon-stream-cold"]
   ]
