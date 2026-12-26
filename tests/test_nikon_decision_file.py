@@ -1,8 +1,10 @@
 """Two coded I_PCM groups need not be two visible sources."""
 from pathlib import Path
+import json
 import struct
 import sys
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 import check_nikon_decision_file as gate
@@ -61,6 +63,44 @@ class TestDecisionFile(unittest.TestCase):
                 gate.presentation(sources[:1], timeline)
             sources[1]['verified'] = False
             self.assertEqual(gate.verdict(sources)['visible_pair'], 'FAIL')
+
+    def test_after_stop_even_with_a_pre_stop_w1(self):
+        frame = bytes(3110400)
+        digest = gate.color.digest
+        read = dict(writer=0, generation=251, pair=['10', '20'], slot=32, time=90, latest_raw=252,
+                    planes=[digest(frame[:2073600]), digest(frame[2073600:])])
+        lines = ['DI 90 15 32 10 20 '+digest(frame)]
+        with patch.object(Path, 'read_bytes', return_value=frame):
+            for tone in ('off', 'nlog'):
+                rejected, _ = gate.stream.source(
+                    Path('.'), {}, None, lines, {3: dict(time=70)}, [dict(develop=3, time=80)],
+                    read, 10, 90, 15, None, tone=tone)
+                self.assertFalse(rejected['verified'])
+                self.assertEqual(rejected['reason'], 'not inside recording')
+
+    def test_missing_second_input(self):
+        sources, timeline = two_groups(29)
+        sources[1].update(verified=False, raw=None)
+        result = gate.presentation(sources, timeline)
+        self.assertEqual(result['visible_sources'], 1)
+        self.assertEqual(result['coded_pair'], 'FAIL')
+        self.assertEqual(result['visible_pair'], 'FAIL')
+
+    def test_cadence_pin_not_a_general_override(self):
+        pin = 'a49440c55774c1266dc4b127319f50666c2fefb6db111f1abf89282f43ef4449'
+        fixture = {'build': 'C1.62', 'schedule': 'single_162', 'binary': pin}
+        original = gate.prod.EXPECTED
+        def observed(root):
+            self.assertEqual(gate.prod.EXPECTED, pin)
+            return (fixture, None, ['DC36 fault'], None)
+        with patch.object(Path, 'read_text', side_effect=lambda: json.dumps(fixture)), \
+                patch.object(gate.stream, 'envelope', side_effect=observed):
+            with self.assertRaisesRegex(ValueError, 'probe fault'):
+                gate.log_session(Path('.'))
+            self.assertEqual(gate.prod.EXPECTED, original)
+            fixture['build'] = 'C1.70'
+            with self.assertRaisesRegex(ValueError, 'different decision observer'):
+                gate.log_session(Path('.'))
 
     def test_marker_wrap(self):
         job = dict(raw=257, stores=[dict(y='1234', time=10, rows=[1130, 565])])

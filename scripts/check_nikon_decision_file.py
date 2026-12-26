@@ -93,7 +93,7 @@ def manual_session(root, build):
 
 def log_session(root):
     cfg = json.loads((root/'replay/fixture.json').read_text())
-    if cfg['binary'] != 'aafa5d67a95b3efb44acf554972fadcb7909985d1e9de4d670710ad116437ebe':
+    if cfg['binary'] != 'a49440c55774c1266dc4b127319f50666c2fefb6db111f1abf89282f43ef4449':
         return stream.envelope(root)
     require(cfg['build'] == 'C1.62' and cfg['schedule'] == 'single_162', 'different decision observer')
     with patch.object(prod, 'EXPECTED', cfg['binary']):

@@ -1,3 +1,4 @@
+<a id="nikon-decision-file"></a>
 # Nikon decision file
 
 ## Question and prediction
@@ -63,6 +64,7 @@ W or G's log fails fixture identity even when O and W have identical
 MOVs. Both old H1 inputs fail the new schedule check and their PX15
 fails the original before-STOP source check.
 
+<a id="n-log-regressions"></a>
 ## N-Log regressions
 
 **Emulated.** C1.62 O and W separately: host PASS, both QEMU
@@ -77,6 +79,7 @@ closed MOV at 48 s: host PASS, closure BLOCKED. Two coded sources,
 two visible sources and continuity **FAIL** for all four. Do not
 join their evidence.
 
+<a id="off-control"></a>
 ## Off control
 
 **Emulated · C1.70 PASS.** Host PASS, QEMU defaults/record exits
@@ -97,9 +100,33 @@ interior marker window [220,1780) × [410,620), 198240/49560/49560;
 the rest lie within the guard band [200,1800) × [380,650) (halve
 coordinates for chroma). Zero changes outside. This is a marked
 scene, not evidence of changing unmarked content or a physical
-camera result. C1.62 verification pending.
+camera result.
 
-Next: verify the same manual input on C1.62, then test whether the
+**Emulated · C1.62 PASS.** Host PASS, QEMU defaults/record exits
+0/0. START 39.331036400, STOP 40.301768456, close 40.937350352 s.
+MOV `5f77ff54cbaa…`: 30 coded, 29 presented, 48048 PCM frames.
+Two IDRs, 28 skips. Coded and visible pairs PASS, continuity FAIL.
+Sample 30 arrives at 40.695964064 s, after STOP.
+
+| FE / develop | RAW and W8 (s) | W1 (s) | Load (s) | Latest FE | RAW / W1 age (ms) | Shown |
+|---|---:|---:|---:|---:|---:|---:|
+| 228 / 231 | 39.428936368 | 39.456101280 | 39.728325456 | 236 | 299.389088 / 272.224176 | 14 |
+| 251 / 254 | 40.196381088 | 40.223546000 | 40.228836288 | 251 | 32.455200 / 5.290288 | 15 |
+
+Both loads have 75,090 IIP reads, profile Off, gain 4102 and modeled
+exposure 1. Differences Y/Cb/Cr: 221791/54849/54627, same interior
+counts as C1.70 and zero outside the guard band. The two builds
+independently refute a mandatory post-STOP drain for the second
+load; neither establishes N-Log recording.
+
+Additional negatives: a pre-STOP W1 with load at STOP is rejected
+for both profiles. A missing second input in a 14/15 timeline
+leaves one verified visible source. Substituting the C1.70 log
+or the old C1.62 H1 log into the new C1.62 capture fails run or
+fixture identity. The pinned cadence observer is restricted to
+C1.62 single_162; the new capture remains untested here.
+
+Next: test whether the
 N-Log withdrawal path can supply a second published group under
 the same strict timing and visibility gate.
 
@@ -113,11 +140,11 @@ the same strict timing and visibility gate.
   "label":"Before-STOP input, coded groups and visible sources",
   "anchor":"nikon-decision-file",
   "runs":{"C1.70":{"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"},"C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"}},
-  "conditions":"Manual Off 39/40.300 on C1.70; C1.62 O/W/G/T regression only. Synthetic edit controls.",
+  "conditions":"Manual Off 39/40.300 on both builds; C1.62 O/W/G/T regression. Synthetic edit controls.",
   "limits":"Bounded file audit. No continuity or hardware claim.",
   "scripts":["scripts/check_nikon_decision_file.py","scripts/check_nikon_stream.py","scripts/check_nikon_stream_stop.py","scripts/check_nikon_fidelity.py","scripts/w8_recorded_mov.py"],
   "nodes":[
-    {"id":"claim.nikon-decision-off-file","builds":["C1.70"],"label":"Off: two before-STOP sources, 14 and 15 presentations in a closed MOV.","anchor":"off-control","hypothesis":"supported","evidence":["emulated"]},
+    {"id":"claim.nikon-decision-off-file","label":"Off: two before-STOP sources, 14 and 15 presentations in a closed MOV.","anchor":"off-control","hypothesis":"supported","evidence":["emulated"]},
     {"id":"claim.nikon-decision-log-file","builds":["C1.62"],"label":"In O/W/G/T two N-Log sources reach presentation in one closed MOV.","anchor":"n-log-regressions","hypothesis":"refuted","evidence":["emulated"]}
   ],
   "edges":[
