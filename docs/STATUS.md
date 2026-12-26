@@ -4,6 +4,37 @@ Updated 26 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Can the stock camera record N-Log internally?
 
+**Stage 36 · two visible N-Log sources in one closed MOV: FAIL.**
+One verified source (FE155, 14 presentations) in the C1.62 guest.
+No evidence of continuous internal N-Log or physical encoder support.
+
+* [The executed comparison](experiments/nikon-decision-compare.md):
+  in C1.70 preview the two mode-21 inputs still have +AC=5 and
+  log tone. With 3300=0 the [setter](experiments/nikon-decision-graph.md#decision-rate)
+  bypasses the rate query and supplies 6 instead of 4 at CFG+D4.
+  That alone flips the
+  original comparator on copies. The service accepts a rebuild of 21.
+* [The live instance](experiments/nikon-decision-graph.md):
+  the last KEEP really produces FE127 through W1. Teardown consumes
+  the command for 21. A **later** phase-1 request selects 10 from
+  idle. Keeping the sink instead gives 359 KEEP decisions but both
+  REC keys are rejected.
+* [Active REC on C1.62](experiments/nikon-decision-graph.md#decision-active):
+  the partial copy absorbs 4→6 **before** comparison. Sixteen
+  rechecks keep 21. After lane loss the seventeenth still compares
+  equal, but the selector chooses 10 despite restored tone.
+* [What AVC reads](experiments/nikon-decision-frames.md) is not
+  frozen at enqueue. On C1.70 the second IDR's pair changes from
+  log FE68 to Off FE154. On C1.62 a completed log image can instead
+  survive the producer without making it into another published group.
+* [Manual Off control](experiments/nikon-decision-file.md), both
+  masters: FE228 and FE251 generated and loaded before STOP; 30
+  samples, 29 presentations (14+15), 28 skips. No differences outside
+  the marker guard. Two visible sources are **not** continuity.
+  See the [updated mechanism map](nikon/native-profile-lifecycle.md).
+
+### Previous boundary
+
 **Stage 35 · two N-Log sources in one closed MOV: FAIL.** One verified
 source in the C1.62 closed guest file. Two other boots each reach AVC
 with FE155 and FE160, but neither closes. No physical-camera result.

@@ -536,14 +536,14 @@
     "license_blob": "d0927ed6ca698aad1d1bda8bf25fc369c7dcd73b",
     "locator": "docs/research-notes.md#L2436-L2439",
     "evidence": "author_hardware",
-    "delta": "Modified Z6 II mixed recording: author reports full H.264 decode of 6774 pictures, but one ZRV placeholder and possible start lag. No profile or per-frame identity proof.",
+    "delta": "Modified Z6 II: f604745 reports encoder counters rising without MOV (L2322); dded145 reports 6774 decoded H.264 pictures at 60000/1001 with concurrent ZRV, one placeholder and a start lag. No profile or per-frame identity proof.",
     "comparison": null,
     "focus": "question.nikon-precision-physical",
     "rules": [
       "movie.codec",
       "hdmi.high-setting"
     ],
-    "discriminator": "Separate target configuration, actual reads, completion and closed file; compare matched inputs and retain interrupted runs."
+    "discriminator": "Compare W1 owner pairs, actual AVC reads, output samples and normal close in one stock 30000/1001 guest. Reject counts alone, duplicate sources and unclosed output."
   },
   {
     "repo": "JKWTCN/z7ii-extensions",
@@ -823,5 +823,27 @@
       "movie.codec"
     ],
     "discriminator": "Join writes and consumer reads by physical range and generation. A notice without a fresh pair is a negative control."
+  },
+  {
+    "repo": "JKWTCN/z7ii-extensions",
+    "branch": "main",
+    "sha": "9aaa0af20945df3386811500343e7251e611c2ee",
+    "utc": "2026-12-26T18:53:29Z",
+    "license": "MIT",
+    "license_path": "LICENSE",
+    "license_blob": "011f20405c5d74de6edc0e65d1372a55277c2b13",
+    "locator": "extensions/plugins/movie_open_gate/open_gate_native_record.h#L285-L318",
+    "evidence": "source",
+    "delta": "Z7 II v0.45.0: no Open Gate path changed since c25cdce4. The record task validates Y/UV and captures per-slot counts before descriptor reuse. This is not a stock Z6 II lease.",
+    "comparison": {
+      "base": "c25cdce49bbc672c154511508d58d48751ad648e",
+      "ahead": 26,
+      "changed_paths": 189
+    },
+    "focus": "question.nikon-w1-avc-lease",
+    "rules": [
+      "movie.codec"
+    ],
+    "discriminator": "At enqueue and actual AVC plane reads, compare both interval owners and generations within one run. Reject recycled addresses, mismatched UV and a repeat of the same generation despite a new descriptor."
   }
 ]

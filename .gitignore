@@ -854,3 +854,20 @@ camera_*
 !/scripts/run_nikon_stream.py
 !/scripts/trace_nikon_stream_worker.py
 !/tests/test_nikon_stream.py
+
+# Stage 36: stock decision, graph identity, packet and presentation evidence
+!/docs/experiments/nikon-decision-compare.md
+!/docs/experiments/nikon-decision-file.md
+!/docs/experiments/nikon-decision-frames.md
+!/docs/experiments/nikon-decision-graph.md
+!/scripts/check_nikon_decision_file.py
+!/scripts/check_nikon_decision_frames.py
+!/scripts/check_nikon_decision_graph.py
+!/scripts/relink_nikon_cadence.py
+!/scripts/relink_nikon_decision.py
+!/scripts/run_nikon_decision.py
+!/scripts/trace_nikon_decision.py
+!/tests/test_nikon_decision_compare.py
+!/tests/test_nikon_decision_file.py
+!/tests/test_nikon_decision_frames.py
+!/tests/test_nikon_decision_graph.py
