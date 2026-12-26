@@ -346,7 +346,7 @@ through both plane writes and reads before reuse.
   "label":"Stock streaming dispatch, graph selection and frame eligibility across START",
   "anchor":"nikon-job-route",
   "runs":{"C1.70":{"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"},"C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"}},
-  "scripts":["scripts/check_nikon_job_route.py","scripts/check_nikon_start_inheritance.py","scripts/check_nikon_route_scope.py","scripts/avc_producer_config.py","scripts/avc_w8_frame.py","scripts/trace_card_avc.py","scripts/trace_card_wait.py","scripts/trace_mipu_image_wait.py","scripts/trace_mipu_wait.py","scripts/analyze_frame_input.py","scripts/analyze_frame_producer.py","scripts/compare_hdmi_card.py","scripts/check_nikon_cold.py","scripts/run_nikon_ddc.py","scripts/check_nikon_lifecycle.py","scripts/run_nikon_lifecycle.py"],
+  "scripts":["scripts/check_nikon_job_route.py","scripts/check_nikon_producer.py","scripts/run_nikon_producer.py","scripts/relink_nikon_producer.py","scripts/check_nikon_start_inheritance.py","scripts/check_nikon_route_scope.py","scripts/avc_producer_config.py","scripts/avc_w8_frame.py","scripts/trace_card_avc.py","scripts/trace_card_wait.py","scripts/trace_mipu_image_wait.py","scripts/trace_mipu_wait.py","scripts/analyze_frame_input.py","scripts/analyze_frame_producer.py","scripts/compare_hdmi_card.py","scripts/check_nikon_cold.py","scripts/run_nikon_ddc.py","scripts/check_nikon_lifecycle.py","scripts/run_nikon_lifecycle.py"],
   "conditions":"Offline stock Thumb slices, synthetic FHD controls and independent cold W/X and A/B/C/H1 guests, plus O on C1.62 only. Matched CPU, time, operation pointers, registration probes and submitted slot arguments.",
   "limits":"The stream is not the graph template or the recording consumer. No pixel or hardware inference from publication and submit call sites. Live 1688 and a mode-21 submit in O do not prove active RGB output or successful recording.",
   "nodes":[
@@ -362,6 +362,9 @@ through both plane writes and reads before reuse.
   ],
   "edges":[
     ["exp.nikon-job-route","depends_on","exp.nikon-start-inheritance"],
+    ["exp.nikon-job-route","depends_on","exp.nikon-producer"],
+    ["claim.nikon-job-restart","depends_on","claim.nikon-producer-drop"],
+    ["claim.nikon-job-overlap","depends_on","claim.nikon-overlap-start"],
     ["claim.nikon-job-phase","depends_on","claim.nikon-start-phase"],
     ["claim.nikon-job-phase","depends_on","claim.avc-w8-rec-fields"],
     ["claim.nikon-job-work","depends_on","claim.nikon-start-init"],

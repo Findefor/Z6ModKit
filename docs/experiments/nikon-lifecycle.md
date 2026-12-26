@@ -288,7 +288,11 @@ C1.62 eb874e7b080d e9b4301c0c36 5ed15464abd1 45e822070591 b6ceff89f8fc 729d82dad
       fc00392856f5 a20e96d90d72 74ab537c0c18 29f90bc7b626 241cef0f0ddf c3186d8bad2d
 ```
 
-**Next:** does any ordinary ready-card transition deliver that
+**Follow-up:** [C1.62 O](nikon-overlap.md) succeeds on withdrawal
+with a previously settled producer. This does not turn the late
+connection in Q into an active log recording.
+
+**Stage 33 question:** does any ordinary ready-card transition deliver that
 unqualified log snapshot through a fresh upper recheck and an RGB
 load while still recordable? The short observed interval by itself
 proves neither. Hardware NO-GO.

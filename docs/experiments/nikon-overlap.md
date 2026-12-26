@@ -51,7 +51,7 @@ and copied fields are ordered 3300,16A5,1688,16BF.
 The movie caller resolves before the typed clear. The later display
 caller cannot explain that first clear. Timing does not identify every
 writer or the ultimate cause of the internal stop request. Distinguish
-the job-9 work ordinal, developer generation and FE number.
+the [job-9 work ordinal](nikon-job-route.md#job-route-overlap), developer generation and FE number.
 
 <a id="overlap-pixels"></a>
 ## First fresh job versus first actual encoder read
@@ -184,7 +184,8 @@ of that window, without overriding decisions or keeping a graph alive.
     ["exp.nikon-overlap","depends_on","exp.nikon-producer"],
     ["claim.nikon-overlap-start","supports","question.nikon-lifecycle-overlap"],
     ["claim.nikon-overlap-start","depends_on","claim.nikon-recheck-bl"],
-    ["claim.nikon-overlap-start","depends_on","claim.nikon-output-stop"],
+    ["claim.nikon-overlap-start","depends_on","exp.nikon-output-request"],
+    ["claim.nikon-overlap-picture","depends_on","claim.nikon-job-overlap"],
     ["claim.nikon-overlap-transfer","depends_on","claim.nikon-producer-drop"],
     ["claim.nikon-overlap-picture","depends_on","claim.nikon-overlap-start"],
     ["claim.nikon-overlap-picture","depends_on","claim.nikon-live-color-raw"],

@@ -1,5 +1,51 @@
 # Internal N-Log: where does compatibility actually get decided?
 
+## Stage 34 · A ready card, two checks and two different clocks
+
+**C1.62 O, confirmed in the model only.** A first rejected key
+precedes the HDMI withdrawal handler. A second key arrives after
+3300 falls but while 1688 and a settled log stream are still active.
+The key **and** fresh upper recheck admit. [Timing and
+publication](../experiments/nikon-overlap.md):
+
+```text
+qualified log → key refused → 3300 falls → key allowed → recheck → START
+                                                                    │
+live 1688     1 ─────────────────────────────────────────────────────┴── 1 → 0
+job 9         registered mode 21 ────────────────────────────────────────────→ release
+MIPU          N-Log tables ────────────────────────────────────── FE145…148 → FE155 → halt
+                                                                               │
+model pixels                                   W8 → IIP (W3/2D → W1) ←────────┘
+                                                      ↓
+guest file                      modeled AVC reads W1 → one IDR + 14 skips → MOV/FAT
+```
+
+Accepted START precedes the typed clear by 130.483 ms. Four numbered
+jobs occur in that interval. None is the published source. FE155 is
+later, still under the complete measured log transform. The [mode-21
+registration](../experiments/nikon-job-route.md#job-route-overlap) is
+not rebuilt at START. A conditional ROM history copy can explain the
+observed tone retention, but not every branch input was captured.
+The guest initiates shutdown without another modeled REC press.
+**One distinct 8-bit image**, not continuous video or physical proof.
+
+**C1.70 S, negative.** With the same key times, withdrawal wins,
+and live log is gone before the first condition, even though its
+snapshot lags. [Other timings](../experiments/nikon-producer.md)
+include both early denial and direct Off admission. The [#99
+gap](../experiments/nikon-producer.md#producer-gap) includes a
+smaller preview. On both builds the guest cancels an outgoing
+producer, not simply a menu flag. A typical later START therefore
+uses new Off work, not the previously settled log configuration.
+
+**Next:** find the prerequisite for the long interval in O using
+the first-key/handler dispatch and the source of +AC. Link the
+internal [2,5] request to its caller before attributing STOP.
+The [external reports](native-comparison.md) motivate independent
+reader checks; none establishes this stock mode on hardware.
+
+## Stage 33 · prior schedules
+
 **Stage 33 · 26 December 2026 · Z6 II · C1.70 discovery, C1.62 verification.
 Offline, original EG code.** There is an upper software decision **and**
 a separate connection policy. Starting with log active is rejected;
@@ -86,7 +132,7 @@ investigating FHD 8-bit. An 8-bit log derivative is not the specified
 suggests tracking each consumer separately, not importing another
 camera's addresses or capabilities.
 
-## Highest-value next discrimination
+## Stage 33 prediction tested above
 
 **Does a stock output transition ever leave the log producer settled
 while the independent recording qualification is absent?** The
