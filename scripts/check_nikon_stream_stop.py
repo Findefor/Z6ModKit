@@ -135,6 +135,7 @@ def check_key(rows, key, i, auto):
             key['obj35'] == test['obj35'] == handle['obj35'] and
             test['regs'][4:6] == [key['regs'][1], obj] and
             test['regs'][0] == key['obj35'][3] == 1 and not pick(rows, 's35_empty') and
+            tail['regs'][0] == key['args'][0] and key['obj35'][1:3] == [6, 0] and
             handle['regs'][:2] == [obj, reason] and handle['regs'][13:15] == key['regs'][13:15]
             and store['regs'][4:6] == [obj, reason], 'key object or +118 branch')
     require(request['regs'][14] == (0x1024704f, 0x10246f13)[i] and request['byte35'] == 0
@@ -192,6 +193,39 @@ def key_copy(copy, copied, device, key):
     same(copy['cpu'], copy, copied)
 
 
+def device_message(rows, key, i, automatic):
+    """Both origins call the same copier. Bind its input, allocation, send and receipt."""
+    lr = ((0x1020e893, 0x1020e867) if automatic else (0x1020eea9, 0x1020ee63))[i]
+    ptr = key['regs'][7]
+    copy = only(rows, 's35_copy', r1=0x05000000)
+    copied = only(rows, 's35_copied', r0=ptr)
+    delivery = only(rows, 's35_device_send', r1=ptr)
+    device = only(rows, 's35_device', r1=ptr)
+    order(copied, delivery, device)
+    require(copy['regs'][14] == delivery['regs'][14] == lr
+            and copy['regs'][13] == copied['regs'][13] == delivery['regs'][13]-8
+            and copy['regs'][0] == delivery['regs'][13]+4
+            and copy['regs'][4] == delivery['regs'][0] == device['regs'][0]
+            and delivery['record35'] == copied['record35'], 'different device message')
+    same(int(automatic), copy, copied, delivery)
+    key_copy(copy, copied, device, key)
+    return copy, copied, delivery, device
+
+
+def manual(rows, key, i):
+    require(not match(rows, 'movie_store', r4=4) and not match(rows, 's35_ui', r0=0x0410003e)
+            and not match(rows, 's35_movie', r0=0x04180101) and not pick(rows, 's35_form'),
+            'prior automatic owner path')
+    path = [r for r in rows if r['t'] < key['t']]
+    copy, copied, delivery, device = device_message(path, key, i, False)
+    require(40_000_000_000 <= copy['t'] < key['t'] < 40_100_000_000
+            and key['args'] == [0, 1] and key['movie35'] == 3
+            and copy['regs'][7] == 1 and same(0, copy, copied, delivery) == '0x100001f',
+            'wrong manual sender or reason')
+    return dict(sender=copy['t'], sender_task=hex(task(copy)[2]), copied=copied['t'],
+                message=hex(copied['regs'][0]), device=device['t'])
+
+
 def origin(rows, key, i):
     sender = only(rows, 's35_sender', r0=0, r1=0x43040109, r2=3)
     source = only(rows, 's35_source', r0=0x43040109, r1=3)
@@ -227,14 +261,8 @@ def origin(rows, key, i):
             guard['regs'][0] == 1 and form['regs'][9] == 2 and form['regs'][11] == 0x0410003e,
             'not owner 3 to 4, or UI veto')
     path = [r for r in rows if form['t'] < r['t'] < key['t']]
-    copied = only(path, 's35_copied', r0=key['regs'][7])
-    copy = only(path, 's35_copy', r0=form['regs'][13]+4)
-    device = only(path, 's35_device', r1=key['regs'][7])
-    delivery = only(path, 's35_device_send', r1=key['regs'][7])
-    order(copied, delivery, device)
-    require(delivery['regs'][0] == device['regs'][0] and delivery['record35'] == copied['record35'],
-            'different device message')
-    key_copy(copy, copied, device, key)
+    copy, copied, delivery, device = device_message(path, key, i, True)
+    require(copy['regs'][0] == form['regs'][13]+4, 'wrong UI source')
     order(form, copy, copied, device, key)
     return dict(sender=sender['t'], recipient=source['t'], ready=movie['t'], owner4=store['t'], code=code['t'],
                 ui=ui['t'], copied=copied['t'], device=device['t'],
@@ -263,15 +291,13 @@ def analyze(rows, i, auto):
     prior = [r for r in rows if start['t'] <= r['t'] < key['t']]
     reject_early(prior, phases[3]['regs'][15]+1)
     ui, work = check_key(active, key, i, auto)
-    before = origin(active, key, i) if auto else {}
-    if not auto:
-        require(not match(active, 'movie_store', r4=4) and not match(active, 's35_ui', r0=0x0410003e)
-                and not match(active, 's35_movie', r0=0x04180101), 'prior automatic owner path')
+    before = origin(active, key, i) if auto else manual(active, key, i)
     result = stages(active, work, stop, i, auto)
+    require(result['owner_task'] == '0x100001d' and ui == '0x100001e'
+            and result['phase_task'] == '0x100001b', 'different active tasks')
     if auto:
         require(before['source_task'] == '0x10000ce' and before['relay_task'] == '0x10000a0'
-                and before['sender_task'] == result['owner_task'] == '0x100001d'
-                and ui == '0x100001e' and result['phase_task'] == '0x100001b', 'different active tasks')
+                and before['sender_task'] == result['owner_task'], 'different automatic sender')
     mask = one(rows, 's35_mask')
     order(stop, mask, phases[4])
     require(mask['regs'][:2] == [(0xc296e230, 0xc296b570)[i], 0x20]
@@ -517,6 +543,19 @@ def check(root, build, control=None):
         baseline = {k: one(ref, v)['t'] for k, v in [('start', 'accepted'), ('stop', 'finished')]}
         baseline.update(key=pick(ref, 'key')[-1]['t'], close=life.close_times(other, build, baseline['stop'])['close'])
         result['control'] = dict(**baseline, movie=original['final']['DSC_0001.MOV'])
+        if not auto:
+            keys = pick(ref, 'key')
+            phases = pick(ref, 'phase')
+            require(len(keys) == 2 and [k['args'] for k in keys] == [[0, 1], [0, 1]]
+                    and [k['phase'] for k in keys] == [0, 3]
+                    and [p['phase'] for p in phases] == list(range(8))
+                    and all(k['cpu'] == 0 and k['regs'][0] == result['obj'][0] and
+                            k['regs'][14] == pick(rows, 'key')[-1]['regs'][14] for k in keys)
+                    and close is not None, 'different H1 key or closure branch')
+            order(keys[0], one(ref, 'accepted'), keys[1], phases[3], one(ref, 'finished'))
+            same_movie = cfg['final']['DSC_0001.MOV'] == result['control']['movie']
+            require(same_movie == (build == 'C1.70') and close != baseline['close']
+                    and result['stop'] != baseline['stop'], 'different H1 observer contrast')
         if passive and stream['deadline'] == 37600:
             require(result['decision'] is not None and
                     all(result[k] == baseline[k] for k in ('start', 'key', 'stop')) and
