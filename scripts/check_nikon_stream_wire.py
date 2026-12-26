@@ -51,6 +51,14 @@ def projection(lines, rows, closed=True):
                 stop=stop['t'], close=close)
 
 
+def check_order(due, indices):
+    """Separate the CPU1 readiness copy from the later CPU0 phase-4 copy."""
+    middle = ('rx', 'resume', 'movie', 'key', 'ready_put') if due == TARGET else (
+        'movie', 'key', 'ready_put', 'rx', 'resume')
+    sequence = ('tx', 'wait', 'source', *middle, 'ready_get', 'stage4_put', 'stage4_get', 'stop')
+    phase.ordered(*(indices[k] for k in sequence))
+
+
 def native(lines, data, packet, result):
     trace = phase.Trace(BUILD, lines)
     rx = packet['rx_line']
@@ -70,19 +78,24 @@ def native(lines, data, packet, result):
     previous = max(i for i in transfers if i < tx)
     key, = [i for i, line in enumerate(lines) if line == f"TP {result['key']} stop 0 {0x10247232} 0"]
     stop, = [i for i, line in enumerate(lines) if line == f"TP {result['stop']} stop 0 {0x1045AABC} 0"]
-    phase.ordered(tx, rx, key, stop)
     resume = phase.exchange(trace, tx, packet, following, previous, stop, False)
     route = phase.stages(trace, tx, rx, resume, stop, len(lines))
-    phase.ordered(key, route['ready_put'], route['stage4_put'], route['stage4_get'], stop)
     source = trace.one('source', tx, stop, cpu=1, r0=0x43040109, r1=3).line
     movie = trace.one('movie', source, stop, cpu=1, r0=0x04180101, r1=3).line
-    phase.ordered(movie, key)
     wait = trace.one('wait', tx, rx, cpu=0, r0=0xC1867E2C, r1=4).line
     indices = dict(route, tx=tx, wait=wait, rx=rx, resume=resume, source=source,
                    movie=movie, key=key, stop=stop)
+    check_order(result['due'], indices)
+    completion = phase.completion(trace, resume, route['stage6'], len(lines),
+                                  result['close'] is not None, False)
+    indices.update(completion)
+    brackets = {tag: phase.bracket(lines, pos) for tag, pos in indices.items()
+                if tag not in ('tx', 'rx', 'key', 'stop')}
+    wait_lo, wait_hi = brackets['wait']
+    resume_lo, resume_hi = brackets['resume']
     return dict(tx=request['ns'], replies=len(replies), order=sorted(indices, key=indices.get),
-                brackets={tag: phase.bracket(lines, pos) for tag, pos in indices.items()
-                          if tag not in ('tx', 'rx', 'key', 'stop')})
+                brackets=brackets, wait_duration_ns=[resume_lo-wait_hi, resume_hi-wait_lo],
+                rx_to_stop_ns=result['stop']-packet['rx_ns'])
 
 
 def check(root):
@@ -97,7 +110,12 @@ def check(root):
     if closed:
         prod.verify_flow(run['events'], BUILD)
     else:
-        require(not any(e[0] == 'close' for e in run['events']), 'unmatched close')
+        events = run['events']
+        req = prod.fidelity.cold.exactly(events, 'request')
+        after = events[events.index(req):]
+        tags = ('start', 'stop', 'fs_close', 'switch', 'moov', 'join', 'joined', 'close')
+        require([e for e in after if e[0] in tags] == [['start', req[1], 1], ['stop', 0]]
+                and len(prod.pick(rows, 'phase')) == 6, 'not a bounded STOP without closure')
     require(cfg['build'] == BUILD and cfg['schedule'] == 'single_162', 'not C1.62 overlap')
     due, timed = schedule(json.loads((root/'replay/stream.json').read_text()))
     data, packet = transfer(lines, timed, due)
@@ -139,6 +157,8 @@ def main():
             require(timed == sorted(expected, key=lambda x: x[0]), 'not a single-packet contrast')
             result['delta'] = {k: result[k]-baseline[k] for k in ('start', 'release', 'end', 'tx',
                               'rx', 'key', 'stop', 'close') if result[k] is not None}
+            require(all(result['delta'][k] == 0 for k in ('start', 'release', 'end', 'tx'))
+                    and result['delta']['stop'] > 0, 'different precursor or no STOP shift')
         print(json.dumps(result))
 
 
