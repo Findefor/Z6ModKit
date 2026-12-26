@@ -175,18 +175,32 @@ already had FE228 at packet 3 enqueue. Packet 18 had an earlier W1
 without same-developer proof; only **after STOP** did FE251 produce
 the replacement read at PX15. Do not count this drain as a strict pair.
 
-**C1.70 H, two_gops (39/40.30), not brief.** START 39.331803576.
-Packet 3 again carries FE228 (RAW 39.429022424) through PX0 at 39.762585888
-(latest FE237; RAW / W1 age 333.563 / 306.485 ms). Packet 18 is
-enqueued at 39.996576376. Slots 32/33 at 40.130119104/224 still
-precede FE251 RAW 40.196467144 and W1 40.223546000. PX15 at
-40.263083664 reads FE251 with latest FE252 and ages 66.617 /
-39.538 ms. This time both RAWs and both reads precede manual STOP
-40.301540136. MIPU ends later at 40.897158808. Slot programming moved by 187,264 ns
-versus brief; the read times and hashes agree. Both runs program
-18,16,17 then 21,19,20. The first epoch has 271 FHD jobs in
-each but 260 W1 writes here versus 261 in brief. The earlier drain
-is therefore not required to obtain these two **Off** inputs.
+**H, two_gops (39/40.30), not brief.** Both RAWs and both reads now
+precede manual STOP in each independent boot. The later STOP did not
+require selecting different images. Compared with each build's brief
+control, both read times and both Y/C hashes agree. The slot writes
+for packet 18 moved by +187,264 ns on C1.70 and −16,864 ns on C1.62.
+In every case this bank is programmed **before** the second RAW.
+
+| Time (s) or observation | C1.70 H | C1.62 H |
+|---|---:|---:|
+| Log SHA-256 prefix | `c0d9fa03bd3e` | `6130236e4454` |
+| START | 39.331803576 | 39.331036400 |
+| FE228 RAW → W1 | 39.429022424 → 39.456101280 | 39.428936368 → 39.456101280 |
+| PX0 (packet 3) / latest RAW | 39.762585888 / 237 | 39.728325456 / 236 |
+| PX0 RAW / W1 age (ms) | 333.563 / 306.485 | 299.389 / 272.224 |
+| Packet 18 enqueue | 39.996576376 | 39.996826128 |
+| Slots 32/33 | 40.130119104/224 | 40.095535080/200 |
+| FE251 RAW → W1 | 40.196467144 → 40.223546000 | 40.196381088 → 40.223546000 |
+| PX15 (packet 18) / latest RAW | 40.263083664 / 252 | 40.228836288 / 251 |
+| PX15 RAW / W1 age (ms) | 66.617 / 39.538 | 32.455 / 5.290 |
+| STOP | 40.301540136 | 40.301768456 |
+| MIPU end | 40.897158808 | 40.863702752 |
+| FHD jobs / W1 writes to end | 271 / 260 | 270 / 256 |
+
+Both program 18,16,17 then 21,19,20. Each has one fewer W1 write
+before end than its brief control. Both selected generations precede
+marker wrap; subsequent unassigned ordinals cannot replace them.
 This is a before-STOP control, not an N-Log source or file verdict.
 
 ## Reproduction and limits
@@ -232,7 +246,7 @@ of triplet six **before** its read while 19–21 are also available?
     {"id":"claim.nikon-decision-stale","builds":["C1.70"],"label":"In G2 and B the running Off stream still gives FE132 after FE154 when packet 33 reuses packet 4 and turn 41 does not write W1.","anchor":"decision-stale","hypothesis":"supported","evidence":["emulated"]},
     {"id":"claim.nikon-decision-cross","builds":["C1.62"],"label":"In archived cross L the nonblank second AVC input is attributable to a single current RAW generation.","anchor":"decision-cross","hypothesis":"refuted","evidence":["emulated"]},
     {"id":"claim.nikon-decision-sixth","builds":["C1.62"],"label":"W puts an unwritten pair first in triplet six. G and T each put the same completed packet 16 in all three positions after MIPU ends.","anchor":"decision-sixth","hypothesis":"supported","evidence":["emulated"]},
-    {"id":"claim.nikon-decision-manual","builds":["C1.70"],"label":"The two_gops Off control consumes FE228 and FE251 after START and before manual STOP.","anchor":"decision-manual","hypothesis":"supported","evidence":["emulated"]},
+    {"id":"claim.nikon-decision-manual","label":"On both masters the two_gops Off control consumes FE228 and FE251 after START and before manual STOP.","anchor":"decision-manual","hypothesis":"supported","evidence":["emulated"]},
     {"id":"claim.nikon-decision-frozen","label":"A successful queue copy freezes the image that the next corresponding IDR will consume.","anchor":"nikon-decision-frames","hypothesis":"refuted","evidence":["static","emulated"]}
   ],
   "edges":[
