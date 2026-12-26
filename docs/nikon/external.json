@@ -638,5 +638,79 @@
       "nlog.curve"
     ],
     "discriminator": "Separate LUT loading, effect and save times. On Z6 II require a video job with matching input, actual W1 plane reads and a closed stream, not a still preview."
+  },
+  {
+    "repo": "JKWTCN/z7ii-extensions",
+    "branch": "main",
+    "sha": "c72e23b4b50ed93de78583123065bba7ea5952d9",
+    "utc": "2026-12-25T18:03:06Z",
+    "license": "MIT",
+    "license_path": "LICENSE",
+    "license_blob": "011f20405c5d74de6edc0e65d1372a55277c2b13",
+    "locator": "extensions/plugins/movie_open_gate/open_gate_mipu.h#L258-L266",
+    "evidence": "source",
+    "delta": "Z7 II Open Gate keeps Graph 9 A8 still output at FHD from 1158 rows, shifting Y and UV bases. The recorder reads the full frame separately.",
+    "comparison": null,
+    "focus": "question.nikon-w1-avc-lease",
+    "rules": [
+      "movie.codec"
+    ],
+    "discriminator": "Trace each consumer’s plane reads and completion separately under matched input, with and without a still request. A shared source does not prove shared ownership."
+  },
+  {
+    "repo": "abaeyens/qemu-expeed",
+    "branch": "main",
+    "sha": "9f26d57018bf6c81696bfc51ab6d906bd6907230",
+    "utc": "2026-12-25T20:00:09Z",
+    "license": "GPL-2.0 text; or-later scope not established by COPYING alone",
+    "license_path": "COPYING",
+    "license_blob": "d159169d1050894d3ea3b98e1c965c4058208fe1",
+    "locator": "docs/address_map.rst#L101-L103",
+    "evidence": "source",
+    "delta": "Address map labels the system counter; documentation does not establish a timing model.",
+    "comparison": null,
+    "focus": "question.nikon-w1-avc-lease",
+    "rules": [
+      "movie.stop"
+    ],
+    "discriminator": "Retain the model pin; compare ordered W1 reads and release with a missing completion control, not counter labels."
+  },
+  {
+    "repo": "WonderLantern/wonder-lantern-z30",
+    "branch": "main",
+    "sha": "4902bda6b133f4721a0305b2fa85fb65e9f546b9",
+    "utc": "2026-12-25T14:50:24Z",
+    "license": "MIT root; Community and noncommercial exceptions, see NOTICE and file headers",
+    "license_path": "LICENSE",
+    "license_blob": "271883e49abae995d10e095b66e3ba4e3701c004",
+    "locator": "pyproject.toml#L24",
+    "evidence": "source",
+    "delta": "Quick Share tests need cryptography in the host verify extras. No camera path shown.",
+    "comparison": null,
+    "focus": "question.nikon-w1-avc-lease",
+    "rules": [
+      "movie.codec",
+      "nlog.curve"
+    ],
+    "discriminator": "Distinguish host verification from recording: require actual codec reads and a closed file, with an interrupted run as control."
+  },
+  {
+    "repo": "Miku-Z/z30-direct-isp-tool",
+    "branch": "main",
+    "sha": "43ea85f75c6a0ccc20d910fb7d0e96c53693eced",
+    "utc": "2026-12-26T05:41:54Z",
+    "license": "MIT root; portions attributed to Wonder Lantern",
+    "license_path": "LICENSE",
+    "license_blob": "296af5e7c5d28c0ad057729fd9ec722255a483ff",
+    "locator": "whitebox/np3_to_yf4.py#L76-L86",
+    "evidence": "source",
+    "delta": "Host HS01 sector mapping changes the mirrored quadrants and hue phase. Not a Z6 II movie profile.",
+    "comparison": null,
+    "focus": "question.nikon-wide",
+    "rules": [
+      "movie.codec",
+      "nlog.curve"
+    ],
+    "discriminator": "Hold RAW and profile fixed; compare sector boundaries and neutral controls against actual movie plane reads, not host output alone."
   }
 ]

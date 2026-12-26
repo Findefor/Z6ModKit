@@ -270,3 +270,31 @@ The xioi camera report is a reason to test coexistence of distinct
 consumers, not a basis for equating them. Require one RAW episode,
 the same processing state and actual codec reads in one run.
 Hardware NO-GO.
+
+## Stage 33 · P5 — 26 December 2026 UTC
+
+Four new public revisions, with commit times and license blobs in
+[external.json](external.json). The xioi pin remains unchanged.
+No external code ran and no dependency pin moved.
+
+* [Z7 II Open Gate](https://github.com/JKWTCN/z7ii-extensions/blob/c72e23b4b50ed93de78583123065bba7ea5952d9/extensions/plugins/movie_open_gate/open_gate_mipu.h#L258-L266)
+  shifts the Graph 9 Y and UV reader bases inside the expanded ISP
+  frame while retaining the 1158-row input and FHD A8 still output.
+  The recorder reads the full frame from unchanged work+0x94 and
+  uses a [separate padded H.264 queue](https://github.com/JKWTCN/z7ii-extensions/blob/c72e23b4b50ed93de78583123065bba7ea5952d9/extensions/plugins/movie_open_gate/open_gate_native_writer.h#L131-L136).
+  The [authors report](https://github.com/JKWTCN/z7ii-extensions/blob/c72e23b4b50ed93de78583123065bba7ea5952d9/docs/movie-open-gate.md#L65-L68)
+  1920×1080 photos and 2058×1372 video. On Z6 II, compare actual
+  reads and completion per consumer with and without a still request.
+  Neither queue separation nor a shared source proves ownership.
+* [qemu-expeed](https://github.com/abaeyens/qemu-expeed/blob/9f26d57018bf6c81696bfc51ab6d906bd6907230/docs/address_map.rst#L101-L103)
+  updates the system counter label and [bus region enables](https://github.com/abaeyens/qemu-expeed/blob/9f26d57018bf6c81696bfc51ab6d906bd6907230/docs/address_map.rst#L286-L288).
+  This does not establish a clock model or a pixel change.
+* [Wonder Lantern](https://github.com/WonderLantern/wonder-lantern-z30/blob/4902bda6b133f4721a0305b2fa85fb65e9f546b9/pyproject.toml#L24)
+  adds cryptography to host verification for Quick Share tests.
+  This is not a camera recording change.
+* [Miku-Z](https://github.com/Miku-Z/z30-direct-isp-tool/blob/43ea85f75c6a0ccc20d910fb7d0e96c53693eced/whitebox/np3_to_yf4.py#L76-L86)
+  changes host HS01 sector mapping and hue phase. Test sector
+  boundaries independently of profile selection; this does not
+  establish a stock video curve.
+
+Hardware NO-GO.
