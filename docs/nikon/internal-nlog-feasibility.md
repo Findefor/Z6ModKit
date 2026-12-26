@@ -2,6 +2,9 @@
 
 **24 December 2026 · Stage 31 · C1.70 primary, C1.62 confirmation · offline only**
 
+**Stage 33:** [updated feasibility matrix and original lifecycle](native-profile-lifecycle.md).
+The late display connection and the STOP build have separate causes.
+
 **Stage 32 follow-up:** [pixel delivery and REC state](native-nlog-pixel-delivery.md)
 extends the command-only finding below to one verified software IDR.
 It does not join that lower session to an admitted stock boot.

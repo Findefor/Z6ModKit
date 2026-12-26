@@ -275,6 +275,9 @@ proves neither. Hardware NO-GO.
   ],
   "edges":[
     ["exp.nikon-lifecycle","depends_on","question.nikon-rec-state-worker"],
+    ["claim.nikon-lifecycle-retry","depends_on","claim.nikon-output-request"],
+    ["claim.nikon-lifecycle-stop","depends_on","claim.nikon-output-stop"],
+    ["question.nikon-lifecycle-overlap","depends_on","claim.nikon-start-init"],
     ["claim.nikon-lifecycle-retry","depends_on","claim.nikon-rec-state-selector"],
     ["claim.nikon-lifecycle-stop","depends_on","claim.nikon-lifecycle-retry"],
     ["claim.nikon-lifecycle-stop","depends_on","claim.avc-w8-input-source"],

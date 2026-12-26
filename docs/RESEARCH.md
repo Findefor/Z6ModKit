@@ -1,5 +1,13 @@
 # Nikon Z6 II research notes
 
+[Native profile lifecycle](nikon/native-profile-lifecycle.md) ·
+late connection retry and the STOP output request are different
+[original paths](experiments/nikon-output-request.md). A
+[matched queue trace](experiments/nikon-lifecycle.md#lifecycle-gate)
+identifies the inhibited application and direct restart. The
+[START control](experiments/nikon-start-inheritance.md) isolates the
+metadata copy from ongoing frame preparation. No internal log mode.
+
 [Native N-Log pixel delivery](nikon/native-nlog-pixel-delivery.md) ·
 one observed software IDR in a conditional session on each build.
 [Actual REC state](experiments/nikon-rec-state.md) is a different

@@ -285,7 +285,7 @@ a saved selection, a wide pitch or a metadata copy.
   "label":"Post-admission metadata, wide frame preparation and IIP selection across START",
   "anchor":"nikon-start-inheritance",
   "runs":{"C1.70":{"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"},"C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"}},
-  "scripts":["scripts/check_nikon_start_inheritance.py","scripts/check_nikon_late_rec.py","scripts/check_nikon_lane.py","scripts/check_nikon_fidelity.py","scripts/check_nikon_w8_transition.py","scripts/check_nikon_cold.py","scripts/compare_hdmi_card.py","scripts/run_w8_full_movie.py","scripts/movie_jpeg_consumer.py"],
+  "scripts":["scripts/run_nikon_lifecycle.py","scripts/check_nikon_start_inheritance.py","scripts/check_nikon_late_rec.py","scripts/check_nikon_lane.py","scripts/check_nikon_fidelity.py","scripts/check_nikon_w8_transition.py","scripts/check_nikon_cold.py","scripts/compare_hdmi_card.py","scripts/run_w8_full_movie.py","scripts/movie_jpeg_consumer.py"],
   "conditions":"Independent FHD30 Off cold guests with modeled HPD, card, sensor and codec, and separate stock post-admission copy and selector slices with synthetic RAM.",
   "limits":"The metadata copy is not the live frame configuration. No admitted effective N-Log START, physical signal, complete RGB upload or job-9 execution inferred from selector entries.",
   "nodes":[

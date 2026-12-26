@@ -9,6 +9,10 @@ recording path, not just a saved setting. A periodic recheck predicts
 evaluator entry between successful START and STOP. A post-STOP worker
 instead predicts a later call with a different caller and arguments.
 
+**Follow-up:** the [matched experiment](nikon-lifecycle.md#lifecycle-gate)
+identifies the separate STOP request, pending list and scheduler veto.
+It does not repair the historical host failures below.
+
 ## One boot per arm, no cross-run pixel claims
 
 FHD 30000/1001, STANDARD, saved HDMI 10 N-Log, modeled connected
