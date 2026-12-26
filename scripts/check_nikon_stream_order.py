@@ -72,6 +72,26 @@ def timeline(rows, trace):
                 start=start['t'], start_log=start['0x1688'])
 
 
+def stopped(lines, loads):
+    """C1.62 G: validate the terminated channel without fabricating a restart."""
+    active = [row for row in loads if row[0] >= 31_500_000_000]
+    require(len(active) == 1 and active[0][2] == 'nlog', 'unexpected RGB upload')
+    writes = [s.split() for s in lines if s.startswith('IO34 expeed6.mipu ')]
+    writes = [r for r in writes if int(r[3]) > active[0][1] and r[4] in ('0', '8', '84', '3900', '24')
+              and not (r[4] == '24' and r[5] == '00001000')]
+    expected = [('8', '00000001', '1036b90c'), ('84', '00000000', '1036b928'),
+                ('24', '014a0002', '1036b300'), ('0', '00000003', '1036b852')]
+    require([tuple(r[4:7]) for r in writes] == expected and
+            all(r[2] == '1' for r in writes), 'unexpected channel path')
+    start, halt, ack, reset = [int(r[3]) for r in writes]
+    ends = [s.split() for s in lines if s.startswith('MP34 ') and int(s.split()[1]) > halt]
+    require(len(ends) == 2 and [r[2:] for r in ends] == [['tick', '0', '1', '1'], ['end', '0', '1', '1']]
+            and ends[0][1] == ends[1][1], 'missing terminal tick')
+    end = int(ends[1][1])
+    require(start < halt < end < ack < reset, 'wrong terminal order')
+    return halt, end
+
+
 def check(root):
     build = 'C1.'+root.name[1:3]
     extra = {**OWNER, **TASK} if root.name == '162J' else None
@@ -97,11 +117,16 @@ def check(root):
             all(t*10**6 <= k < (t+100)*10**6 for t, k in zip(presses, result['keys'])),
             'different key handling')
     image = master(folder, build)
-    epochs = cycles(lines, int(build == 'C1.62'), windows(lines, build, image))
-    require([e['name'] for e in epochs[:2]] == ['nlog', 'off'], 'different graph')
-    require(result['release'] < epochs[0]['off']['t'], 'late release')
-    result.update(inputs=presses, halt=epochs[0]['off']['t'], end=epochs[0]['end'],
-                  off=epochs[1]['load'], closed=bool(run['files']))
+    loads = windows(lines, build, image)
+    if root.name == '162G':
+        halt, end = stopped(lines, loads)
+        off = None
+    else:
+        epochs = cycles(lines, int(build == 'C1.62'), loads)
+        require([e['name'] for e in epochs[:2]] == ['nlog', 'off'], 'different graph')
+        halt, end, off = epochs[0]['off']['t'], epochs[0]['end'], epochs[1]['load']
+    require(result['release'] < halt, 'late release')
+    result.update(inputs=presses, halt=halt, end=end, off=off, closed=bool(run['files']))
     return image, result
 
 

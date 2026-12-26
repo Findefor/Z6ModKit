@@ -97,6 +97,27 @@ and clear before the first test with no second test. Compare each
 with its own archive first; a changed order would invalidate
 observer neutrality. **Unverified** until both new runs are checked.
 
+<a id="order-pair"></a>
+## Additional observation
+
+**Emulated · C1.62 G PASS for order, guest closure BLOCKED.** The
+same 36.086/36.350 s inputs with additional CFG witnesses give first
+key 36.086451944 → denial 36.086603832 → handler 36.124831016 →
+3300=0 at 36.125183952 → commit 1:0 at 36.127020368. The second
+key at 36.352664576 passes at 36.352875840 with live and copied log.
+The upper request at 36.451193896, judge at 36.451603336 and commit
+at 36.451672488 still see log. Unlike O, 16A5=1 at 36.638216560
+and 1688=0 at 36.638219960 precede START at 36.675986048.
+Job 9 releases at 37.248511912, halt at 37.252721952, end at
+37.285142208. The terminal channel resets without a new upload
+or guest file. The predicted admission order holds, but the
+START overlap does not. This comparison does not isolate a
+specific observer as the cause.
+
+**C1.70 G BLOCKED.** The adjacent log was overwritten by a shell
+error. The fixture alone cannot bind CPU stops, input edges or
+virtual times. Exclude that guest and repeat the same inputs.
+
 ## Reproduction
 
 From the repository root, pinned environment, stage 34 archives
@@ -107,6 +128,7 @@ Use both builds for the Thumb comparison.
 
 ```sh
 .venv/bin/python scripts/check_nikon_stream_order.py work/producer34/{162O,162L,162J,170S,170M,170P,170R}
+.venv/bin/python scripts/check_nikon_stream_order.py work/stream35/162G
 .venv/bin/python -m unittest discover -s tests -p test_nikon_stream_order.py
 ```
 
@@ -138,8 +160,16 @@ Use both builds for the Thumb comparison.
     "scripts/check_nikon_lifecycle.py"
   ],
   "conditions": "Cold FHD30 STANDARD, HPD low at 36 s, matched O/S presses and separate J/L/M/P/R controls.",
-  "limits": "Archive chronology and selected Thumb slices only. No causal scheduler or hardware result.",
+  "limits": "Archive chronology and selected Thumb slices. G: C1.62 terminal stream only; C1.70 log lost, excluded. No causal scheduler or hardware result.",
   "nodes": [
+    {
+      "id": "claim.nikon-stream-order-g",
+      "builds": ["C1.62"],
+      "label": "G passes both admission checks with live log but clears 1688 before START.",
+      "anchor": "order-pair",
+      "evidence": ["emulated"],
+      "hypothesis": "supported"
+    },
     {
       "id": "claim.nikon-stream-order-code",
       "label": "The compared Thumb slices agree after checking individual BL targets.",
@@ -160,6 +190,7 @@ Use both builds for the Thumb comparison.
     }
   ],
   "edges": [
+    ["claim.nikon-stream-order-g", "depends_on", "claim.nikon-overlap-start"],
     [
       "exp.nikon-stream-order",
       "depends_on",
