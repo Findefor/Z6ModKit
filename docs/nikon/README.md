@@ -1,6 +1,7 @@
 # Z6 II · query Nikon's documented behavior
 
-Start with [profile lifecycle](native-profile-lifecycle.md) for the
+Start with [one guest N-Log picture](../experiments/nikon-overlap.md)
+and [profile lifecycle](native-profile-lifecycle.md) for the
 current FHD30 result and [pixel delivery](native-nlog-pixel-delivery.md)
 for the earlier conditional input test. See [internal N-Log feasibility](internal-nlog-feasibility.md) for the
 crosswalk between published behavior, original code and diagnostic models.

@@ -821,3 +821,15 @@ camera_*
 !/docs/experiments/nikon-start-inheritance.md
 !/docs/experiments/nikon-lifecycle.md
 !/docs/nikon/native-profile-lifecycle.md
+!/scripts/check_nikon_producer.py
+!/scripts/run_nikon_producer.py
+!/scripts/relink_nikon_producer.py
+!/scripts/trace_nikon_producer.py
+!/scripts/check_nikon_job_route.py
+!/tests/test_nikon_producer.py
+!/tests/test_nikon_job_route.py
+!/docs/experiments/nikon-producer.md
+!/docs/experiments/nikon-job-route.md
+!/scripts/check_nikon_overlap.py
+!/tests/test_nikon_overlap.py
+!/docs/experiments/nikon-overlap.md

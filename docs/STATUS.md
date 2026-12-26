@@ -4,8 +4,31 @@ Updated 26 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Can the stock camera record N-Log internally?
 
-**No demonstrated internal log mode.** [Stage 33: profile lifecycle,
-evidence and mode matrix](nikon/native-profile-lifecycle.md)
+**One fresh N-Log source in a closed guest MOV, C1.62 only.**
+[Stage 34 overlap](experiments/nikon-overlap.md): after HDMI withdrawal
+both REC checks pass while 1688 is still live. The actual register
+set survives its clear. FE155 reaches one modeled IDR; the other 14
+samples are skips. The guest stops without another REC press. The
+same key pair admits Off on C1.70. No continuous or physical proof.
+
+[What happens when HDMI falls](experiments/nikon-producer.md): both stock masters request
+stream teardown. The #99 FHD trace also hid a smaller preview write.
+On the repeated #99 schedule the first new preview already receives
+ordinary RGB, before the next record request. The key cache, live
+properties, active register image and card consumer are different witnesses.
+
+* [Actual IIP dispatcher](experiments/nikon-job-route.md): job 9 uses
+  the second builder at setup. A settled stream can acquire a card
+  consumer without rebuilding. In C1.62 O two submit calls precede
+  the live clear, 17 follow. The final marked frame never submits.
+* [Pending check](experiments/nikon-lifecycle.md#lifecycle-pending-validation):
+  missing snapshots now fail in the required modes. The original 24
+  controls pass. [External comparison](nikon/native-comparison.md).
+* **Next:** explain why the key and withdrawal handlers run in different
+  orders, where live CFG+AC changes, and what generates the internal
+  stop request. Do not treat 1688 or an encoder counter as pixel proof.
+
+### Stage 33: [profile lifecycle and mode matrix](nikon/native-profile-lifecycle.md)
 
 * [Connection and owner](experiments/nikon-output-request.md): a late
   display report schedules connection retries. STOP independently
@@ -18,7 +41,7 @@ evidence and mode matrix](nikon/native-profile-lifecycle.md)
   182 extended jobs per build in D and L were ordinary RGB.
 * [START versus preview](experiments/nikon-start-inheritance.md):
   wide Off persists through accepted REC. The metadata copy is not
-  the live frame configuration. No admitted active log START observed.
+  the live frame configuration. No admitted active log START in those arms.
   Hardware NO-GO. [External comparison](nikon/native-comparison.md).
 
 ### Prior delivery result: one conditional log image read

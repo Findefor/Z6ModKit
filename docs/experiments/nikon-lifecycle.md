@@ -219,6 +219,39 @@ retry, rule input key list, mask, owner, prefix, slot, BLX and cache);
 restored checks pass. The original [transition controls](../../scripts/check_nikon_movie_gate.py)
 do not simulate a card or RTOS.
 
+<a id="lifecycle-pending-validation"></a>
+### Stage 34 · STOP snapshot regression
+
+**Host verifier only.** At 633fc53, the test in
+[causal](../../scripts/check_nikon_lifecycle.py) selected rows by the
+presence of the very count it needed to verify. On each build, rerun
+[the matrix above](#nikon-lifecycle) and, after binding stops, call
+`causal(rows, i, dispatch, delayed)` on copies of the STOP
+`scheduler_gate` row before mask clear. Restore the original row between
+cases. No changes to guest logs or code.
+
+| Input | 633fc53 | Fixed |
+|---|---|---|
+| Original | PASS | PASS |
+| Replace pending by 19 zeros (R/Q) or [1] (T) | FAIL | FAIL |
+| Same corruption, delete n | false PASS | FAIL |
+| Delete both fields | false PASS | FAIL |
+
+These results hold for R/Q (19→216) and T (0→210) on C1.70 and
+C1.62. Deleting either field separately at every sampled row also
+fails after the fix. All 12 original captures per build pass again,
+including host checks. The bypass is confirmed; it does not overturn
+the observed transfer. No new firmware execution or hardware claim.
+
+The [observer](../../scripts/run_nikon_lifecycle.py) emits the pair
+for ten event types with any nonempty LAB_CAUSE, not for gate_skip
+or ordinary probes. The verifier checks the pair by tag and mode
+before comparing held contents. For n above 515 an empty array
+means **not captured**, not zero pending; it cannot satisfy the
+19 or 0 prefix check. Public tests exercise the generated observer
+with synthetic reads, including disabled mode, modes 1–5 and the
+capacity boundary.
+
 The initial chooser-only check accepted two false histories on each
 build: Q's last six RGB writes moved to 38.800 s (before 3300), and
 E's two N-Log uploads moved past the first key. Both now fail. Require
@@ -255,7 +288,11 @@ C1.62 eb874e7b080d e9b4301c0c36 5ed15464abd1 45e822070591 b6ceff89f8fc 729d82dad
       fc00392856f5 a20e96d90d72 74ab537c0c18 29f90bc7b626 241cef0f0ddf c3186d8bad2d
 ```
 
-**Next:** does any ordinary ready-card transition deliver that
+**Follow-up:** [C1.62 O](nikon-overlap.md) succeeds on withdrawal
+with a previously settled producer. This does not turn the late
+connection in Q into an active log recording.
+
+**Stage 33 question:** does any ordinary ready-card transition deliver that
 unqualified log snapshot through a fresh upper recheck and an RGB
 load while still recordable? The short observed interval by itself
 proves neither. Hardware NO-GO.
@@ -278,6 +315,7 @@ proves neither. Hardware NO-GO.
     {"id":"object.nikon-lifecycle-gate","label":"Scheduler nonzero-mask veto predicate","space":"runtime-code","addresses":{"C1.70":"0x1022D380","C1.62":"0x1022D2B0"}},
     {"id":"claim.nikon-lifecycle-retry","label":"During late HPD REC the pending connection retries without a successful connection-triggered rebuild in phase 3.","anchor":"lifecycle-requests","hypothesis":"supported","evidence":["static","emulated"]},
     {"id":"claim.nikon-lifecycle-stop","label":"STOP independently dispatches the first changed candidate even before the 3300 qualification rises.","anchor":"lifecycle-requests","hypothesis":"supported","evidence":["static","emulated"]},
+    {"id":"condition.nikon-lifecycle-pending","label":"Require both pending fields by observer mode and event tag; missing n bypassed STOP validation at 633fc53.","anchor":"lifecycle-pending-validation"},
     {"id":"claim.nikon-lifecycle-mask","label":"The STOP dirty wake executes but mask 80h vetoes scheduling; after clear the same 19 descriptors prefix the 216 transferred entries.","anchor":"lifecycle-gate","hypothesis":"supported","evidence":["static","emulated"]},
     {"id":"claim.nikon-lifecycle-active","label":"The tested late HPD schedules deliver N-Log RGB to an active recording developer job.","hypothesis":"refuted","evidence":["emulated"]},
     {"id":"claim.nikon-lifecycle-upload","label":"In Q, the first complete log RGB upload follows 3300 qualification, not just the earlier profile choice.","anchor":"lifecycle-gate","hypothesis":"supported","evidence":["emulated"]},
@@ -291,6 +329,7 @@ proves neither. Hardware NO-GO.
     ["claim.nikon-lifecycle-retry","depends_on","claim.nikon-rec-state-selector"],
     ["claim.nikon-lifecycle-stop","depends_on","claim.nikon-lifecycle-retry"],
     ["claim.nikon-lifecycle-stop","depends_on","claim.avc-w8-input-source"],
+    ["claim.nikon-lifecycle-mask","depends_on","condition.nikon-lifecycle-pending"],
     ["claim.nikon-lifecycle-mask","depends_on","object.nikon-lifecycle-owner"],
     ["claim.nikon-lifecycle-mask","depends_on","object.nikon-lifecycle-gate"],
     ["claim.nikon-lifecycle-mask","depends_on","claim.nikon-lifecycle-stop"],

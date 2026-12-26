@@ -180,6 +180,9 @@ overlay. The fresh matched control below addresses this difference.
 <a id="nikon-start-live"></a>
 ## Matched caller control
 
+**Follow-up:** [stage 34 identifies the other streaming dispatcher](nikon-job-route.md#job-route-stream).
+The zero count below is for a different builder, not a bypass of IIP.
+
 W: Off, HDMI 10, lever 20 s, HPD 22 s, REC 35/38 s. X: same
 fixture and observation horizon with no REC keys. Two independent
 cold 48 s guests per build. Use the stage-33 lifecycle observer with

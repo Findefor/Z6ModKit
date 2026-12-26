@@ -1,12 +1,21 @@
 # Nikon Z6 II research notes
 
+**Stage 34 · one original-START guest image, not continuous video.**
+[Producer lifecycle](experiments/nikon-producer.md) corrects the
+unqualified gap claim in #99. [Streaming dispatcher](experiments/nikon-job-route.md)
+separates the graph template, registration and card eligibility.
+[C1.62 O](experiments/nikon-overlap.md) admits before log clears and
+delivers FE155 after it clears, with measured N-Log still applied.
+C1.70 S admits Off. The file is real guest output; sensor, pixel
+engines and AVC are modeled. See the [evidence map](nikon/native-profile-lifecycle.md).
+
 [Native profile lifecycle](nikon/native-profile-lifecycle.md) ·
 late connection retry and the STOP output request are different
 [original paths](experiments/nikon-output-request.md). A
 [matched queue trace](experiments/nikon-lifecycle.md#lifecycle-gate)
 identifies the inhibited application and direct restart. The
 [START control](experiments/nikon-start-inheritance.md) isolates the
-metadata copy from ongoing frame preparation. No internal log mode.
+metadata copy from ongoing frame preparation. No log admission in those arms.
 
 [Native N-Log pixel delivery](nikon/native-nlog-pixel-delivery.md) ·
 one observed software IDR in a conditional session on each build.

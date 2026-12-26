@@ -17,6 +17,9 @@ ARMS = 'ABCDEHLWXRTQ'
 GATE = 0x40000113
 CELL = 0x10101a8e
 NS = 10**9
+# Match observe33: every nonempty LAB_CAUSE, not just the mask modes.
+PENDING_TAGS = ('resolved', 'resolve', 'scheduler_in', 'scheduler_gate', 'phase',
+                'schedule', 'transfer', 'transferred', 'worklist', 'dirty_notify')
 
 
 def pick(rows, tag):
@@ -388,7 +391,22 @@ def copy_list(i, delayed, prefix, gate, schedule, transfer, copied, work):
             not work['pending'] and work['list'] == full, 'work list not transferred')
 
 
+def check_pending(rows, extended):
+    for row in rows:
+        tag = row['tag']
+        expected = extended and tag in PENDING_TAGS
+        require(('n' in row) == expected and ('pending' in row) == expected,
+                'wrong pending fields at '+tag)
+        if expected:
+            count, pending = row['n'], row['pending']
+            # Above capacity the observer emits [] as a sentinel, not an empty queue.
+            require(type(count) is int and 0 <= count <= 0xffffffff and
+                    isinstance(pending, list) and len(pending) == (count if count <= 515 else 0),
+                    'invalid pending snapshot at '+tag)
+
+
 def causal(rows, i, dispatch, delayed):
+    check_pending(rows, extended=True)
     for start in (True, False):
         latch(rows, i, dispatch, start)
     dev = (0xc1819614, 0xc18193b4)[i]
@@ -421,13 +439,14 @@ def causal(rows, i, dispatch, delayed):
     dirty, wake, gate, skip = (one(mid, k) for k in ('dirty_notify', 'scheduler_in', 'scheduler_gate', 'gate_skip'))
     order(changes[0], phases[0], changes[1], changes[2], setbit, phases[3], res, end, dirty, wake,
           gate, skip, phases[6], phases[7], clear)
+    held = [r for r in mid if r['t'] >= end['t'] and r['tag'] in PENDING_TAGS]
     prefix = end['pending']
     n = 19 if delayed else 0
     require(not res['n'] and res['gate113'] == int(not delayed) and
             dirty['regs'][0] == 0x4380001 and dirty['regs'][2] == (0x103ee5cd, 0x103efcf1)[i]
             and dirty['dirty'] == [res['regs'][0], *res['keys']] and len(prefix) == n and
             prefix.count((0x11906fa0, 0x118ee6e8)[i]) == int(delayed) and
-            all(r['n'] == n and r['pending'] == prefix for r in mid if r['t'] >= end['t'] and 'n' in r)
+            all(r['n'] == n and r['pending'] == prefix for r in held)
             and not pick(mid, 'schedule') and not pick(mid, 'worklist'), 'not held through STOP')
     require(wake['regs'][14] == (0x10228b55, 0x10228aad)[i] and wake['parent'][0] == 0x8000
             and wake['regs'][:2] == [0, 0] and gate['regs'][0] == 0 and
@@ -549,6 +568,8 @@ def capture(root, build, arm):
     result.update(rgb(lines, root, folder, cfg, arm, rows))
     if arm in 'RTUQ':
         result.update(causal(rows, i, dispatch, delayed))
+    else:
+        check_pending(rows, extended=False)
     if arm in 'UQ':
         owner(rows, i)
     if arm == 'Q':
