@@ -240,16 +240,55 @@ new probes in the archive.
    the set call, a unique history of every event bit, or a cache
    visibility result on hardware.
 
+<a id="stream-cfg-handle"></a>
+### W: same event handle, successful waits, opposite outcomes
+
+`static`, `emulated` · **C1.62 W** (log 37b2c9078cc1, INNER observer
+74cc297736d8). This independent cold guest repeats the checked O/X
+chronology and closes X's gap at the event API. Predict that a
+timeout would return zero from the wait wrapper. A different event
+would instead break the handle match. Neither occurs.
+
+| CPU1 at 1026A8BC / C0 / DC | F169 #19 | F170 #20 |
+|---|---|---|
+| Frame / work | C2D334C0 / C2D22A00 | C2D22300 / C2D2E680 |
+| Manager command / old mode | 2 / 21 | 0 / 0 |
+| Event address → handle | C1864360 → 01000184 | C1864360 → 01000184 |
+| Wrapper R0 on return | 1 | 1 |
+| Output immediately / after event clear | 22C00000 / 22C00000 | A0400000 / A0400000 |
+| Bit 25 / bit 31 | 1 / 0 | 0 / 1 |
+| Work+4 at both callbacks | 0, submits | 1, skips |
+
+The wait mask is 82000000h with a 1000-tick argument. Both calls
+pass R2=SP+430h=C54187B8. This reused address **does not** identify
+a frame: the verifier joins R4/R5 to the frame and work for each
+refresh and follows each wait through its own return and reload.
+The wrapper returns 1 for kernel success (1035C47C–84). Clearing
+bit 25 in the event does not rewrite the saved output word. The
+subsequent signed test, not a failed wait, sets work+4 on F170.
+
+Between those calls, **after** the MIPU terminal tick and CPU1 drain,
+the TP bracket 37385332760–37388048232 contains the CPU0 manager
+bit-16 call (103CE270, R4=10000h), the 10266108 entry from 103CD883
+and **10266126 calling SET with R0=C1864360, R1=80000000h and
+[R0]=01000184**. At the following 103CE27C sample the manager's
+command and old mode are zero. No blend of O, G, X and W timestamps
+is needed. This is the SET call site on the same handle, not a trace
+of every kernel writer, the SET service's own return, or physical
+cross-CPU visibility. The bit-31 elimination control below is isolated
+from these cold guests.
+
 ## Reproduction and limits
 
-The O, L, S, C1.62 G and X host audits and both ROM checks **PASS**.
+The O, L, S, C1.62 G, X and W host audits and both ROM checks **PASS**.
 These are host audit outcomes, not claims about file closure or two
 pictures. Use intact private guest folders with the sibling .log from
 the same launch. Log SHA-256 prefixes: O c26fd9690ad4, repeat
 1641c25e1b77 (same checked chronology), L 47fa6a16edda, S
 680aab6047b9, G 22b2a0cb8366. The G launch adds the five named sites
 in nikon_stream_cfg_probe plus OWNER and TASK to the producer observer.
-X instead uses the passive CG35 sites in translated code on C1.62.
+X and W use passive CG35 sites in translated code on C1.62.
+Only W has the additional event setter and wait probes.
 Do not enable both observers to try to recreate either timing.
 
 ```sh
@@ -259,6 +298,7 @@ Do not enable both observers to try to recreate either timing.
 "$py" scripts/check_nikon_stream_cfg.py O "$stage/162O"
 "$py" scripts/check_nikon_stream_cfg.py O "$stage/162G" --instrumented
 "$py" scripts/check_nikon_stream_cfg.py X "$stage/162X"
+"$py" scripts/check_nikon_stream_cfg.py W "$stage/162W"
 "$py" -m unittest discover -s tests -p test_nikon_stream_cfg.py
 ```
 
@@ -291,10 +331,12 @@ the O repeat and G each rejected edits to the template source,
 pre-filter flags, restore source and size. C1.62 G also rejected
 nonzero H+C, different prior +AC and wrong factory CFG. In X, edits
 to the field owner, pending pointer, mode, factory backing, wait
-word, either callback or terminal manager bit were all rejected. Real archives were
-not modified. **Hardware NO-GO.** The next discriminant is a trace
-of the actual kernel flag setter and waiter on the same handle, not a longer
-artificial lifetime for the old stream.
+word, either callback or terminal manager bit were all rejected.
+W rejected 11 in-memory edits to the manager branch and LR, SET mask
+and handle, both wait handles and return statuses, result words and
+output pointer. Real archives were not modified. **Hardware NO-GO.**
+Next: isolate the first differing field in the preview rebuild; a
+same-handle handoff in W does not explain that earlier decision.
 
 <details>
 <summary>Evidence graph · lane, configuration history and frame tail</summary>
@@ -307,7 +349,7 @@ artificial lifetime for the old stream.
   "anchor":"nikon-stream-cfg",
   "runs":{"C1.70":{"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"},"C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"}},
   "scripts":["scripts/check_nikon_stream_cfg.py","scripts/nikon_stream_cfg_probe.py","scripts/check_nikon_job_route.py","scripts/check_nikon_producer.py","scripts/check_nikon_lane.py","scripts/check_nikon_output.py","scripts/run_nikon_producer.py","scripts/relink_nikon_producer.py","scripts/check_nikon_lifecycle.py","scripts/check_nikon_fidelity.py","scripts/trace_mipu_wait.py","scripts/analyze_frame_producer.py"],
-  "conditions":"Offline FHD STANDARD; original O, cold repeat, independent extra witnesses G and X on C1.62. Preview L and S controls and isolated stock Thumb controls by master.",
+  "conditions":"Offline FHD STANDARD; original O, cold repeat, independent extra witnesses G, X and W on C1.62. Preview L and S controls and isolated stock Thumb controls by master.",
   "limits":"The sole O release is not a universal stop mechanism. Observer-specific witnesses are not samples in another guest. This audit makes no file, pixel delivery or hardware claim.",
   "nodes":[
     {"id":"object.nikon-stream-history","label":"Dispatcher history H, prior CFG at +8","anchor":"stream-cfg-lane","space":"runtime-ram","addresses":{"C1.62":"0xC1868670","C1.70":"0xC1868AF0"}},
@@ -315,6 +357,7 @@ artificial lifetime for the old stream.
     {"id":"claim.nikon-stream-merge","label":"O restores the old tone on 17 post-clear blocks, but the last carries the new lane flag through restoration and exits mode 21.","anchor":"stream-cfg-merge","builds":["C1.62"],"evidence":["static","emulated","inferred"],"hypothesis":"supported"},
     {"id":"claim.nikon-stream-preview","label":"L and S enter job 9 release in preview before the lane disable request.","anchor":"stream-cfg-preview","evidence":["emulated"],"hypothesis":"supported"},
     {"id":"claim.nikon-stream-event","label":"Setting event bit 31 is sufficient to suppress both callback bodies in isolated stock mode-21 controls.","anchor":"stream-cfg-observer","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.nikon-stream-handle","label":"In W manager SET bit 31 and both F169/F170 waits use one handle; both waits succeed but only the latter reads the high bit and skips.","anchor":"stream-cfg-handle","builds":["C1.62"],"evidence":["static","emulated"],"hypothesis":"supported"},
     {"id":"claim.nikon-stream-tail","label":"In the extra C1.62 observations the final marked frame reaches node 77 with nonzero work+4; the preceding frame submits.","anchor":"stream-cfg-observer","builds":["C1.62"],"evidence":["static","emulated"],"hypothesis":"supported"}
   ],
   "edges":[
@@ -324,6 +367,8 @@ artificial lifetime for the old stream.
     ["claim.nikon-stream-merge","depends_on","claim.nikon-job-overlap"],
     ["claim.nikon-stream-merge","supports","claim.nikon-job-history"],
     ["claim.nikon-stream-preview","depends_on","claim.nikon-stream-lane"],
+    ["claim.nikon-stream-handle","depends_on","claim.nikon-stream-tail"],
+    ["claim.nikon-stream-handle","supports","claim.nikon-stream-event"],
     ["claim.nikon-stream-tail","depends_on","claim.nikon-stream-event"],
     ["claim.nikon-stream-tail","depends_on","claim.nikon-job-work"]
   ]

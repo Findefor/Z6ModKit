@@ -344,7 +344,66 @@ def cg_tail(lines, rows, extra, frames, clocks):
                 callbacks=len(marked))
 
 
-def cg_trace(lines, rows, clocks):
+def event_wait(samples, refresh, result, event, handle):
+    """W: bind the frame and work across one kernel wait and both output reads."""
+    call, ret, load = samples
+    output = call[19]+0x430
+    command = 0x1502 if refresh['frame34'][1] == 169 else 0
+    frame = refresh['frame34'][0]
+    work = refresh['regs'][0]
+    for pc, hit in zip((0x1026a8bc, 0x1026a8c0, 0x1026a8dc), samples):
+        require(hit[:6] == (pc, 1, 0xa0401, command, 3, 3) and hit[19] == call[19] and
+                hit[10:13] == (frame, work, 1), 'different wait owner or task')
+    require(call[6:10] == (event, 0x82000000, output, 1000) and call[20] == 0x1029a553
+            and call[21:] == (event, 1, handle) and ret[6] == 1
+            and ret[18] == WAIT and load[18] == CLEAR
+            and ret[21:] == load[21:] == (output, 1, result),
+            'wrong wait arguments, status or output buffer')
+
+
+def event_transition(lines, frames, clocks):
+    """W only. Do not assign the manager's SET or the successful waits to X or O."""
+    previous, final = frames[-2:]
+    require([f['frame34'][1] for f in (previous, final)] == [169, 170], 'different tail')
+    first, = [i for i, s in enumerate(lines) if s.startswith('TP %d stop ' % previous['t'])]
+    last, = [i for i, s in enumerate(lines) if s.startswith('TP %d ' % clocks['skip'][1])]
+    pcs = (0x1026a8bc, 0x1026a8c0, 0x1026a8dc, 0x102e6d78, 0x103ce270, 0x10266108,
+           0x10266126, 0x103ce27c)
+    prefix = tuple('SC35 %x ' % pc for pc in pcs)
+    samples, order_seen = [], []
+    for line in lines[first:last]:
+        if line.startswith(prefix):
+            hit = tuple(int(w, 16) for w in line.split()[1:])
+            samples.append(hit)
+            order_seen.append(hit[0])
+        elif line.startswith('CG35 work '):
+            order_seen.append(int(line.split()[3], 16))
+        elif line.startswith('TP '):
+            time = int(line.split()[1])
+            if time in (clocks['last_submit'], 37385332760, final['t'], clocks['skip'][0]):
+                order_seen.append(time)
+        elif line.startswith('MP34 %d end ' % clocks['end']):
+            order_seen.append(clocks['end'])
+    require(order_seen == [*pcs[:3], 0x1026aed6, 0x1026b0a4, clocks['last_submit'],
+                           clocks['end'], pcs[3], 37385332760, *pcs[4:], final['t'],
+                           clocks['skip'][0], *pcs[:3], 0x1026a8e4, 0x1026aed6, 0x1026b0a4],
+            'missing, repeated or reordered manager, wait or callback')
+    branch, enter, setter, done = samples[4:8]
+    event, handle = 0xc1864360, 0x1000184
+    require(all(s[1:6] == (0, 0xa0401, 0x1502, 3, 3) for s in (branch, enter, setter))
+            and branch[10:12] == done[10:12] == (0x10000, 0xc2377af4)
+            and branch[19] == done[19] == enter[19]+16 == setter[19]+40
+            and enter[6] == 2 and enter[10] == 0xc1864858 and enter[20] == 0x103cd883
+            and setter[6:8] == (event, 0x80000000) and setter[10:12] == (event-0x1c, 0x80000000)
+            and setter[21:] == (event, 1, handle), 'wrong terminal SET or manager stack')
+    results = [0x22c00000, 0xa0400000]
+    event_wait(samples[:3], previous, results[0], event, handle)
+    event_wait(samples[-3:], final, results[1], event, handle)
+    return dict(set_bracket=[37385332760, final['t']], event_handle=hex(handle),
+                wait_results=list(map(hex, results)))
+
+
+def cg_trace(lines, rows, clocks, inner=False):
     extra = cg_rows(lines)
     clear, release = clocks['clear'], clocks['release']
     changes = [r for r in extra if r.tag == 'cfg' and clear <= r.low and r.high <= release]
@@ -367,7 +426,10 @@ def cg_trace(lines, rows, clocks):
             f = refresh['frame34']
             require(issued[i].args == (0, *f[:3], cfg, cfg, 5, LOG) and
                     b['t'] <= issued[i].low and issued[i].high <= refresh['t'], 'unbound frame')
-    return cg_tail(lines, rows, extra, frames, clocks)
+    result = cg_tail(lines, rows, extra, frames, clocks)
+    if inner:
+        result.update(event_transition(lines, frames, dict(clocks, **result)))
+    return result
 
 
 def no_restart(lines, loads):
@@ -389,11 +451,11 @@ def inspect(root, arm, instrumented=False):
     build = 'C1.70' if arm == 'S' else 'C1.62'
     require(not instrumented or arm == 'O', 'C1.62 G uses single_162')
     extra = {**OWNER, **TASK, **SITES} if instrumented else {}
-    wire = arm == 'X'
+    wire = arm if arm in ('X', 'W') else None
     if wire:
-        from check_nikon_stream import WIRE, envelope
+        from check_nikon_stream import INNER, WIRE, envelope
         cfg, folder, lines, rows = envelope(root)[:4]
-        require(cfg['binary'] == WIRE and cfg['build'] == build, 'wrong TCG observer')
+        require(cfg['binary'] == (INNER if wire == 'W' else WIRE) and cfg['build'] == build, 'wrong TCG observer')
         arm = 'O'
     else:
         cfg, folder, lines, rows = observed(root, build, extra)
@@ -458,8 +520,8 @@ def inspect(root, arm, instrumented=False):
                         for w in writes),
             'last W1 or later write changed')
     if wire:
-        clocks.update(cg_trace(lines, rows, dict(clocks, end=first['end'])))
-        arm = 'X'
+        clocks.update(cg_trace(lines, rows, dict(clocks, end=first['end']), inner=wire == 'W'))
+        arm = wire
     return dict(arm='G' if instrumented else arm, observer=('tcg' if wire else 'gdb' if instrumented else 'base'),
                 build=build, host='PASS', clocks=clocks,
                 last_raw=wide[-1]['raw'], last_job=wide[-1]['time'], last_dev=wide[-1]['dev'],
@@ -470,7 +532,7 @@ def inspect(root, arm, instrumented=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('arm', choices=(*SCHEDULE, 'X'))
+    parser.add_argument('arm', choices=(*SCHEDULE, 'X', 'W'))
     parser.add_argument('guest', type=Path)
     parser.add_argument('--instrumented', action='store_true', help='read-only cfg observer')
     parser.add_argument('--rom', action='store_true', help='also run separate isolated Thumb controls')
