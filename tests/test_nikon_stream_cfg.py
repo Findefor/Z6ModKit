@@ -108,3 +108,25 @@ class TestStreamCfg(unittest.TestCase):
             args[pos] ^= 1
             with self.assertRaises(ValueError):
                 cfg.cg_nodes([store._replace(args=tuple(args))]+sequence(1), marked, True)
+
+    def test_wait_success_is_not_a_positive_output_word(self):
+        frame, work, event, handle = 0x3000, 0x5000, 0x7000, 0x80
+        marked = dict(frame34=[frame, 170, 21], regs=[work])
+        sp, output, result = 0x9000, 0x9430, 0xa0400000
+
+        def sample(pc, args, svc, lr, addr, value):
+            return (pc, 1, 0xa0401, 0, 3, 3, *args, frame, work, 1, 0, 0, 0, 0, 0,
+                    svc, sp, lr, addr, 1, value)
+
+        samples = [sample(0x1026a8bc, (event, 0x82000000, output, 1000), 0, 0x1029a553, event, handle),
+                   sample(0x1026a8c0, (1, 0, 0, 0), cfg.WAIT, 0, output, result),
+                   sample(0x1026a8dc, (0, 0, 0, 0), cfg.CLEAR, 0, output, result)]
+        cfg.event_wait(samples, marked, result, event, handle)
+        for row, col in ((0, 7), (0, 8), (0, 23), (1, 6), (1, 10), (1, 23), (2, 11),
+                         (2, 19), (2, 21), (2, 23)):
+            altered = samples[:]
+            args = list(altered[row])
+            args[col] ^= 1
+            altered[row] = tuple(args)
+            with self.assertRaises(ValueError):
+                cfg.event_wait(altered, marked, result, event, handle)
