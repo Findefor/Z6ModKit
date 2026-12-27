@@ -871,3 +871,17 @@ camera_*
 !/tests/test_nikon_decision_file.py
 !/tests/test_nikon_decision_frames.py
 !/tests/test_nikon_decision_graph.py
+!/docs/experiments/nikon-display-dispatch.md
+!/docs/experiments/nikon-display-frames.md
+!/docs/experiments/nikon-display.md
+!/scripts/check_nikon_display.py
+!/scripts/check_nikon_display_dispatch.py
+!/scripts/check_nikon_display_frames.py
+!/scripts/nikon_display_events.py
+!/scripts/nikon_display_packets.py
+!/scripts/relink_nikon_display.py
+!/scripts/run_nikon_display24.py
+!/scripts/trace_nikon_display.py
+!/tests/test_nikon_display.py
+!/tests/test_nikon_display_dispatch.py
+!/tests/test_nikon_display_frames.py

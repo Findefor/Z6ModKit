@@ -1,5 +1,53 @@
 # Internal N-Log: where does compatibility actually get decided?
 
+## Stage 37 · Which event actually turns off the source?
+
+**Offline result.** A lost HDMI signal, a low live property, a posted
+request and a decision to disable are four distinct events. No tested
+route both admits N-Log REC and retains the original job 9 through
+two visible source images. This is not a hardware impossibility proof.
+
+```text
+162R, C1.62 only (seconds on this record guest's clock)
+36.125184  3300 goes low → post 2000, display task already busy
+36.675315  START accepted; applied log source still alive
+            ↓ worker receives 2186 (including 80 and 2000)
+36.803100  event 9 → START recalculation → +D4 4→6; 1688 clears
+            ↓ history absorbs +D4, restores log; phase 3 keeps mode 21
+37.018221  FE155 → W1 → PX0 → first published group
+37.310929  event 6 → display recalculation → +D4 6→6
+            ↓ output unchanged 2→2, late 3300=0 → disable → +AC 5→1
+37.347027  17th equal comparison → selector 10 instead of 21
+37.348173  release job 9 → last RAW FE165 → MIPU stops
+37.519…    pop 19 succeeds, next two fail → state 7 before PX15
+37.552131  PX15 loads zeros for packet 18; no second staged IDR
+37.795126  closed MOV: one N-Log source, 14 presentations
+```
+
+The [worker trace](../experiments/nikon-display-dispatch.md) divides
+the 1.186 s at the **START builder**, not at the earlier acceptance.
+The [output switch](../experiments/nikon-display.md#display-gate) can
+skip the late check in other states. It did not do that here. Once the
+late check returns zero the local disable path is unconditional; this
+is not a rule that every unplug immediately turns off the lane. In
+[Off A/B](../experiments/nikon-display.md#display-off), the guest
+defers the falling publication until after STOP. The same address
+then names a **new** instance. The earlier word-1 selector matrix
+does not describe the captured wide Off word 0.
+
+The [packet trace](../experiments/nikon-display-frames.md) separates
+the missing plane owner from later FIFO failures. A later RAW,
+a staged descriptor or a repeated decoded frame cannot substitute for
+a fresh, visible owner. The [24p control](../experiments/nikon-display.md#display-rate)
+changes sensor timing, not the connected VIC 34 mapping.
+
+**Next discriminator:** trace the stock output selection immediately
+before the late test. Can an ordinary display transition during REC
+actually take the earlier nonzero switch return **without** an already
+sent synchronous disable? Require the same registration, a completed
+packet-18 W1 and a staged, presented second source. Do not equate
+skipping a call with retaining a lane.
+
 ## Stage 36 · The same HDMI event has two outcomes
 
 **Offline result.** A stock START and one internal read with measured
