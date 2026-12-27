@@ -1,5 +1,11 @@
 # Nikon Z6 II research notes
 
+**Stage 39 · alternative routes.** From [saved 0100 and timer](experiments/nikon-output.md)
+to [actual selection, sink and color inheritance](experiments/nikon-routes.md).
+[Mode and job tables, successful queue copies and plane reuse](experiments/nikon-reroute.md)
+separate another producer from another log source. See the
+[route map](nikon/native-profile-lifecycle.md).
+
 **Stage 38 · panel state versus recording.** [Original input, guarded
 send and card verdicts](experiments/nikon-panel.md) separate a stored
 DisSvC value from a delivered event. [External candidates](nikon/native-comparison.md#panel-sources)
