@@ -1,5 +1,30 @@
 # Internal N-Log: where does compatibility actually get decided?
 
+## Stage 38 · Why changing the logical output need not save job 9
+
+The [stock panel reader](../experiments/nikon-panel.md#panel-input)
+uses 6.2. The board does not expose a normal level-change control.
+The conditional branch below is **not** a new recording mode.
+
+```text
+GPIO 6.2 → DisSvC seed / two mismatches → saved byte ─┬→ getter [0,1,3]
+                                                     └→ optional 42060016
+first force OR (+4 ∈ {0,3,4} AND getter == 3) → select output 2
+  unchanged (observed) → final 3300 low → normal disable, mask 2
+  changed (conditional) → saved +1 != 1 AND second status outside {0,3,4}
+    → option 1, fresh 3300 low → synchronous mask 3 or 6
+    → check postwork separately; no inference from the switch return
+when consumed, packet bit 02 clears template 04 → next CFG+AC → selector
+```
+
+In 170C, preview retired **before** the REC key; the rate fallback already
+matters. In 162R, the falling property allowed START before the delayed
+display decision. Packet 18 had no completed W1 and result 16 never reached
+staging. [One source remains visible](../experiments/nikon-panel.md#panel-record).
+Next inspect the **producers** of the saved +1 and status windows at
+ordinary changed switches. Do not equate loss of the late call with
+retention or add together observations from different guests.
+
 ## Stage 37 · Which event actually turns off the source?
 
 **Offline result.** A lost HDMI signal, a low live property, a posted

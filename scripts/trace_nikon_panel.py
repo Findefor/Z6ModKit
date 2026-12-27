@@ -10,7 +10,8 @@ from check_nikon_producer import require
 from check_nikon_panel import verify_mask
 from trace_card_format import ensure_page
 from trace_mipu_wait import WaitTrace, R0, R1, R2, R4, R5, R7, SP
-from unicorn.arm_const import UC_ARM_REG_R6 as R6
+from unicorn.arm_const import (UC_ARM_REG_R6 as R6, UC_ARM_REG_R8 as R8,
+                               UC_ARM_REG_R9 as R9, UC_ARM_REG_R10 as R10)
 
 
 class Sites(NamedTuple):
@@ -108,6 +109,20 @@ def guard(t, s, getter):
     return results
 
 
+def resolve(t, s, second):
+    """Conditional comparison only: old logical 2, candidate 0, measured first predicates."""
+    pairs = []
+    for request, first in ((3, 1), (4, 0)):
+        t.run(s.set_candidate, 0)
+        t.put(s.output+0x20, 'I', first)
+        t.run(s.guard+0x17a, second, stop=s.guard+0x198,
+              regs=((R4, s.output), (R5, 0), (R6, request), (R7, first),
+                    (R8, 2), (R9, 0), (R10, 0)))
+        pairs.append([t.cpu.reg_read(R5), t.cpu.reg_read(R9)])
+    require(pairs == [[2, 0], [2, 0] if second else [0, 1]], 'selection or change flag')
+    return pairs
+
+
 def service(t, s):
     rows = []
     start = s.init-0x6e
@@ -128,8 +143,21 @@ def service(t, s):
         t.run(s.getter, 1)
         mapped = t.cpu.reg_read(R0)
         require(mapped == (0, 1, 3)[saved], 'getter')
-        rows.append([word, saved, count, post, mapped, guard(t, s, mapped)])
+        membership = guard(t, s, mapped)
+        rows.append([word, saved, count, post, mapped, membership, resolve(t, s, membership[0])])
     return rows
+
+
+def low_seed(image, build, s):
+    """A separate initial low level, without a prior transition or queue delivery."""
+    t = WaitTrace(image, BUILDS[build][1])
+    initialize(t, s)
+    t.put(INPUT, 'I', 0x20)
+    t.run(s.init-0x6e, stop=s.init-0x5a)
+    t.run(s.getter, 1)
+    value = t.cpu.reg_read(R0)
+    require(t.unpack(SERVICE, 'BB') == (1, 0) and value == 1, 'low seed')
+    return resolve(t, s, guard(t, s, value)[0])
 
 
 def synchronous(t, s):
@@ -190,7 +218,7 @@ def trace(image, build):
     t = WaitTrace(image, BUILDS[build][1])
     s = SITES[build]
     return dict(build=build, base=hex(BASE), descriptor_rom=initialize(t, s),
-                samples=service(t, s), early=early(t, s))
+                samples=service(t, s), low_seed=low_seed(image, build, s), early=early(t, s))
 
 
 if __name__ == '__main__':

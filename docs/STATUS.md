@@ -4,6 +4,25 @@ Updated 27 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Can the stock camera record N-Log internally?
 
+**Stage 38 · two distinct N-Log images shown in one closed MOV: FAIL.**
+C1.70: zero verified; the original job retired before the first key.
+C1.62: one (FE155, 14 presentations). The [light observations](experiments/nikon-panel.md#panel-replay)
+matched the corresponding guest ledgers and the 162R MOV. A separate
+C1.70 run with added stops **changed the order** and is not pooled.
+
+* [Input](experiments/nikon-panel.md#panel-input): GPIO 6.2, not 6.5.
+  Two consecutive mismatches change the saved value. Testing an actual
+  level transition across START is BLOCKED by the pinned board's inputs.
+* [Changed output](experiments/nikon-panel.md#panel-early): skipping the
+  late call is insufficient. With open gates and low 3300, the synchronous
+  caller builds 3 or 6. Both remove lane 04 on copies. No such send on
+  the measured withdrawal: unchanged 2 led to the normal late mask 2.
+* [Next](nikon/native-profile-lifecycle.md): can a real changed request
+  close the early gate and avoid later withdrawal in the same registration?
+  No proof of hardware recording. Hardware NO-GO.
+
+### Previous display baseline
+
 **Stage 37 · two visible N-Log images in a single closed MOV: FAIL.**
 The repeated C1.62 recording still shows **one** log source (FE155,
 14 presentations). No equivalent active N-Log result on C1.70.
