@@ -1,5 +1,11 @@
 # Nikon Z6 II research notes
 
+**Stage 40 · mode 10 to card.** [Selection vs actual launch](experiments/nikon-launch.md),
+[ordinary cache vs log setup and refresh](experiments/nikon-mode-color.md)
+and [phase, ownership, file and counterexamples](experiments/nikon-mode10.md).
+The software selector and uploader are compatible on copies. No
+mode-10 log image has been verified in a closed guest recording.
+
 **Stage 39 · alternative routes.** From [saved 0100 and timer](experiments/nikon-output.md)
 to [actual selection, sink and color inheritance](experiments/nikon-routes.md).
 [Mode and job tables, successful queue copies and plane reuse](experiments/nikon-reroute.md)
