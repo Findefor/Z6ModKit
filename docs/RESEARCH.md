@@ -1,5 +1,13 @@
 # Nikon Z6 II research notes
 
+**Stage 37 · display decision during REC.** The
+[event queue and worker](experiments/nikon-display-dispatch.md)
+explain the delay before the [late 3300 test](experiments/nikon-display.md).
+The [packet and file audit](experiments/nikon-display-frames.md)
+tests the second source in the very same C1.62 record guest. Compare
+the [mechanism map](nikon/native-profile-lifecycle.md) and
+[external evidence](nikon/native-comparison.md#stage-37--what-a-single-idr-can-establish).
+
 **Stage 36 · same mode, different lifetime.** Follow the
 [original field comparison](experiments/nikon-decision-compare.md),
 [registration, release and new command](experiments/nikon-decision-graph.md),

@@ -1,8 +1,36 @@
 # Z6ModKit research status
 
-Updated 26 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
+Updated 27 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Can the stock camera record N-Log internally?
+
+**Stage 37 · two visible N-Log images in a single closed MOV: FAIL.**
+The repeated C1.62 recording still shows **one** log source (FE155,
+14 presentations). No equivalent active N-Log result on C1.70.
+This tests firmware on the model, not the physical encoder.
+
+* [Why the delay?](experiments/nikon-display-dispatch.md) The signal
+  arrived while the display task was busy. The next wait delivered
+  2186h. From 3300=0 to START dispatch: 677.916480 ms; from there
+  to display dispatch: 507.828672 ms. No D7 repost.
+* [Why the release?](experiments/nikon-display.md#display-active)
+  Output remained 2. Once the late check returned zero, no further
+  REC condition separated it from disable. The packet cleared 04
+  in the template. The next merge selected 10 despite restored tone.
+  In Off on **both** builds, dropping HPD during REC instead deferred
+  the property change until after STOP. A new job used the old slot.
+  [24p on C1.70](experiments/nikon-display.md#display-rate) changed
+  sensor timing but did not change negotiated VIC 34 or connected +D4.
+* [Where is the second image?](experiments/nikon-display-frames.md)
+  No completed W1 for packet 18. Separately, pop 19 succeeded, 20/21
+  failed and state 7 preceded PX15. Result 16 reached the ring, not
+  staging. All were observed in **this** 162R. The Off controls can
+  publish two sources but do not establish continuous advancement.
+* [Next test](nikon/native-profile-lifecycle.md): can a normal output
+  transition skip the late test **without** an earlier disable, with
+  the original registration and a second presented N-Log source?
+
+### Prior comparison
 
 **Stage 36 · two visible N-Log sources in one closed MOV: FAIL.**
 One verified source (FE155, 14 presentations) in the C1.62 guest.
