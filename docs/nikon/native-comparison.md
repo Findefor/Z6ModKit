@@ -483,3 +483,34 @@ not a repository revision or a guest trace. Check HDMI depth, W8
 representation and the decoded file's bit depth separately. Neither
 the modified-camera reports nor the manual establish physical internal
 N-Log on a stock Z6 II. Hardware remains NO-GO.
+
+## Stage 37 · What a single IDR can establish
+
+On 2026-12-27 UTC, `git ls-remote` matched all 13 current branch
+heads to the last [ledger](external.json) entry per repository and
+branch, excluding historical `xioi/z6iifw_patch`. Its old URL now
+returns the same master SHA as `xioi/z6ii-cinematic`, not a separate
+confirmation of the historical pin. No new revisions or dependencies.
+
+**Author-reported QEMU experiment.** [xioi, experiment 1](https://github.com/xioi/z6ii-cinematic/blob/c0cde579b9b6b68b4ad73edf1087b3a9c84440b1/docs/research-notes.md#L117-L137)
+([PolyForm Noncommercial 1.0.0](https://github.com/xioi/z6ii-cinematic/blob/c0cde579b9b6b68b4ad73edf1087b3a9c84440b1/LICENSE))
+compares the first complete IDR input with and without a model-side
+tone substitution on C1.70. The NV12 hashes differ. The model skipped
+P pictures and later inputs included stale or zero data. This tests
+propagation to one encoder input, not stock profile selection or
+persistence. In our [file control](../experiments/nikon-decision-file.md),
+162R presents FE155 repeatedly; the Off controls present two distinct
+sources. Count distinct post-START sources read before STOP and visible
+after normal closure, not just decoded pictures.
+
+**Static source.** The [Z7 II release check](https://github.com/JKWTCN/z7ii-extensions/blob/9aaa0af20945df3386811500343e7251e611c2ee/extensions/plugins/movie_open_gate/open_gate_native_record.h#L285-L318)
+([MIT](https://github.com/JKWTCN/z7ii-extensions/blob/9aaa0af20945df3386811500343e7251e611c2ee/LICENSE))
+validates each Y/UV pair and counts references before the native call
+can refill the descriptor. For Z6 II compare both plane owners before
+reuse with the actual reads, rejecting a repeated source even when the
+descriptor changes. The extension's counters are not stock frame IDs.
+
+The [Nikon manual](https://onlinemanual.nikonimglib.com/z7II_z6II/ru/11_connecting_to_computers_and_hdmi_devices_02.html)
+still specifies 10-bit HDMI and external-only recording for N-Log/HDR
+(HLG). This restriction is independent of W8 stride and the guest MOV
+format. No physical recording claim follows.
