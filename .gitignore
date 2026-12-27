@@ -889,3 +889,11 @@ camera_*
 !/scripts/research_artifacts.py
 !/scripts/research_storage.py
 !/tests/test_research_storage.py
+!/docs/experiments/nikon-panel.md
+!/scripts/check_nikon_panel.py
+!/scripts/check_nikon_panel_evidence.py
+!/scripts/run_nikon_panel.py
+!/scripts/run_nikon_panel_light.py
+!/scripts/trace_nikon_panel.py
+!/tests/test_nikon_panel.py
+!/tests/test_nikon_panel_evidence.py
