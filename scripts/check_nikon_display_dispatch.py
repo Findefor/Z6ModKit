@@ -1,6 +1,7 @@
 """Follow a display report through two mailboxes and a worker turn in ONE offline guest."""
 import argparse
 from collections import Counter, namedtuple
+from hashlib import sha256
 import json
 from pathlib import Path
 from unittest.mock import patch
@@ -181,7 +182,7 @@ def mailbox(events, i, report):
     queue = RAM['monitor' if report else 'queue'][i]
     put, sent, got = one(events, tx), one(events, 'sent'), one(events, rx)
     push = one(events, 'enqueue')
-    require(put.queue == queue == put.r0 and put.r1 == put.pkt == got.r0 and
+    require(put.task and put.queue == queue == put.r0 and put.r1 == put.pkt == got.r0 and
             put.mailbox and put.box and put.pkt and put.task == push.task == sent.task and
             got.task and got.task != put.task and put.line < push.line < sent.line < got.line and
             push.r4 == sent.r4 == put.box and sent.r6 == 0 and
@@ -191,6 +192,7 @@ def mailbox(events, i, report):
     if push.head != push.box:
         direct = one(events, 'handoff')
         require(push.line < direct.line < sent.line and direct.r0 == push.head == got.task
+                and direct.task == push.task and direct.r4 == push.r4 == put.box
                 and direct.r5 == put.pkt and not rows(events, 'pop')
                 and push.pending == sent.pending == 0, 'not a direct handoff')
     else:
@@ -253,10 +255,11 @@ def report(events, i, level):
         prev = max((e for e in pins if e.line < s.line), key=lambda e: e.line)
         require(prev.r0 == 0x2016c010 and (prev.r6 >> 1) & 1 == level
                 and prev.task == s.task == edge.task, 'different HPD sample')
-    require(edge.r2 == SITES['produce'][i]+1 and producer.r0 == 1 and
+    require(stable.task == edge.task == producer.task == sent.task and
+            edge.r2 == SITES['produce'][i]+1 and producer.r0 == 1 and
             producer.r1 == edge.r1 == sent.data and sent.value == got.value == level
             and sent.pkt == handler.r0 and sent.code == 0x4206101e and
-            handler.task == store.task == cb.task == tx.task == got.task
+            handler.task == store.task == cb.task == cmd.task == tx.task == got.task
             and store.r5 == store.display == cb.display and store.r0 == cb.state == level
             and (cb.r0, cb.r1, cb.r2) == (0x42061200, level, SITES['callback'][i]+1)
             and store.subscriber == cb.r2, 'report, display or registered callback')
@@ -603,10 +606,36 @@ def active(events, turns_, triggers, commit, result):
                 after_poll=service_time(calls, after, test))
 
 
+def ownership(events, i):
+    """Bind the whole causal chain to the objects sampled in this guest, not a PC or a CPU."""
+    receivers, waiters = rows(events, 'receive'), rows(events, 'wait')
+    require(receivers and waiters, 'missing controller or worker')
+    controller, worker = receivers[0].task, waiters[0].task
+    flag, handle = waiters[0].flag, waiters[0].handle
+    require(controller and worker and controller != worker and flag and handle
+            and all(e.signal == RAM['signal'][i]-4 and e.flag == flag
+                    and e.handle == e.flag_id == handle for e in events),
+            'display flag changed between publication and consumption')
+    channel = {'receive', 'controller', 'channel', 'transition', 'up', 'down', 'down_done',
+               'row_read', 'guard', 'retry_arm', 'timer', 'slot', 'retry', 'disconnect',
+               'action', 'retry_clear', 'post'}
+    display_task = {'wait', 'wake', 'clear', 'worker', 'event9', 'vector', 'after9',
+                    'take', 'start', 'started', 'stop', 'stopped', 'event6', 'handler',
+                    'defer', 'continue', 'build', 'built', 'test', 'after6', 'exit',
+                    'setter', 'write', 'svc', 'resume'}
+    for e in events:
+        if (e.name in channel or (e.name in ('status', 'notify') and e.r0 == 4)
+                or (e.name == 'signal' and e.r1 & BIT) or (e.name == 'set' and e.r6 & BIT)):
+            require(e.task == controller, 'foreign controller or display post')
+        if e.name in display_task:
+            require(e.task == worker, 'foreign display worker or movie dispatch')
+
+
 def analyze(root):
     i, kind, cfg, lines, stops = envelope(root)
     all_events = parse(lines, i)
     events = [e for e in all_events if e.lo >= 20*NS]
+    ownership(events, i)
     late = [e for e in events if e.lo >= 36*NS]
     levels = (1,) if kind == 'A' else (1, 0)
     queues = check_queues(events, stops, i, kind)
@@ -617,7 +646,12 @@ def analyze(root):
             == len(rows(events, 'event6')) == len(rows(events, 'build'))
             and not rows(events, 'repost') and not rows(events, 'skip'), 'alternative display entry')
     triggers = {name: check_dispatch(events, stops, i, name) for name in ('start', 'stop', 'build')}
-    result = dict(run=root.name, master=cfg['master'], queues=queues, triggers=triggers,
+    digest = sha256()
+    with root.with_suffix('.log').open('rb') as raw:
+        for block in iter(lambda: raw.read(1 << 20), b''):
+            digest.update(block)
+    result = dict(run=root.name, master=cfg['master'], binary=cfg['binary'], log=digest.hexdigest(),
+                  queues=queues, triggers=triggers,
                   turns=len(words), event6=[display(all_events, i, completed, c, level)
                                             for c, level in zip(commits, levels)])
     for name, index in (('start', 3), ('stop', 5)):

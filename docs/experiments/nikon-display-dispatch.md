@@ -237,6 +237,27 @@ the 48 s run. STOP 0410003F publishes latch 5 and signals 80 at
 return from that poll or STOP rebuild was observed. This is not a
 claim that the latch was sampled at 48 s or that a file cannot close.
 
+<a id="display-identity"></a>
+## Can an unrelated task or object pass as the cause?
+
+**Emulated, negative control.** The first checker accepted four
+independent changes to copies of parsed 162R events: a foreign direct
+handoff task, a complete post sequence moved to another task, a
+different flag throughout the receiving turn, and a START call and
+return moved together. Local ordering, arguments and the returned word
+alone did not identify this chain. These cases are now rejected, as
+are a missing wake and a START on the wrong CPU.
+
+After 20 s each sampled flag resolves to cell C181C580 / C181C320,
+handle 10001C1, kernel entry C2C3B008 and the same ID at +8. Bind
+the direct handoff to the sender TCB and R4 mailbox, the status
+sequence and bit-13 post to the controller receiver, and both movie
+and display dispatches to the outer waiter. In these five separate
+guests the latter two TCBs are C2C16B08 and C2C21728. They are
+derived per boot; CPU number is not used as a task identifier.
+Compare the reported log and observer hashes to the corresponding
+frame and decision reports. The original measurements are unchanged.
+
 <a id="display-method"></a>
 ## Reproduction and limits
 
@@ -294,12 +315,16 @@ producer can satisfy the late 1000160:40 wait after 42061001.
   "conditions":"Full offline FHD guests; modeled display, manual keys, unchanged card and code. Per-guest kernel and Thumb observers with adjacent TP bounds.",
   "limits":"Only the observed queue deliveries, waits, vectors and schedules. No general exclusion of other callers; neither file continuity nor hardware inferred.",
   "nodes":[
+    {"id":"claim.nikon-display-identity","label":"The sampled post, wait and dispatch share a flag; the controller posts and the outer waiter owns the movie and display dispatches.","anchor":"display-identity","hypothesis":"supported","evidence":["emulated"]},
     {"id":"object.nikon-display-flag","label":"Display signal object, not the scheduler-inhibit mask","anchor":"display-worker","space":"runtime-ram","addresses":{"C1.70":"0xC181C584","C1.62":"0xC181C324"}},
     {"id":"claim.nikon-display-disconnect","label":"With Off and an active REC the 2D command reuses slot 5 while the separate disconnect guard vetoes index 4. The 3300 write follows STOP.","anchor":"display-b","hypothesis":"supported","evidence":["static","emulated"]},
     {"id":"claim.nikon-display-worker","builds":["C1.62"],"label":"The active N-Log withdrawal is coalesced with START in wake 2186. Event 9 runs first, then event 6 reads D7 zero and proceeds without repost.","anchor":"display-active-worker","hypothesis":"supported","evidence":["static","emulated"]},
     {"id":"claim.nikon-display-control","label":"Keeping HDMI connected through REC in A does not by itself trigger a second display event 6.","anchor":"display-side","hypothesis":"supported","evidence":["static","emulated"]}
   ],
   "edges":[
+    ["claim.nikon-display-identity","depends_on","object.nikon-display-flag"],
+    ["claim.nikon-display-worker","depends_on","claim.nikon-display-identity"],
+    ["claim.nikon-display-disconnect","depends_on","claim.nikon-display-identity"],
     ["exp.nikon-display-dispatch","depends_on","exp.nikon-lifecycle"],
     ["claim.nikon-display-disconnect","depends_on","claim.nikon-lifecycle-retry"],
     ["claim.nikon-display-disconnect","depends_on","claim.nikon-output-request"],

@@ -78,16 +78,37 @@ class DisplayDispatch(unittest.TestCase):
         common = dict(mailbox=0x1000009, box=0xc2800120, pkt=0xc3110040, queue=0xc209fa58, code=0x2d)
         put = event('send', 1, r0=common['queue'], r1=common['pkt'], **common)
         push = event('enqueue', 2, r4=put.box, head=2, **common)
-        direct = event('handoff', 3, r0=2, r5=put.pkt, **common)
+        direct = event('handoff', 3, r0=2, r4=put.box, r5=put.pkt, **common)
         sent = event('sent', 4, r4=put.box, **common)
         rx = event('receive', 5, r0=put.pkt, task=2, **common)
         prefix = [put, push, direct, sent]
         self.assertTrue(d.mailbox(prefix+[rx], 0, False)['direct'])
+        for bad in (direct._replace(task=2), direct._replace(r4=put.box+36)):
+            with self.assertRaises(ValueError):
+                d.mailbox([put, push, bad, sent, rx], 0, False)
         for bad in (rx._replace(pkt=0xc3110050), rx._replace(task=3), rx._replace(code=0x2c)):
             with self.assertRaises(ValueError):
                 d.mailbox(prefix+[bad], 0, False)
         with self.assertRaises(ValueError):
             d.mailbox([put, push, sent, rx], 0, False)
+
+    def test_check_publisher_against_controller_and_wait_object(self):
+        tx = [event('receive', 0), event('down_done', 1), event('status', 2, r0=4, r1=5),
+              event('notify', 3, r0=4, r1=5), event('post', 4), event('signal', 5, r1=d.BIT),
+              event('set', 6, r6=d.BIT)]
+        rx = [event(name, j, task=2) for j, name in enumerate(
+              ('wait', 'wake', 'event9', 'take', 'start', 'started', 'exit'), 7)]
+        valid = [e._replace(signal=n.RAM['signal'][0]-4) for e in tx+rx]
+        d.ownership(valid, 0)
+        def move(e):
+            return e._replace(signal=e.signal+8, handle=e.handle+1,
+                              flag_id=e.flag_id+1, flag=e.flag+32)
+        for bad in (valid[:2]+[e._replace(task=3) for e in valid[2:7]]+valid[7:],
+                    valid[:7]+list(map(move, valid[7:])),
+                    [e._replace(task=3) if e.name in ('start', 'started') else e for e in valid],
+                    [e._replace(flag_id=e.handle+1) if e.name == 'post' else e for e in valid]):
+            with self.assertRaises(ValueError):
+                d.ownership(bad, 0)
 
     def test_delivery_is_a_snapshot_before_clear(self):
         full = turn(0x2000)
