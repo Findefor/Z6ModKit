@@ -138,22 +138,29 @@ def comparisons(lines, build):
     groups = list(decision.calls(lines[times[0]:times[-1]], s))
     return [(times[0]+g[0].line-1, g) for g in groups]
 
-def priority(image):
-    """Run the original 24p matcher over local descriptor lists, not a guest."""
+def priority(image, build, fhd24=False):
+    """Run the original priority matcher over local descriptor lists, not a guest."""
     from analyze_frame_producer import BUILDS, STACK
     from trace_mipu_wait import WaitTrace, R4
     from unicorn.arm_const import (UC_ARM_REG_R1 as R1, UC_ARM_REG_R6 as R6,
                                    UC_ARM_REG_R8 as R8, UC_ARM_REG_R9 as R9)
-    t = WaitTrace(image, BUILDS['C1.70'][1])
-    for enabled, expected in (((), (3, 16, 0)), ((34,), (34, 8, 1)),
-                              ((32, 34), (32, 0, 1)), ((32,), (32, 0, 1))):
+    t = WaitTrace(image, BUILDS[build][1])
+    entry = 0x10657d00 if build == 'C1.70' else 0x1065aa50
+    table = 0x1093b214 if build == 'C1.70' else 0x10938684
+    if fhd24:
+        require(build == 'C1.70', 'no 24p verification on this build')
+        table = 0x1093b594
+    both = (32, 0, 1) if fhd24 else (34, 0, 1)
+    for enabled, expected in (((), (3, 16, 0)), ((34,), (34, 8 if fhd24 else 0, 1)),
+                              ((32, 34), both), ((32,), (32, 0 if fhd24 else 9, 1))):
         for j, v in enumerate([16, 31, 34, 33, 32, 5, 20, 4, 19, 3, 18]+[0]*9):
             t.put(STACK+8*j, 'II', v, int(v in enabled))
             t.put(STACK+0xa0+4*j, 'I', STACK+8*j)
-        t.run(0x10657d00, 1, regs=((R4, 0x1093b594), (R9, 3),
-                                   (R6, STACK+0x200), (R8, 0)), stop=0x10657d64)
+        t.run(entry, 1, regs=((R4, table), (R9, 3),
+                              (R6, STACK+0x200), (R8, 0)), stop=entry+0x64)
         require((t.cpu.reg_read(R9), t.cpu.reg_read(R1), t.unpack(STACK+0x200, 'I')[0])
-                == expected, 'different 24p priority search')
+                == expected, 'different HDMI priority search')
+
 
 def components(lines, build, end, snap, image, source):
     """Trace the last movie load, not the adjacent still-profile load."""
@@ -325,6 +332,7 @@ def withdrawal(lines, build, saved, pilot):
     return dict(selected=out, phase=pos['phase'], registered=pos['registered'],
                 mask=mask, cleared=graph.bracket(lines, end))
 
+
 def boot(root, name, image):
     mode, rate, saved, _ = SEALED[name]
     cfg, lines, rows, time = observations(root, name)
@@ -370,6 +378,7 @@ def boot(root, name, image):
                 comparisons=len(paths), first=paths[0], last=paths[-1], rgb=loads,
                 read_ms=[int(v[1]) for v in reads[:2]], stop=stop, movies=movies)
 
+
 def contrast(a, b, delta):
     """Same schedule and setup. Never use one boot to supply another's observations."""
     expected = dict(a, final=b['final'])
@@ -394,6 +403,7 @@ def pairs(root, build):
         contrast(*(json.loads((root/k/'fixture.json').read_text()) for k in (n, m)), delta)
         require((root/n/'stream.json').read_bytes() == (root/m/'stream.json').read_bytes(),
                 'different stream inputs')
+
 
 def verify_recording(paths, loads, reads, time, stop, movies, display):
     require(len(paths) == 17 and display['phase'] == 3 and display['registered'] == 1
@@ -420,8 +430,9 @@ def main():
     args = parser.parse_args()
     image = args.master.read_bytes()
     decision.static_check(image, args.build)
+    priority(image, args.build)
     if args.build == 'C1.70':
-        priority(image)
+        priority(image, args.build, fhd24=True)
     pairs(args.root, args.build)
     for name in SEALED:
         if 'C1.'+name[1:3] == args.build:

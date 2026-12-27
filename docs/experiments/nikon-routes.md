@@ -62,7 +62,11 @@ priority words, the inner loop walks twenty descriptor pointers and
 skips disabled entries. On copies with the 24p list at 1093B594,
 no enabled entry exhausts 16 positions; 34 alone matches index 8;
 32 alone or both match index 0. With FHD30 the observed priority list
-is 1093B214: 34 at index 0, 32 at 9. These are **not** EDID offsets.
+is 1093B214: 34 at index 0, 32 at 9. With **both** entries enabled
+on copies, the original 30p matchers on both builds select 34, not 32;
+with 32 alone both select 32. This is the advertised-but-not-selected
+negative control, not a dual-VIC cold guest. These indices are **not**
+EDID offsets.
 The sink contrast changes CTA byte 133 (decimal) and checksum 255 only.
 Rebuilding 34 without new observation sites reproduces the pinned
 display ELF and HDMI object byte for byte.
@@ -145,6 +149,8 @@ input. Independent +46C and +46E stores at 10355838/4A and
   result 1 at 10321790 and 10321848, not the D4 set. Losing the lane
   first is therefore not a universal ordering. The original registration
   survives intent on both V32 boots, but neither START.
+  On both, F132/F133 refresh after the old stream-end marker; neither
+  is a new F1 or a new registration. The next F1 has mode 10.
 
 <a id="routes-record"></a>
 ## Button, upper gate, file and limits
@@ -263,6 +269,7 @@ alone does not protect the color.
     {"id":"object.nikon-routes-match","label":"Original HDMI priority match","anchor":"routes-vic","space":"runtime-code","addresses":{"C1.70":"0x10657D1E","C1.62":"0x1065AA6E"}},
     {"id":"claim.nikon-routes-early","label":"At fixed panel, saved one changes 2 to 1 after withdrawal and consumes mask three; saved zero instead consumes late two.","anchor":"routes-choice","evidence":["emulated"],"hypothesis":"supported"},
     {"id":"claim.nikon-routes-vic","label":"With only VIC 32 in the receiver block, both 24p and 30p camera requests actually select 32 and match fallback 6.","builds":["C1.70"],"anchor":"routes-vic","evidence":["static","emulated"],"hypothesis":"supported"},
+    {"id":"claim.nikon-routes-priority","label":"With both descriptors enabled on copies, the FHD30 matcher chooses 34; 32 alone matches at index nine.","anchor":"routes-vic","evidence":["static","emulated"],"hypothesis":"supported"},
     {"id":"claim.nikon-routes-verify","label":"The 30p C1.62 VIC 32 verification reaches intent before teardown, but the lane clears before intent and the first mismatch remains in phase zero.","builds":["C1.62"],"anchor":"routes-components","evidence":["emulated"],"hypothesis":"supported"},
     {"id":"claim.nikon-routes-owner","label":"The movie STANDARD cache, not the adjacent photo cache, supplies candidate 50B through 50D before the partial decision.","anchor":"routes-components","evidence":["static","emulated"],"hypothesis":"supported"},
     {"id":"claim.nikon-routes-intent","label":"30p VIC 32 keeps the original producer through intent but not START; component and 46E differ before lane loss.","builds":["C1.70"],"anchor":"routes-components","evidence":["emulated"],"hypothesis":"supported"},
@@ -277,6 +284,7 @@ alone does not protect the color.
     ["claim.nikon-routes-early","depends_on","claim.nikon-choice-early"],
     ["claim.nikon-routes-vic","depends_on","object.nikon-routes-match"],
     ["claim.nikon-routes-vic","depends_on","claim.nikon-display-24"],
+    ["claim.nikon-routes-priority","depends_on","object.nikon-routes-match"],
     ["claim.nikon-routes-verify","depends_on","object.nikon-routes-match"],
     ["claim.nikon-routes-owner","depends_on","claim.nikon-decision-record"],
     ["claim.nikon-routes-intent","depends_on","claim.nikon-routes-owner"],
