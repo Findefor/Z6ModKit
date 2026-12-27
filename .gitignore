@@ -885,3 +885,7 @@ camera_*
 !/tests/test_nikon_display.py
 !/tests/test_nikon_display_dispatch.py
 !/tests/test_nikon_display_frames.py
+!/docs/research-storage.md
+!/scripts/research_artifacts.py
+!/scripts/research_storage.py
+!/tests/test_research_storage.py

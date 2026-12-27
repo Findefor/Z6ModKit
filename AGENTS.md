@@ -1,5 +1,28 @@
 # Z6ModKit research workflow
 
+## Storage contract for the orchestrator and every agent
+
+These rules apply to the lead, evidence, research, implementation and review
+roles, including worktrees with older instructions. Pass them in assignments.
+Read [research storage](docs/research-storage.md) before generating data.
+Use `scripts/research_storage.py` **on the host** for every data-producing
+job, including historical replay. Budget the whole process tree and concurrent
+jobs on the shared volume. Never spend the last 30 GiB. If admission fails,
+do not start the job. Report net allocated bytes, file count and free space
+at stage close. The ledger is local, not research evidence.
+
+- Evidence agents inventory first. Use existing checks, canonical scenes
+  and newly generated sparse device fixtures. Default to minimal observation;
+  name exact frame/event targets, or give a research reason for full capture.
+- Research and implementation agents preserve primary observations, negative
+  controls, anomalies and recipe hashes. Use a fresh scratch path only for
+  disposable outputs. Never write into a reference run or hard-link mutable
+  images. Legacy launchers with explicit capture flags are full captures.
+- Reviewers independently recompute the required assertions. A missing input
+  blocks that check. A saved PASS, matching hash or regenerated copy is not
+  a new observation. Only clean new one-off scratch after producer **and**
+  verifier succeed. No blanket cleanup of old runs, worktrees or Docker.
+
 Start with [STATUS.md](docs/STATUS.md) for the current question and run status,
 [RESEARCH.md](docs/RESEARCH.md) for evidence, and [CONTRIBUTING.md](CONTRIBUTING.md)
 for evidence tags and publication rules. Use the local audit when available.
