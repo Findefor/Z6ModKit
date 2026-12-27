@@ -1,5 +1,10 @@
 # Nikon Z6 II research notes
 
+**Stage 38 · panel state versus recording.** [Original input, guarded
+send and card verdicts](experiments/nikon-panel.md) separate a stored
+DisSvC value from a delivered event. [External candidates](nikon/native-comparison.md#panel-sources)
+are not evidence of physical input behavior or internal encoding.
+
 **Stage 37 · display decision during REC.** The
 [event queue and worker](experiments/nikon-display-dispatch.md)
 explain the delay before the [late 3300 test](experiments/nikon-display.md).

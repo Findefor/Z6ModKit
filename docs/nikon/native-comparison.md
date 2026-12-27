@@ -514,3 +514,38 @@ The [Nikon manual](https://onlinemanual.nikonimglib.com/z7II_z6II/ru/11_connecti
 still specifies 10-bit HDMI and external-only recording for N-Log/HDR
 (HLG). This restriction is independent of W8 stride and the guest MOV
 format. No physical recording claim follows.
+
+<a id="panel-sources"></a>
+## Stage 38 · Separating a monitor input from a GUI change
+
+Read-only review, 2026-12-27 UTC. No model or dependency update.
+The [experiment](../experiments/nikon-panel.md) tests the Z6 II
+descriptor and logical output, not the physical labels.
+
+* **Baeyens, documentation.** Unchanged qemu-expeed main
+  [9f350dca, Z6 II pin table](https://github.com/abaeyens/qemu-expeed/blob/9f350dcae34a09c97e4c7d779d8bfd176cbbc71f/docs/z6ii_pins.rst#L193-L223)
+  ([GPL v2 text](https://github.com/abaeyens/qemu-expeed/blob/9f350dcae34a09c97e4c7d779d8bfd176cbbc71f/COPYING)).
+  Candidate 6.2 high with the monitor pulled out vs 6.5 low on eye
+  reflection. Change only one in the isolated sampling window. The
+  documentation is newer than the test pin, not a local board input.
+* **JKWTCN, Z7 II source.** [v0.45.0 to v0.46.0](https://github.com/JKWTCN/z7ii-extensions/compare/9aaa0af20945df3386811500343e7251e611c2ee...0912623e351ef8ea5544fb4469b23a6789803601),
+  17 commits, 182 paths. [Display state](https://github.com/JKWTCN/z7ii-extensions/blob/0912623e351ef8ea5544fb4469b23a6789803601/extensions/sdk/display/display_state.h#L8-L68)
+  ([MIT](https://github.com/JKWTCN/z7ii-extensions/blob/0912623e351ef8ea5544fb4469b23a6789803601/LICENSE))
+  separates output routing and GUI readiness. A released callback need
+  not imply a settled scene. [DISP return](https://github.com/JKWTCN/z7ii-extensions/blob/0912623e351ef8ea5544fb4469b23a6789803601/docs/custom-disp.md#L53-L66)
+  concerns stills. On Z6 II, keep request, logical change, callback and
+  GUI state separate. Do not copy enum values. The [queue excerpt](https://github.com/JKWTCN/z7ii-extensions/blob/0912623e351ef8ea5544fb4469b23a6789803601/extensions/plugins/movie_open_gate/open_gate_native_record.h#L285-L318)
+  is unchanged: check Y/C at consumption, not just at slot allocation.
+* **xioi, author model report.** [First IDR](https://github.com/xioi/z6ii-cinematic/blob/c0cde579b9b6b68b4ad73edf1087b3a9c84440b1/docs/research-notes.md#L117-L137),
+  unchanged master ([PolyForm Noncommercial 1.0.0](https://github.com/xioi/z6ii-cinematic/blob/c0cde579b9b6b68b4ad73edf1087b3a9c84440b1/LICENSE)).
+  A tone substitution affecting a first IDR is not fresh delivery at
+  PX15. No substitution here. Check both planes, staging and edited
+  presentation independently.
+* **Nikon manuals**, not code or Git revisions: [10-bit HDMI](https://onlinemanual.nikonimglib.com/z7II_z6II/ru/11_connecting_to_computers_and_hdmi_devices_02.html)
+  specifies monitor on, EVF off and external log recording.
+  [Monitor modes](https://onlinemanual.nikonimglib.com/z7II_z6II/ru/02_getting_to_know_the_camera_02.html)
+  and [C1.60 changes](https://onlinemanual.nikonimglib.com/z7II_z6II/en/17_changes_made_via_firmware_updates_05.html)
+  distinguish tilt from eye response in viewfinder-priority modes.
+  The manuals do not timestamp release of the display constraint.
+  In 162R the low property preceded the worker's request 4; that is
+  not an observed physical panel switch.

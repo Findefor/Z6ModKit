@@ -6,6 +6,10 @@ or hardware AVC test. Runtime addresses in hex; subtract 10020000 for
 master offsets. The graph block below pins both master hashes. Evidence
 from different record guests is never treated as a single chronology.
 
+**Follow-up:** [DisSvC input and synchronous masks](nikon-panel.md)
+identifies the descriptor and tests changed-output branches on isolated
+copies. It does not turn the unchanged-output observation into a changed one.
+
 <a id="display-gate"></a>
 ## A late property test, not the rate test
 

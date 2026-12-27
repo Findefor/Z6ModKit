@@ -845,5 +845,45 @@
       "movie.codec"
     ],
     "discriminator": "At enqueue and actual AVC plane reads, compare both interval owners and generations within one run. Reject recycled addresses, mismatched UV and a repeat of the same generation despite a new descriptor."
+  },
+  {
+    "repo": "abaeyens/qemu-expeed",
+    "branch": "main",
+    "sha": "9f350dcae34a09c97e4c7d779d8bfd176cbbc71f",
+    "utc": "2026-12-26T12:22:12Z",
+    "license": "GPL-2.0 text; or-later scope not established by COPYING alone",
+    "license_path": "COPYING",
+    "license_blob": "d159169d1050894d3ea3b98e1c965c4058208fe1",
+    "locator": "docs/z6ii_pins.rst#L193-L223",
+    "evidence": "source",
+    "delta": "Same revision, new source locator: Z6 II pin table distinguishes monitor position on GPIO 6.2 from the eye sensor on 6.5. Documentation, not a DisSvC trace.",
+    "comparison": null,
+    "focus": "claim.nikon-panel-input",
+    "rules": [
+      "hdmi.high-setting"
+    ],
+    "discriminator": "Vary the two candidate bits independently on copies. Verify the original descriptor, polarity, saved state and getter, not the physical label."
+  },
+  {
+    "repo": "JKWTCN/z7ii-extensions",
+    "branch": "main",
+    "sha": "0912623e351ef8ea5544fb4469b23a6789803601",
+    "utc": "2026-12-27T15:47:44Z",
+    "license": "MIT",
+    "license_path": "LICENSE",
+    "license_blob": "011f20405c5d74de6edc0e65d1372a55277c2b13",
+    "locator": "extensions/sdk/display/display_state.h#L8-L68",
+    "evidence": "source",
+    "delta": "Z7 II v0.46.0 separates the current output route from GUI scene readiness. The v0.45.0 movie slot check at lines 285–318 did not change.",
+    "comparison": {
+      "base": "9aaa0af20945df3386811500343e7251e611c2ee",
+      "ahead": 17,
+      "changed_paths": 182
+    },
+    "focus": "question.nikon-panel-change",
+    "rules": [
+      "hdmi.high-setting"
+    ],
+    "discriminator": "On Z6 II measure request, logical output, completion and GUI readiness separately. Check both early and late withdrawal and the original source registration."
   }
 ]
