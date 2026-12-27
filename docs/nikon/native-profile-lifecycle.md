@@ -1,5 +1,34 @@
 # Internal N-Log: where does compatibility actually get decided?
 
+## Stage 40 · A prepared frame is not an applied transform
+
+```text
+manual REC → intent → post 1 → frame service posts 2 → upper checks → START → post 3
+                  phase changes on callback, not post
+first STANDARD → format 1 / D+14=0 / service 0 / observed pending state
+   phase 0,1 → no reverse copy → ordinary F1 → setup clears descriptor → Off
+   phase 2,3 → update lane + rate → restore old color → compare equal
+                                     AC5 → 21     AC1 → 10
+    isolated restored 10 → serializer 1/0 → log RGB upload at setup
+    actual 162L factory → still 0/0 → no refresh before STOP → 29
+```
+
+[Measured order and controlled copies](../experiments/nikon-mode10.md#mode10-phase).
+In 170V the new 10 F1 already exists **before** its phase-2 message.
+In 162L the ongoing 21 posts 2 while still registered. A global wait
+for release is therefore not the explanation. Neither accepting REC
+nor retaining a log word constitutes a color handoff.
+
+[Startup vs later work](../experiments/nikon-mode-color.md#mode-color-update):
+the narrow cache is rewritten. A different wide enum can select log;
+the post-setup test copies the descriptor without uploading the arrays.
+[The card controls](../experiments/nikon-mode10.md#mode10-movie)
+locate the loss upstream of AVC. Packet 18 can hold an earlier log W1
+at enqueue and Off at load, or carry mixed data through a successful
+writer. Test refill through the first incoming node-1 invocation
+before attributing [interruption](../experiments/nikon-launch.md#launch-interrupt)
+to the new profile. No physical encoder claim.
+
 ## Stage 39 · Intent no longer implies prior teardown
 
 ```text

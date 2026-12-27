@@ -909,3 +909,16 @@ camera_*
 !/scripts/run_nikon_routes.py
 !/scripts/collect_nikon_routes.py
 !/tests/test_nikon_routes.py
+!/scripts/check_nikon_launch.py
+!/tests/test_nikon_launch.py
+!/docs/experiments/nikon-launch.md
+!/scripts/trace_nikon_mode_color.py
+!/tests/test_nikon_mode_color.py
+!/docs/experiments/nikon-mode-color.md
+!/scripts/check_nikon_phase_entry.py
+!/scripts/check_nikon_mode10.py
+!/scripts/relink_nikon_mode10.py
+!/scripts/run_nikon_mode10.py
+!/docs/experiments/nikon-mode10.md
+!/tests/test_nikon_mode10.py
+!/scripts/collect_nikon_mode10.py

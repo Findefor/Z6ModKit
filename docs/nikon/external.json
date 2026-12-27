@@ -921,5 +921,59 @@
       "hdmi.high-setting"
     ],
     "discriminator": "On stock Z6 II distinguish saved selection, current read, request and applied output before and after HDMI withdrawal. Keep the panel input fixed and test a reversible selection only through a supported input."
+  },
+  {
+    "repo": "abaeyens/qemu-expeed",
+    "branch": "main",
+    "sha": "9f350dcae34a09c97e4c7d779d8bfd176cbbc71f",
+    "utc": "2026-12-26T12:22:12Z",
+    "license": "GPL-2.0 text; or-later scope not established by COPYING alone",
+    "license_path": "COPYING",
+    "license_blob": "d159169d1050894d3ea3b98e1c965c4058208fe1",
+    "locator": "docs/mipu.rst#L55-L64",
+    "evidence": "source",
+    "delta": "Live gain writes do not establish a full transform reload. The newer model also differs in Y2C order.",
+    "comparison": null,
+    "focus": "claim.nikon-mode-color-update",
+    "rules": [
+      "hdmi.high-setting"
+    ],
+    "discriminator": "Hold developer revision fixed. Require actual RGB upload to the running instance, separate from gain, cache and descriptor changes."
+  },
+  {
+    "repo": "xioi/z6ii-cinematic",
+    "branch": "master",
+    "sha": "c0cde579b9b6b68b4ad73edf1087b3a9c84440b1",
+    "utc": "2026-12-23T13:32:15Z",
+    "license": "PolyForm Noncommercial 1.0.0; inspect per-file terms",
+    "license_path": "LICENSE",
+    "license_blob": "d0927ed6ca698aad1d1bda8bf25fc369c7dcd73b",
+    "locator": "docs/research-notes.md#L107-L135",
+    "evidence": "source",
+    "delta": "Curve-only intervention changes Y/C without establishing a complete log profile.",
+    "comparison": null,
+    "focus": "claim.mode10-log",
+    "rules": [
+      "hdmi.high-setting"
+    ],
+    "discriminator": "Require six active RGB windows, bank selection, both matrices, gain, offsets, Y2Y and Y2C on the same captured generation."
+  },
+  {
+    "repo": "JKWTCN/z7ii-extensions",
+    "branch": "main",
+    "sha": "0912623e351ef8ea5544fb4469b23a6789803601",
+    "utc": "2026-12-27T15:47:44Z",
+    "license": "MIT",
+    "license_path": "LICENSE",
+    "license_blob": "011f20405c5d74de6edc0e65d1372a55277c2b13",
+    "locator": "extensions/plugins/movie_open_gate/open_gate_native_record.h#L285-L318",
+    "evidence": "source",
+    "delta": "Same v0.46.0 ownership code. A numerical descriptor can have more than one use.",
+    "comparison": null,
+    "focus": "claim.mode10-mixed",
+    "rules": [
+      "hdmi.high-setting"
+    ],
+    "discriminator": "Check both plane owners after bank programming and through actual consumption. Reject pre-START mixed rows even for a visible IDR."
   }
 ]

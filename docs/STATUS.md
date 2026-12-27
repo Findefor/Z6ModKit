@@ -4,6 +4,24 @@ Updated 27 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Can the stock camera record N-Log internally?
 
+**Stage 40 · two visible N-Log sources from mode 10: FAIL on both
+builds.** Zero confirmed. [Mode 10 really records Off](experiments/nikon-mode10.md#mode10-movie):
+FE139/154 in 170T and FE137/152/167/174 in historical 162C. The new
+162U has a mixed second input, **not** an equivalent replay. The
+single visible log source in 162R is still FE155 on **21**.
+
+* [The phase gate](experiments/nikon-mode10.md#mode10-copy) can restore
+  the log word **and** select 10. Original instructions on private
+  copies then build the six log RGB windows. No cold pixel claim.
+* [The interrupted F1](experiments/nikon-launch.md#launch-interrupt)
+  reaches the pool 4.727 ms before STOP, not a running registration.
+  [The color consumer](experiments/nikon-mode-color.md) loads Off in
+  the actual mode-10 controls. Later descriptor copies alone do not rearm RGB.
+* Next: can the original producer cover refill 20/21 across the change
+  until node 1 runs, before worker state 7? No hardware test.
+
+### Previous route baseline
+
 **Stage 39 · two distinct post-START N-Log images in one closed MOV:
 FAIL.** On C1.70 the new 30p [VIC 32 run](experiments/nikon-routes.md#routes-record)
 preserved mode 21 through REC intent, **not** START. Release followed

@@ -582,3 +582,30 @@ change. The two new source locators add checks, not stock results.
   0x0100 nor when the choice takes effect again. [Nikon NPS](https://nps.nikonimaging.com/technical_info/technical_solutions/z7_2_z6_2_tips/filming_n-log_footage/)
   lists 1920 × 1080 24p for external N-Log; that setting does not
   establish negotiation of VIC 32.
+
+<a id="mode10-sources"></a>
+## Stage 40 · Testing a profile versus seeing a change
+
+Rechecked 2026-12-27 UTC. Same three heads as the registry, no dependency
+change or third-party code import. These are comparison methods, not
+evidence of an internal N-Log mode on a physical camera.
+
+* Arne Baeyens, qemu-expeed, GPL-2.0 text in COPYING. [Live MIPU changes](https://github.com/abaeyens/qemu-expeed/blob/9f350dcae34a09c97e4c7d779d8bfd176cbbc71f/docs/mipu.rst#L55-L64)
+  motivate separating gains from a six-window reload. [Pinned model](https://github.com/abaeyens/qemu-expeed/blob/663416a2eebf9ea67c6e4fd3bfe5e05606525975/qemu/mipu_model.c#L420-L421)
+  indexes Y2C after Y2Y; [newer code](https://github.com/abaeyens/qemu-expeed/blob/9f350dcae34a09c97e4c7d779d8bfd176cbbc71f/qemu/mipu_model.c#L420-L421)
+  does it before. [Hardware order is open](https://github.com/abaeyens/qemu-expeed/blob/9f350dcae34a09c97e4c7d779d8bfd176cbbc71f/docs/mipu.rst#L138-L139).
+  Local replay source SHA-256 382c2c69925c40a2e9d428a23c6be54e34a926e070869a1eac5fd7301c771e72.
+  No change of arithmetic; local guest overlays add tracing, the established
+  model encoder and controlled sink. No A/B between revisions is pooled here.
+* [xioi curve comparison](https://github.com/xioi/z6ii-cinematic/blob/c0cde579b9b6b68b4ad73edf1087b3a9c84440b1/docs/research-notes.md#L107-L135),
+  PolyForm Noncommercial 1.0.0, reports 2,062,728 Y and 893,756 chroma
+  bytes changed. RGB-only is a counterexample to identifying log by
+  appearance. No intervention replayed. Check matrices, active bank,
+  offsets and luma/chroma curves on the consumed generation.
+* [JKWTCN Z7 II v0.46.0](https://github.com/JKWTCN/z7ii-extensions/blob/0912623e351ef8ea5544fb4469b23a6789803601/extensions/plugins/movie_open_gate/open_gate_native_record.h#L285-L318),
+  MIT: distinguish pending uses from descriptor retirement. Apply only
+  that question to Z6 II: check Y and UV, generation, refill and actual
+  consumption, not the numerical slot. No port or shared address assumed.
+* [Nikon Z6 II HDMI manual](https://onlinemanual.nikonimglib.com/z7II_z6II/ru/11_connecting_to_computers_and_hdmi_devices_02.html):
+  N-Log is documented for external recording. A closed file from the
+  [offline writer](../experiments/nikon-mode10.md) does not change that scope.
