@@ -61,13 +61,13 @@ def same_boot_conditions(control, candidate):
     return len(shared)
 
 
-def registration(rows, build, stop):
+def registration(rows, build, stop, *, after=31_500_000_000, mode=21):
     """Include the original init, the same builder, the publish and every later registration observation."""
-    start = [r for r in rows if 31_500_000_000 < r['t'] < stop]
+    start = [r for r in rows if after < r['t'] < stop]
     begin = one(start, 'stream_init')
     pos = start.index(begin)
     route.activation([pick(start[:pos], 'refresh')[-1], pick(start[:pos], 'job_input')[-1],
-                      *start[pos:pos+3]], build, 21)
+                      *start[pos:pos+3]], build, mode)
     first = start[pos+2]
     active = start[pos+2:]
     live = pick(active, 'refill_gate')
@@ -341,7 +341,7 @@ def matrix(build, image, snap):
     return output
 
 
-def command(lines, build, last, release, target):
+def command(lines, build, last, release, target, *, outgoing=21):
     """Recover the command from one stack at post, independently of the current mode."""
     i = int(build == 'C1.62')
     posts = [prod.TASK[k][i] for k in ('post34', 'take34', 'mode34', 'teardown34')]
@@ -352,12 +352,12 @@ def command(lines, build, last, release, target):
     require(stack[9:11] == [(0x103d3045, 0x103d2215)[i], last['regs'][0]]
             and stack[19] == (0x10321f1b, 0x103215a7)[i] and stack[12] == stack[20] == target
             and post['regs'][13]+0x50 == last['regs'][13]
-            and post['task'] == [2, 21, 2, 21]
+            and post['task'] == [2, outgoing, 2, outgoing]
             and post['regs'][:2] == [(0xc237a754, 0xc2377ad4)[i], 0x8000]
-            and take['regs'][4] == 0x8000 and mode['regs'][:2] == [21, 1]
+            and take['regs'][4] == 0x8000 and mode['regs'][:2] == [outgoing, 1]
             and all(w['cpu'] == 0 and w['registered'] == 1 and w['phase'] == last['phase']
                     for w in witnesses+[release])
-            and all(w['task'] == [4, target, 2, 21] for w in (take, mode, teardown, release)),
+            and all(w['task'] == [4, target, 2, outgoing] for w in (take, mode, teardown, release)),
             'different command, target or outgoing mode')
     return dict(cfg=hex(stack[10]), target=target, at_post=post['task'], at_take=take['task'])
 
