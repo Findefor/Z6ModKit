@@ -897,3 +897,15 @@ camera_*
 !/scripts/trace_nikon_panel.py
 !/tests/test_nikon_panel.py
 !/tests/test_nikon_panel_evidence.py
+!/docs/experiments/nikon-output.md
+!/scripts/trace_nikon_output.py
+!/tests/test_nikon_output_choice.py
+!/docs/experiments/nikon-reroute.md
+!/scripts/check_nikon_reroute.py
+!/tests/test_nikon_reroute.py
+!/docs/experiments/nikon-routes.md
+!/scripts/check_nikon_routes.py
+!/scripts/relink_nikon_routes.py
+!/scripts/run_nikon_routes.py
+!/scripts/collect_nikon_routes.py
+!/tests/test_nikon_routes.py

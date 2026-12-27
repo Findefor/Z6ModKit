@@ -1,5 +1,31 @@
 # Internal N-Log: where does compatibility actually get decided?
 
+## Stage 39 · Intent no longer implies prior teardown
+
+```text
+saved 0100   0 → no change → late 2 ─────┐
+             1 → 2 to 1   → early 3 ─────┴→ clear template 04
+HDMI input   VIC 34 → 4→6 ─────────────────→ rate mismatch
+             VIC 32 → 6→6 ─────────────────→ rate mismatch removed
+STANDARD cache +1A → candidate +50A, independent depth / log stores
+    phase 0, service 0, format 1 → no inheritance → compare unequal
+    162R phase 3 → transfer AC and rate → restore old tone → compare equal
+                                                       └→ selector still tests AC
+mode 10 re-entry → fresh frames → successful +A8 enqueue → AVC reads Off
+```
+
+These are separate paths, **not** a synthetic joined chronology. In
+[170V32](../experiments/nikon-routes.md#routes-record), intent precedes
+the loss of the original job. The first ordinary candidate already
+differs in each of 50B/C/D and in 46E while the lane is still set.
+On the changed [output](../experiments/nikon-output.md) the early
+sender clears it; its subsequent reconciliation is not established
+in the cold traces. In [other graphs](../experiments/nikon-reroute.md)
+neither job number, address nor pitch identifies log pixels. Node 6
+alternatives are not a demonstrated normal recording route. The next
+question is whether inheritance can start **before** the ordinary
+candidate without sacrificing the output lane.
+
 ## Stage 38 · Why changing the logical output need not save job 9
 
 The [stock panel reader](../experiments/nikon-panel.md#panel-input)

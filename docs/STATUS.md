@@ -4,6 +4,26 @@ Updated 27 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Can the stock camera record N-Log internally?
 
+**Stage 39 · two distinct post-START N-Log images in one closed MOV:
+FAIL.** On C1.70 the new 30p [VIC 32 run](experiments/nikon-routes.md#routes-record)
+preserved mode 21 through REC intent, **not** START. Release followed
+intent by 22.846640 ms. On C1.62 the strongest fully evidenced file
+is still 162R: FE155, 14 presentations. No hardware demonstration.
+
+* [Saved choice](experiments/nikon-output.md): current 0100 is a word.
+  Cold 0→1→0 changes the withdrawal decision without a panel change.
+  [Early mask 3](experiments/nikon-routes.md#routes-choice) actually
+  clears 04. Candidate 2 is not a switch.
+* [Rate versus color](experiments/nikon-routes.md#routes-components):
+  matching 6/6 eliminates one difference, not STANDARD or the 46E
+  change. Next test the order of profile rebuild versus phase entry.
+* [New producer](experiments/nikon-reroute.md): the recording graph
+  accepts new frames, but in C the address that held log FE68 at
+  enqueue already contains Off at the encoder. Reused storage is not
+  continued ownership. [External scope](nikon/native-comparison.md).
+
+### Previous panel baseline
+
 **Stage 38 · two distinct N-Log images shown in one closed MOV: FAIL.**
 C1.70: zero verified; the original job retired before the first key.
 C1.62: one (FE155, 14 presentations). The [light observations](experiments/nikon-panel.md#panel-replay)
