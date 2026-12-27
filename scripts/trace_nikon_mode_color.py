@@ -146,6 +146,7 @@ def refresh(t, build, image, arm):
             ensure_page(t, base+4096*n)
     handler, = t.unpack(0x102647d8-delta, 'I')
     context = t.unpack(0x10275aec-delta, 'I')[0]+0x20
+    t.put(handler+7, '3B', 0, 1, 0)
     t.run(0x1026464a-delta)
     require(t.unpack(handler+7, '3B') == (1, 0, 0), 'setup gate')
     if not arm:
@@ -158,14 +159,23 @@ def refresh(t, build, image, arm):
     t.put(CTX+0x64, 'I', 1)
     block = context+0x3da0
     c.mem_write(block, b'\xa5'*64)
+    c.mem_write(OUTPUT+FLAGS, b'\xa5'*6)
     for k in OUTPUT_OFFSETS:
         c.mem_write(OUTPUT+k, b'\xa5'*WINDOW)
     events = []
     def observe(cpu, kind, addr, size, value, unused):
         events.append((cpu.reg_read(PC), addr, size))
     hook = c.hook_add(UC_HOOK_MEM_WRITE, observe, begin=block, end=block+63)
+    clears = []
+    def flag_store(cpu, kind, addr, size, value, unused):
+        if value == 0:
+            clears.append((cpu.reg_read(PC), addr, size))
+    zero_hook = c.hook_add(UC_HOOK_MEM_WRITE, flag_store, begin=OUTPUT+FLAGS, end=OUTPUT+FLAGS+5)
     t.call(0x102686b6-delta, work, SITES_RGB[build][-1]+0xf4)
     c.hook_del(hook)
+    c.hook_del(zero_hook)
+    require(clears == [(SITES_RGB[build][-1]+0xc2, OUTPUT+FLAGS+j, 1) for j in range(6)],
+            'stale RGB flags')
     require(t.unpack(context+0x18, 'I') == (OUTPUT,) and t.unpack(context+0x28, 'I') == (CFG+0x1500,)
             and t.unpack(context+0x14, 'B') == (int(arm),), 'different frame binding')
     require([a+j for _, a, size in events for j in range(size)] == list(range(block, block+64)),
@@ -214,6 +224,40 @@ def refresh(t, build, image, arm):
                 stores=len(events_mmio), windows=[sha256(r).hexdigest() for r in refs] if arm else [])
 
 
+def shadow(t, build):
+    """Trace the distinct 128-byte settings shadow and the skip path on a later frame."""
+    delta = 0x13c if build == 'C1.62' else 0
+    handler, = t.unpack(0x102647d8-delta, 'I')
+    cache, = t.unpack(0x10268748-delta, 'I')
+    for literal in (0x10269078, 0x1026907c):
+        base, = t.unpack(literal-delta, 'I')
+        for k in (-16, 0, 0x500):
+            ensure_page(t, base+k)
+    ensure_page(t, handler)
+    c = t.cpu
+    record = bytes(c.mem_read(CFG+0x1500, 128))
+    c.mem_write(cache, b'\xa5'*128)
+    t.run(0x10268e88-delta, stop=0x10268f20-delta, regs=((R5, CTX),))
+    require(c.mem_read(cache, 128) == record, 'different shadow output')
+    work = OUTPUT-0x21c
+    t.put(CTX+0x270, 'I', 1)
+    t.put(work+0xc, 'I', CTX)
+    t.put(handler+0x14, 'I', 1)
+    c.mem_write(CFG+0x1500, b'\xa5'*128)
+    t.run(0x10268248-delta, stop=0x102683bc-delta, regs=((R4, CTX), (R5, work)))
+    require(c.mem_read(CFG+0x1500, 128) == b'\xa5'*128, 'normal branch consumed shadow')
+    t.put(work+0x74, 'B', 1)
+    t.run(0x10268248-delta, stop=0x10268382-delta, regs=((R4, CTX), (R5, work)))
+    require(c.mem_read(CFG+0x1500, 128) == record, 'shadow not restored')
+    t.put(handler+7, 'B', 1)
+    c.mem_write(OUTPUT+FLAGS, b'\xa5'*6)
+    t.run(0x102686b6-delta, work)
+    require(c.mem_read(OUTPUT+FLAGS, 6) == b'\xa5'*6, 'skipped update changed RGB flags')
+    t.put(work+0x74, 'B', 0)
+    t.put(handler+0x14, 'I', 0)
+    return hex(cache)
+
+
 def isolate(image, build, root, vic):
     before, after, prior = pair(root, build)
     # Phase 3 is supplied for all arms. On 162R the restored CFG is unedited.
@@ -228,6 +272,8 @@ def isolate(image, build, root, vic):
     for key, snapshot in variants.items():
         t = Native(image, BUILDS[build][1])
         fields = prepare(t, build, snapshot, perturb=key == 'cache', bank=key == 'bank')
+        if key in ('ordinary', 'inherited'):
+            fields['shadow'] = shadow(t, build)
         tables = refresh(t, build, image, key != 'held')
         override = key in ('inherited', 'held', 'mixed')
         standard = key in ('ordinary', 'wide', 'cache', 'mixed', 'bank')
@@ -255,13 +301,13 @@ def mode_interval(rows):
     return scope, start, end
 
 
-def refresh_order(scope, build):
+def refresh_order(scope, build, mode=10):
     """A skipped refresh has no RGB init; keep frame order even on reused work areas."""
     frames, used, pending = [], [], None
     for row in scope:
         if row['tag'] == 'refresh':
             frame = row['frame34']
-            require(frame[1:3] == [len(frames)+1, 10] and row['cpu'] == 0, 'not a single mode 10')
+            require(frame[1:3] == [len(frames)+1, mode] and row['cpu'] == 0, 'not a single running instance')
             frames.append(row)
             pending = row
         if row['tag'] == 'rgb_init':
@@ -279,12 +325,40 @@ def refresh_order(scope, build):
 def check_tables(scope, build, image):
     i = int(build == 'C1.62')
     regular = prod.table_calls(scope, (0xc2379568, 0xc23768e8)[i], i, 1)
-    first = prod.pick(scope, 'tables34')[0]
-    prod.source_link(scope[0], prod.pick(scope, 'rgb_init')[0], first, i, 10)
+    starts, calls = prod.pick(scope, 'rgb_init'), prod.pick(scope, 'tables34')
+    require(len(starts) == len(calls) and all(
+        start['t'] < call['t'] and (n+1 == len(starts) or call['t'] < starts[n+1]['t'])
+        for n, (start, call) in enumerate(zip(starts, calls))), 'unmatched CPU1 work')
+    first = calls[0]
+    prod.source_link(scope[0], starts[0], first, i, 10)
     base = UPLOAD[build][2]-BASE
-    pair = [sha256(image[k:k+PAYLOAD]).hexdigest() for k in (base, base+PAYLOAD)]
-    require(first['planes34'] == pair*3, 'not six ordinary CPU1 sources')
+    offsets = [base+PAYLOAD*(k % 2) for k in range(6)]
+    require(first['planes34'] == [sha256(image[k:k+PAYLOAD]).hexdigest() for k in offsets],
+            'not six matching CPU1 sources')
     return regular
+
+
+def entry_conversions(lines, rows, first, build):
+    """The earlier C check used only the last conversion per CFG."""
+    previous = max(r['t'] for r in prod.pick(rows, 'refresh') if r['t'] < first['t'])
+    cfg = first['frame34'][6]
+    expected = [cfg+0x4f0, 1, archive.fidelity.cold.PRESETS[build]['STANDARD'], 0x84888c]
+    bounds, pending, t = [], False, 0
+    for line in lines:
+        if line.startswith('TP '):
+            stamp = int(line.split()[1])
+            if pending:
+                bounds.append((t, stamp))
+                pending = False
+            t = stamp
+            if t >= first['t']:
+                break
+        elif t > previous and line.startswith('LT profile 0 %x ' % (cfg+0x4f0)):
+            require(not pending and [int(x, 16) for x in line.split()[3:]] == expected,
+                    'different F1 conversion')
+            pending = True
+    require(len(bounds) == 2, 'missing earlier conversion')
+    return bounds
 
 
 def legacy(root, build, image, vic=False):
@@ -313,6 +387,7 @@ def legacy(root, build, image, vic=False):
     if build == 'C1.70':
         report['regular'] = check_tables(scope, build, image)
     if not vic:
+        report['conversions'] = entry_conversions(lines, rows, scope[0], build)
         jobs, writes, reads, _ = archive.fidelity.traffic(lines, False, long_session=True, unbound=[])
         _, narrow, _ = prod.frames(root, lines, build, image, 'nlog', traffic=(jobs, writes))
         require(all(unpack_from('<2H', (root/f"regs-{j['raw']}.bin").read_bytes(), 0xbac) == (256, 0)
@@ -326,17 +401,271 @@ def legacy(root, build, image, vic=False):
     return report, candidate
 
 
+# Passive samples are evidence of these boots only. The older C archives
+# have no MC40 rows, and do not inherit an observed branch from another boot.
+SEALED = {
+    '162L': 'd78ba37fc5f7729b43c8f099bada118e4683e6e00e442ae949c39bc0ae8b3b14',
+    '162U': 'e34558214bcc9c5328af89fb4deb3e89d41fe7d122fcfb0e9b345810d4203095',
+    '170V': '71217ac1a16226be7c82f74a903c34471ac1956cbce13c047424ec29937b19a3',
+    '170T': '1a383af76e15f27744d89e3199fff48521271e916d64bafba3ae0d013477ef7f',
+}
+
+
+def cold_rows(root, build):
+    from check_nikon_decision_graph import witness
+    i = int(build == 'C1.62')
+    site = dict(factory=0x103217f2-0x974*i, refresh=0x102686b6-0x13c*i,
+                job=0x102d4bdc-0x3b4*i, rgb=0x103628b4-0xad8*i)
+    branch = {site['rgb']-12: 'clear', site['rgb']-4: 'copy', 0x10266012-0x13c*i: 'disarm'}
+    codes = tuple(('%s %x ' % (tag, pc)).encode() for pc in [*site.values(), *branch, 0x102e7f2e]
+                  for tag in ('DC36', 'DH36'))
+    h, lines = sha256(), []
+    keep = (b'Case: ', b'TP ', b'RGB33 ', b'LT profile 0 ', b'MC40 ', b'{"arm"', *codes)
+    with (root/'points.log').open('rb') as stream:
+        for line in stream:
+            h.update(line)
+            require(b' fault ' not in line[:28] and b'VTIME-ERROR' not in line, 'observer failure')
+            if line.startswith(keep):
+                lines.append(line.decode().strip())
+    name = root.name
+    require(h.hexdigest() == SEALED.get(name), 'foreign MC40 log')
+    cfg = json.loads((root/'fixture.json').read_text())
+    require(json.loads(lines[-1]) == cfg and cfg['build'] == build and cfg['master'] == BUILDS[build][0]
+            and cfg['case'] == 'record', 'unrelated MC40 fixture')
+    lines = lines[lines.index('Case: '+build+' record'):]
+    trace = []
+    for path in ('ddc.jsonl', 'events.jsonl'):
+        data = (root/path).read_bytes()
+        require(sha256(data).hexdigest() == cfg['final'][path], 'foreign MC40 ledger')
+        trace.append(list(map(json.loads, data.splitlines())))
+    rows = prod.life.bind(lines, trace[0], cfg['sites'], cfg['cells'], [r for r in trace[1] if r[0] == 'key4'])
+    # A passive PC sample is bracketed by the neighboring TP records;
+    # neither bound is a fabricated guest clock at that instruction.
+    samples, stamp, waiting = [], 0, []
+    for n, line in enumerate(lines):
+        if line.startswith('TP '):
+            stamp = int(line.split()[1])
+            for event in waiting:
+                event['upper'] = stamp
+            waiting.clear()
+        elif line.startswith('LT profile 0 '):
+            samples.append(('profile', stamp, None, [int(x, 16) for x in line.split()[3:]], None))
+        elif line.startswith('MC40 '):
+            event = witness(lines, n-2)
+            tag, *values, payload = line.split()[1:]
+            require(event['pc'] == site[tag], 'unbound MC40 '+tag)
+            if event['cpu'] == 0:
+                waiting.append(event)
+                samples.append((tag, stamp, event, [int(x, 16) for x in values], bytes.fromhex(payload)))
+        elif line.startswith('DC36 102e7f2e 1 '):
+            event = witness(lines, n)
+            waiting.append(event)
+            samples.append(('cpu1', stamp, event, None, None))
+        elif line.startswith('DC36 ') and int(line.split()[1], 16) in branch:
+            event = witness(lines, n)
+            if event['cpu'] == 0:
+                samples.append((branch[event['pc']], stamp, event, None, None))
+    return lines, [r for r in rows if r['t'] >= 31_500_000_000], samples
+
+
+def check_rgb(build, image, mode, frame, init, call, after):
+    """The actual call, destination, RAM readback and this invocation's work must agree."""
+    tag, t, event, _, _ = call
+    _, t2, end, data, payload = after
+    ctx, settings, selector, index, state, out, pointer = data
+    log = int(mode == 21)
+    args = event['regs']
+    base = unpack_from('<I', image, SITES_RGB[build][-1]+0x122-BASE)[0]
+    require(init['t'] <= t <= t2 and event['cpu'] == end['cpu'] == 0
+            and event['regs'][4] == end['regs'][4] == ctx == init['regs'][0]
+            and args[0] == ctx+0x3da0 and end['regs'][0] == ctx+0x3de0
+            and settings == frame['frame34'][6]+0x1500 and out == frame['regs'][0]+0x21c
+            and (selector, index) == (log, 0) and state & 255 == int(frame['frame34'][1] == 1)
+            and pointer == (UPLOAD[build][3] if log else 0)
+            and end['regs'][14] == SITES_RGB[build][-1]+(0xb3 if log else 0xab)
+            and payload == override_block(image, build, log), 'unbound clear/copy readback')
+    require((tag == 'copy' and args[1:3] == [base, 64]) if log else
+            (tag == 'clear' and args[1] == 64), 'different descriptor call')
+
+
+def check_cache(mode, cfg, job, profile, source):
+    task, selected, wide, reuse, settings, cache = job
+    if mode == 29:
+        require(task and wide and selected == task+0x24 and not reuse and not cache
+                and settings == cfg+0x1500 and len(profile) == 20
+                and profile[6] == 2 and profile[14:17] == bytes([24, 20, 24])
+                and source[27:30] == bytes([140, 136, 132]), 'not the fresh record')
+        return
+    log = mode == 21
+    require(task and wide and selected == cache and cache and cache != task+0x24
+            and reuse == 1 and settings == cfg+0x1500
+            and len(profile) == 20 and profile[6] == (3 if log else 1)
+            and profile[14:17] == (bytes([12, 20, 20]) if log else bytes([24, 28, 24]))
+            and len(source) == 32 and source.startswith(b'STANDARD')
+            and source[27:30] == (bytes([128]*3) if log else bytes([140, 136, 132])),
+            'different cached profile')
+
+
+def measure(scope, samples, build, image, mode):
+    """Match each factory / conversion / job to one callback, with separate initialization."""
+    frames, used = refresh_order(scope, build, mode)
+    count = len(frames)
+    init = dict(zip(used, prod.pick(scope, 'rgb_init')))
+    armed, pending, selected, matched = True, {}, [], []
+    layer = []
+    i = int(build == 'C1.62')
+    log = mode == 21
+    preset = (0x119ee338, 0x119d59e8)[i] if log else archive.fidelity.cold.PRESETS[build]['STANDARD']
+    for item in samples:
+        tag, stamp, event, data, payload = item
+        if tag == 'factory':
+            pending[data[3]] = (item, [], [])
+        elif tag == 'profile' and data[0]-0x4f0 in pending:
+            pending[data[0]-0x4f0][1].append(item)
+        elif tag == 'job' and data[4]-0x1500 in pending:
+            pending[data[4]-0x1500][2].append(item)
+        if stamp < scope[0]['t']:
+            continue
+        if stamp >= scope[-1]['t'] and len(matched) == len(used):
+            break
+        if tag == 'disarm':
+            require(armed and event['regs'][4] == (0xc18647bc, 0xc1864344)[i]
+                    and event['regs'][0] == 0, 'wrong clear of setup latch')
+            armed = False
+            last_armed = len(selected)
+        elif tag == 'refresh':
+            n = len(selected)+1
+            require(n <= count and data[3] in pending, 'missing factory')
+            r = frames[n-1]
+            frame, idx, kind, cfg, lane, word, enum, bank, flags, active, block, phase = data
+            fact, conversions, jobs = pending.pop(cfg)
+            expected = [cfg+0x4f0, 1, preset, 0x808080 if log else 0x84888c]
+            require((idx, kind, stamp) == (n, mode, r['t']) and event['regs'] == r['regs'][:15]
+                    and r['frame34'][:3] == [frame, n, mode] and r['frame34'][6:9] == [cfg, lane, word]
+                    and event['phase'] == (phase >> 16 & 255)
+                    and (n == 1 or lane == (5 if log else 1))
+                    and fact[3][6:8] == [0, 0] and data[:6] == fact[3][:6] and fact[4] == payload
+                    and fact[2]['regs'][4:9:2] == [frame, cfg, mode]
+                    and word == (0x10000 if log else 1) and (enum, bank) == (int(log), 0)
+                    and (active, block) == (1, 0) and flags & 255 == int(armed)
+                    and [c[3] for c in conversions] == [expected]*(int(mode != 29)+int(n in init))
+                    and len(jobs) == int(n in init), 'different generation or profile F'+str(n))
+            selected.append(dict(frame=n, cfg=hex(cfg), lane=lane, factory_lower=fact[1],
+                                 factory_upper=fact[2]['upper'],
+                                 phase=phase >> 16 & 255, before=fact[3][6:8], settings=data[6:8],
+                                 first_conversion_lower=conversions[0][1] if conversions else None, refresh=stamp))
+            if jobs:
+                _, when, w, job, cache = jobs[0]
+                check_cache(mode, cfg, job, cache, payload)
+                require(job[0] == w['regs'][4] and (mode == 29 or job[1] == r['regs'][0]+0x7c)
+                        and conversions[-1][1] <= when <= stamp, 'wrong work cache')
+                selected[-1].update(job_lower=when, job_upper=w['upper'], selected=hex(job[1]))
+        elif tag in ('copy', 'clear'):
+            layer.append(item)
+        elif tag == 'rgb':
+            n = len(selected)
+            require(n in init and len(layer) == 1, 'missing descriptor call')
+            check_rgb(build, image, mode, frames[n-1], init[n], layer.pop(), item)
+            matched.append(n)
+            selected[-1].update(init=init[n]['t'], branch_lower=stamp, branch_upper=event['upper'])
+    require(len(used) >= 2 and not armed and not layer and len(selected) == count
+            and matched == used, 'missing refresh')
+    return dict(refresh=count, init=len(used), last_armed=last_armed,
+                first=selected[0], next=selected[used[1]-1], last=selected[used[-1]-1])
+
+
+def cpu1(samples, scope, end, load):
+    """C1.62 has the CPU1 PC tap, not GDB's separate six RAM digests."""
+    starts = prod.pick(scope, 'rgb_init')
+    calls = [(t, e) for tag, t, e, _, _ in samples if tag == 'cpu1' and scope[0]['t'] <= t < end]
+    require(len(calls) == len(starts) >= 2, 'unmatched CPU1 calls')
+    for n, (t, event) in enumerate(calls):
+        r = event['regs']
+        require(starts[n]['t'] <= t <= event['upper'] <= (starts[n+1]['t'] if n+1 < len(starts) else end)
+                and r[5] == 0xc23768e8+28 and r[1] == (0 if n else 0xc23768e8+0x634)
+                and r[14] == 0x102e74b9, 'wrong CPU1 table invocation')
+    require(calls[0][0] <= load[0] < load[1] < starts[1]['t'], 'not the F1 list')
+    return len(calls)-1
+
+
+def pending_ten(samples, start, end):
+    """The same frame/CFG pair gets reused. The earlier factory is not a callback."""
+    k, = [k for k, item in enumerate(samples) if item[0] == 'factory' and item[3][2] == 10]
+    _, t, event, f, payload = samples[k]
+    require(start < t <= event['upper'] < end and event['phase'] == 3 and
+            event['regs'][4:9:2] == [f[0], f[3], 10] and f[1:3] == [1, 10]
+            and f[4:8] == [1, 0x10000, 0, 0] and payload[27:30] == bytes([128]*3),
+            'not the unconverted candidate')
+    next_item = next(v for v in samples[k+1:] if v[0] in ('factory', 'profile', 'refresh', 'job', 'rgb'))
+    tag, t2, _, changed, record = next_item
+    require(tag == 'factory' and t2 > end and changed[:4] == [f[0], 1, 29, f[3]]
+            and changed[5] == 1 and record[27:30] == bytes([140, 136, 132])
+            and not any(v[0] == 'refresh' and v[3][2] == 10 for v in samples), 'unexpected mode 10 work')
+    return dict(frame=hex(f[0]), cfg=hex(f[3]), factory_lower=t, factory_upper=event['upper'],
+                reused_lower=t2)
+
+
+def cold(root, build, image):
+    lines, rows, samples = cold_rows(root, build)
+    start = prod.one(rows, 'accepted')['t']
+    end = next((r['t'] for r in rows if r['tag'] == 'finished' and r['t'] > start), 48_000_000_000)
+    job = prod.pick(rows, 'refresh')
+    previous, = [r for r in job if r['frame34'][1:3] == [1, 21] and r['t'] < start]
+    change = next((r['t'] for r in job if r['t'] > previous['t'] and r['frame34'][2] != 21), end)
+    old = [r for r in rows if previous['t'] <= r['t'] < min(change, end)]
+    result = dict(arm=root.name, start=start, end=end, previous=measure(old, samples, build, image, 21))
+    uploads = prod.windows(lines, build, image)
+    result['uploads'] = [v for v in uploads if 31_500_000_000 <= v[0] < end]
+    require(result['previous']['first']['lane'] == 5 and result['uploads'][0][2] == 'nlog'
+            and result['previous']['first']['init'] < result['uploads'][0][0] <
+            result['previous']['next']['init'], 'wrong log upload')
+    if build == 'C1.62':
+        # The first dozen frames include F1, the skip interval and a later
+        # initialization. Do not mix in the teardown or the next 29.
+        first = next(r for r in job if r['t'] > previous['t'] and r['frame34'][1:3] == [1, 29])
+        stop = next(r['t'] for r in job if r['t'] > first['t'] and r['frame34'][1] == 13)
+        preview = [r for r in rows if first['t'] <= r['t'] < stop]
+        middle = measure(preview, samples, build, image, 29)
+        loading = next(u for u in uploads if u[0] > first['t'])
+        require(middle['first']['init'] < loading[0] < middle['next']['init']
+                and loading[2] == 'off', 'wrong mode 29 upload')
+        result.update(preview=middle, preview_load=loading)
+    if root.name == '162L':
+        result['candidate'] = pending_ten(samples, start, end)
+        require(change >= end and [v[2] for v in result['uploads']] == ['nlog'], 'different L interval')
+    else:
+        scope, _, _ = mode_interval(rows)
+        report = measure(scope, samples, build, image, 10)
+        if build == 'C1.70':
+            report['regular'] = check_tables(scope, build, image)
+        else:
+            report['regular'] = cpu1(samples, scope, end, result['uploads'][-1])
+        require(report['first']['lane'] == (5 if root.name == '170V' else 1)
+                and [v[2] for v in result['uploads']] == ['nlog']+['off']*(2 if root.name == '162U' else 1)
+                and report['first']['init'] < result['uploads'][-1][0] < report['next']['init']
+                and (report['first']['phase'], report['next']['phase']) == (2, 3),
+                'wrong F1 upload')
+        result['mode10'] = report
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('build', choices=BUILDS)
     parser.add_argument('master', type=Path)
-    parser.add_argument('control', type=Path, help='170C or 162C')
-    parser.add_argument('contrast', type=Path, help='Stage 39 directory with 170V32, or Stage 37 162R')
+    parser.add_argument('control', type=Path, help='170C or 162C, or named MC40 directory with --cold')
+    parser.add_argument('contrast', nargs='?', type=Path, help='Stage 39 directory with 170V32, or Stage 37 162R')
+    parser.add_argument('--cold', action='store_true', help='check a sealed MC40 boot only')
     args = parser.parse_args()
     require(__debug__, 'run without -O')
     b = args.build
     image = args.master.read_bytes()
     require(sha256(image).hexdigest() == BUILDS[b][0], 'unknown EG master')
+    if args.cold:
+        require(args.contrast is None, 'no second input for a cold boot')
+        print(json.dumps(cold(args.control, b, image), sort_keys=True))
+        return
+    require(args.contrast, 'missing decision contrast')
     old, _ = legacy(args.control, b, image)
     result = dict(build=b, master=BUILDS[b][0], control=old)
     vic = None

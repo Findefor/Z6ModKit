@@ -1,7 +1,7 @@
 <a id="nikon-mode-color"></a>
 # What actually selects mode 10's RGB tables?
 
-**PASS C1.70 and C1.62, isolated ROM and archival controls.** Mode 10
+**PASS C1.70 and C1.62, isolated ROM, archive and cold checks.** Mode 10
 uses the newly normalized narrow cache, not the JOB+24 alternative.
 Even when this cache is ordinary, the override decision can select
 log RGB. Conversely even an intact log override does not replace the
@@ -80,6 +80,8 @@ the pointer at +3DC4. Off clears it; log copies the descriptor
 from 11C1C238 / 11C038A8 (HLG +40h), yielding 11C164AE /
 11BFDB1E for log RGB. Even the later log case copies this block.
 
+Both cases explicitly overwrite six poisoned flags with zeros
+inside the same byte loop before testing the latch.
 Only the armed case in this pair actually fills the six poisoned
 windows and flags at output+39E9. The original attach stores W+21C
 at request+360. Supply the worker-local list space K+634h and
@@ -90,6 +92,104 @@ at channel 0, each padded window checked against all 205 ROM samples.
 Without arming, the flags are zero, parameters+5C becomes null,
 the same CPU1 call returns with zero RGB stores, and no inactive RGB
 bank is updated either. This test does not exclude other register writes.
+
+There is a second, distinct cache. Run the normal **mode 10**
+settings save on both ordinary and log inputs. It copies 128 bytes
+from CFG+1500 to C2365BE8 / C2362FA8. Poison CFG+1500, supply
+handler+14h=1, W+4=0 and frame+270h=1. The W+74=0 control
+takes the normal path and leaves the poison intact at its branch;
+W+74=1 restores all 128 bytes from the shadow. The refresh entry in
+that case returns without even modifying six poisoned flags. This
+is a sufficient skip path, not a reconstruction of every skip
+predicate in the guests.
+
+<a id="mode-color-cold"></a>
+## Cold branch and consumer checks
+
+**Emulated.** Fresh boots, not backfilled probes on the archives.
+In each interval match the CPU0 factory to its callback by frame
+pointer, sequence, mode, CFG, +AC, +46C and the 32-byte +4F0
+sample. Match the CPU0 conversions and selected job address to
+that generation, not just the most recent use of the address.
+Check the call arguments, return PC, actual 64 bytes after the call,
++3DC4, work destination and settings pointer. The function name
+on the passive tap alone is not evidence: the C1.70 factory PC
+also executes as unrelated code on C1.62. Exclude 162T/K (observer
+faults, not a firmware result). The corrected 162U/L probe uses only
+10320E7E for factories. Reject logs with any observer fault.
+
+| Guest | Last log upload end | Last log descriptor copy (TP bounds) | First mode-10 clear (TP bounds) | Mode-10 Off upload end |
+|---|---|---|---|---|
+| 170T | 31.821034680 | F132 36.129464952–36.129774336 | 39.760653304–39.766345912 | 39.861366304 |
+| 170V | 31.854440960 | F133 36.162260224–36.162657400 | 37.758901176–37.763353648 | 37.826485936 |
+| 162U | 31.844880216 | F133 36.152629088–36.168728840 | 39.750785368–39.780022656 | 39.819565736 |
+| 162L | 31.844880216 | F170 37.388058072–37.389756872 | No mode-10 init | None |
+
+The last log descriptor copy in each row is on 21, **not** a new
+upload. In 170T, 170V and 162U, mode 10 is already ordinary
+before the first conversion: CFG+50B/C/D is 8C/88/84 at the frame factory.
+Both log and Off samples begin with STANDARD. The CPU0 converter
+instead distinguishes 119EE338 / 119D59E8 → 80/80/80 from
+119EF678 / 119D6D28 → 8C/88/84. The source at W+7C then differs
+in both +6 (3 → 1) and the narrow triple (12/20/20 → 24/28/24).
+Even **the same C2CF437C** is log in 170T F132 and ordinary in
+10 F1. The settings pair starts at 0/0 at the factory in both
+cases, reads 1/0 at the old callback and 0/0 at the new one. The
+first confirmed loss of the override in the initializer is the
+clear; only the full six-window transfer establishes new MIPU RGB.
+For example, in 170T the factory sample is bracketed at
+39.689026504–39.689026512 s, the first conversion is no earlier
+than 39.725603512, and the wide job at 39.738010984–39.755399856
+already names that new ordinary cache.
+
+| Mode 10 | F1 CFG / selected | Next initialized F / selected | Last armed callback | Refresh / clear / CPU1 null |
+|---|---|---|---|---|
+| 170T | C3C63080 / C2CF437C | F8 / C2D11BBC | F5 | 38 / 32 / 31 |
+| 170V | C3C5A040 / C2D0B9BC | F7 / C2D0B9BC | F4 | 307 / 302 / 301 |
+| 162U | C3C5A040 / C2CF707C | F7 / C2CF707C | F4 | 68 / 63 / 62 |
+
+In each row, F1 refresh is in phase 2, the next initialized
+refresh in phase 3. F1 uses +AC=5 only in 170V; all later callbacks
+use +AC=1. In 170V that refresh follows START even
+though the job sampling interval ends at START. Do not assign
+a passive observation the timestamp of an adjacent stop.
+For 10 and 21 there are two conversions on every initialized
+frame, one on the intervening skipped callbacks. Observe the
+handler+7 zero store after the last armed callback. The armed
+**initializer** occurs only at F1. Every subsequent initializer
+repeats the descriptor operation with the setup byte clear. On C1.70
+the mode-10 F1 list names the matching CPU0 work and all six RAM
+digests match ROM. The C1.62 tap instead checks the CPU1 call
+with R5=C2376904, R1=C2376F1C and LR=102E74B9, not those six RAM
+digests. Both have all six padded upload hashes at MIPU.
+Later CPU1 table calls pass null. There is no subsequent RGB
+upload, even to bank 1, in these recording intervals. This is
+not evidence that non-RGB tuning or gain cannot change.
+
+**Separate preview control.** In 162U the first Off operation
+precedes mode 10. On 29 the F1 clear falls in
+37.750215704–37.778057664 s; the upload ends at 37.887035896.
+Check F1–12, including a later initialization. There is only one
+conversion per initialized frame here. Wide reuse is 0, args+18
+is null, the source is JOB+24 (C2724104), +6=2, triple 24/20/24.
+This is the positive control for a *fresh* record. Even with the
+same CFG address and ordinary components, 10 does not select it.
+On 10 the selected C2CF707C has also served as the cache of
+21 F1 in 162U. Unlike the older 162C boot, 162U has F7 as its
+next initialized callback, not F10.
+
+**162L is different.** While recording, after the last 21
+initialization, the phase-3 factory actually sees frame C2D22300,
+sequence 1, CFG C3C5A040, +AC=1, mode 10, word 10000h, 80/80/80
+and pre-serialization bytes 0/0 at 37.678326288–37.683588416 s. The next factory
+reuses **the same frame and CFG** for 29 after STOP
+(37.845163232–37.848264872 s). No CPU0 profile conversion, wide
+job selection, refresh or RGB initialization intervenes.
+There is no mode-10 callback. The first 29 clear is at
+37.918602232–37.919122200 s; its Off upload ends at
+38.000920976 s, outside REC. This is not a running update
+with rejected log settings: the matching mode-10 decision never
+reaches this color consumer.
 
 <a id="mode-color-controls"></a>
 ## Same-boot archival observations
@@ -116,6 +216,15 @@ AVC reads after START use distinct RAW hashes: FE139/154 and
 FE137/152 respectively. This is a color check, not a new verdict
 on file closure. Neither C archive samples the clear instruction.
 
+Correction to the [170C color timeline](nikon-reroute.md#reroute-color):
+the previously identified first ordinary conversion was the **second**
+on that address. Between the preceding refresh and F1, CPU0
+converts CFG+4F0 twice. The TP bounds in 170C are
+39.725603512–39.738010976 and 39.738010984–39.755399856 s;
+in 162C, 39.719696408–39.729213088 and
+39.729213096–39.746665712 s. This alone is not proof of
+initialization or transfer.
+
 ## Address key and replay
 
 EG masters, load base 10020000h. Hex runtime PC / master file
@@ -124,6 +233,10 @@ offset, Thumb unless marked ARM. For other ROM addresses subtract
 
 | Landmark | C1.70 | C1.62 |
 |---|---|---|
+| Frame factory | 103217F2 / 3017F2 | 10320E7E / 300E7E |
+| Shadow restore | 1026837E / 24837E | 10268242 / 248242 |
+| Shadow save | 10268F1C / 248F1C | 10268DE0 / 248DE0 |
+| Job witness | 102D4BDC / 2B4BDC | 102D4828 / 2B4828 |
 | Mode 10 compare | 1026849C / 24849C | 10268360 / 248360 |
 | Wide +7E flag | 1027565C / 25565C | 10275520 / 255520 |
 | Narrow first store (+A, +14) | 10365FB2 / 345FB2 | 103654DA / 3454DA |
@@ -142,6 +255,7 @@ offset, Thumb unless marked ARM. For other ROM addresses subtract
 | Post-branch | 103628B4 / 3428B4 | 10361DDC / 341DDC |
 | Clear stores (+4) | 1035D2EC / 33D2EC | 1035C394 / 33C394 |
 | ARM copy stores (+8) | 1035D200 / 33D200 | 1035C2A8 / 33C2A8 |
+| Zero RGB flags | 103628C4 / 3428C4 | 10361DEC / 341DEC |
 | RGB gate | 103628E0 / 3428E0 | 10361E08 / 341E08 |
 | Read +3DC4 | 103631BC / 3431BC | 103626E4 / 3426E4 |
 | Read ordinary +52 | 1036254E / 34254E | 10361A76 / 341A76 |
@@ -156,12 +270,19 @@ Run under the [host storage contract](../research-storage.md),
 1 GiB per command, no guest or scratch products. Use original
 [170C, 162C and 162R](nikon-reroute.md#reroute-color) logs and ledgers,
 C register witnesses, and [170V32](nikon-routes.md#routes-components)
-in its Stage 39 directory. Log seals are verified before accepting
+in its Stage 39 directory. Each MC40 input is one named directory
+with points.log, fixture.json, ddc.jsonl and events.jsonl. Log seals are verified before accepting
 the results. Missing evidence blocks the respective check.
 
 ```sh
 .venv/bin/python -B scripts/trace_nikon_mode_color.py C1.70 "$M170" "$decision36/170C" "$routes39"
 .venv/bin/python -B scripts/trace_nikon_mode_color.py C1.62 "$M162" "$producer34/162C" "$display37/162R"
+for label in 170T 170V; do
+  .venv/bin/python -B scripts/trace_nikon_mode_color.py --cold C1.70 "$M170" "$stage/$label"
+done
+for label in 162U 162L; do
+  .venv/bin/python -B scripts/trace_nikon_mode_color.py --cold C1.62 "$M162" "$stage/$label"
+done
 ```
 
 <details>
@@ -174,13 +295,15 @@ the results. Missing evidence blocks the respective check.
   "label":"Does mode 10 itself exclude log RGB at setup or reload RGB at each refresh?",
   "anchor":"nikon-mode-color",
   "runs":{"C1.70":{"module":"eg1850_mas_01700","sha256":"bb83613121f843d65101da936d942acdc513d86dbd3abc26259d0d870d03f5d4","status":"PASS"},"C1.62":{"module":"eg1850_mas_0162a","sha256":"cc0ca6e2584bc28f7cf3ebf7771b3e6222a377d72c52019ac1535b5d2154679b","status":"PASS"}},
-  "scripts":["scripts/trace_nikon_mode_color.py","scripts/trace_profile_readers.py","scripts/check_nikon_reroute.py","scripts/check_nikon_routes.py","scripts/check_nikon_producer.py","scripts/check_nikon_rgb_route.py","scripts/trace_nikon_decision.py"],
-  "conditions":"Stage 36 170C, 39 170V32, 34 162C and 37 162R. Original mode-10 fragments on private comparison snapshots, phase 3 and synthetic auxiliary records.",
+  "scripts":["scripts/trace_nikon_mode_color.py","scripts/trace_profile_readers.py","scripts/check_nikon_reroute.py","scripts/check_nikon_routes.py","scripts/check_nikon_producer.py","scripts/check_nikon_rgb_route.py","scripts/trace_nikon_decision.py","scripts/check_nikon_decision_graph.py"],
+  "conditions":"Stage 36 170C, 39 170V32, 34 162C and 37 162R. MC40 170T, 170V, 162U, 162L. Original mode-10 fragments on private comparison snapshots, phase 3 and synthetic auxiliary records.",
   "limits":"Not cold N-Log on 10. Separate fragments and CPU1 RAM; no full scheduler, upload of all calibration fields or hardware claim.",
   "nodes":[
     {"id":"object.nikon-mode-color-cache","label":"Wide cache test","anchor":"mode-color-start","space":"runtime-code","addresses":{"C1.70":"0x102D4BA4","C1.62":"0x102D47F0"}},
     {"id":"claim.nikon-mode-color-cache","label":"Mode 10 selects the narrow cache but derives RGB override separately from the wide enum.","anchor":"mode-color-start","evidence":["static","emulated"],"hypothesis":"supported"},
     {"id":"claim.nikon-mode-color-restored","label":"Isolated mode 10 setup on the restored 162R comparison input uploads all six log RGB windows.","builds":["C1.62"],"anchor":"mode-color-start","evidence":["emulated"],"hypothesis":"supported"},
+    {"id":"claim.nikon-mode-color-pending","label":"A phase-3 factory in 162L sees the log components and mode 10 but no matching conversion, refresh or upload follows.","builds":["C1.62"],"anchor":"mode-color-cold","evidence":["emulated"],"hypothesis":"supported"},
+    {"id":"claim.nikon-mode-color-cold","label":"The sampled mode 10 F1 calls clear the override and upload ordinary RGB. Later clears do not upload again.","anchor":"mode-color-cold","evidence":["emulated"],"hypothesis":"supported"},
     {"id":"claim.nikon-mode-color-update","label":"With setup latch cleared, a copied log descriptor suffices for a six-window RGB upload in this isolated update.","anchor":"mode-color-update","evidence":["static","emulated"],"hypothesis":"refuted"}
   ],
   "edges":[
@@ -191,6 +314,8 @@ the results. Missing evidence blocks the respective check.
     ["claim.nikon-mode-color-cache","depends_on","claim.nikon-route"],
     ["claim.nikon-mode-color-restored","depends_on","claim.nikon-decision-record"],
     ["claim.nikon-mode-color-restored","depends_on","claim.nikon-mode-color-cache"],
+    ["claim.nikon-mode-color-pending","depends_on","claim.nikon-decision-record"],
+    ["claim.nikon-mode-color-cold","depends_on","claim.nikon-mode-color-cache"],
     ["claim.nikon-mode-color-update","depends_on","claim.nikon-mode-color-cache"]
   ]
 }
