@@ -885,5 +885,41 @@
       "hdmi.high-setting"
     ],
     "discriminator": "On Z6 II measure request, logical output, completion and GUI readiness separately. Check both early and late withdrawal and the original source registration."
+  },
+  {
+    "repo": "xioi/z6ii-cinematic",
+    "branch": "master",
+    "sha": "c0cde579b9b6b68b4ad73edf1087b3a9c84440b1",
+    "utc": "2026-12-23T13:32:15Z",
+    "license": "PolyForm Noncommercial 1.0.0; inspect per-file terms",
+    "license_path": "LICENSE",
+    "license_blob": "d0927ed6ca698aad1d1bda8bf25fc369c7dcd73b",
+    "locator": "docs/hdmi-nlog-usb.md#L496-L513",
+    "evidence": "source",
+    "delta": "The author's C1.70 static analysis of 0x16A5 distinguishes a 32-bit property read from a byte in the consumer. This is not a width or name for 0x0100.",
+    "comparison": null,
+    "focus": "claim.nikon-panel-guard",
+    "rules": [
+      "hdmi.high-setting"
+    ],
+    "discriminator": "Resolve the full ID, type, backing storage, writers and read width independently on each Z6 II build. Compare the full value, low byte and applied output at the guard."
+  },
+  {
+    "repo": "JKWTCN/z7ii-extensions",
+    "branch": "main",
+    "sha": "0912623e351ef8ea5544fb4469b23a6789803601",
+    "utc": "2026-12-27T15:47:44Z",
+    "license": "MIT",
+    "license_path": "LICENSE",
+    "license_blob": "011f20405c5d74de6edc0e65d1372a55277c2b13",
+    "locator": "extensions/plugins/lcd_hold/display.c#L14-L26",
+    "evidence": "source",
+    "delta": "Z7 II v0.46.0 LCD Hold checks mode, configuration, output and GUI source separately. The live-view mask can be stale in menus and playback. This is not a movie route.",
+    "comparison": null,
+    "focus": "claim.nikon-output-request",
+    "rules": [
+      "hdmi.high-setting"
+    ],
+    "discriminator": "On stock Z6 II distinguish saved selection, current read, request and applied output before and after HDMI withdrawal. Keep the panel input fixed and test a reversible selection only through a supported input."
   }
 ]

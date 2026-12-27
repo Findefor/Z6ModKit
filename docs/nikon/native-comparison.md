@@ -549,3 +549,36 @@ descriptor and logical output, not the physical labels.
   The manuals do not timestamp release of the display constraint.
   In 162R the low property preceded the worker's request 4; that is
   not an observed physical panel switch.
+
+## Stage 39 · Selection versus applied output
+
+Read-only review of the same three heads as Stage 38. No dependency
+change. The two new source locators add checks, not stock results.
+
+* **xioi, Z6 II C1.70 static analysis.** [Property 0x16A5](https://github.com/xioi/z6ii-cinematic/blob/c0cde579b9b6b68b4ad73edf1087b3a9c84440b1/docs/hdmi-nlog-usb.md#L496-L513)
+  ([PolyForm Noncommercial 1.0.0](https://github.com/xioi/z6ii-cinematic/blob/c0cde579b9b6b68b4ad73edf1087b3a9c84440b1/LICENSE))
+  is read as a 32-bit scalar despite a byte-sized consumer field.
+  Unlike the first-IDR report, this is a property lookup method.
+  Resolve the full ID, type, storage and writers for 0x0100 per build
+  before interpreting the low byte. Neither width nor meaning transfers.
+* **JKWTCN, Z7 II v0.46.0 source.** [LCD Hold](https://github.com/JKWTCN/z7ii-extensions/blob/0912623e351ef8ea5544fb4469b23a6789803601/extensions/plugins/lcd_hold/display.c#L14-L26)
+  ([MIT](https://github.com/JKWTCN/z7ii-extensions/blob/0912623e351ef8ea5544fb4469b23a6789803601/LICENSE))
+  reads mode, configuration, output and GUI source separately. Unlike
+  the display-state definitions, this is a concrete check for a stale
+  live-view mask. [Its scope](https://github.com/JKWTCN/z7ii-extensions/blob/0912623e351ef8ea5544fb4469b23a6789803601/docs/lcd-hold.md#L18-L27)
+  is automatic switching in menus and playback, not movie output.
+  On Z6 II compare the saved choice, current read, request and applied
+  output across withdrawal. Do not transfer addresses or mode values.
+  Keep [GPIO 6.2](https://github.com/abaeyens/qemu-expeed/blob/9f350dcae34a09c97e4c7d779d8bfd176cbbc71f/docs/z6ii_pins.rst#L193-L223)
+  fixed and distinguish it from 6.5. The unchanged Z7 II queue check
+  still calls for separate Y and C ownership checks at AVC consumption.
+* **Nikon manuals.** The [M button](https://onlinemanual.nikonimglib.com/z7II_z6II/en/02_getting_to_know_the_camera_02.html)
+  cycles monitor modes. The eye sensor switches output in Auto, not
+  the saved selection. [C1.60](https://onlinemanual.nikonimglib.com/z7II_z6II/en/17_changes_made_via_firmware_updates_05.html)
+  distinguishes the two viewfinder priorities: only (2) also activates
+  briefly at startup, half-press or AF-ON. Tilt inhibits eye activation
+  in both. [10-bit HDMI](https://onlinemanual.nikonimglib.com/z7II_z6II/en/11_connecting_to_computers_and_hdmi_devices_02.html)
+  overrides the choice. The manuals identify neither a writer of
+  0x0100 nor when the choice takes effect again. [Nikon NPS](https://nps.nikonimaging.com/technical_info/technical_solutions/z7_2_z6_2_tips/filming_n-log_footage/)
+  lists 1920 × 1080 24p for external N-Log; that setting does not
+  establish negotiation of VIC 32.
