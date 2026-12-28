@@ -922,3 +922,13 @@ camera_*
 !/docs/experiments/nikon-mode10.md
 !/tests/test_nikon_mode10.py
 !/scripts/collect_nikon_mode10.py
+!/scripts/trace_nikon_avc_worker.py
+!/tests/test_nikon_avc_worker.py
+!/docs/experiments/nikon-avc-worker.md
+!/scripts/check_nikon_manager_gap.py
+!/tests/test_nikon_manager_gap.py
+!/docs/experiments/nikon-manager-gap.md
+!/scripts/trace_nikon_avc_policy.py
+!/scripts/check_nikon_input_gap.py
+!/tests/test_nikon_input_gap.py
+!/docs/experiments/nikon-input-gap.md

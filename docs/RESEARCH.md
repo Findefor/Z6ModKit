@@ -1,5 +1,12 @@
 # Nikon Z6 II research notes
 
+**Stage 41 · handoff across producer loss.**
+[One-miss matrix and guarded service](experiments/nikon-avc-worker.md),
+[manager drain, dispatcher gap and restart](experiments/nikon-manager-gap.md),
+[paired queue and bank ledger, clock and startup policy](experiments/nikon-input-gap.md).
+The full 162R shortage precedes F1 by more than one measured
+bank interval. A conditional retry path is not a live handoff.
+
 **Stage 40 · mode 10 to card.** [Selection vs actual launch](experiments/nikon-launch.md),
 [ordinary cache vs log setup and refresh](experiments/nikon-mode-color.md)
 and [phase, ownership, file and counterexamples](experiments/nikon-mode10.md).

@@ -609,3 +609,28 @@ evidence of an internal N-Log mode on a physical camera.
 * [Nikon Z6 II HDMI manual](https://onlinemanual.nikonimglib.com/z7II_z6II/ru/11_connecting_to_computers_and_hdmi_devices_02.html):
   N-Log is documented for external recording. A closed file from the
   [offline writer](../experiments/nikon-mode10.md) does not change that scope.
+
+<a id="input-gap-sources"></a>
+## Stage 41 · Pairs, consumers and the first missing operation
+
+Rechecked 2026-12-28 UTC. Same three heads as stage 40; no model
+update or external code incorporated. Compare with the [Z6 II
+input ledger](../experiments/nikon-input-gap.md#input-gap-queues).
+
+* [JKWTCN Z7 II v0.46.0, MIT](https://github.com/JKWTCN/z7ii-extensions/blob/0912623e351ef8ea5544fb4469b23a6789803601/extensions/plugins/movie_open_gate/open_gate_native_record.h#L283-L311)
+  checks pending uses and plane identity around refill. In full R,
+  one accepted pair occupies up to six unretired positions after
+  fallback. Count both planes and occurrences, not pointer novelty.
+  No import of Z7 II buffer layout or lifecycle.
+* [xioi, PolyForm Noncommercial 1.0.0](https://github.com/xioi/z6ii-cinematic/blob/c0cde579b9b6b68b4ad73edf1087b3a9c84440b1/docs/research-notes.md#L2425-L2428)
+  reports 30 frames at 60000/1001 with concurrent ZRV, 27 full-slot
+  misses among 104 ZRV frames and a 206.1 ms median ready-to-write
+  delay. The author suspects service starvation; the first lost MOV
+  operation is not isolated there. R has 15 frames at 30000/1001,
+  a failed input pop before result 16, and no competing ZRV writer.
+  Equal 0.5005 s lengths are not a shared failure signature.
+* [Baeyens, qemu-expeed, GPL-2.0 text in COPYING](https://github.com/abaeyens/qemu-expeed/blob/9f350dcae34a09c97e4c7d779d8bfd176cbbc71f/docs/mipu.rst#L55-L64)
+  distinguishes streaming from single-shot processing. Keep the
+  tentative register interpretation separate from model measurements:
+  last submission, end of MIPU and later PX15 read are three events.
+  The pinned 663416a2 comparison stand is unchanged.

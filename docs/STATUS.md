@@ -1,8 +1,28 @@
 # Z6ModKit research status
 
-Updated 27 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
+Updated 28 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Can the stock camera record N-Log internally?
+
+**Stage 41 · recording across 21 → 10: FAIL in full 162R.**
+Still **zero** confirmed visible mode-10 N-Log sources in a closed
+MOV on either build. No 21 + 10 pair. No new camera or guest run.
+
+* [Attempt 20](experiments/nikon-input-gap.md#input-gap-clock) fails
+  before F1 readback by 168.785–169.070 ms. One unassigned entry at
+  ACK15. Two more would not cover the next observed triple before F1.
+* [A single miss](experiments/nikon-avc-worker.md) suffices with the
+  running policy. Service of 240h completes group one then sets 7.
+  Input and bank assignment can continue without further staging.
+* [Manager state 4 excludes admission](experiments/nikon-manager-gap.md).
+  The return from the outstanding call is later than failure. Its
+  unsampled interior is not a measured sleep. Later STOP in D adds no input.
+* [Guarded issue](experiments/nikon-input-gap.md#input-gap-policy)
+  works on copies of both builds. Next: find whether a real FHD
+  selection supplies **both** 18s and retry service before REC.
+  No live switch into that policy has been demonstrated.
+
+### Previous mode-10 baseline
 
 **Stage 40 · two visible N-Log sources from mode 10: FAIL on both
 builds.** Zero confirmed. [Mode 10 really records Off](experiments/nikon-mode10.md#mode10-movie):
@@ -17,7 +37,7 @@ single visible log source in 162R is still FE155 on **21**.
   reaches the pool 4.727 ms before STOP, not a running registration.
   [The color consumer](experiments/nikon-mode-color.md) loads Off in
   the actual mode-10 controls. Later descriptor copies alone do not rearm RGB.
-* Next: can the original producer cover refill 20/21 across the change
+* Stage 40 question: can the producer cover refill 20/21 across the change
   until node 1 runs, before worker state 7? No hardware test.
 
 ### Previous route baseline

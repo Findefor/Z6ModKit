@@ -1,5 +1,22 @@
 # Internal N-Log: where does compatibility actually get decided?
 
+## Stage 41 · The lifetime of the consumer is a separate condition
+
+```text
+162R: old 21 → 19 accepted → ACK12 assigns 18/16/17 → only 19 left
+               ACK15: hit, miss, miss → 240h → retire 15 → state 7
+               PX15: blank 18 → result 16 copied, not staged
+               ACK18: three misses → F1 readback → STOP → 29
+```
+
+[Measured ledger](../experiments/nikon-input-gap.md): never count
+a repeated pair or already assigned bank as spare input. [Manager
+admission](../experiments/nikon-manager-gap.md) is not [worker
+readiness](../experiments/nikon-avc-worker.md). On isolated copies
+a different startup policy can wait for depth three. Its [matching
+upper condition](../experiments/nikon-input-gap.md#input-gap-policy)
+is not established in the live movie configuration.
+
 ## Stage 40 · A prepared frame is not an applied transform
 
 ```text
