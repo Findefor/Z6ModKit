@@ -1,5 +1,27 @@
 # Internal N-Log: where does compatibility actually get decided?
 
+## Stage 42 · Keep the existing recorder, isolate the color input
+
+```text
+HPD low throughout → effective Off → ordinary REC → F1 mode 10
+  phase 1: original factory links the configuration
+           A no change | B once +46E | C once + preset | D repeat +46E
+  original conversions → phase-2 refresh → descriptor → one RGB load → job 9
+  phase 3: new ordinary input → matrices revert, RGB stays (one-shot)
+           D: log pair rebuilt by Nikon, no second RGB list
+  post-START FE → modeled MIPU/W8 → IIP/W1 → diagnostic AVC
+                 → guest writer → original closed MOV on FAT
+```
+
+[Measured intersection](../experiments/nikon-direct.md#direct-card):
+D yields **three** verified log sources in each file (C1.70 and C1.62).
+Neither the four distinct decoded pictures nor the 59 presentations
+mean four attributable sources or continuous recording. This is
+a volatile guest input, not a new stock HDMI transition. It does
+not fix the independent handoff failure below. The next question is
+who supplies [the selector](../experiments/nikon-direct.md#direct-input)
+to later configurations, not how long to hold an RGB table.
+
 ## Stage 41 · The lifetime of the consumer is a separate condition
 
 ```text

@@ -4,8 +4,31 @@ Updated 28 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Can the stock camera record N-Log internally?
 
+**Stage 42 · [direct mode 10 without HDMI](experiments/nikon-direct.md):
+three confirmed post-START N-Log sources in one closed guest MOV
+on each build.** This requires a repeated, deliberate RAM input in
+the model. **No stock menu route or physical recording demonstrated.**
+
+| Repeated input D | Attributed sources in order | Full log shows | First two IDRs | Continuous |
+|---|---|---|---|---|
+| C1.70 + cold repeat | FE14 / ? / FE36 / FE59 | 44/59 | FAIL | FAIL |
+| C1.62 | FE4 / FE27 / FE42 / ? | 44/59 | PASS | FAIL |
+
+* [First loss](experiments/nikon-direct.md#direct-rebuild): a single
+  input lets Nikon load log RGB. On the next real initialization the
+  matrices revert independently. Three extra preset bytes do not
+  prevent this on C1.70. Repeating **only** the selector on fresh
+  configurations keeps the full model transform.
+* [File evidence](experiments/nikon-direct.md#direct-card): 60 coded,
+  59 presented, 4 distinct pictures, 55 repeated presentations.
+  One IDR remains unattributed per file. Stock REC and writer, diagnostic 8-bit AVC.
+* Next: which original upstream input determines the selector on
+  **each rebuild** without changing recording admission?
+
+### Previous stock-transition baseline
+
 **Stage 41 · recording across 21 → 10: FAIL in full 162R.**
-Still **zero** confirmed visible mode-10 N-Log sources in a closed
+In these transition trials, **zero** confirmed visible mode-10 N-Log sources in a closed
 MOV on either build. No 21 + 10 pair. No new camera or guest run.
 
 * [Attempt 20](experiments/nikon-input-gap.md#input-gap-clock) fails
