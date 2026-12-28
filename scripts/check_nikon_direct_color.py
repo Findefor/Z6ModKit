@@ -18,6 +18,7 @@ import trace_nikon_mode_color as mc
 
 def observations(root, build):
     """Project just the consumer PCs and model records out of the same ledger."""
+    from relink_nikon_direct import EXPECTED, MATRIX
     i = int(build == 'C1.62')
     site = dict(factory=0x103217f2-0x974*i, refresh=0x102686b6-0x13c*i,
                 job=0x102d4bdc-0x3b4*i, rgb=0x103628b4-0xad8*i)
@@ -27,11 +28,14 @@ def observations(root, build):
                   for tag in ('DC36', 'DH36'))
     keep = (b'Case: ', b'TP ', b'RGB33 ', b'LT profile 0 ', b'MC40 ', b'{"arm"', b'LAB-HPD ',
             b'LC fe ', b'VF ', b'BY ', b'PX ', *codes)
-    lines = []
+    lines, tags = [], []
     with (root/'points.log').open('rb') as stream:
         for line in stream:
             require(b' fault ' not in line[:28] and b'VTIME-ERROR' not in line, 'observer failure')
-            if line.startswith(keep):
+            if line.startswith(b'DR42 '):
+                tags.append(line.split(None, 5)[4].decode())
+            if (line.startswith(keep) or line.startswith(b'IO34 expeed6.mipu ')
+                    and int(line.split(None, 5)[4], 16) in MATRIX_WORDS):
                 lines.append(line.decode().strip())
     cfg = json.loads((root/'fixture.json').read_text())
     require(json.loads(lines[-1]) == cfg and cfg['build'] == build and cfg['master'] == mc.BUILDS[build][0]
@@ -75,7 +79,13 @@ def observations(root, build):
     require(all(r['frame34'][2] != 21 for r in prod.pick(rows, 'refresh'))
             and not any(tag == 'factory' and data[2] == 21 for tag, _, _, data, _ in samples),
             'graph 21 present')
-    return lines, rows, samples
+    arm = color.once(list(set(tags)), 'missing or mixed direct arm')
+    factories = sum(tag == 'factory' and data[2] == 10 for tag, _, _, data, _ in samples)
+    require(arm in ('A', 'B', 'C', 'D') and len(tags) == (factories if arm == 'D' else 1),
+            'different intervention count')
+    measured = cfg['binary'] == MATRIX
+    require(measured or cfg['binary'] == EXPECTED and arm in ('A', 'B'), 'unknown color observer')
+    return lines, rows, samples, arm, measured
 
 
 def descriptor(build, image, frame, init, call, after):
@@ -123,7 +133,15 @@ def inputs(build, cfg, source, conversions, job, work, enum):
     return result
 
 
-def consumer(scope, samples, build, image):
+def selection(arm, frame, initialized, previous):
+    """Skipped frames restore the last settings pair, not necessarily their own enum."""
+    direct = arm == 'D' or (frame == 1 and arm in ('B', 'C'))
+    word = 1 | (int(direct) << 16)
+    triple = bytes([128]*3 if frame == 1 and arm == 'C' else [140, 136, 132])
+    return word, triple, [int(direct), 0] if initialized else previous
+
+
+def consumer(scope, samples, build, image, arm):
     frames, used = mc.refresh_order(scope, build)
     init = dict(zip(used, prod.pick(scope, 'rgb_init')))
     armed, pending, selected, matched, layer = True, {}, [], [], []
@@ -148,18 +166,18 @@ def consumer(scope, samples, build, image):
             r = frames[n-1]
             frame, idx, kind, cfg, lane, word, enum, bank, flags, active, block, phase = data
             fact, conversions, jobs = pending.pop(cfg)
+            expected_word, triple, settings = selection(arm, n, n in init, selected[-1]['settings'] if selected else None)
             require((idx, kind, stamp) == (n, 10, r['t']) and event['regs'] == r['regs'][:15]
                     and r['frame34'][:3] == [frame, n, 10] and r['frame34'][6:9] == [cfg, lane, word]
                     and event['phase'] == (phase >> 16 & 255)
                     and lane == 1 and fact[3][6:8] == [0, 0]
                     and data[:6] == fact[3][:6] and fact[4] == payload
                     and fact[2]['regs'][4:9:2] == [frame, cfg, 10]
-                    and word in (1, 0x10001) and (n == 1 or word == 1)
-                    and (n == 1 or payload[27:30] == bytes([140, 136, 132]))
-                    and (enum, bank) == (word >> 16, 0)
+                    and word == expected_word and payload[27:30] == triple
+                    and [enum, bank] == settings
                     and (active, block) == (1, 0) and flags & 255 == int(armed)
                     and len(jobs) == int(n in init), 'different frame or settings F'+str(n))
-            values = inputs(build, cfg, payload, conversions, jobs[0] if jobs else None, r['regs'][0], enum)
+            values = inputs(build, cfg, payload, conversions, jobs[0] if jobs else None, r['regs'][0], word >> 16)
             selected.append(dict(frame=n, cfg=hex(cfg), word=hex(word), phase=event['phase'],
                                  factory_phase=fact[2]['phase'], factory_lower=fact[1],
                                  factory_upper=fact[2]['upper'],
@@ -204,7 +222,56 @@ def transfer(scope, samples, build, report, load, end):
                 and t[14] == (0x102e77c5, 0x102e74b9)[i], 'foreign CPU1 list')
     require(calls[1][1] <= begin, 'upload before CPU1 call')
     return dict(list=hex(calls[1][2]['regs'][1]), lower=calls[1][1], upper=calls[1][2]['upper'],
-                regular_null=len(starts)-1)
+                regular_null=len(starts)-1, next_config_lower=calls[2][1],
+                next_null_upper=calls[3][2]['upper'])
+
+
+MATRIX_WORDS = tuple(base+4*i for base in (0xb00, 0xb64) for i in range(5))
+WRITERS = (0x1036dcd8, 0x1036dcec, 0x1036dd02, 0x1036dd18, 0x1036dd2c,
+           0x1036e000, 0x1036e014, 0x1036e02a, 0x1036e040, 0x1036e054)
+
+
+def matrix_batch(rows, build, config, tables):
+    """The matrix structure precedes the independently nullable RGB list."""
+    i = int(build == 'C1.62')
+    require(len(rows) == 10, 'missing matrix words')
+    words, times, sources = [], [], []
+    for n, line in enumerate(rows):
+        r = line.split()
+        require(len(r) == 22 and r[:3] == ['IO34', 'expeed6.mipu', '1'], 'not CPU1 MIPU')
+        stamp = int(r[3])
+        off, value, pc, *regs = (int(x, 16) for x in r[4:])
+        require(off == MATRIX_WORDS[n] and pc == WRITERS[n]-0x7fc*i
+                and regs[14] == (0x102e82c3 if n < 5 else 0x102e82cd)-0x30c*i
+                and value == regs[3 if n % 5 == 0 else 2], 'wrong matrix writer or word')
+        if n in (0, 5):
+            require(regs[0] == config[2]['regs'][0] and regs[1], 'foreign matrix device or input')
+            sources.append(regs[1])
+        words.append(value)
+        times.append(stamp)
+    require(sources[1] == sources[0]+0x14 and times == sorted(times)
+            and config[1] <= times[0] <= times[-1] <= tables[2]['upper'], 'misbound matrix pair')
+    return dict(first=times[0], last=times[-1], source=hex(sources[0]), words=words)
+
+
+def matrix_calls(lines, scope, samples, build, end):
+    """Associate all ten channel-0 words with the same CPU1 invocation by log order."""
+    calls = [s for s in samples if s[0] in ('config34', 'tables34') and scope[0]['t'] <= s[1] < end]
+    updates = []
+    for config, tables in zip(calls[::2], calls[1::2]):
+        rows = [s for s in lines[config[2]['index']+1:tables[2]['index']] if s.startswith('IO34 ')]
+        updates.append(matrix_batch(rows, build, config, tables))
+    measured = [s for s in lines if s.startswith('IO34 ') and scope[0]['t'] <= int(s.split()[3]) < end]
+    require(len(measured) == 10*len(updates), 'unassigned matrix write')
+    return updates
+
+
+def check_matrix(regs, stamp, updates):
+    """Do not assign a matrix based on callback order or an adjacent frame number."""
+    latest = next((u for u in reversed(updates) if u['first'] <= stamp), None)
+    require(latest and latest['last'] <= stamp and latest['words'] ==
+            [unpack_from('<I', regs, offset)[0] for offset in MATRIX_WORDS], 'mixed or stale matrix')
+    return latest['first']
 
 
 def fingerprint(regs, image, build, tone):
@@ -224,7 +291,7 @@ def fingerprint(regs, image, build, tone):
                         active_rgb=[hex(x) for x in color.RGB[::2]])
 
 
-def registers(root, lines, build, image, upload, start, end, generations):
+def registers(root, lines, build, image, upload, start, end, generations, updates):
     """Verify every develop. Report actual FE exposure separately from MIPU matches."""
     jobs, _, _, _ = prod.fidelity.traffic(lines, False, long_session=True, unbound=[])
     samples = [j for j, line in enumerate(lines) if line.startswith('LC fe ')]
@@ -238,6 +305,7 @@ def registers(root, lines, build, image, upload, start, end, generations):
         require(job['pitch'] == 2016 and color.digest(regs) == job['registers']
                 and job['time'] > upload[1], 'foreign registers or develop before upload')
         sample = color.render(lines[pos:pos+3], job, g)
+        matrix_time = check_matrix(regs, job['time'], updates) if updates else None
         status, values = fingerprint(regs, image, build, upload[2])
         key = values['digest']
         if values['weights'] != (256, 0):
@@ -247,29 +315,41 @@ def registers(root, lines, build, image, upload, start, end, generations):
         if g in generations:
             require(start < job['time'] < end and job['stores'], 'not an active recording develop')
             used[g] = dict(profile=status, fingerprint=key, dev=dev, time=job['time'],
+                           matrix_write=matrix_time,
                            raw_sha256=job['hashes'][0], regs_sha256=job['registers'],
                            exposure=sample['exposure'], green=sample['green'], gains=sample['gains'],
                            compand=sample['compand'])
     require(used and set(used) == set(generations), 'missing requested FE generation')
     statuses = {v['profile'] for v in used.values()}
+    changes = []
+    for a, b in zip(all_jobs, all_jobs[1:]):
+        if b[3] != a[3]:
+            prev, curr = profiles[a[3]], profiles[b[3]]
+            changes.append(dict(raw=b[0], lower=a[2], upper=b[2],
+                                fields=sorted(k for k in curr if k != 'digest' and curr[k] != prev[k])))
     return dict(used=used, profiles=profiles, profile=statuses.pop() if len(statuses) == 1 else 'partial',
                 jobs=len(jobs), first_raw=all_jobs[0], last_raw=all_jobs[-1],
-                transitions=[b for a, b in zip(all_jobs, all_jobs[1:]) if b[3] != a[3]])
+                transitions=changes)
 
 
 def analyze(root, build, image, generations):
     require(color.digest(image) == mc.BUILDS[build][0], 'unknown EG master')
-    lines, rows, samples = observations(root, build)
+    lines, rows, samples, arm, measured = observations(root, build)
     scope, start, end = mc.mode_interval(rows)
     samples = [item for item in samples if item[1] < end]
-    report = consumer(scope, samples, build, image)
+    report = consumer(scope, samples, build, image, arm)
+    report['arm'] = arm
     loads = prod.windows(lines, build, image)
     upload = color.once([e for e in loads if scope[0]['t'] <= e[0] < end], 'missing/repeated upload')
     require(all(hi < scope[0]['t'] and tone == 'off' for lo, hi, tone in loads if lo < scope[0]['t']),
             'unexpected override before mode 10')
     report['upload'] = upload
     report['cpu1'] = transfer(scope, samples, build, report, upload, end)
-    report.update(registers(root/'aux', lines, build, image, upload, start, end, generations))
+    updates = matrix_calls(lines, scope, samples, build, end) if measured else []
+    report['matrix'] = (dict(calls=len(updates), first=updates[0], next=updates[1],
+                             changes=[b['first'] for a, b in zip(updates, updates[1:])
+                                      if b['words'] != a['words']]) if measured else None)
+    report.update(registers(root/'aux', lines, build, image, upload, start, end, generations, updates))
     return report
 
 
