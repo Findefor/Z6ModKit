@@ -1,3 +1,4 @@
+from io import BytesIO
 from pathlib import Path
 from struct import pack
 import sys
@@ -92,6 +93,60 @@ class SessionMedia(unittest.TestCase):
             self.assertEqual(verdict['status'], 'FAIL')
         timeline[1].update(kind='P_SKIP', source_read=1)
         self.assertEqual(media.continuity(timeline, sources)['first_break']['reason'], 'P_SKIP')
+
+    def test_second_clip_cannot_read_first_input(self):
+        folder = Path('run')
+        timeline = [dict(kind='I_PCM', sample=1, source_read=1, presented=True, ns=20)]
+        reads = {0: dict(time=20, slot=0, pair=self.writes[0]['pair'], planes=self.writes[0]['planes'])}
+
+        def read(path):
+            if path == folder/'second'/'input-0.bin':
+                return self.frame
+            raise FileNotFoundError(path)
+
+        with patch.object(Path, 'read_bytes', read):
+            result = media.clip_inputs(folder, 2, self.lines, timeline, reads, [], {})
+            self.assertEqual(result[0]['digest'], media.fidelity.digest(self.frame))
+            with self.assertRaises(FileNotFoundError):
+                media.clip_inputs(folder, 1, self.lines, timeline, reads, [], {})
+            with self.assertRaisesRegex(ValueError, 'AVC input'):
+                media.clip_inputs(folder, 2, self.lines+[self.lines[6]], timeline, reads, [], {})
+
+    def test_two_fat_files_and_corrupt_second_chain(self):
+        # Minimal in-memory FAT fixture, with two distinct 8.3 file entries.
+        base = 4194304
+        card = bytearray(base+8*512)
+        card[454:458] = (base//512).to_bytes(4, 'little')
+        card[510:512] = bytes.fromhex('55aa')
+        card[base+11:base+13] = (512).to_bytes(2, 'little')
+        card[base+13:base+17] = bytes([1, 1, 0, 2])
+        card[base+36] = 1
+        card[base+44] = 2
+        for offset in (base+512, base+1024):
+            card[offset+8:offset+28] = (0x0fffffff).to_bytes(4, 'little')*5
+
+        def entry(cluster, row, name, target, length=0):
+            pos = base+(cluster+1)*512+row*32
+            card[pos:pos+11] = name
+            card[pos+11] = 32 if length else 16
+            card[pos+26] = target
+            card[pos+28] = length
+
+        entry(2, 0, b'DCIM       ', 3)
+        entry(3, 0, b'100NZ6_2   ', 4)
+        entry(4, 0, b'DSC_0001MOV', 5, 3)
+        entry(4, 1, b'DSC_0002MOV', 6, 3)
+        card[base+6*512:base+6*512+3] = b'one'
+        card[base+7*512:base+7*512+3] = b'two'
+        movies = {Path('DSC_0001.MOV'): b'one', Path('DSC_0002.MOV'): b'two'}
+        with patch.object(Path, 'open', side_effect=lambda *args: BytesIO(card)), \
+                patch.object(Path, 'read_bytes', lambda path: movies[path]):
+            for i, movie in enumerate(movies, 1):
+                media.check_card('card.img', movie, ordinal=i)
+            entry(4, 1, b'DSC_0002MOV', 5, 3)
+            with self.assertRaises(AssertionError):
+                media.check_card('card.img', 'DSC_0002.MOV', ordinal=2)
+            media.check_card('card.img', 'DSC_0001.MOV', ordinal=1)
 
     def test_interrupted_host_and_wrong_card_name(self):
         cfg = dict(build='C1.70', quit_resets=[], qmp_barriers=[['defaults', 'paused'],
