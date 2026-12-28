@@ -77,3 +77,43 @@ class DirectColor(unittest.TestCase):
             calls[-1][2]['regs'][1] = req+0x634
             with self.assertRaisesRegex(ValueError, 'CPU1'):
                 direct.transfer(*args)
+
+    def test_shadow_then_rebuild_and_repeated_selection(self):
+        for arm in 'ABCD':
+            initial = [int(arm != 'A'), 0]
+            word, triple, settings = direct.selection(arm, 1, True, None)
+            self.assertEqual(word, 1 if arm == 'A' else 0x10001)
+            self.assertEqual(list(triple), [128]*3 if arm == 'C' else [140, 136, 132])
+            self.assertEqual(settings, initial)
+            word, triple, restored = direct.selection(arm, 2, False, settings)
+            self.assertEqual(restored, initial)
+            self.assertEqual(word, 0x10001 if arm == 'D' else 1)
+            self.assertEqual(list(triple), [140, 136, 132])
+            self.assertEqual(direct.selection(arm, 8, True, restored)[2], [int(arm == 'D'), 0])
+
+    def test_matrix_write_identity_and_effective_generation(self):
+        rows = []
+        regs = bytearray(0x6000)
+        config = ('config34', 90, dict(regs=[0x1234]))
+        tables = ('tables34', 110, dict(upper=115))
+        for k, off in enumerate(direct.MATRIX_WORDS):
+            word = 100+k
+            struct.pack_into('<I', regs, off, word)
+            values = [0x1234, 0x3000+0x14*(k//5), word, word]+[0]*10
+            values.append(0x102e82c3 if k < 5 else 0x102e82cd)
+            rows.append('IO34 expeed6.mipu 1 %d ' % (100+k) +
+                        ' '.join('%x' % x for x in [off, word, direct.WRITERS[k], *values]))
+        updates = [direct.matrix_batch(rows, 'C1.70', config, tables)]
+        self.assertEqual(direct.check_matrix(regs, 111, updates), 100)
+        with self.assertRaisesRegex(ValueError, 'mixed'):
+            direct.check_matrix(regs, 104, updates)
+        regs[0xb74] ^= 1
+        with self.assertRaisesRegex(ValueError, 'stale'):
+            direct.check_matrix(regs, 111, updates)
+        for k, column in ((0, 6), (4, -1), (5, 8), (9, 5)):
+            bad = rows.copy()
+            tokens = bad[k].split()
+            tokens[column] = 'f'
+            bad[k] = ' '.join(tokens)
+            with self.assertRaises(ValueError):
+                direct.matrix_batch(bad, 'C1.70', config, tables)
