@@ -94,6 +94,7 @@ class DirectColor(unittest.TestCase):
     def test_matrix_write_identity_and_effective_generation(self):
         rows = []
         regs = bytearray(0x6000)
+        frame = [0x1000, 8, 10, 0, 0, 0, 0x3000-0xbf4]
         config = ('config34', 90, dict(regs=[0x1234]))
         tables = ('tables34', 110, dict(upper=115))
         for k, off in enumerate(direct.MATRIX_WORDS):
@@ -103,7 +104,9 @@ class DirectColor(unittest.TestCase):
             values.append(0x102e82c3 if k < 5 else 0x102e82cd)
             rows.append('IO34 expeed6.mipu 1 %d ' % (100+k) +
                         ' '.join('%x' % x for x in [off, word, direct.WRITERS[k], *values]))
-        updates = [direct.matrix_batch(rows, 'C1.70', config, tables)]
+        updates = [direct.matrix_batch(rows, 'C1.70', config, tables, frame)]
+        with self.assertRaisesRegex(ValueError, 'misbound'):
+            direct.matrix_batch(rows, 'C1.70', config, tables, frame[:6]+[0x3500])
         self.assertEqual(direct.check_matrix(regs, 111, updates), 100)
         with self.assertRaisesRegex(ValueError, 'mixed'):
             direct.check_matrix(regs, 104, updates)
@@ -116,4 +119,18 @@ class DirectColor(unittest.TestCase):
             tokens[column] = 'f'
             bad[k] = ' '.join(tokens)
             with self.assertRaises(ValueError):
-                direct.matrix_batch(bad, 'C1.70', config, tables)
+                direct.matrix_batch(bad, 'C1.70', config, tables, frame)
+
+    def test_cpu0_matrix_serialization_order(self):
+        class Fixture:
+            def unpack(self, addr, fmt):
+                return direct.COEFFICIENTS[1][int(addr == direct.mc.CFG+0xc08)]
+
+        dest = [0xc06, *range(0xbf4, 0xc06, 2), *range(0xc08, 0xc1a, 2), 0x1508, 0x1552]
+        stores = [(0, a, 2 if a < 0x1500 else 1, 2) for a in dest]
+        stores[1], stores[10] = (0x1038217c, 0xbf4, 2, 2), (0x103821f8, 0xc08, 2, 2)
+        args = Fixture(), 'C1.70', 1, [1, 2], stores
+        self.assertEqual(direct.construction(*args)['first_stores'], ['0x1038217c', '0x103821f8'])
+        stores[1] = (0x1038217c, 0xbf4, 2, 1)
+        with self.assertRaisesRegex(ValueError, 'before input'):
+            direct.construction(*args)
