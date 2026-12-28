@@ -294,6 +294,14 @@ def fingerprint(regs, image, build, tone):
                         active_rgb=[hex(x) for x in color.RGB[::2]])
 
 
+def sensor_change(changes, raw, stamp, start, sample, values):
+    """Run boundaries only. Keep the model's FE controls separate from MIPU offsets."""
+    state = dict(exposure=sample['exposure'], green=sample['green'], gains=sample['gains'],
+                 mipu={k: values[k] for k in ('cfa_q8', 'site_pre', 'site_post', 'tone_offset')})
+    if not changes or any(changes[-1][k] != v for k, v in state.items()):
+        changes.append(dict(raw=raw, time=stamp, delta_start_ns=stamp-start, **state))
+
+
 def registers(root, lines, build, image, upload, start, end, generations, updates):
     """Verify every develop. Report actual FE exposure separately from MIPU matches."""
     jobs, _, _, _ = prod.fidelity.traffic(lines, False, long_session=True, unbound=[])
@@ -301,7 +309,7 @@ def registers(root, lines, build, image, upload, start, end, generations, update
     expected = {f'regs-{j["raw"]}.bin' for j in jobs.values()}
     require(len(samples) == len(jobs) == len(expected)
             and {p.name for p in root.glob('regs-*.bin')} == expected, 'unpaired registers')
-    used, profiles, all_jobs = {}, {}, []
+    used, profiles, all_jobs, sensor_changes = {}, {}, [], []
     for (dev, job), pos in zip(jobs.items(), samples):
         g = job['raw']
         regs = (root/f'regs-{g}.bin').read_bytes()
@@ -310,6 +318,7 @@ def registers(root, lines, build, image, upload, start, end, generations, update
         sample = color.render(lines[pos:pos+3], job, g)
         matrix_time = check_matrix(regs, job['time'], updates) if updates else None
         status, values = fingerprint(regs, image, build, upload[2])
+        sensor_change(sensor_changes, g, job['time'], start, sample, values)
         key = values['digest']
         if values['weights'] != (256, 0):
             key += ':%d:%d' % values['weights']
@@ -332,7 +341,7 @@ def registers(root, lines, build, image, upload, start, end, generations, update
                                 fields=sorted(k for k in curr if k != 'digest' and curr[k] != prev[k])))
     return dict(used=used, profiles=profiles, profile=statuses.pop() if len(statuses) == 1 else 'partial',
                 jobs=len(jobs), first_raw=all_jobs[0], last_raw=all_jobs[-1],
-                transitions=changes)
+                transitions=changes, sensor_changes=sensor_changes)
 
 
 def analyze(root, build, image, generations):

@@ -134,3 +134,17 @@ class DirectColor(unittest.TestCase):
         stores[1] = (0x1038217c, 0xbf4, 2, 1)
         with self.assertRaisesRegex(ValueError, 'before input'):
             direct.construction(*args)
+
+    def test_sensor_change_includes_pre_start_without_repeated_plateau(self):
+        changes = []
+        sample = dict(exposure=2.0, green=[4103]*2, gains=[4103/4096]*4)
+        values = dict(cfa_q8=[884, 512, 512, 684], site_pre=[-1008]*4,
+                      site_post=[300]*4, tone_offset=270)
+        for g in (1, 2):
+            direct.sensor_change(changes, g, 10*g, 15, sample, values)
+        direct.sensor_change(changes, 3, 30, 15, dict(sample, exposure=4.0), values)
+        direct.sensor_change(changes, 4, 40, 15, dict(sample, exposure=4.0),
+                             dict(values, tone_offset=271))
+        self.assertEqual([(v['raw'], v['delta_start_ns']) for v in changes], [(1, -5), (3, 15), (4, 25)])
+        self.assertEqual(changes[0]['mipu']['tone_offset'], 270)
+        self.assertEqual(changes[-1]['mipu']['tone_offset'], 271)
