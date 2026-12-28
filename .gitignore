@@ -932,3 +932,11 @@ camera_*
 !/scripts/check_nikon_input_gap.py
 !/tests/test_nikon_input_gap.py
 !/docs/experiments/nikon-input-gap.md
+!/scripts/relink_nikon_direct.py
+!/scripts/check_nikon_direct.py
+!/scripts/check_nikon_direct_color.py
+!/scripts/check_nikon_direct_media.py
+!/tests/test_nikon_direct.py
+!/tests/test_nikon_direct_color.py
+!/tests/test_nikon_direct_media.py
+!/docs/experiments/nikon-direct.md

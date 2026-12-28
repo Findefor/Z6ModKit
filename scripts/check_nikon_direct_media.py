@@ -118,7 +118,9 @@ def check(folder, cfg, lines, times, reads, nals, sources):
     timeline = fidelity.publication(samples, data, reads, nals)
     require(len(timeline) == media['coded'] and times['start'] < timeline[0]['ns']
             <= timeline[-1]['ns'] < closing['fs_close'], 'publication outside guest interval')
-    media.update(pcm_sha256=pcm(path, data, report), edit=video['elst'],
+    payload = mov.one(mov.boxes(data, 0, len(data)), 'mdat')
+    media.update(mdat_sha256=fidelity.digest(data[payload.body:payload.end]),
+                 pcm_sha256=pcm(path, data, report), edit=video['elst'],
                  edited_out=video['edited_out_indices'], idrs=video['sync'])
     bound = inputs(folder / 'aux', lines, timeline, reads, sources, times)
     display.color.lineage.decoded(path, timeline, {s['index']+1: s['digest'] for s in bound})

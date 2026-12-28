@@ -1,5 +1,13 @@
 # Nikon Z6 II research notes
 
+**Stage 42 · [direct recording without HDMI](experiments/nikon-direct.md).**
+An explicit, repeatable one-byte change in guest RAM, not an edit to
+Nikon code. [Matrix lifetime vs RGB lifetime](experiments/nikon-direct.md#direct-rebuild)
+explains why the first setup alone is insufficient. [Three attributed
+log sources](experiments/nikon-direct.md#direct-card) in a single MOV
+per build; the other 15 presentations are not attributed. No claim
+of a physical or continuous recording.
+
 **Stage 41 · handoff across producer loss.**
 [One-miss matrix and guarded service](experiments/nikon-avc-worker.md),
 [manager drain, dispatcher gap and restart](experiments/nikon-manager-gap.md),
@@ -11,7 +19,7 @@ bank interval. A conditional retry path is not a live handoff.
 [ordinary cache vs log setup and refresh](experiments/nikon-mode-color.md)
 and [phase, ownership, file and counterexamples](experiments/nikon-mode10.md).
 The software selector and uploader are compatible on copies. No
-mode-10 log image has been verified in a closed guest recording.
+mode-10 log image was verified in those closed guest recordings.
 
 **Stage 39 · alternative routes.** From [saved 0100 and timer](experiments/nikon-output.md)
 to [actual selection, sink and color inheritance](experiments/nikon-routes.md).
