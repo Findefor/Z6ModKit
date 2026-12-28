@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 from struct import unpack_from
 
-from unicorn import UC_HOOK_MEM_READ
+from unicorn import UC_HOOK_MEM_READ, UC_HOOK_MEM_WRITE
 
 from check_nikon_decision_graph import witness
 import check_nikon_producer as prod
@@ -231,7 +231,7 @@ WRITERS = (0x1036dcd8, 0x1036dcec, 0x1036dd02, 0x1036dd18, 0x1036dd2c,
            0x1036e000, 0x1036e014, 0x1036e02a, 0x1036e040, 0x1036e054)
 
 
-def matrix_batch(rows, build, config, tables):
+def matrix_batch(rows, build, config, tables, frame):
     """The matrix structure precedes the independently nullable RGB list."""
     i = int(build == 'C1.62')
     require(len(rows) == 10, 'missing matrix words')
@@ -249,18 +249,21 @@ def matrix_batch(rows, build, config, tables):
             sources.append(regs[1])
         words.append(value)
         times.append(stamp)
-    require(sources[1] == sources[0]+0x14 and times == sorted(times)
+    require(sources == [frame[6]+0xbf4, frame[6]+0xc08] and times == sorted(times)
             and config[1] <= times[0] <= times[-1] <= tables[2]['upper'], 'misbound matrix pair')
-    return dict(first=times[0], last=times[-1], source=hex(sources[0]), words=words)
+    return dict(frame=frame[1], cfg=hex(frame[6]), first=times[0], last=times[-1],
+                source=hex(sources[0]), words=words)
 
 
 def matrix_calls(lines, scope, samples, build, end):
     """Associate all ten channel-0 words with the same CPU1 invocation by log order."""
     calls = [s for s in samples if s[0] in ('config34', 'tables34') and scope[0]['t'] <= s[1] < end]
+    frames, used = mc.refresh_order(scope, build)
     updates = []
-    for config, tables in zip(calls[::2], calls[1::2]):
+    require(len(calls) == 2*len(used), 'unbound matrix configuration')
+    for n, config, tables in zip(used, calls[::2], calls[1::2]):
         rows = [s for s in lines[config[2]['index']+1:tables[2]['index']] if s.startswith('IO34 ')]
-        updates.append(matrix_batch(rows, build, config, tables))
+        updates.append(matrix_batch(rows, build, config, tables, frames[n-1]['frame34']))
     measured = [s for s in lines if s.startswith('IO34 ') and scope[0]['t'] <= int(s.split()[3]) < end]
     require(len(measured) == 10*len(updates), 'unassigned matrix write')
     return updates
@@ -353,6 +356,27 @@ def analyze(root, build, image, generations):
     return report
 
 
+# Published FE55 references, not learned from the direct boots.
+COEFFICIENTS = (
+    ((1024, 0, 0, 0, 1024, 0, 0, 0, 1024), (200, 313, -1, -61, -531, 592, 498, -500, 2)),
+    ((951, 322, -249, -59, 1511, -428, 12, -253, 1265), (153, 301, 58, -86, -170, 256, 256, -214, -42)),
+)
+
+
+def construction(t, build, enum, reads, writes):
+    """Isolated CPU0 only. Record the first stores, not an alleged cold-boot PC."""
+    i = int(build == 'C1.62')
+    first = (0x1038217c, 0x103821f8) if enum else (0x103829e6, 0x10381884)
+    dest = [0xc06, *range(0xbf4, 0xc06, 2), *range(0xc08, 0xc1a, 2), 0x1508, 0x1552]
+    require([a for pc, a, size, n in writes] == dest
+            and all(n == len(reads) and size == (2 if a < 0x1500 else 1) for pc, a, size, n in writes)
+            and [writes[k][0] for k in (1, 10)] == [pc-0x9a8*i for pc in first],
+            'matrix computation before input or after serialization')
+    primary, ycc = t.unpack(mc.CFG+0xbf4, '9h'), t.unpack(mc.CFG+0xc08, '9h')
+    require((primary, ycc) == COEFFICIENTS[enum], 'unexpected constructed matrices')
+    return dict(primary_q10=primary, rgb_to_ycc_q9=ycc, first_stores=[hex(writes[k][0]) for k in (1, 10)])
+
+
 def candidate(root, build, image):
     """Separate archival copy control; never a source of guest settings."""
     require(color.digest(image) == mc.BUILDS[build][0], 'unknown EG master')
@@ -368,7 +392,12 @@ def candidate(root, build, image):
         cfg[0x46e] = enum
         cfg[0x50b:0x50b+n] = movie[1:1+n]
         t = mc.Native(image, mc.BUILDS[build][1])
-        reads = []
+        reads, writes = [], []
+
+        def write(cpu, kind, address, width, value, unused):
+            field = address-mc.CFG
+            if field < 0xc1a or field in (0x1508, 0x1552):
+                writes.append((cpu.reg_read(mc.PC), field, width, len(reads)))
 
         def observe(cpu, kind, address, width, value, unused):
             field = address-mc.CFG
@@ -376,7 +405,9 @@ def candidate(root, build, image):
                 reads.append((cpu.reg_read(mc.PC), field, width))
 
         hook = t.cpu.hook_add(UC_HOOK_MEM_READ, observe, begin=mc.CFG+0x46c, end=mc.CFG+0x2ce6)
+        stores = t.cpu.hook_add(UC_HOOK_MEM_WRITE, write, begin=mc.CFG+0xbf4, end=mc.CFG+0x1552)
         values = mc.prepare(t, build, bytes(cfg))
+        t.cpu.hook_del(stores)
         t.cpu.hook_del(hook)
         delta = 0x13c if build == 'C1.62' else 0
         triple = [(0x102748b0, 0x50b), (0x102749e2, 0x50c), (0x10274adc, 0x50d)]
@@ -391,6 +422,7 @@ def candidate(root, build, image):
                 and values['narrow'] == values['selected'] == expected
                 and values['control'][0] == (3 if enum else 1)
                 and values['serialized'] == (enum, 0), 'different component conversion')
+        values['isolated_matrices'] = construction(t, build, enum, reads, writes)
         result.append(dict(values, cfg_sha256=color.digest(cfg), reads=[hex(pc) for pc, _, _ in reads]))
     return result
 
