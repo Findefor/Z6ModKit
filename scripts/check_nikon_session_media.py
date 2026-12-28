@@ -298,6 +298,12 @@ def movement(timeline, sources, reads):
                 unknown=[s['index']+1 for s in sources if not s['verified']])
 
 
+def clip_inputs(folder, ordinal, lines, timeline, reads, sources, times):
+    # The second encoder resets its input ordinals; never fall back to the first clip.
+    aux = folder / ('aux' if ordinal == 1 else 'second')
+    return direct.inputs(aux, lines, timeline, reads, sources, times)
+
+
 def check(folder, cfg, lines, times, reads, nals, sources, native=False, *, ordinal=1, clips=1):
     """Require one guest-closed file and bind only published pictures to their actual inputs."""
     if not __debug__:
@@ -332,7 +338,7 @@ def check(folder, cfg, lines, times, reads, nals, sources, native=False, *, ordi
     for t, s in zip(timeline, video['samples']):
         t.update(ctts=s['offset'], stored_pts=s['pts'], stored_presented=s['presented'],
                  edited_pts=int(s['zero_extended_edited_pts']) if t['presented'] else None)
-    bound = direct.inputs(folder / 'aux', lines, timeline, reads, sources, times)
+    bound = clip_inputs(folder, ordinal, lines, timeline, reads, sources, times)
     require(all(not s['verified'] or times['start'] < s['raw_ns'] < s['load'] < times['key']
                 and (s.get('w1') is None or s['raw_ns'] <= s['w1'] < s['load'])
                 for s in bound), 'source outside accepted recording')
