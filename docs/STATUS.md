@@ -4,10 +4,43 @@ Updated 29 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Can the stock camera record N-Log internally?
 
+**Stage 44 · [stock control and real input ownership](experiments/nikon-ownership44.md).**
+No stock internal N-Log shown. The unchanged Off guest also has
+mixed, missing and out-of-order images with HDMI absent and the same
+per-input software AVC. Over the first 51 loads per lane:
+
+| C1.70 / C1.62 | Stock VA | Guest Off V0 | Guest N-Log V1 |
+|---|---:|---:|---:|
+| Unverified | 8 / 9 | 11 / 10 | 11 / 12 |
+| Distinct verified FE shown | 41 / 40 | 38 / 39 | 39 / 38 |
+
+* [Stock overlap](experiments/nikon-ownership44.md#ownership44-stock):
+  9/23 V1 losses recur at the same coded index, 16/23 at the same
+  relative IIP turn; 12/23 agree on turn **and** failure kind.
+  Timing moves the phase on C1.70. This is a stand discrepancy,
+  not a measured cost of the guest modification or a camera defect.
+* [Passive CPU evidence](experiments/nikon-ownership44.md#ownership44-live):
+  on all 34 relative-zero turns in the later N-Log runs, +94 has
+  returned before the +90 quartet is available. The descriptor word
+  changes. Independently, the fourth live row can already refer to
+  the next command. No forced holds or address fixes.
+* Later STOP: **50 / 49 distinct N-Log FE shown** in one MOV per
+  build, 75 coded, 74 shown, 66 pre-key loads. First 51 unchanged.
+  Longest consecutive run **two**, not 60. The extra generations
+  come from duration. Movement PASS, continuity FAIL.
+* Next feature question: can a native guest-side option control
+  the demonstrated color branch consistently across starts, restarts
+  and return to Off, with no external selector writes? Compare to
+  stock at matched IIP turns. Retain strict recording checks, but
+  do not gate functional development on perfect peripheral timing.
+  Hardware NO-GO.
+
+### Earlier switch baseline
+
 **Stage 43 · [one changed guest function](experiments/nikon-session.md)
 is sufficient in QEMU, not evidence of stock camera support.** The
-guest reads a switch, not a per-frame host correction. Zero external
-CFG writes. HPD low, mode 10 throughout recording, no graph 21.
+guest reads a switch, not a per-frame host correction. No legacy DR42
+events (not an independent all-writer count). HPD low, mode 10 throughout recording, no graph 21.
 Admission, manual STOP, MOV writer and FAT remain Nikon's.
 
 | One MOV per build | M1 High · verified FE / shows | Per-input V1 · verified FE / shows | Consecutive |
@@ -23,9 +56,8 @@ Admission, manual STOP, MOV writer and FAT remain Nikon's.
   returns to Off on both. C1.70 M2E passes (29/29 verified Off
   presentations); C1.62 M2E remains BLOCKED (14/29, next input mixed).
 * [Movement PASS, continuity FAIL](experiments/nikon-session.md#session-motion).
-  V1 is a different software encoder configuration, not High. Next:
-  why do packets 3 and 1 already consume FE14 then FE4, and which
-  producer owns both planes at the third packet read?
+  V1 is a different software encoder configuration, not High.
+  [FE14 → FE4 at input vs actual presentation](experiments/nikon-ownership44.md#ownership44-archive).
 
 ### Previous repeated-input baseline
 

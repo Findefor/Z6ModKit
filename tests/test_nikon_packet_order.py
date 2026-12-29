@@ -54,6 +54,16 @@ def fixture(count=60):
 
 
 class PacketOrder(unittest.TestCase):
+    def test_measured_crossing_inside_drain(self):
+        for edge in (1, 3):
+            group = [dict(t=2*i, phase=3 if i < edge else 4) for i in range(6)]
+            normalized = order.span(group, [2*edge-1])
+            self.assertEqual([r['phase'] for r in normalized], [4]*5)
+            self.assertEqual([r['phase'] for r in group], [3]*edge+[4]*(6-edge))
+            for bad in ([], [2*edge], [2*edge+1], [1, 5]):
+                with self.assertRaises(ValueError):
+                    order.span(group, bad)
+
     def test_not_assigned_by_formula(self):
         for count in (60, 75):
             records = order.loads(*fixture(count), expected=count)

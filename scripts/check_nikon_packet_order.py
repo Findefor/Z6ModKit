@@ -15,6 +15,18 @@ from check_nikon_cold import require
 from nikon_display_packets import sites
 
 
+def span(group, transitions):
+    """Check all six events in real order, including a phase-3 exit inside a callback."""
+    require(len(group) == 6 and all(a['t'] < b['t'] for a, b in zip(group, group[1:])),
+            'interrupted callback')
+    phase = group[4]['phase']
+    require(len(transitions) == 1 and all(r['t'] != transitions[0] and
+            r['phase'] == (3 if r['t'] < transitions[0] else 4) for r in group),
+            'unwitnessed phase crossing')
+    # Only for the older structural checker, after proving every original phase.
+    return [dict(r, phase=phase) if r['phase'] != phase else r for r in group[:4]+group[5:]]
+
+
 def inlet(lines, events, rows, build, i):
     """Distinguish attempted submission, gate and successful copy."""
     clocks = {audit.PC[k][i]: [] for k in ('guard', 'enqueue')}
@@ -50,18 +62,13 @@ def inlet(lines, events, rows, build, i):
     accepted = audit.accept(sends, states, [t for _, t in guard], entries)
     work = [r for r in rows if r['tag'] in ('job_input', 'refresh', 'rgb_init', 'submit34')]
     packets = [e[-3] for e in events if e[0] == 'owner']
+    transitions = [r['t'] for r in rows if r['tag'] == 'phase' and r['phase'] == 3]
+    require(len(transitions) == 1, 'non-unique phase exit')
     by_pos = {}
     for entry, send, packet, (pos, ns) in zip(entries, accepted, packets, copied):
         k = work.index(send)
-        setup = work[k-4]
-        if setup['phase'] == 3 and send['phase'] == 4:
-            # The first drain callback may straddle the phase change.
-            transitions = [r for r in rows if r['tag'] == 'phase' and r['phase'] == 3]
-            require(len(transitions) == 1 and setup['t'] < transitions[0]['t'] < work[k-3]['t'],
-                    'unwitnessed phase crossing')
-            # work_group checks a uniform phase; only the setup precedes this transition.
-            setup = dict(setup, phase=4)
-        frame, _ = route.work_group([setup]+work[k-3:k]+[work[k+1]], build, 10, send['phase'])
+        group = span(work[k-4:k+2], transitions)
+        frame, _ = route.work_group(group, build, 10, send['phase'])
         refresh = work[k-3]
         require(refresh['frame34'][0] == frame == send['regs'][4]
                 and refresh['frame34'][4] == send['packet34'][4]

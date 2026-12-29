@@ -248,10 +248,13 @@ def publication(rows, i, tone, delayed, origin):
         order(choice, link, commits[-1])
 
 
-def recording(rows, trace, events, lines, cfg, arm, sources):
+def recording(rows, trace, events, lines, cfg, arm, sources, *, late_key=False):
     keyed = arm not in 'ABX'
     rec = keyed and arm != 'E'
     stop = (42 if arm == 'L' else 38)*NS
+    if late_key:
+        require(arm == 'C', 'unexpected later STOP')
+        stop = 38_500_000_000
     if keyed:
         verify_keys(lines, [s['t'] for s in pick(rows, 'key')], stop)
     else:

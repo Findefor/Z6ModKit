@@ -44,7 +44,10 @@ class Session(unittest.TestCase):
                 lines = [s for n in (1, 2) for s in sample(i, n, bool(expected), int(on), 10, modified)]
                 _, check = session.execution(lines, i, arm, on)
                 self.assertEqual((check['stores'], check['choice_reads']), (expected, 2*modified))
-                self.assertEqual(check['external_cfg'], 0)
+                self.assertIsNone(check['external_cfg'])
+                self.assertEqual(check['legacy_dr42_events'], 0)
+                with self.assertRaises(ValueError):
+                    session.execution(lines+['DR42 A'], i, arm, on)
                 if modified:
                     for k in (0, 1, 2):
                         with self.assertRaises(ValueError):

@@ -1,5 +1,15 @@
 # Nikon Z6 II research notes
 
+**Stage 44 · [mode-10 ownership](experiments/nikon-ownership44.md).**
+[Independent enqueue order](experiments/nikon-ownership44.md#ownership44-order),
+[44/52 vs 0/152 and the eight exceptions](experiments/nikon-ownership44.md#ownership44-archive),
+[unchanged guest vs switch](experiments/nikon-ownership44.md#ownership44-stock),
+[passive release/copy probe and original guest files](experiments/nikon-ownership44.md#ownership44-live).
+Mixed inputs and reversals do not require the color change.
+Late STOP yields 50 / 49 distinct verified visible N-Log sources,
+not continuous output. Distinguish a repeated limitation of this
+stand from a finding about physical Nikon hardware.
+
 **Stage 43 · [guest-side mode-10 switch](experiments/nikon-session.md).**
 [Original inputs and consumers](experiments/nikon-session-origin.md),
 [changed branch vs the K sham](experiments/nikon-session.md#session-branch),
