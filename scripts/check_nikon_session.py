@@ -47,7 +47,7 @@ def settings(lines, arm, attestation):
     return next((j for j, s in log if s.startswith('SW43 41')), len(lines))
 
 
-def execution(lines, i, arm, choice):
+def execution(lines, i, arm, choice, *, transition=None):
     """Match the actual guest instruction stream to each CPU0 link, not an address census."""
     legacy = sum(s.startswith("DR42") for s in lines)
     require(not legacy, "host color intervention")
@@ -64,6 +64,10 @@ def execution(lines, i, arm, choice):
             steps.append((int(seq), key, word, r0))
         elif line.startswith('MC40 factory '):
             obj, ordinal, mode, cfg, mask, word = [int(x, 16) for x in line.split()[2:8]]
+            if transition is not None:
+                # The menu is closed before F1. No ambiguous factory in the
+                # button-to-ack interval is allowed by the caller.
+                enabled = changed and (choice if j >= transition else not choice)
             target = mode == 10
             take = target and enabled
             expected = [0] + ([1]+([2] if take else [])+[3] if changed else [])
@@ -74,11 +78,12 @@ def execution(lines, i, arm, choice):
                     and dc[:3] == ['DC36', f'{sites[0]+8:x}', '0'] and dc[7:12:2] ==
                     [f'{obj:x}', f'{cfg:x}', f'{mode:x}'] and lines[j-1].startswith('DH36 '),
                     'unbound factory')
-            require((not changed or steps[1][3] == int(choice))
+            require((not changed or steps[1][3] == int(choice if transition is None else enabled))
                     and (not take or steps[2][3] == 1)
                     and all(v == (word if seq == 3 else before) for seq, _, v, _ in steps)
                     and word == (before | 0x10000 if take else before), 'different choice or extra store')
             if target:
+                require(transition is None or j >= transition, "factory before menu confirmation")
                 require((before, key[3], mask, key[5]) == (1, 1, 1, 0x04380780)
                         and ordinal == len(factories)+1, 'foreign mode-10 factory')
                 factories.append((obj, cfg, word, j))
@@ -113,7 +118,7 @@ def isolation(image, i):
 
     def run(change, overrides):
         cpu = Uc(UC_ARCH_ARM, UC_MODE_THUMB)
-        for base in {addr & ~4095 for addr in [site, mod.EXT, frame, sink, link, log, hlg]}:
+        for base in {addr & ~4095 for addr in [site, mod.EXT, mod.CHOICE, frame, sink, link, log, hlg]}:
             cpu.mem_map(base, 4096)
         cpu.mem_map(cfg, 0x4000)
         cpu.mem_write(site, (mod.jump(site, mod.EXT) if change else ops[:4])+ops[4:])
@@ -139,6 +144,9 @@ def isolation(image, i):
                 {cfg+0xac: 5}, {cfg+0xd6: 0x8700f00}, {cfg+0xd6: 0x4380500},
                 {cfg+0xd6: 0x2d00780}, {cfg+0x46c: 0x10001}, {cfg+0x46c: 0x1000001},
                 {cfg+0x46c: 0}, {cfg+0x2ce5: 0}]
+    if mod.CHOICE != 0x1001f100:
+        # The old boot copy alone must not enable an Off guest.
+        controls.append({mod.CHOICE: 0, 0x1001f100: 1})
     for overrides in [{}]+controls:
         regs, original = run(False, overrides)
         after, writes = run(True, overrides)
@@ -157,7 +165,7 @@ def defaults(lines):
         require(modes == {2}, 'different or absent defaults graph')
 
 
-def boot(folder, name, image, arm, native, expected, *, observer=None):
+def boot(folder, name, image, arm, native, expected, *, observer=None, menu=False):
     if not __debug__:
         raise ValueError('run with assertions enabled')
     build = 'C1.'+name[1:3]
@@ -173,18 +181,31 @@ def boot(folder, name, image, arm, native, expected, *, observer=None):
     wire = json.loads((folder/'stream.json').read_text())
     initial = ('792bc14b0bf4650b05e4e631623cbb9caa006a92d4b3a93109203624fc991b49',
                display.INPUTS['C1.62', 'nlog'])[i]
+    wire48 = wire['timed']
+    if menu:
+        import run_nikon_menu
+        import relink_nikon_menu
+        require(arm == 'M0' and not native and mod.CHOICE == relink_nikon_menu.CHOICE, 'wrong menu mode')
+        menu_keys, _, end_at = run_nikon_menu.schedule('triple')
+        wire48 = [r for r in wire['timed'] if r[0] <= 48_000_000_000]
+        pulse = [r for r in wire48 if r[0] > 46_000_000_000]
+        continuation = [[t+delta*10**9, k, v] for delta in range(2, end_at-46, 2)
+                        for t, k, v in pulse if t+delta*10**9 <= end_at*10**9]
+        require(wire48+continuation == wire['timed'], 'different recurring EX schedule')
+        binary = relink_nikon_menu.EXPECTED
+    else:
+        binary, end_at = mod.EXPECTED, 48
     require(fidelity.digest(json.dumps(cfg['initial'], sort_keys=True).encode()) == initial
             and wire['observer'] == 'wire' and wire['deadline'] == 37600
-            and fidelity.digest(json.dumps(wire['timed']).encode()) ==
+            and fidelity.digest(json.dumps(wire48).encode()) ==
             '5c9038ae1ac4e0cce1cc73060844706bfaa34bf800a66d9d8b04b0f3901bbe20',
             'changed flash, card, sensor input or EX schedule')
     sites = prod.life.markers(i, 'W')
     sites.update({k: p[i] for k, p in prod.EXTRA.items()})
-    binary = mod.EXPECTED
     require(json.loads(lines[-1]) == cfg and cfg['build'] == build and cfg['master'] == phase.MASTER[name[:3]]
             and cfg['pin'] == fidelity.cold.PIN and cfg['binary'] == binary and cfg['lane'] == name[:3]
             and cfg['case'] == cfg['medium'] == 'record' and cfg['observer'] == 'rec' and cfg['bars'] == '1'
-            and cfg['schedule'] == 'after_wide' and cfg['end_at'] == 48 and cfg['arm'] == 'sham'
+            and cfg['schedule'] == 'after_wide' and cfg['end_at'] == end_at and cfg['arm'] == 'sham'
             and cfg['settings'] == list(map(list, prod.ddc.request(1, 10, 'nlog')))
             and cfg['dump_w1'] and cfg['sites'] == sites and cfg['sink'] == prod.ddc.SINK[i]
             and cfg['snapshot'] == prod.ddc.full.CELLS[i][2] and phase.host_status(cfg) == 'PASS',
@@ -194,10 +215,10 @@ def boot(folder, name, image, arm, native, expected, *, observer=None):
             and not any(' fault ' in l[:28] or 'VTIME-ERROR' in l for l in lines), 'probe failure')
     j = lines.index('Case: '+build+' record')
     require(lines[:j].count('  VTIME-END') == lines[j:].count('  VTIME-END') == 1
-            and '  VTIME-AT 48' in lines[j:], 'missing cold boot or extra intervention')
+            and f'  VTIME-AT {end_at}' in lines[j:], 'missing cold boot or extra intervention')
     defaults(lines[:j])
     lines = lines[j:]
-    if name[3:] in ('VL', 'M2E') and any(s.startswith('LE ') for s in lines):
+    if (menu or name[3:] in ('VL', 'M2E')) and any(s.startswith('LE ') for s in lines):
         # The additional passive callback can precede DC36 at the *same*
         # instruction. Preserve the sealed unfiltered sequence for the CPU
         # ledger; only the four extra observer tags leave the old projection.
@@ -213,10 +234,10 @@ def boot(folder, name, image, arm, native, expected, *, observer=None):
     run = json.loads((folder/'run.json').read_text())
     require(run['events'] == events and not any(r[0] == 'probe_error' for r in events+trace)
             and all(run[k] == cfg[k] for k in ('build', 'master', 'pin', 'case'))
-            and run['keys'] == 'v@20,r@35,r@38'+(
+            and run['keys'] == (menu_keys if menu else 'v@20,r@35,r@38'+(
                 '.50' if name[3:] == 'VL' else
                 ',r@41.50,r@44.42' if arm == 'M2S' else
-                ',r@42,r@44.92' if arm == 'M2E' else ',r@42,r@45' if arm.startswith('M2') else '')
+                ',r@42,r@44.92' if arm == 'M2E' else ',r@42,r@45' if arm.startswith('M2') else ''))
             and all(s.get(hex(k)) == v for _, _, s in trace for k, v in cfg['settings']),
             'wrong ledger or saved request')
     life = prod.life
@@ -235,9 +256,10 @@ def boot(folder, name, image, arm, native, expected, *, observer=None):
     return cfg, lines, rows, events, trace, split
 
 
-def single(lines, rows, events, trace, cfg, i, *, late=False):
+def single(lines, rows, events, trace, cfg, i, *, late=False, menu=False):
     life, build = prod.life, cfg['build']
-    dispatch = life.requests(rows, i, [('boot', 1), ('lever', 1), ('start', 1), ('stop', 1)])
+    dispatch = life.requests(rows, i, [('boot', 1), ('lever', 1)] + [('boot', 1)]*menu +
+                             [('start', 1), ('stop', 1)])
     result = life.recording(rows, trace, events, lines, cfg, 'C', dispatch, late_key=late)
     intent, request, admit, opener, start = [prod.one(rows, k) for k in
                                              ('intent', 'before_request', 'admit', 'opener', 'accepted')]
@@ -334,7 +356,30 @@ def transfer_limit(rows, end):
                  r['tag'] in ('refresh', 'rgb_init', 'stream_end')), end)
 
 
-def color_proof(lines, rows, build, image, enabled, jobs, aux, reg, used, complete=True):
+def cpu1_windows(scope, samples, build, end):
+    """Project only complete CPU1 pairs, keeping every factory and CPU0 descriptor.
+
+    A later recording can have rgb_init without either CPU1 call. Never
+    infer a matrix update from that event. matrix_calls below also rejects
+    unpaired MMIO; registers independently requires the last measured words.
+    """
+    starts = prod.pick(scope, 'rgb_init')
+    _, frames = cc.mc.refresh_order(scope, build)
+    calls = [s for s in samples if s[0] in ('config34', 'tables34') and scope[0]['t'] <= s[1] < end]
+    skip, missing = set(), []
+    for n, r in enumerate(starts):
+        hi = starts[n+1]['t'] if n+1 < len(starts) else end
+        pair = [s for s in calls if r['t'] <= s[1] < hi]
+        if not pair and n >= 2:
+            skip.add(id(r))
+            missing.append(frames[n])
+        else:
+            require([v[0] for v in pair] == ['config34', 'tables34']
+                    and pair[1][2]['upper'] <= hi, 'incomplete or straddling CPU1 pair')
+    return [r for r in scope if id(r) not in skip], missing
+
+
+def color_proof(lines, rows, build, image, enabled, jobs, aux, reg, used, complete=True, *, menu=False):
     """Reuse the original consumer prediction, not its external intervention."""
     scope, start, end = cc.mc.mode_interval(rows)
     lines = [s for s in lines if not s.startswith('IO34 ') or
@@ -348,6 +393,8 @@ def color_proof(lines, rows, build, image, enabled, jobs, aux, reg, used, comple
     report['upload'] = upload
     # The same ordered calls, LR, CFG source and all ten writes are still mandatory.
     limit = transfer_limit(rows, end)
+    if menu:
+        scope, report['no_cpu1_pair'] = cpu1_windows(scope, samples, build, limit)
     report['cpu1'] = cc.transfer(scope, samples, build, report, upload, limit)
     updates = cc.matrix_calls(lines, scope, samples, build, limit)
     report['matrix_calls'] = len(updates)
@@ -395,7 +442,7 @@ def full(status, expected, values):
 
 
 def pictures(aux, cfg, model, scene_path, lines, jobs, writes, reads, records, reg, seal, evidence,
-             inputs, history):
+             inputs, history, *, writer_limit=4):
     observations = []
     history = [s for s in history if s.startswith(('JR ', 'BY '))]
     lines = [s for s in lines if s.startswith(('DI ', 'FE34 ', 'LC fe ', 'TP ', 'PX '))]
@@ -416,7 +463,7 @@ def pictures(aux, cfg, model, scene_path, lines, jobs, writes, reads, records, r
                 if not path.exists():
                     path.symlink_to((aux/path.name).resolve(strict=True))
                 surface = (inputs/f'input-{k}.bin').read_bytes()
-                negative = display.unresolved(Path(tmp), history, jobs, w, surface)
+                negative = display.unresolved(Path(tmp), history, jobs, w, surface, writer_limit=writer_limit)
                 observations.append(dict(index=k, verified=False, boot=seal, raw=None, digest=color.digest(surface),
                                       load=read['time'], packet=rec['packet'], w1=w['time'], dev=dev,
                                       status=w['status'], base=w['bus']['base'], census=negative,
@@ -483,7 +530,8 @@ def per_frame(lines, events, build, times, reads, jobs, writes, nals, path):
     return records, dict(banks=len(banks), accepted=len(entries), end=end)
 
 
-def drain_deliveries(rows, lines, build, events, times, jobs, writes, reads, nals, count):
+def drain_deliveries(rows, lines, build, events, times, jobs, writes, reads, nals, count, *,
+                     menu_word=None, end_ns=48_000_000_000):
     """Shifted second keys: distinguish active submission from phase-4 drain.
 
     Do not give the second IDR source credit or pretend the STOP key was later.
@@ -492,31 +540,39 @@ def drain_deliveries(rows, lines, build, events, times, jobs, writes, reads, nal
     i = int(build == 'C1.62')
     entries, groups, records = display.packets(lines, events, build, times['start'], times['key'],
                                                reads, jobs, writes, [])
-    require(count == 30 and sorted(records) == [0, 15], 'different shifted-key publication')
+    if menu_word is None:
+        require(count == 30 and sorted(records) == [0, 15], 'different shifted-key publication')
+        late = [15]
+    else:
+        require(menu_word in (1, 0x10001) and sorted(records) == list(range(0, count, 15)),
+                'wrong profile or missing published IDR')
+        late = [k for k in sorted(records) if reads[k]['time'] >= times['key']]
+        require(not late or (late == [max(records)] and late[0] > 0), 'not a single final drain load')
     sends = prod.pick(rows, 'submit34')
     guards = [e[1] for e in events if e[0] == 'guard']
     stamps = [int(s[1]) for s in map(str.split, lines) if s[:1] == ['TP'] and s[2] == 'stop'
               and s[4:] == [str(audit.PC['guard'][i]), '0']]
     require(all(e[2] == 0xc181177c for e in events if e[0] == 'guard')
             and guards == [1]*len(entries)+[3]*(len(sends)-len(entries)), 'different guard')
-    accepted = audit.accept(sends, guards, stamps, entries)
+    accepted = audit.accept(sends, guards, stamps, entries, end_ns=end_ns)
     work = [r for r in rows if r['tag'] in ('job_input', 'refresh', 'rgb_init', 'submit34')]
-    for k, phase_id in ((0, 3), (15, 4)):
+    for k in sorted(records):
+        phase_id = 4 if k in late else 3
         record, packet, send = records[k], entries[k+2], accepted[k+2]
         p = work.index(send)
         frame, _ = audit.route.work_group(work[p-4:p]+[work[p+1]], build, 10, phase_id)
         f, _, m, flag, ordinal, _, cfg, lane, word, option = work[p-3]['frame34']
         x = send['regs']
         descriptor, one, zero, slot, submitted = send['packet34']
-        require(f == frame == x[4] != 0 and (m, flag, lane, word, option) == (10, 1, 1, 1, 1)
+        require(f == frame == x[4] != 0 and (m, flag, lane, word, option) == (10, 1, 1, menu_word or 1, 1)
                 and cfg and ordinal == submitted and x[0] == x[13] != 0 and send['cpu'] == 1
                 and x[2] == audit.route.OPS[build][1][1] and x[14] == audit.route.GRAPH_SITES[build].dispatch+3
                 and slot and descriptor == slot+0x18 and (one, zero) == (1, 0)
                 and record['packet'] == packet['ordinal'] == k+3 and send['phase'] == phase_id
                 and times['start'] < send['t'] < packet['ns'] < record['load'],
                 'foreign node, call or acceptance')
-        if k == 0:
-            require(record['load'] < times['key'], 'late first input')
+        if k not in late:
+            require(record['load'] < times['key'], 'late active input')
         else:
             require(times['key'] <= times['stop'] < send['t'] and not record['before_stop'],
                     'expected drain, never a pre-STOP source')
@@ -526,7 +582,7 @@ def drain_deliveries(rows, lines, build, events, times, jobs, writes, reads, nal
     delivery = display.delivery(lines, nals, hits, i, count)
     return records, dict(delivery, refill=display.refill(hits, entries, groups, i),
                          order=display.refill_order(lines, hits, nals), offers=len(sends),
-                         accepted=len(accepted), after_key=[16])
+                         accepted=len(accepted), after_key=[k+1 for k in late])
 
 
 def second_dispatch(rows, i):
@@ -560,12 +616,14 @@ def second_dispatch(rows, i):
     return out
 
 
-def second_start(lines, rows, events, trace, cfg, i, closed, arm):
+def second_start(lines, rows, events, trace, cfg, i, closed, arm, *, menu_keys=None):
     life = prod.life
     dispatch = second_dispatch(rows, i)
     keys = prod.pick(rows, 'key')
     key_start, key_stop = {'M2S': (41_500_000_000, 44_420_000_000),
                            'M2E': (42_000_000_000, 44_920_000_000)}.get(arm, (42_000_000_000, 45_000_000_000))
+    if menu_keys is not None:
+        key_start, key_stop = menu_keys
     edges = [f'expeed6.keys: movie-record {edge} at {ns/1e9:.3f} s'
              for start in (key_start, key_stop)
              for edge, ns in (('down', start), ('up', start+100_000_000))]
@@ -574,7 +632,7 @@ def second_start(lines, rows, events, trace, cfg, i, closed, arm):
                                        for t, observed in zip((key_start, key_stop), keys))
             and keys[-1]['phase'] == 3 and keys[-1]['regs'][14] == (0x1020d26d, 0x1020d23f)[i]
             and [r['args'] for r in keys] == [[0, 1]]*2, 'missing second manual recording')
-    require([d['cache'][1:] for d in life.decisions(trace, False)] == [[1, 0]]*2, 'upper gate')
+    require([d['cache'][1:] for d in life.decisions(trace, False)] == [[1, 0]]*(3 if menu_keys and menu_keys[0] == 57_920_000_000 else 2), 'upper gate')
     phases = prod.pick(rows, 'phase')
     require([s['phase'] for s in phases] == list(range(8 if closed else 6)), 'phase progression')
     judge = prod.one([s for s in rows if s['phase'] == 2], 'judge')

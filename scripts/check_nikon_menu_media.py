@@ -132,7 +132,7 @@ def pictures(folder, cfg, model, scene, lines, history, traffic, records, reg, s
             current[k] = record
     if current:
         old.extend(session.pictures(aux, cfg, model, scene, lines, jobs, writes, reads, current,
-                                    reg, seal, proof, inputs, history))
+                                    reg, seal, proof, inputs, history, writer_limit=None))
     return old
 
 
@@ -220,6 +220,13 @@ def compare_m1(clip, baseline):
                 clip=current, m1=reference, difference=current['count']-reference['count'])
 
 
+def guard_limit(rows):
+    # A rejected last offer can follow release. Bound even that guard
+    # by the observed phase-6 exit, not the old 48 s trial length.
+    phase, = [r for r in rows if r['tag'] == 'phase' and r['phase'] == 6]
+    return phase['t']
+
+
 def analyze_clip(folder, cfg, lines, rows, events, times, image, model, scene, seal, ordinal,
                  history, traffic, clips, *, reg, enabled):
     """Validate a section after the caller has bound its user action, graph and REC interval."""
@@ -243,8 +250,9 @@ def analyze_clip(folder, cfg, lines, rows, events, times, image, model, scene, s
         report = mov.inspect_movie(path)
         count = report['video']['sample_count']
         seq = [r for r in rows if r['t'] >= reg['f1']]
-        records, worker = session.prior.deliveries('D' if enabled else 'A', seq, lines, build,
-                                                   events, times, jobs, writes, reads, nals, count)
+        records, worker = session.drain_deliveries(
+            seq, lines, build, events, times, jobs, writes, reads, nals, count,
+            menu_word=0x10001 if enabled else 1, end_ns=guard_limit(rows))
     else:
         require(not path.exists() and path.name not in cfg['final'], 'unexpected unclosed MOV')
         taps, loads = media.trace(lines, nals, False)
@@ -254,7 +262,7 @@ def analyze_clip(folder, cfg, lines, rows, events, times, image, model, scene, s
     # Even a clip with no attributable IDR must independently check the live profile.
     witnesses = used or [v['raw'] for v in current.values() if v['stores']]
     proof = session.color_proof(lines, rows, build, image, enabled, current, folder/'aux', reg,
-                                witnesses, complete=False)
+                                witnesses, complete=False, menu=True)
     if not used:
         proof['used'] = {}
     result = dict(build=build, registration=reg, times=times, color=proof)

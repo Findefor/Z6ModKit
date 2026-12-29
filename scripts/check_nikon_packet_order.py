@@ -27,7 +27,7 @@ def span(group, transitions):
     return [dict(r, phase=phase) if r['phase'] != phase else r for r in group[:4]+group[5:]]
 
 
-def inlet(lines, events, rows, build, i):
+def inlet(lines, events, rows, build, i, *, end_ns=48_000_000_000):
     """Distinguish attempted submission, gate and successful copy."""
     clocks = {audit.PC[k][i]: [] for k in ('guard', 'enqueue')}
     for pos, line in enumerate(lines):
@@ -59,7 +59,7 @@ def inlet(lines, events, rows, build, i):
             and [e[0] for e in events if e[0] in ('guard', 'enqueue', 'owner')] ==
             [tag for state in states for tag in (('guard', 'enqueue', 'owner') if state == 1 else ('guard',))],
             'missing or competing guard')
-    accepted = audit.accept(sends, states, [t for _, t in guard], entries)
+    accepted = audit.accept(sends, states, [t for _, t in guard], entries, end_ns=end_ns)
     work = [r for r in rows if r['tag'] in ('job_input', 'refresh', 'rgb_init', 'submit34')]
     packets = [e[-3] for e in events if e[0] == 'owner']
     transitions = [r['t'] for r in rows if r['tag'] == 'phase' and r['phase'] == 3]

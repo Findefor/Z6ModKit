@@ -8,6 +8,7 @@ from bisect import bisect_right
 from dataclasses import dataclass
 from itertools import islice
 
+from check_nikon_menu_media import guard_limit
 import check_nikon_ownership44 as ownership
 import check_nikon_quartet44 as quartet
 import check_nikon_session as session
@@ -161,7 +162,8 @@ def analyze(lines, rows, events, build, result, history, *, measure):
     taps, loads = session.media.trace(lines, nals, False)
     banks, _ = session.media.avc.inputs.batches(lines, build, events, nals, True)
     i = int(build == 'C1.62')
-    entries = inlet(lines, events, rows, build, i)
+    entries = inlet(lines, events, rows, build, i, end_ns=guard_limit(rows))
+    require(all(v['enqueue'] < reg['release'] for v in entries.values()), 'enqueue after release')
     builders, races, initial = bind_builders(lines, entries, i)
     if len(history) == len(lines):
         require(not any(any(group) for group in initial), 'nonempty initial descriptor banks')
@@ -188,7 +190,10 @@ def analyze(lines, rows, events, build, result, history, *, measure):
         require(sample['kind'] == 'I_PCM' and sample['sample'] == sample['source_read'] == k+1
                 and sample['slice'] == nals[k][1] and source['digest'] == taps[k][6]
                 and sample['ns'] == read['time'] == source['load']
-                and times['start'] < read['time'] < times['key']
+                and times['start'] < read['time']
+                and (read['time'] < times['key'] or
+                     (not source['verified'] and result['worker'].get('after_key') == [k+1]
+                      and times['stop'] < packet['enqueue']))
                 and reg['publish'] < packet['refresh'] < packet['enqueue'] < read['time'] < reg['release']
                 and slot['slot'] == read['slot'] and tuple(read['pair']) == slot['pair']
                 and packet['pair'] == [int(x, 16) for x in slot['pair']]

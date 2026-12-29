@@ -4,6 +4,18 @@ Updated 29 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Can the stock camera record N-Log internally?
 
+**Stage 45 · [Internal N-Log in the guest Movie menu](experiments/nikon-menu45.md).**
+One On confirmation, two recordings, explicit Off and a third
+recording, in one isolated boot per build. No HDMI. Nikon closed
+three original FAT movies on each build. The complete model profile
+matched all 204 / 203 jobs (C1.70 / C1.62). Visible verified sources
+per clip: **3 / 2 / 3** and **4 / 1 / 3**; with strict ownership:
+**2 / 1 / 2** for each. [Mixed inputs and missing ownership](experiments/nikon-menu45.md#menu45-files)
+block whole-file purity. Continuous fresh output fails. This is
+a volatile guest modification and software AVC, not a stock feature
+or a hardware demonstration. Next: attribute the inter-clip writes
+feeding sample 16 in the third files.
+
 **Stage 44 · [stock control and real input ownership](experiments/nikon-ownership44.md).**
 No stock internal N-Log shown. The unchanged Off guest also has
 mixed, missing and out-of-order images with HDMI absent and the same

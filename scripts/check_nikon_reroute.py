@@ -216,12 +216,12 @@ def profiles(lines, rows, build):
     return firsts
 
 
-def accept(sends, guards, stamps, entries):
+def accept(sends, guards, stamps, entries, *, end_ns=48_000_000_000):
     """Match order, time boundaries, stack AND descriptor. A repeated address is legal."""
     require(len(sends) == len(guards) == len(stamps), 'offer without guard')
     accepted = []
     for k, (call, state, time) in enumerate(zip(sends, guards, stamps)):
-        limit = sends[k+1]['t'] if k+1 < len(sends) else 48_000_000_000
+        limit = sends[k+1]['t'] if k+1 < len(sends) else end_ns
         require(call['t'] < time < limit and state in (1, 3), 'crossed guard')
         if state == 3:
             continue
