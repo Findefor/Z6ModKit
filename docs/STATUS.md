@@ -1,8 +1,33 @@
 # Z6ModKit research status
 
-Updated 28 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
+Updated 29 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Can the stock camera record N-Log internally?
+
+**Stage 43 · [one changed guest function](experiments/nikon-session.md)
+is sufficient in QEMU, not evidence of stock camera support.** The
+guest reads a switch, not a per-frame host correction. Zero external
+CFG writes. HPD low, mode 10 throughout recording, no graph 21.
+Admission, manual STOP, MOV writer and FAT remain Nikon's.
+
+| One MOV per build | M1 High · verified FE / shows | Per-input V1 · verified FE / shows | Consecutive |
+|---|---|---|---|
+| C1.70 | 3 / 44 of 59 | 39 / 39 of 59 | 2 at most in V1 |
+| C1.62 | 3 / 44 of 59 | 38 / 38 of 59 | 2 at most in V1 |
+
+* [Original inputs](experiments/nikon-session-origin.md): history on
+  F1, a fresh property value on later factories. Both paths converge
+  before the link. Signal alone stays Off. [Crossed RAW replay](experiments/nikon-session.md#session-raw)
+  separates exposure and processing; it is not file evidence.
+* [Second clip](experiments/nikon-session.md#session-return): guest profile
+  returns to Off on both. C1.70 M2E passes (29/29 verified Off
+  presentations); C1.62 M2E remains BLOCKED (14/29, next input mixed).
+* [Movement PASS, continuity FAIL](experiments/nikon-session.md#session-motion).
+  V1 is a different software encoder configuration, not High. Next:
+  why do packets 3 and 1 already consume FE14 then FE4, and which
+  producer owns both planes at the third packet read?
+
+### Previous repeated-input baseline
 
 **Stage 42 · [direct mode 10 without HDMI](experiments/nikon-direct.md):
 three confirmed post-START N-Log sources in one closed guest MOV
@@ -22,8 +47,7 @@ the model. **No stock menu route or physical recording demonstrated.**
 * [File evidence](experiments/nikon-direct.md#direct-card): 60 coded,
   59 presented, 4 distinct pictures, 55 repeated presentations.
   One IDR remains unattributed per file. Stock REC and writer, diagnostic 8-bit AVC.
-* Next: which original upstream input determines the selector on
-  **each rebuild** without changing recording admission?
+* The selector question is revisited in Stage 43 above.
 
 ### Previous stock-transition baseline
 

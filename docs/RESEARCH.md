@@ -1,5 +1,15 @@
 # Nikon Z6 II research notes
 
+**Stage 43 · [guest-side mode-10 switch](experiments/nikon-session.md).**
+[Original inputs and consumers](experiments/nikon-session-origin.md),
+[changed branch vs the K sham](experiments/nikon-session.md#session-branch),
+[three N-Log sources in one M1 file](experiments/nikon-session.md#session-card),
+[second-clip state vs buffer carry](experiments/nikon-session.md#session-return)
+and [movement vs continuity](experiments/nikon-session.md#session-motion).
+One volatile function change suffices for the measured model profile;
+the 39 / 38 distinct visible sources require per-input diagnostic
+encoding. Neither a hardware test nor a stock firmware capability.
+
 **Stage 42 · [direct recording without HDMI](experiments/nikon-direct.md).**
 An explicit, repeatable one-byte change in guest RAM, not an edit to
 Nikon code. [Matrix lifetime vs RGB lifetime](experiments/nikon-direct.md#direct-rebuild)
