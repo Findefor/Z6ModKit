@@ -940,3 +940,16 @@ camera_*
 !/tests/test_nikon_direct_color.py
 !/tests/test_nikon_direct_media.py
 !/docs/experiments/nikon-direct.md
+!/scripts/check_nikon_session.py
+!/scripts/relink_nikon_session.py
+!/scripts/run_nikon_session.py
+!/tests/test_nikon_session.py
+!/docs/experiments/nikon-session.md
+!/docs/experiments/nikon-session-origin.md
+!/scripts/check_nikon_session_compare.py
+!/scripts/check_nikon_session_media.py
+!/scripts/check_nikon_session_origin.py
+!/tests/test_nikon_session_compare.py
+!/tests/test_nikon_session_media.py
+!/tests/test_nikon_session_origin.py
+!/scripts/run_nikon_session_pair.py

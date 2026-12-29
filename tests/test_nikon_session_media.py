@@ -46,6 +46,12 @@ class SessionMedia(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'DI bytes'):
             self.native(self.lines)
 
+    def test_another_window_reaches_either_input_plane(self):
+        for address in ('80000000', '801ffe00'):
+            path = f'PX 0 path 2 3 {address} 91000000 1920 1080 1920 1920'
+            with self.assertRaisesRegex(ValueError, 'other window'):
+                self.native(self.lines[:3]+[path]+self.lines[3:])
+
     def test_stock_tap_not_a_read(self):
         rows = self.lines[:7]+['PX 0 read 0', 'VF 20 nal 0 15 1 '+64*'a',
                               'TP 21 sync 1 0 2147483648 8207', 'DI 21 1 4 a b '+64*'b',

@@ -46,7 +46,7 @@ def trace(lines, nals, native):
 
 def native_stability(lines, writes, reads):
     """Exclude MIPU writes to either AVC plane between a W1 completion and DI."""
-    stores, completions, taps, paths = [], [], {}, 0
+    stores, completions, taps, paths, other = [], [], {}, 0, []
     for pos, line in enumerate(lines):
         r = line.split()
         if r[:1] == ['VF'] and r[2:3] == ['store']:
@@ -57,8 +57,11 @@ def native_stability(lines, writes, reads):
                 base = int(ptr, 16)
                 require(0 < base <= 2**32-(rows-1)*pitch-width, 'wrapped plane')
                 stores.append((pos, int(r[1]), base, pitch, width, rows))
-        elif r[:1] == ['PX'] and r[2:3] == ['path'] and r[4] == '1':
-            paths += 1
+        elif r[:1] == ['PX'] and r[2:3] == ['path']:
+            if r[4] == '1':
+                paths += 1
+            else:
+                other.extend(fidelity.plane_ranges(*r[5:7], *map(int, r[7:])))
         elif r[:1] == ['PX'] and r[2:3] == ['w1']:
             completions.append(pos)
         elif r[:1] == ['DI']:
@@ -69,6 +72,8 @@ def native_stability(lines, writes, reads):
         w = read['writer']
         start, ns = (-1, -1) if w is None else (completions[w], writes[w]['time'])
         slabs = list(fidelity.plane_ranges(*read['pair'], 1920, 1080, 1920, 1920))
+        require(all(hi <= a or b <= lo for a, b in slabs for lo, hi in other),
+                'other window overlaps native encoder input')
         require(start < taps[i] and all(0 < a < b <= 2**32 for a, b in slabs), 'invalid AVC planes')
         for pos, stamp, base, pitch, width, rows in stores:
             if start < pos < taps[i] or ns <= stamp <= read['time']:

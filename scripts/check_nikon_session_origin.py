@@ -267,7 +267,7 @@ def probes(lines, build):
     pc = None
     p = SITES[build]
     required = {p.link-8, p.narrow, p.narrow+4, p.wide, p.wide+4,
-                p.store, p.store+4, p.copy+28, p.copy+32}
+                p.store, p.store+4, p.copy+28, p.copy+32, 0x1001f004, 0x1001f064, 0x1001f068}
     for raw in lines:
         if isinstance(raw, str):
             if not raw.startswith(('DC36 ', 'FW43 ', 'MC40 ', 'SW43 ')):
