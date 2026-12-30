@@ -166,7 +166,7 @@ C1.62 repeats the first divergence, **opposite sign**. First RAW
 Card indices **2,3,4** vs **1,2,3**. First programmed On Y/C as
 above; Off 8D9AC800/8DBAC600. Differences −1 (52), 0 (11), +29,
 −27 and +35 (one each). Neither side equals 43 A or M0. The first
-On physical slot is the same on both builds but C1.62 has a marker
+On model slot is the same on both builds but C1.62 has a marker
 where C1.70 lacks one. This is not a fixed extra displacement in
 the N-Log adapter. The choice precedes the timing and allocation
 differences; the earliest scheduler cause is not isolated.
@@ -188,6 +188,23 @@ A zero NV12 plane is not a neutral black image. The MOV preserves the
 bad input. This is a failure of input provenance, not a missing slice
 or evidence to change the AVC format. More generally, degraded inputs
 exist even on [unmodified Nikon](nikon-ownership44.md#ownership44-stock).
+
+Q18 selects card slot 19 on **both** On runs, W1 turn 20,
+develop 23. C1.62 Off selects slot 18, W1 turn 27, develop 30.
+C1.70 Off selects **20**, not 19, even though its turn 20 also
+produced slot 19. At 36.767545000 s develop 32 writes both W8
+mirrors. At 36.795031032 s the channel-0 IIP counter reaches
+28 before increment (turn 29, row 4). No observed scheduled
+`PX path` for **any** window that turn, then the load 4.912008 ms
+later. Turn 30 writes slot 21. In C1.70 On, turn 29 **does**
+write slot 20 at 36.828401032 s, but *after* its IDR 16 and
+to a different destination than its Q18. Neither C1.62 case has
+a scheduled path on turn 29 either; both actually load prior W1.
+Compare the [timer counter](../../patches/qemu-9.1-avc-observer.patch)
+and [path probe](../../patches/iip-663416a2-bars.patch) between
+`TP ... iip 28 0` and `TP ... iip 29 0`. Absence of that observation
+does not say whether the row lacked a valid route or the model
+could not trace it. Do not equate an IIP tick or W8 store to W1.
 
 <a id="avc46-carry"></a>
 ## Source credit and the third file
