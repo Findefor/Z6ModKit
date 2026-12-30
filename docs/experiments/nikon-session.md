@@ -2,7 +2,7 @@
 # Stage 43 · A guest-side switch for mode-10 N-Log
 
 **Function and publication PASS on C1.70 and C1.62 in QEMU.** One
-modified Nikon function, no external CFG writes, no HDMI, three
+modified Nikon function, legacy CFG injector absent, no HDMI, three
 confirmed sources accounting for 44 of 59 presentations per M1 MOV.
 **Not continuous. Not stock firmware.** The baseline recording is FHD
 1920×1080 at 30000/1001, High, 8-bit 4:2:0. Mode **10** is a graph
@@ -100,8 +100,9 @@ second IDR. On C1.62 A and M0 have three byte-identical proven inputs
 but different uncredited second IDRs. No claim that extra instructions
 are timing-neutral.
 
-Each M1: one redirect, one initial choice, **zero external CFG
-writes**, 965 observed guest choice reads (204 mode 2, 678 mode 29,
+Each M1: one redirect, one initial choice, **zero legacy DR42
+events** (not an independent count of all possible external writes;
+see [meter correction](nikon-ownership44.md#ownership44-meter)), 965 observed guest choice reads (204 mode 2, 678 mode 29,
 83 mode 10), 882 no-store branches, 83 stores, 70 before the STOP
 key. In M0 the 964 reads all take no-store, including the 83 mode-10
 entries. A/K execute neither extension nor store. Mode-2 and mode-29

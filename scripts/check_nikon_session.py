@@ -49,6 +49,8 @@ def settings(lines, arm, attestation):
 
 def execution(lines, i, arm, choice):
     """Match the actual guest instruction stream to each CPU0 link, not an address census."""
+    legacy = sum(s.startswith("DR42") for s in lines)
+    require(not legacy, "host color intervention")
     changed = arm.startswith('M')
     enabled = changed and choice
     sites = mod.sites(i)
@@ -86,7 +88,8 @@ def execution(lines, i, arm, choice):
     require(not steps and len(factories) >= 2, 'missing entry or reinitialization')
     total = sum(other.values()) + len(factories)
     return factories, dict(factories=len(factories), other=other, choice_reads=total if changed else 0,
-                           stores=len(factories) if enabled else 0, external_cfg=0,
+                           stores=len(factories) if enabled else 0, legacy_dr42_events=legacy,
+                           external_cfg=None,  # No independent all-writer watchpoint.
                            fallthrough=total-int(enabled)*len(factories) if changed else 0)
 
 
@@ -154,7 +157,7 @@ def defaults(lines):
         require(modes == {2}, 'different or absent defaults graph')
 
 
-def boot(folder, name, image, arm, native, expected):
+def boot(folder, name, image, arm, native, expected, *, observer=None):
     if not __debug__:
         raise ValueError('run with assertions enabled')
     build = 'C1.'+name[1:3]
@@ -194,6 +197,13 @@ def boot(folder, name, image, arm, native, expected):
             and '  VTIME-AT 48' in lines[j:], 'missing cold boot or extra intervention')
     defaults(lines[:j])
     lines = lines[j:]
+    if name[3:] in ('VL', 'M2E') and any(s.startswith('LE ') for s in lines):
+        # The additional passive callback can precede DC36 at the *same*
+        # instruction. Preserve the sealed unfiltered sequence for the CPU
+        # ledger; only the four extra observer tags leave the old projection.
+        if observer is not None:
+            observer.extend(lines)
+        lines = [s for s in lines if not s.startswith(('LE ', 'LS ', 'RU ', 'FC '))]
     code = 'M1' if arm in ('M2L', 'M2E', 'M2S') else arm
     split = settings(lines, code, installed(image, i, code, native))
     for f in ('ddc.jsonl', 'events.jsonl', 'run.json'):
@@ -204,6 +214,7 @@ def boot(folder, name, image, arm, native, expected):
     require(run['events'] == events and not any(r[0] == 'probe_error' for r in events+trace)
             and all(run[k] == cfg[k] for k in ('build', 'master', 'pin', 'case'))
             and run['keys'] == 'v@20,r@35,r@38'+(
+                '.50' if name[3:] == 'VL' else
                 ',r@41.50,r@44.42' if arm == 'M2S' else
                 ',r@42,r@44.92' if arm == 'M2E' else ',r@42,r@45' if arm.startswith('M2') else '')
             and all(s.get(hex(k)) == v for _, _, s in trace for k, v in cfg['settings']),
@@ -224,10 +235,10 @@ def boot(folder, name, image, arm, native, expected):
     return cfg, lines, rows, events, trace, split
 
 
-def single(lines, rows, events, trace, cfg, i):
+def single(lines, rows, events, trace, cfg, i, *, late=False):
     life, build = prod.life, cfg['build']
     dispatch = life.requests(rows, i, [('boot', 1), ('lever', 1), ('start', 1), ('stop', 1)])
-    result = life.recording(rows, trace, events, lines, cfg, 'C', dispatch)
+    result = life.recording(rows, trace, events, lines, cfg, 'C', dispatch, late_key=late)
     intent, request, admit, opener, start = [prod.one(rows, k) for k in
                                              ('intent', 'before_request', 'admit', 'opener', 'accepted')]
     prod.order(intent, request, admit, opener, start)
@@ -715,8 +726,10 @@ def analyze_clip(folder, cfg, lines, rows, events, times, arm, native, image, mo
 
 def check(folder, image, model, scene, expected):
     name = folder.name
-    native = name[3:] in ('V0', 'V1', 'V1R')
-    arm = 'M'+name[4] if native else name[3:].removesuffix('R')
+    native = name[3:] in ('VA', 'V0', 'V1', 'V1R', 'VL')
+    arm = name[3:].removesuffix('R')
+    if native:
+        arm = 'A' if arm == 'VA' else 'M1' if arm == 'VL' else 'M'+name[4]
     require(name[:3] in ('170', '162') and arm in ('A', 'K', 'M0', 'M1', 'M2', 'M2L', 'M2E', 'M2S'), 'unknown recipe')
     cfg, lines, rows, events, trace, split = boot(folder, name, image, arm, native, expected)
     build = cfg['build']
@@ -724,7 +737,7 @@ def check(folder, image, model, scene, expected):
     if arm.startswith('M2'):
         results = double(folder, cfg, lines, rows, events, trace, split, image, model, scene, expected, arm)
     else:
-        times = single(lines, rows, events, trace, cfg, i)
+        times = single(lines, rows, events, trace, cfg, i, late=name[3:] == 'VL')
         traffic = fidelity.traffic(sensor_only(lines) if native else lines, False, long_session=True, unbound=[])
         results = [analyze_clip(folder, cfg, lines, rows, events, times, arm, native,
                                 image, model, scene, expected, 1, lines, traffic, 1)]

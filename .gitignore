@@ -953,3 +953,12 @@ camera_*
 !/tests/test_nikon_session_media.py
 !/tests/test_nikon_session_origin.py
 !/scripts/run_nikon_session_pair.py
+
+# Stage 44: paired stock control and passive ownership checks
+!/scripts/check_nikon_packet_order.py
+!/scripts/check_nikon_ownership44.py
+!/scripts/check_nikon_quartet44.py
+!/scripts/run_nikon_ownership44.py
+!/tests/test_nikon_packet_order.py
+!/tests/test_nikon_ownership44.py
+!/docs/experiments/nikon-ownership44.md

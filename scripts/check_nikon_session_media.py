@@ -242,6 +242,7 @@ def continuity(timeline, sources):
     seen, changes = set(), []
     streak = longest = 0
     previous = None
+    prefix = 0
     for t in timeline:
         s = by_sample[t['source_read']]
         raw = s['raw'] if s['verified'] else None
@@ -257,6 +258,8 @@ def continuity(timeline, sources):
             why = 'gap'
         else:
             why = None
+        if not changes and not why:
+            prefix += 1
         if why:
             changes.append(dict(sample=t['sample'], reason=why, previous=previous, raw=raw))
         if raw is not None:
@@ -264,9 +267,45 @@ def continuity(timeline, sources):
         streak = (streak+1 if why is None else 1 if why in ('gap', 'reversal') else 0)
         longest = max(longest, streak)
         previous = raw
-    return dict(status='PASS' if len(timeline) == longest == 60 else 'FAIL',
-                longest=longest, frames=len(timeline), generations=len(seen),
-                first_break=changes[0] if changes else None, breaks=changes)
+    frames = len(timeline)
+    first_break = changes[0] if changes else None
+    first_60 = window_60 = 'INSUFFICIENT'
+    if frames >= 60:
+        first_60 = 'PASS' if prefix >= 60 else 'FAIL'
+        window_60 = 'PASS' if longest >= 60 else 'FAIL'
+    return dict(status='PASS' if frames and frames == longest else 'FAIL',
+                strict_60='PASS' if frames == longest == 60 else 'FAIL',
+                first_60=first_60, window_60=window_60,
+                longest=longest, frames=frames, generations=len(seen),
+                first_break=first_break, breaks=changes)
+
+
+def shown_pairs(timeline, sources):
+    """Use presentation positions, including skips that display an edited-out IDR."""
+    by_read = {s['index']+1: s for s in sources}
+    shown = [t for t in timeline if t['presented']]
+
+    def witness(samples):
+        inputs = [by_read[t['source_read']] for t in samples]
+        return dict(samples=[t['sample'] for t in samples],
+                    source_reads=[t['source_read'] for t in samples],
+                    raws=[s['raw'] if s['verified'] else None for s in inputs])
+
+    pair = witness(shown[:2])
+    passed = False
+    if len(shown) >= 2 and None not in pair['raws']:
+        first, second = (by_read[k] for k in pair['source_reads'])
+        passed = (first['raw'] < second['raw'] and first['raw_ns'] < second['raw_ns']
+                  and first['digest'] != second['digest'])
+    pair['status'] = 'PASS' if passed else 'FAIL'
+
+    reversal = None
+    for i in range(1, len(shown)):
+        left, right = (by_read[t['source_read']] for t in shown[i-1:i+1])
+        if left['verified'] and right['verified'] and left['raw'] > right['raw']:
+            reversal = witness(shown[i-1:i+1])
+            break
+    return dict(first_shown_pair=pair, first_shown_reversal=reversal)
 
 
 def movement(timeline, sources, reads):
@@ -350,6 +389,8 @@ def check(folder, cfg, lines, times, reads, nals, sources, native=False, *, ordi
     coded = decoded(path, timeline, bound, True)
     shown = decoded(path, timeline, bound, False)
     visible = display.visible(timeline, bound)
+    # Keep the historical two-input verdict separate from the actual presentation pair.
+    visible.update(shown_pairs(timeline, bound))
     if native:
         first = bound[:2]
         pair = (len(first) == 2 and all(s['verified'] for s in first)
