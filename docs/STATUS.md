@@ -1,8 +1,21 @@
 # Z6ModKit research status
 
-Updated 29 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
+Updated 30 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Can the stock camera record N-Log internally?
+
+**Stage 46 · [Does the FHD AVC configuration need to change?](experiments/nikon-avc46.md)**
+No evidence it does, on either build in the offline test. Matched
+cold first takes with guest menu On vs Off: 594 / 575 CPU writes
+per take (C1.70 / C1.62); 110 change per build, all W1 addresses,
+none after matching their descriptor roles. [Card and AVC working
+slots are distinct](experiments/nikon-avc46-layout.md). The only
+changed model reply is the final byte count. Both close original
+guest movies; [no On label](experiments/nikon-avc46-tags.md) in
+the compared headers. **Not** a hardware result. The basic model
+only loads IDRs. C1.70 Off even encodes a blank input at sample 16;
+next compare its Q18 IIP programming and completion against On.
+Whole-file purity BLOCKED, continuity FAIL, Hardware NO-GO.
 
 **Stage 45 · [Internal N-Log in the guest Movie menu](experiments/nikon-menu45.md).**
 One On confirmation, two recordings, explicit Off and a third
@@ -13,8 +26,8 @@ per clip: **3 / 2 / 3** and **4 / 1 / 3**; with strict ownership:
 **2 / 1 / 2** for each. [Mixed inputs and missing ownership](experiments/nikon-menu45.md#menu45-files)
 block whole-file purity. Continuous fresh output fails. This is
 a volatile guest modification and software AVC, not a stock feature
-or a hardware demonstration. Next: attribute the inter-clip writes
-feeding sample 16 in the third files.
+or a hardware demonstration. [Stage 46 resolves the direct gap writers,
+not their upstream inputs](experiments/nikon-avc46.md#avc46-carry).
 
 **Stage 44 · [stock control and real input ownership](experiments/nikon-ownership44.md).**
 No stock internal N-Log shown. The unchanged Off guest also has

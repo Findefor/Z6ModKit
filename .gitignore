@@ -978,3 +978,17 @@ camera_*
 !/tests/test_nikon_menu_media.py
 !/tests/test_nikon_menu_ownership.py
 !/docs/experiments/nikon-menu45.md
+
+# Stage 46: passive live-REC evidence only
+!/scripts/build_nikon_avc46.py
+!/scripts/run_nikon_avc46.py
+!/scripts/check_nikon_avc46.py
+!/scripts/check_nikon_avc46_carry.py
+!/scripts/check_nikon_avc46_layout.py
+!/scripts/check_nikon_avc46_tags.py
+!/tests/test_nikon_avc46.py
+!/tests/test_nikon_avc46_layout.py
+!/tests/test_nikon_avc46_tags.py
+!/docs/experiments/nikon-avc46.md
+!/docs/experiments/nikon-avc46-layout.md
+!/docs/experiments/nikon-avc46-tags.md

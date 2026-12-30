@@ -333,7 +333,7 @@ def first_take(folder, master, boot, choice):
     menu_choice(folder, build, choice, keys, panels)
     nals = [(int(row[1]), row[-1]) for row in map(str.split, lines) if row[0] == 'VF']
     taps, loads = trace(lines, nals, False)
-    require(len(samples) <= len(nals), 'missing VCL')
+    require(len(samples) == len(nals), 'unpublished or missing VCL')
     rows = []
     for i, sample in enumerate(samples):
         start = sample['pos']
