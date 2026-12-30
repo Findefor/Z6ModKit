@@ -634,3 +634,53 @@ input ledger](../experiments/nikon-input-gap.md#input-gap-queues).
   tentative register interpretation separate from model measurements:
   last submission, end of MIPU and later PX15 read are three events.
   The pinned 663416a2 comparison stand is unchanged.
+
+## Stage 46 · Width is not precision
+
+Read-only review, 2026-12-30 UTC. Compared the requested commits with the
+respective default branch heads: **zero commits ahead or behind** in both
+cases. No import, build, hardware run or change to the pinned model.
+
+* xioi/z6ii-cinematic, master `0656b36229ba8d70a3f56c6f6f7e2b0c65b7bf00`
+  (PolyForm Noncommercial 1.0.0): the [first IDR experiment](https://github.com/xioi/z6ii-cinematic/blob/0656b36229ba8d70a3f56c6f6f7e2b0c65b7bf00/docs/research-notes.md#L125-L149)
+  compares NV12 in the model. Skip pictures do not imply additional reads.
+  The author's [2016×1344 OpenGate MOV](https://github.com/xioi/z6ii-cinematic/blob/0656b36229ba8d70a3f56c6f6f7e2b0c65b7bf00/docs/opengate.md#L5-L13)
+  is a **separate camera report**, not a precision or N-Log test.
+  [Input versus working slots](https://github.com/xioi/z6ii-cinematic/blob/0656b36229ba8d70a3f56c6f6f7e2b0c65b7bf00/docs/research-notes.md#L2272-L2273)
+  prompted a separate allocation check here; [FHD60 values](https://github.com/xioi/z6ii-cinematic/blob/0656b36229ba8d70a3f56c6f6f7e2b0c65b7bf00/docs/research-notes.md#L2305-L2307)
+  2FD000h and 2F7600h belong to different fields. Do not copy their
+  interpretation, addresses or timing into our FHD30 descriptor.
+* JKWTCN/z7ii-extensions, main `83b73185aa3d680e2e541e27642f8d8341dd7355`
+  (MIT): [reported Z7 II recording](https://github.com/JKWTCN/z7ii-extensions/blob/83b73185aa3d680e2e541e27642f8d8341dd7355/docs/movie-nlog.md#L38-L57)
+  without HDMI uses **NLC**, 1080p25 12-bit 4:2:2, not the AVC inlet.
+  [Graph 6](https://github.com/JKWTCN/z7ii-extensions/blob/83b73185aa3d680e2e541e27642f8d8341dd7355/extensions/plugins/movie_nlog/capture.c#L24-L35)
+  has separate full-height Y and UV with 2880-byte pitch.
+  [The capture logic](https://github.com/JKWTCN/z7ii-extensions/blob/83b73185aa3d680e2e541e27642f8d8341dd7355/extensions/plugins/movie_nlog/capture.c#L475-L500)
+  skips two, waits for completion of N+1 on a different slot before
+  consuming N and stops on lost sequence or address reuse.
+  [Y and UV compression](https://github.com/JKWTCN/z7ii-extensions/blob/83b73185aa3d680e2e541e27642f8d8341dd7355/extensions/plugins/movie_nlog/lossless.h#L253-L264)
+  is separate. This suggests an ownership test, not a Z6 II lifetime guarantee.
+
+The closest Z6 II candidate **before** W1 is wide W8, not proof of that
+Graph 6 route. 2016 × 3/2 = 3024 fits two samples per three bytes just
+as 1920 × 3/2 = 2880 does. But [our geometry](
+../experiments/nikon-intermediate.md#nikon-intermediate-controls)
+is active 2014×1130, two bases 3,417,120 bytes apart. The pinned
+[consumer](../experiments/nikon-consumer.md) reads 2014 bytes per row,
+1130 Y and **565** distinct C rows; modeled byte lanes are not hardware
+component order. The modeled store leaves 1010 bytes untouched. Mode 10
+in the paired test uses narrow 2016. Neither slot alternation nor a
+complete second field before reuse follows from pitch. [Mixed reads](
+../experiments/nikon-menu45.md#menu45-files) preclude assuming even
+one more safe turn across windows.
+
+**One distinguishing test, not run:** for an independently observed wide
+producer, latch *both* planes at completion and bound them by the first
+overlapping write, with sequence and owner. Use an identity ramp with
+constant upper eight bits and a permuted low nibble 0–15, staggered by
+lane and row for Y, Cb and Cr. Predeclare candidate packing and require
+the inverse to recover the permutation on a held-out ordering, including
+adjacent chroma rows. Check a known packed fixture, an eight-bit upshift
+and identical input with different padding poison. Without an independently
+precise producer and pre-reuse bytes, the physical order, low bits,
+vertical subsampling and available time remain **UNKNOWN**. No NLC port.
