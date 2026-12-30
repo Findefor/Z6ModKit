@@ -165,7 +165,7 @@ def defaults(lines):
         require(modes == {2}, 'different or absent defaults graph')
 
 
-def boot(folder, name, image, arm, native, expected, *, observer=None, menu=False):
+def boot(folder, name, image, arm, native, expected, *, observer=None, menu=False, paired=None):
     if not __debug__:
         raise ValueError('run with assertions enabled')
     build = 'C1.'+name[1:3]
@@ -182,11 +182,17 @@ def boot(folder, name, image, arm, native, expected, *, observer=None, menu=Fals
     initial = ('792bc14b0bf4650b05e4e631623cbb9caa006a92d4b3a93109203624fc991b49',
                display.INPUTS['C1.62', 'nlog'])[i]
     wire48 = wire['timed']
+    if paired is not None:
+        require(menu and name == name[:3]+paired and paired in ('On', 'Off'), 'foreign pair')
     if menu:
         import run_nikon_menu
         import relink_nikon_menu
         require(arm == 'M0' and not native and mod.CHOICE == relink_nikon_menu.CHOICE, 'wrong menu mode')
-        menu_keys, _, end_at = run_nikon_menu.schedule('triple')
+        if paired is None:
+            menu_keys, _, end_at = run_nikon_menu.schedule('triple')
+        else:
+            import run_nikon_avc46
+            menu_keys, _, end_at = run_nikon_avc46.schedule(paired)
         wire48 = [r for r in wire['timed'] if r[0] <= 48_000_000_000]
         pulse = [r for r in wire48 if r[0] > 46_000_000_000]
         continuation = [[t+delta*10**9, k, v] for delta in range(2, end_at-46, 2)
@@ -207,7 +213,7 @@ def boot(folder, name, image, arm, native, expected, *, observer=None, menu=Fals
             and cfg['case'] == cfg['medium'] == 'record' and cfg['observer'] == 'rec' and cfg['bars'] == '1'
             and cfg['schedule'] == 'after_wide' and cfg['end_at'] == end_at and cfg['arm'] == 'sham'
             and cfg['settings'] == list(map(list, prod.ddc.request(1, 10, 'nlog')))
-            and cfg['dump_w1'] and cfg['sites'] == sites and cfg['sink'] == prod.ddc.SINK[i]
+            and cfg['dump_w1'] is (paired is None) and cfg['sites'] == sites and cfg['sink'] == prod.ddc.SINK[i]
             and cfg['snapshot'] == prod.ddc.full.CELLS[i][2] and phase.host_status(cfg) == 'PASS',
             'changed observer, controls or host outcome')
     require([l for l in lines if l.startswith('Case: ')] ==
@@ -221,10 +227,11 @@ def boot(folder, name, image, arm, native, expected, *, observer=None, menu=Fals
     if (menu or name[3:] in ('VL', 'M2E')) and any(s.startswith('LE ') for s in lines):
         # The additional passive callback can precede DC36 at the *same*
         # instruction. Preserve the sealed unfiltered sequence for the CPU
-        # ledger; only the four extra observer tags leave the old projection.
+        # ledger; omit only passive observations from the legacy projection.
         if observer is not None:
             observer.extend(lines)
-        lines = [s for s in lines if not s.startswith(('LE ', 'LS ', 'RU ', 'FC '))]
+        extra = ('AV46 ', 'memory_region_ops_') if paired else ()
+        lines = [s for s in lines if not s.startswith(('LE ', 'LS ', 'RU ', 'FC ')+extra)]
     code = 'M1' if arm in ('M2L', 'M2E', 'M2S') else arm
     split = settings(lines, code, installed(image, i, code, native))
     for f in ('ddc.jsonl', 'events.jsonl', 'run.json'):

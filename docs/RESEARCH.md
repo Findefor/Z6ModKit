@@ -1,5 +1,15 @@
 # Nikon Z6 II research notes
 
+**Stage 46 · [W1 → live AVC → FAT](experiments/nikon-avc46.md).**
+[Original store sites and full refill to shutdown](experiments/nikon-avc46.md#avc46-stores),
+[paired first recordings](experiments/nikon-avc46.md#avc46-pair),
+[card allocation vs workspace](experiments/nikon-avc46-layout.md),
+[active pre-START byte reads](experiments/nikon-avc46.md#avc46-carry),
+[what metadata and decode establish](experiments/nikon-avc46-tags.md)
+and [why a separate NLC route is not an AVC result](nikon/native-comparison.md#stage-46--width-is-not-precision).
+Keep the stock FHD driver contract as the control; distinguish compatible
+command roles from identical physical addresses or valid pixel ownership.
+
 **Stage 45 · [Movie menu → live session → original guest movies](experiments/nikon-menu45.md).**
 [Stock control vs independent RAM option](experiments/nikon-menu45.md#menu45-command),
 [full color across new registrations](experiments/nikon-menu45.md#menu45-profile),
