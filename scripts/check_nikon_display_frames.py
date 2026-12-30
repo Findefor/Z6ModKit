@@ -179,7 +179,7 @@ def publication(folder, lines, build, reads, nals, start, stop, sources):
                 **visible(timeline, published))
 
 
-def unresolved(root, lines, jobs, w, frame):
+def unresolved(root, lines, jobs, w, frame, *, writer_limit=4):
     """Even if a marker cannot identify a unique source, check what the sealed reads observed."""
     dev, bus = w['develop'], w['bus']
     job = jobs[dev]
@@ -206,7 +206,7 @@ def unresolved(root, lines, jobs, w, frame):
             call = completed[g, t, int(writer['window'][1:])]
             lineage.bind_output(prior, writer, call, jobs[g], w['time'])
     return dict(mixed_rows=proof['mixed_rows'], buckets=proof['buckets'], reads=len(pos),
-                writers=proof['writers'][:4])
+                writers=proof['writers'][:writer_limit])
 
 
 def pictures(root, cfg, model, lines, jobs, writes, reads, nals, start, stop, image, tone, selected):

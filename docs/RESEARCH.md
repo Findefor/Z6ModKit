@@ -1,5 +1,14 @@
 # Nikon Z6 II research notes
 
+**Stage 45 · [Movie menu → live session → original guest movies](experiments/nikon-menu45.md).**
+[Stock control vs independent RAM option](experiments/nikon-menu45.md#menu45-command),
+[full color across new registrations](experiments/nikon-menu45.md#menu45-profile),
+[actual inputs, old writers and file verification](experiments/nikon-menu45.md#menu45-files).
+The second REC keeps On without another choice. Off restores all
+measured color jobs, not proof of clean pixels at every presentation.
+Use the active choice, not a boot-window copy or a menu screenshot
+alone. Hardware remains untested.
+
 **Stage 44 · [mode-10 ownership](experiments/nikon-ownership44.md).**
 [Independent enqueue order](experiments/nikon-ownership44.md#ownership44-order),
 [44/52 vs 0/152 and the eight exceptions](experiments/nikon-ownership44.md#ownership44-archive),

@@ -962,3 +962,19 @@ camera_*
 !/tests/test_nikon_packet_order.py
 !/tests/test_nikon_ownership44.py
 !/docs/experiments/nikon-ownership44.md
+
+# Stage 45: volatile guest UI and host-side evidence checks only
+!/scripts/nikon_option45.py
+!/tests/test_nikon_option45.py
+!/scripts/nikon_guest_menu.c
+!/scripts/nikon_guest_menu.ld
+!/scripts/check_nikon_guest_option.py
+!/scripts/relink_nikon_menu.py
+!/scripts/run_nikon_menu.py
+!/scripts/check_nikon_menu.py
+!/scripts/check_nikon_menu_media.py
+!/scripts/check_nikon_menu_ownership.py
+!/tests/test_nikon_menu_control.py
+!/tests/test_nikon_menu_media.py
+!/tests/test_nikon_menu_ownership.py
+!/docs/experiments/nikon-menu45.md
