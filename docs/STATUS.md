@@ -4,6 +4,19 @@ Updated 31 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Can the stock camera record N-Log internally?
 
+**Stage 48 · [One closed preview NLC8](experiments/nikon-nef48.md).**
+An experimental recorder in guest RAM, not stock REC. The [original
+Nikon NEF service](experiments/nikon-nef48-service.md) handles two
+requests per image. The guest file service closes one file on FAT;
+full Y and UV reads, independent unpack and ztools core → FFV1 agree.
+No HDMI, AVC, MOV or audio. Early trigger: 5/7 consecutive on C1.70,
+7/7 on C1.62, then 13/25 on C1.62. A later fixed start on
+C1.70 failed before the first copy (unaligned W8). No 100-frame test.
+[Assignment epochs](experiments/nikon-nef48-side.md) and
+[object probes](experiments/nikon-nef48.md#nef48-life) locate a small
+descriptor before dequeue at the two early gaps. Model 12-bit 4:2:2
+with horizontal Y pairs, **not** physical W8 or camera throughput.
+
 **Stage 47 · [Direct preview → guest files](experiments/nikon-route47-direct.md).**
 An experimental guest RAM change selects wide preview without HDMI.
 The original file service stores distinct FHD25 model N-Log frames

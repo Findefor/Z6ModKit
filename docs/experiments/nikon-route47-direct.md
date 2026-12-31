@@ -206,6 +206,12 @@ A header around raw bytes would fail the decoder. Next test an
 original Z6 II two-plane lossless round-trip against the already
 verified planes before implementing a container.
 
+**Follow-up:** [stage 48](nikon-nef48.md#nef48-control) tests the two
+submissions first, then independent decoding of one guest file.
+The original BIN control stays separate. Its series check now also
+requires adjacent FE and IIP counts, measured RAW and IIP intervals,
+phase and both distinct plane hashes; no saved pass replaces a replay.
+
 ## Replay
 
 Under the [stage storage guard](../research-storage.md), one offline
