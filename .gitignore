@@ -1075,3 +1075,13 @@ camera_*
 !/tests/test_nikon_tail50.py
 !/tests/test_nikon_source50.py
 !/docs/experiments/nikon-source50.md
+
+# Stage 51: stock W8 addressing and host-only event observer.
+!/scripts/check_nikon_layout51.py
+!/scripts/check_nikon_config51.py
+!/scripts/check_nikon_caller51.py
+!/scripts/relink_nikon_layout51.py
+!/tests/test_nikon_layout51.py
+!/tests/test_nikon_config51.py
+!/tests/test_nikon_caller51.py
+!/docs/experiments/nikon-layout51.md
