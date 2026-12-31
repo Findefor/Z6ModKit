@@ -107,6 +107,8 @@ def root_files(card, *, nlc=False):
         used = set()
 
         def chain(number):
+            # EOC is a link value, never a valid starting cluster.
+            require(2 <= number < span//4, 'invalid initial FAT cluster')
             while number < 0xffffff8:
                 require(2 <= number < span//4 and number not in used, 'invalid or shared FAT cluster')
                 used.add(number)

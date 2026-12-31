@@ -156,6 +156,16 @@ class Witness(unittest.TestCase):
             image.write_bytes(buf)
             with self.assertRaisesRegex(ValueError, 'unexpected movie'):
                 direct.root_files(image)
+            for target in ('root', 'DCIM'):
+                invalid = buf[:]
+                if target == 'root':
+                    struct.pack_into('<I', invalid, base+44, 0x0fffffff)
+                else:
+                    struct.pack_into('<H', invalid, root+20, 0xfff)
+                    struct.pack_into('<H', invalid, root+26, 0xffff)
+                image.write_bytes(invalid)
+                with self.subTest(target=target), self.assertRaisesRegex(ValueError, 'initial FAT cluster'):
+                    direct.root_files(image, nlc=True)
 
     def test_actual_w8_overlap_separate_from_diagnostic_source(self):
         lines = ['VF 12 store 4 0 edb82c00 edec5020 3024 2014 1130 565',

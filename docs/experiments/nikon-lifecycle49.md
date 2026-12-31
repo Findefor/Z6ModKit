@@ -87,7 +87,10 @@ These are run-specific, not regenerated evidence.
 [Directory walker](../../scripts/check_nikon_route47_direct.py):
 zero ends names, not cluster ownership. Before correction a 2→2 loop,
 2→3 cross-link and free next cluster escaped after the terminator.
-After: reject all three, accept 2→EOC and 2→4→EOC. No inference of
+After: reject all three, accept 2→EOC and 2→4→EOC. Review found one more
+false empty result: an EOC **starting** cluster skipped the entire
+root or a nested DCIM containing a MOV. Refuse both before following
+links; EOC is valid only after a real cluster. No inference of
 damaged originals from the bug. See [FAT tests](../../tests/test_nikon_route47_direct.py)
 and [request adversaries](../../tests/test_nikon_lifecycle49.py).
 
@@ -148,7 +151,7 @@ and [request adversaries](../../tests/test_nikon_lifecycle49.py).
     },
     {
       "id": "claim.nikon-lifecycle49-fat",
-      "label": "A zero name entry permits ignoring the remainder of the FAT directory chain.",
+      "label": "A directory's first cluster may be EOC, or a zero name may end allocation checks.",
       "anchor": "lifecycle49-proof",
       "builds": [
         "C1.70"
