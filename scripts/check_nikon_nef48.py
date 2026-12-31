@@ -26,7 +26,7 @@ def once(values, message):
     return values[0]
 
 
-def preview_boot(folder, master, seals, *, monitor, pins):
+def preview_boot(folder, master, seals, *, monitor, pins, keys=ref.KEYS):
     raw = [(folder/name).read_bytes() for name in ('points.log', 'witness.bin', 'inputs.sha', 'boot.sha')]
     require(list(map(nlc.digest, raw)) == list(seals), 'changed trace, witness or inputs')
     entries = [line.split(maxsplit=1) for line in raw[3].decode().splitlines()]
@@ -63,7 +63,7 @@ def preview_boot(folder, master, seals, *, monitor, pins):
     run = (folder/'run.json').read_bytes()
     states = [json.loads(v)[2] for v in ddc.splitlines()]
     require(nlc.digest(ddc) == cfg['final']['ddc.jsonl'] and nlc.digest(run) == cfg['final']['run.json']
-            and json.loads(run)['keys'] == ref.KEYS and states and
+            and json.loads(run)['keys'] == keys and states and
             all(not (s['sink'] or s['0x3300'] or s['0x1688'] or s.get('phase')) for s in states) and
             [states[-1][k] for k in ('0x161e', '0x1620')] == [1, 5] and
             not any(' sync ' in s or ' nal ' in s for s in lines) and

@@ -1,5 +1,15 @@
 # Nikon Z6 II research notes
 
+**Stage 49 · [Menu/REC → guest NLC8](experiments/nikon-movie49.md).**
+[Unmodified preview and native list cadence](experiments/nikon-fx49.md)
+→ [SIDE allocation generations](experiments/nikon-side49.md) and
+[W8 word publication](experiments/nikon-w849.md)
+→ [two-session negative](experiments/nikon-lifecycle49.md)
+→ [value queues, returned waits and measured copies](experiments/nikon-movie49.md#movie49-results)
+→ [100-image first REC](experiments/nikon-movie49.md#movie49-long)
+and [ARM payload comparison](experiments/nikon-movie49.md#movie49-ab).
+Do not conflate file continuity, historical phase, register age and memory reads.
+
 **Stage 48 · [Nikon NEF jobs → NLC8 on FAT](experiments/nikon-nef48.md).**
 [Original descriptor, driver and completion](experiments/nikon-nef48-service.md)
 → [actual plane reads, callback controls and guest publication](experiments/nikon-nef48.md#nef48-control).

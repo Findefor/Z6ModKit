@@ -48,9 +48,11 @@ def signature(packed):
     return h
 
 
-def packets(data):
+def packets(data, *, first_sequence=1):
+    """Require the caller’s independent first job; never recover it from the file."""
+    require(0 < first_sequence < 2**32, "invalid initial job")
     pos = 0
-    seq = 1
+    seq = first_sequence
     while pos < len(data):
         require(len(data)-pos >= 64, 'partial header')
         head = struct.unpack_from('<16I', data, pos)

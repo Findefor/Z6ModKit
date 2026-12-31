@@ -1053,7 +1053,9 @@ camera_*
 !/scripts/check_nikon_lifecycle49.py
 !/tests/test_nikon_lifecycle49.py
 !/docs/experiments/nikon-lifecycle49.md
+!/scripts/run_nikon_movie49.py
 !/scripts/check_nikon_movie49.py
+!/scripts/check_nikon_movie49_epochs.py
 !/tests/test_nikon_movie49.py
 !/docs/experiments/nikon-movie49.md
 !/scripts/check_nikon_fx49.py
