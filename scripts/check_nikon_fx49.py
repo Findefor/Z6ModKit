@@ -77,7 +77,7 @@ def rom(image, build, ui):
     callback, = unpack_from('<I', ui, 0x7c)
     require(len(ui) == 288 and callback == (0x1024736f if build == 'C1.70' else 0x10247233)
             and trace.unpack(menu + 0x7c, 'I') == (callback,), 'menu callback')
-    result = {target: cadence(trace, build, target) for target in (5, 6)}
+    result = {str(target): cadence(trace, build, target) for target in (5, 6)}
     return dict(callback=hex(callback), pop={k: sum(v) for k, v in result.items()},
                 peek={k: [i for i, flag in enumerate(v, 1) if not flag]
                       for k, v in result.items()})
@@ -126,10 +126,19 @@ def banks(lines, start, outputs=()):
                                 for v in values if v and v not in POOL}))
 
 
+def record_lines(log, build):
+    lines = log.decode().splitlines()
+    marker = f'Case: {build} record'
+    require(lines.count(marker) == 1, 'missing or repeated record case')
+    record = lines[lines.index(marker) + 1:]
+    require(not any(line.startswith('Case:') for line in record), 'another boot after record')
+    return record
+
+
 def passive(data, build):
-    lines = [line.split() for line in data['points.log'].decode().splitlines() if line]
-    header, = [json.loads(line) for line in data['points.log'].decode().splitlines()
-               if line.startswith('{')]
+    record = record_lines(data['points.log'], build)
+    lines = [line.split() for line in record if line]
+    header, = [json.loads(line) for line in record if line.startswith('{')]
     run = json.loads(data['run.json'])
     require(header['build'] == run['build'] == build and header['master'] == run['master']
             == BUILDS[build][0] and header['pin'] == '663416a2eebf9ea67c6e4fd3bfe5e05606525975'
@@ -196,6 +205,15 @@ def passive(data, build):
                 side=[hex(v) for v in side], banks=snapshots)
 
 
+def verify(report, data, build, master):
+    # Reopen the supplied master, validate its digest and replay both
+    # predicates. The UI callback is checked against startup RAM in rom().
+    actual = rom(master.read_bytes(), build, data['ui.bin'])
+    require(report['rom'] == actual, 'ROM mismatch')
+    require(report['passive'] == passive(data, build), 'passive mismatch')
+    require(report.keys() == {'passive', 'rom'}, 'unexpected report fields')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=('verify', 'run'))
@@ -206,9 +224,7 @@ def main():
     data = sealed(args.root, args.build)
     if args.action == 'verify':
         report = json.loads((Path(os.environ['Z6_SCRATCH']) / 'report').read_bytes())
-        require(report['passive'] == passive(data, args.build), 'passive mismatch')
-        require(report['rom']['peek'] == {'5': [], '6': [24, 48, 72, 96, 120, 144]}
-                and report['rom']['pop'] == {'5': 144, '6': 138}, 'cadence mismatch')
+        verify(report, data, args.build, args.master)
         print(json.dumps(report))
         return
     print(json.dumps(dict(passive=passive(data, args.build),
