@@ -1,8 +1,21 @@
 # Z6ModKit research status
 
-Updated 30 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
+Updated 31 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Can the stock camera record N-Log internally?
+
+**Stage 47 · [Direct preview → guest files](experiments/nikon-route47-direct.md).**
+An experimental guest RAM change selects wide preview without HDMI.
+The original file service stores distinct FHD25 model N-Log frames
+on FAT, with no AVC or MOV. Both builds: 100 verified in 157 display ticks.
+Longest run seven consecutive FE inputs; not continuous. Full 12-bit 4:2:2 is supplied
+by a separate pre-byte model tap, **not** proven on EXPEED or via
+the contents of W8. No hardware testing.
+
+[Q18](experiments/nikon-route47.md) and [the producer](experiments/nikon-route47-producer.md):
+C1.70 Off selects a zero W8 after reuse before queue consumption.
+No evidence to change the guest color choice. [Mode 10 SIDE](experiments/nikon-route47-side.md)
+is narrow in REC; both planes can be overwritten next tick.
 
 **Stage 46 · [Does the FHD AVC configuration need to change?](experiments/nikon-avc46.md)**
 No evidence it does, on either build in the offline test. Matched
