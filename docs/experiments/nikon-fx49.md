@@ -2,7 +2,7 @@
 
 <a id="nikon-fx49"></a>
 **Offline only · Hardware NO-GO. C1.70 PASS · C1.62 PASS** for the
-passive checks and isolated cadence replay. **Port BLOCKED.** The
+passive checks and isolated cadence replay. **Direct graph-6 port BLOCKED.** The
 stock preview selects the expected mode and list, but the two output
 banks do not maintain the six addresses required by the plugin.
 
@@ -20,7 +20,10 @@ FHD25 request (C01=1, C02=5), sham arm, keys
 `v@20,m@24,m@31.6`, no REC. Model revision
 `663416a2eebf9ea67c6e4fd3bfe5e05606525975`. Both defaults and
 record-case guests exited normally; the latter is the harness case
-name, not evidence of recording. No movie files. The C1.70 34.1 s
+name, not evidence of recording. No movie files. Only lines after
+the unique build-specific record marker count. The defaults boot
+uses its own clock: the earlier mixed count included four late
+defaults stores in C1.70's 22xx bank. The C1.70 34.1 s
 UI snapshot was recovered from the same scratch after a copy error
 on an extra file and checked against the boot seal. C1.62 was a
 separate clean run. No new guest in the checker.
@@ -77,10 +80,10 @@ unique selection: the fifth W3 output matches 230C, 234C and 238C.
 
 | Offset | C1.70 writes / zero / foreign nonzero | C1.62 writes / zero / foreign nonzero |
 | --- | --- | --- |
-| 220C | 7 / 3 / 2 | 6 / 2 / 3 |
-| 224C | 7 / 3 / 1 | 6 / 3 / 2 |
-| 228C | 7 / 0 / 0 | 6 / 0 / 0 |
-| 22CC | 7 / 0 / 1 | 6 / 0 / 0 |
+| 220C | 6 / 3 / 2 | 6 / 2 / 3 |
+| 224C | 6 / 3 / 1 | 6 / 3 / 2 |
+| 228C | 6 / 0 / 0 | 6 / 0 / 0 |
+| 22CC | 6 / 0 / 0 | 6 / 0 / 0 |
 | 230C | 6 / 1 / 5 | 6 / 2 / 2 |
 | 234C | 6 / 0 / 4 | 6 / 3 / 2 |
 | 238C | 6 / 0 / 0 | 6 / 0 / 0 |
@@ -159,8 +162,9 @@ private master and sealed FX directory, not a new boot. The
 checker verifies all nine boot entries and their pinned seal.
 Use the main checkout's host storage guard, substituting the
 three arguments for each build. The acceptance pass rechecks the
-passive records and the expected decisions independently of the
-producer's JSON formatting.
+passive records, reopens and hashes the master, and repeats the
+startup callback check and both Thumb replays. All ROM fields
+must agree, including the callback.
 
 ```sh
 export PYTHONDONTWRITEBYTECODE=1
@@ -175,9 +179,10 @@ root=work/lifecycle49/170FX
 
 For C1.62 use `C1.62`, `work/analysis/Z6_2_0162/eg1850_mas_0162a.bin`
 and `work/lifecycle49/162FX`. Both replays passed. The
-[four synthetic checks](../../tests/test_nikon_fx49.py) cover
+[seven synthetic checks](../../tests/test_nikon_fx49.py) cover
 inherited and ambiguous positions, zero and foreign bases, stale
-or absent values, duplicate rows and interruption.
+or absent values, duplicate rows, interruption, boot isolation,
+missing or foreign masters and altered ROM results.
 
 <details>
 <summary>Evidence graph · FHD25 preview and list cadence</summary>
