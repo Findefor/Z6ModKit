@@ -4,6 +4,19 @@ Updated 31 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Can the stock camera record N-Log internally?
 
+**Stage 50 · [Which pixels reach SIDE?](experiments/nikon-source50.md)**
+Both builds: the original W8 constructor selects pitch 3024 vs 2016.
+In five targeted jobs the model fills and reads all 3,413,730 active
+**byte** samples, not the gaps. First reader W3, or W1 when W3 is
+rejected. The intermediate image responds to W8; final diagnostic W2
+does not. Twelve isolated low-bit collisions per build rule out exact
+recovery from the measured W8 alone. The extra precision comes from
+the pre-byte RAW tap, **not** from a demonstrated Nikon packing.
+With an independent witness ring, manual STOP closes 101 diagnostic
+NLC8 images per build. Three trailing RAWs still lack a timely
+successor. Historical phase FAIL, physical capability UNKNOWN.
+No W8-only 12-bit file. [Next measurement](experiments/nikon-source50.md#source50-next).
+
 **Stage 49 · [Guest movie_nlog port](experiments/nikon-movie49.md).**
 **100 consecutive unique images from the first RAW after REC** on
 C1.70 and C1.62, one 4 s NLC8 per cold run. A separate menu On →

@@ -1061,3 +1061,17 @@ camera_*
 !/scripts/check_nikon_fx49.py
 !/tests/test_nikon_fx49.py
 !/docs/experiments/nikon-fx49.md
+
+# Stage 50: host analysis and the offline journal variant only.
+!/scripts/check_nikon_producer50.py
+!/scripts/check_nikon_precision50.py
+!/scripts/check_nikon_tail50.py
+!/scripts/check_nikon_source50.py
+!/scripts/nikon_journal50.py
+!/scripts/relink_nikon_source50.py
+!/scripts/nikon_replay50.c
+!/tests/test_nikon_precision50.py
+!/tests/test_nikon_producer50.py
+!/tests/test_nikon_tail50.py
+!/tests/test_nikon_source50.py
+!/docs/experiments/nikon-source50.md

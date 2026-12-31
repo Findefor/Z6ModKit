@@ -29,6 +29,14 @@ def hashes(path):
     return {Path(p).name: h for h, p in (s.split(maxsplit=1) for s in path.read_text().splitlines())}
 
 
+def w8_write(offset, size):
+    """The live MMIO handler stores into reg[off/4], even on a short access."""
+    if (offset & ~3) not in range(0x2220, 0x2420, 64):
+        return False
+    check(offset % 4 == 0 and size == 4, 'partial W8 publication')
+    return True
+
+
 def audit(folder, seal, build=None):
     check(sha256((folder/'seals.sha').read_bytes()).hexdigest() == seal, 'untrusted run')
     seals = hashes(folder/'seals.sha')
@@ -118,10 +126,9 @@ def audit(folder, seal, build=None):
             elif raw.startswith(b'R47 set '):
                 v = raw.split()
                 addr = int(v[3], 16)
-                if addr not in range(0x2220, 0x2420, 64):
+                if not w8_write(addr, int(v[4])):
                     continue
                 value, seq = int(v[5], 16), None
-                check(v[4] == b'4', 'partial W8 publication')
                 if items and items[-1][0] == line-1:
                     it = items[-1]
                     check(it[2:4] == (value, 0x20100000+addr), 'wrong item')
