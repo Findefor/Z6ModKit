@@ -4,6 +4,16 @@ Updated 31 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Can the stock camera record N-Log internally?
 
+**Stage 51 · [Wide W8 addressing and the live reader](experiments/nikon-layout51.md).**
+Both builds: Nikon's generic (1,2) helpers add **2 bytes per x+2**
+and include **1,130 UV rows**. Job 9 instead programs a relative
+channel-8 window; its optional length path was not taken. Modes 11
+and 21 share the measured wide reader controls. Mode 21 writes
++E14=1, then explicitly 0 before job 4 after a parameter clear.
+The model still transfers 2,014 active bytes per row and only 565 UV
+rows. No observed in-row residual or second half. No new pixel model,
+file or hardware claim. [Missing evidence](experiments/nikon-layout51.md#layout51-hardware).
+
 **Stage 50 · [Which pixels reach SIDE?](experiments/nikon-source50.md)**
 Both builds: the original W8 constructor selects pitch 3024 vs 2016.
 In five targeted jobs the model fills and reads all 3,413,730 active
