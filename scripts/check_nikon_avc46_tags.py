@@ -295,6 +295,18 @@ def menu_choice(folder, build, choice, keys, panels):
     require(observed['37500'] == [3, 1] and observed['41500'] == [0, 0], 'missing recording or release')
 
 
+def points_seal(manifest):
+    # A passive sidecar may precede the primary trace. Never accept its
+    # digest in place of points.log or select among duplicate entries.
+    matches = []
+    for line in manifest.splitlines():
+        digest, name = line.split(maxsplit=1)
+        if Path(name).name == 'points.log':
+            matches.append(digest)
+    require(len(matches) == 1, 'missing or duplicated primary boot seal')
+    return matches[0]
+
+
 def first_take(folder, master, boot, choice):
     # This arm has no stage-45 ownership ledger. Bind only the recorded AVC
     # taps, not RAW provenance, using the existing single-session checker.
@@ -328,7 +340,7 @@ def first_take(folder, master, boot, choice):
                 keys.append(line.decode().strip())
             elif line.startswith(b'PANEL45 '):
                 panels.append(line.decode().split())
-    require(seal.hexdigest() == boot and boot == (folder/'boot.sha').read_text().split()[0],
+    require(seal.hexdigest() == boot and boot == points_seal((folder/'boot.sha').read_text()),
             'foreign boot')
     menu_choice(folder, build, choice, keys, panels)
     nals = [(int(row[1]), row[-1]) for row in map(str.split, lines) if row[0] == 'VF']

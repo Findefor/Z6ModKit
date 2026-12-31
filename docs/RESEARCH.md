@@ -1,5 +1,12 @@
 # Nikon Z6 II research notes
 
+**Stage 47 · Preview recording is independent of the movie.**
+[Slot assignment and pending records](experiments/nikon-route47-producer.md)
+→ [actual selection and Q18 rejection](experiments/nikon-route47.md).
+[W2 construction and reuse](experiments/nikon-route47-side.md) are
+distinct from [wide preview and direct FAT files](experiments/nikon-route47-direct.md).
+A fresh diagnostic FE source need not have an owned physical W8.
+
 **Stage 46 · [W1 → live AVC → FAT](experiments/nikon-avc46.md).**
 [Original store sites and full refill to shutdown](experiments/nikon-avc46.md#avc46-stores),
 [paired first recordings](experiments/nikon-avc46.md#avc46-pair),
