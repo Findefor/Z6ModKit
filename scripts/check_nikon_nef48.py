@@ -26,7 +26,7 @@ def once(values, message):
     return values[0]
 
 
-def witnesses(folder, master, seals):
+def preview_boot(folder, master, seals, *, monitor, pins, keys=ref.KEYS):
     raw = [(folder/name).read_bytes() for name in ('points.log', 'witness.bin', 'inputs.sha', 'boot.sha')]
     require(list(map(nlc.digest, raw)) == list(seals), 'changed trace, witness or inputs')
     entries = [line.split(maxsplit=1) for line in raw[3].decode().splitlines()]
@@ -45,12 +45,11 @@ def witnesses(folder, master, seals):
     build = cfg['build']
     image = master.read_bytes()
     require(build in TASKS and nlc.digest(image) == cfg['master'] == ref.ddc.full.MASTERS[build] and
-            cfg['binary'] == MONITOR and cfg['pin'] == ref.ddc.full.PIN and
+            cfg['binary'] == monitor and cfg['pin'] == ref.ddc.full.PIN and
             cfg['arm'] == 'sham' and cfg['medium'] == 'record' and dict(cfg['settings'])[0xc02] == 5,
             'foreign guest')
     names = [entry.split(maxsplit=1) for entry in raw[2].decode().splitlines()]
-    plugin = OWNER if any(Path(path).name == 'ownerboot' for _, path in names) else PLUGIN
-    for name, pin in [('frame.bin', TASKS[build]), ('n48.so', plugin), ('qemu-system-arm', MONITOR)]:
+    for name, pin in [('qemu-system-arm', monitor), *pins(build, names)]:
         require([d for d, path in names if Path(path).name == name] == [pin], 'wrong '+name)
     require(ref.ddc.host_status(cfg) == 'PASS' and lines.count('  VTIME-END') == 2 and
             json.loads(lines[-1]) == cfg and not any('VTIME-ERROR' in s for s in lines), 'host exit')
@@ -64,13 +63,22 @@ def witnesses(folder, master, seals):
     run = (folder/'run.json').read_bytes()
     states = [json.loads(v)[2] for v in ddc.splitlines()]
     require(nlc.digest(ddc) == cfg['final']['ddc.jsonl'] and nlc.digest(run) == cfg['final']['run.json']
-            and json.loads(run)['keys'] == ref.KEYS and states and
+            and json.loads(run)['keys'] == keys and states and
             all(not (s['sink'] or s['0x3300'] or s['0x1688'] or s.get('phase')) for s in states) and
             [states[-1][k] for k in ('0x161e', '0x1620')] == [1, 5] and
             not any(' sync ' in s or ' nal ' in s for s in lines) and
             not any(k.upper().endswith('.MOV') for k in cfg['final']), 'not isolated preview')
-    require(len(raw[1]) % 256 == 0, 'short receipt')
-    state, *records = list(struct.iter_unpack('<64I', raw[1]))
+    return lines, image, cfg, raw[1], names
+
+
+def witnesses(folder, master, seals):
+    def pins(build, names):
+        plugin = OWNER if any(Path(path).name == 'ownerboot' for _, path in names) else PLUGIN
+        return [('frame.bin', TASKS[build]), ('n48.so', plugin)]
+
+    lines, image, cfg, witness, names = preview_boot(folder, master, seals, monitor=MONITOR, pins=pins)
+    require(len(witness) % 256 == 0, 'short receipt')
+    state, *records = list(struct.iter_unpack('<64I', witness))
     mode, limit = divmod(state[0], 256)
     require(mode in (1, 2, 3, 4) and 1 <= limit <= 100 and
             len(records)+1 == max(5, 2+limit) and state[1] <= limit and
@@ -175,12 +183,12 @@ def transferred(job, q, expected, *, timeout=False, capped=False):
     return job['out'][5]
 
 
-def frame_jobs(jobs, index, r, hashes):
+def frame_jobs(jobs, index, r, hashes, *, cookie_base=0):
     y, uv = jobs[2*index:2*index+2]
     a, b = r[24:40], r[40:56]
     offset = (64+a[12]+63)//64*64
-    binding(y, a, 2*index+1, INPUT, PACKET+64)
-    binding(uv, b, 2*index+2, INPUT+PLANE, PACKET+offset)
+    binding(y, a, cookie_base+2*index+1, INPUT, PACKET+64)
+    binding(uv, b, cookie_base+2*index+2, INPUT+PLANE, PACKET+offset)
     require(r[12] <= a[3] <= a[8] <= b[3] <= b[8] <= r[14], 'not sequential')
     return [transferred(y, a, hashes[0]), transferred(uv, b, hashes[1])]
 

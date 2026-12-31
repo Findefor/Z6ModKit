@@ -102,6 +102,39 @@ class Witness(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         direct.recipe(folder, cfg, 3, False)
 
+    def test_directory_tail_is_allocated_even_after_end_of_names(self):
+        base = 4194304
+        buf = bytearray(base + 6*512)
+        buf[510:512] = b'\x55\xaa'
+        struct.pack_into('<I', buf, 454, base//512)
+        struct.pack_into('<HBHB', buf, base+11, 512, 1, 1, 2)
+        struct.pack_into('<I', buf, base+36, 1)
+        struct.pack_into('<I', buf, base+44, 2)
+        root = base+1536
+        buf[root:root+11] = b'FIRST   NLC'
+        struct.pack_into('<H', buf, root+26, 3)
+        struct.pack_into('<I', buf, root+28, 1)
+        buf[root+512] = 77
+        eoc = 0xfffffff
+        with TemporaryDirectory() as name:
+            image = Path(name)/'card.img'
+            for successor in (eoc, 4, 2, 3, 0):
+                for offset in (512, 1024):
+                    struct.pack_into('<III', buf, base+offset+8, successor, eoc, eoc)
+                image.write_bytes(buf)
+                with self.subTest(successor=successor):
+                    if successor in (2, 3, 0):
+                        with self.assertRaisesRegex(ValueError, 'invalid or shared'):
+                            direct.root_files(image, nlc=True)
+                    else:
+                        self.assertEqual(direct.root_files(image, nlc=True), {b'FIRST   NLC': b'M'})
+            # Deleted directory slack past 00 is not a second namespace.
+            for offset in (512, 1024):
+                struct.pack_into('<I', buf, base+offset+8, 4)
+            buf[root+1024:root+1035] = b'IGNORED MOV'
+            image.write_bytes(buf)
+            self.assertEqual(direct.root_files(image, nlc=True), {b'FIRST   NLC': b'M'})
+
     def test_nested_movie_not_ignored(self):
         with TemporaryDirectory() as name:
             image = Path(name)/'card.img'
@@ -123,6 +156,16 @@ class Witness(unittest.TestCase):
             image.write_bytes(buf)
             with self.assertRaisesRegex(ValueError, 'unexpected movie'):
                 direct.root_files(image)
+            for target in ('root', 'DCIM'):
+                invalid = buf[:]
+                if target == 'root':
+                    struct.pack_into('<I', invalid, base+44, 0x0fffffff)
+                else:
+                    struct.pack_into('<H', invalid, root+20, 0xfff)
+                    struct.pack_into('<H', invalid, root+26, 0xffff)
+                image.write_bytes(invalid)
+                with self.subTest(target=target), self.assertRaisesRegex(ValueError, 'initial FAT cluster'):
+                    direct.root_files(image, nlc=True)
 
     def test_actual_w8_overlap_separate_from_diagnostic_source(self):
         lines = ['VF 12 store 4 0 edb82c00 edec5020 3024 2014 1130 565',

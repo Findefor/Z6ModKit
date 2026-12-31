@@ -4,6 +4,21 @@ Updated 31 December 2026 · Nikon Z6 II C1.62 and C1.70 · Offline only
 
 ## Can the stock camera record N-Log internally?
 
+**Stage 49 · [Guest movie_nlog port](experiments/nikon-movie49.md).**
+**100 consecutive unique images from the first RAW after REC** on
+C1.70 and C1.62, one 4 s NLC8 per cold run. A separate menu On →
+REC/stop → REC/stop → Off control closes 1 then 25 images per build.
+Three trailing RAWs before each stop are not saved. Synthetic preview
+21/9, N-Log at W2, 1920×1080 25p 12-bit 4:2:2, two guest NEF calls
+per image and guest FAT. No HDMI, AVC, MOV or audio. New fixed
+per-build phase, **not** a pass of the historical absolute-phase test.
+Neither stock internal recording, physical 12-bit processing nor
+continuous W8 ownership is established.
+[Passive 29/6](experiments/nikon-fx49.md) uses W3, not the tested W2.
+[Earlier recording](experiments/nikon-lifecycle49.md) changes the
+next allocation; [SIDE](experiments/nikon-side49.md) and
+[W8](experiments/nikon-w849.md) show why storing just a pointer fails.
+
 **Stage 48 · [One closed preview NLC8](experiments/nikon-nef48.md).**
 An experimental recorder in guest RAM, not stock REC. The [original
 Nikon NEF service](experiments/nikon-nef48-service.md) handles two

@@ -107,6 +107,8 @@ def root_files(card, *, nlc=False):
         used = set()
 
         def chain(number):
+            # EOC is a link value, never a valid starting cluster.
+            require(2 <= number < span//4, 'invalid initial FAT cluster')
             while number < 0xffffff8:
                 require(2 <= number < span//4 and number not in used, 'invalid or shared FAT cluster')
                 used.add(number)
@@ -115,11 +117,17 @@ def root_files(card, *, nlc=False):
 
         def directory(number):
             entries = {}
+            ended = False
             for block in chain(number):
+                # 00 ends the names, not the directory allocation. Still
+                # reserve every cluster and check for cycles and aliases.
+                if ended:
+                    continue
                 for offset in range(0, cluster, 32):
                     row = block[offset:offset+32]
                     if not row[0]:
-                        return entries
+                        ended = True
+                        break
                     if row[0] != 0xe5 and not row[11] & 8:
                         require(row[:11] not in entries, 'duplicate FAT entry')
                         entries[row[:11]] = row
