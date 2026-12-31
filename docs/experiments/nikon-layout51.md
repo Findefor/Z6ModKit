@@ -87,7 +87,8 @@ object's +04 ultimately points at its own resource pair at object+70.
   would change EDB85B44/EDEC7F64 to EDB82C00/EDEC5020. This does **not**
   establish physical cropping. The RAW input (4,4) is another interface.
 * IIP: offer of the first constructor record → value FIFO → J+18,
-  D=J+30. N101 lines 119390 → 120858/60 → START 124361 → delta
+  D=J+30. In the report, record=J+18+68×row and descriptor=record+18.
+  N101 lines 119390 → 120858/60 → START 124361 → delta
   124387; 104644 → 106420/22 → 109881 → 109907. The queue's final
   copy is a **shim**. In the new observation immediately before the
   actual Nikon wrapper, the seven D words match the original offer
@@ -123,7 +124,9 @@ resolves packing.
 
 **Prediction:** a static mode selector, a missing write and a later
 explicit overwrite produce different histories at the same MIPU
-instance (develop, channel 0, 20380000). A late register snapshot
+instance (develop, channel 0, 20380000). M51 and F51 identify the
+develop instance and channel; CPU1 comes from the paired instruction
+and memory events. A late register snapshot
 cannot distinguish them. Repeat only for the missing writer/reader
 events, span gate and expanded write predicate.
 

@@ -244,7 +244,10 @@ def timeline(build, lines):
     regs, job_ids, calls = {}, [], {}
     current = None
     start_ns = None
-    for tag, stamp, cpu, r in rows:
+    for tag, stamp, source, r in rows:
+        # M51/F51 report the model instance and channel, not the guest CPU.
+        # CPU provenance comes from paired FC and memory events.
+        cpu = source if tag not in ('M51', 'F51', 'RGB33') else None
         calls[tag] = calls.get(tag, 0)+1
         if tag == 'req51':
             require(r[4] == request and cpu == int(stamp != first)
@@ -318,11 +321,11 @@ def timeline(build, lines):
                 reads.append((stamp, addr, value))
                 current = value
         elif tag == 'RGB33':
-            require((cpu, int(r[0]), int(r[1])) == (0, len(rgb), 4), 'table bank/order')
+            require((source, int(r[0]), int(r[1])) == (0, len(rgb), 4), 'table bank/order')
             rgb.append(stamp)
         elif tag == 'M51':
             bank, offset, size, value = int(r[0]), int(r[1], 16), int(r[2]), int(r[3], 16)
-            require((cpu, bank, size) == (1, 0, 4), 'MMIO bank or width')
+            require((source, bank, size) == (1, 0, 4), 'MMIO bank or width')
             if offset == 8:
                 require(start_ns is None and value == 1, 'START count')
                 start_ns = stamp
@@ -333,7 +336,7 @@ def timeline(build, lines):
                         'disconnected read and store')
             regs[offset] = value
         elif tag == 'F51':
-            require((cpu, int(r[0]), int(r[2], 16)) == (1, 0, regs[0xe14]), 'develop state')
+            require((source, int(r[0]), int(r[2], 16)) == (1, 0, regs[0xe14]), 'develop state')
             require(tuple(regs[o] for o in CONTROLS[:-1]) == (2, 0, 0, 2)
                     and regs[0x4c8] == 3024 and tuple(regs[0x488+4*i] for i in range(4)) == RING
                     and tuple(regs[0x498+4*i] for i in range(4)) == tuple(a+3417120 for a in RING),

@@ -18,6 +18,16 @@ class CallerTest(unittest.TestCase):
                     pairs=self.pairs, selected=self.record)
         caller.verify_window(**{**args, **changes})
 
+    def test_row_start_and_window_argument_are_distinct(self):
+        for build, index, record, desc in [
+                ('C1.70', 2, '0xc235f41c', '0xc235f434'),
+                ('C1.70', 3, '0xc235f484', '0xc235f49c'),
+                ('C1.62', 1, '0xc235c774', '0xc235c78c'),
+                ('C1.62', 3, '0xc235c844', '0xc235c85c')]:
+            self.assertEqual(caller.row_addresses(build, index), dict(record=record, descriptor=desc))
+        with self.assertRaises(ValueError):
+            caller.row_addresses('C1.70', 4)
+
     def test_selected_not_first(self):
         self.verify()
         for change in (dict(take=self.bases[0]), dict(row=0x23c0),

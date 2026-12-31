@@ -107,6 +107,13 @@ def static(build, image):
                                span_call=hex(span+0x31a), scatter_offset=hex(offset))
 
 
+def row_addresses(build, row):
+    """J contains records at +18h; the descriptor starts another +18h in."""
+    require(0 <= row < 4, 'row outside bank')
+    record = epochs.SITES[build][1]+0x18+0x68*row
+    return dict(record=hex(record), descriptor=hex(record+0x18))
+
+
 def verify_window(words, row, take, pairs, selected):
     require(tuple(words) == WINDOW, 'channel 8 words')
     slot = selected['bank']*4 + selected['row']
@@ -279,7 +286,9 @@ def run(build, master, folder):
         require((ns, fe, dev, base) == (row['select_ns'], row['fe'], row['dev'],
                                         int(row['w8'], 16)), 'selected epoch')
         verify_window(unpack_from('<13I', data[0], 0x600), slot, words[8], setup['pairs'], row)
-        row['descriptor'] = hex(epochs.SITES[build][1]+0x18+0x68*row['row'])
+        row.update(row_addresses(build, row['row']))
+        require(int(row['descriptor'], 16) == int(rom['descriptor'], 16)+104*row['row'],
+                'relative descriptor')
     stores = Counter()
     sizes = SITES[build][-2:]
     with (folder/'points.log').open('rb') as log:
