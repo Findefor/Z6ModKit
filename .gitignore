@@ -1017,3 +1017,19 @@ camera_*
 !/scripts/nikon_route47_guest.c
 !/scripts/nikon_route47_selector.S
 !/scripts/relink_nikon_route47_preview.py
+
+# Stage 48: isolated guest, passive observers and offline proofs
+!/docs/experiments/nikon-nef48.md
+!/docs/experiments/nikon-nef48-service.md
+!/docs/experiments/nikon-nef48-side.md
+!/scripts/check_nikon_nef48.py
+!/scripts/check_nikon_nef48_service.py
+!/scripts/check_nikon_nef48_side.py
+!/scripts/check_nikon_nlc48.c
+!/scripts/check_nikon_nlc48.py
+!/scripts/nikon_nef48_guest.c
+!/scripts/relink_nikon_nef48.py
+!/tests/test_nikon_nef48.py
+!/tests/test_check_nikon_nef48_side.py
+!/scripts/build_nikon_nef48_owner.py
+!/scripts/check_nikon_nef48_owner.py

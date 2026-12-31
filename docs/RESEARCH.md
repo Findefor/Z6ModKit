@@ -1,5 +1,13 @@
 # Nikon Z6 II research notes
 
+**Stage 48 · [Nikon NEF jobs → NLC8 on FAT](experiments/nikon-nef48.md).**
+[Original descriptor, driver and completion](experiments/nikon-nef48-service.md)
+→ [actual plane reads, callback controls and guest publication](experiments/nikon-nef48.md#nef48-control).
+[Historical SIDE assignment epochs](experiments/nikon-nef48-side.md)
+are not backing leases. [Fresh object probes](experiments/nikon-nef48.md#nef48-life)
+show the same object address programmed for smaller geometry before
+dequeue. Keep short-file integrity distinct from sustained recording.
+
 **Stage 47 · Preview recording is independent of the movie.**
 [Slot assignment and pending records](experiments/nikon-route47-producer.md)
 → [actual selection and Q18 rejection](experiments/nikon-route47.md).

@@ -80,7 +80,7 @@ def residency(lines, outputs, selected):
     return matches
 
 
-def root_files(card):
+def root_files(card, *, nlc=False):
     """FAT32 root, exact-length chains and independent allocation checks (menu media contract)."""
     with card.open('rb') as image:
         def read(offset, length):
@@ -141,8 +141,10 @@ def root_files(card):
         files = {}
         for key, row, root in walk(word(boot, 44)):
             length = word(row, 28)
-            relevant = root and key.endswith(b'BIN')
-            require(not relevant or length <= 2*PLANE, 'larger than a frame')
+            relevant = root and key.endswith(b'NLC' if nlc else b'BIN')
+            require(not nlc or not key.upper().endswith(b'NLC') or relevant, 'non-root NLC')
+            limit = 100*((6 << 20)+4096) if nlc else 2*PLANE
+            require(not relevant or length <= limit, 'oversize card file')
             contents = bytearray()
             for chunk in chain(first(row)) if first(row) else ():
                 require(length > 0, 'extra cluster')
@@ -282,6 +284,31 @@ def gaps(taken, selected, rejected, outputs):
     return missing
 
 
+def cadence(rows, lines, build):
+    """The measured 25p chart alternates these two virtual intervals.
+
+    Test independent clocks, not only file numbering or relative age.
+    This is a fixture criterion, not a tolerance for camera timing.
+    """
+    raw = {}
+    for line in lines:
+        if line.startswith('TP ') and line.split()[2] == 'raw':
+            _, ns, _, fe = line.split()
+            require(int(fe) not in raw, 'duplicate RAW clock')
+            raw[int(fe)] = int(ns)
+    require(rows and all(r['fe'] in raw for r in rows), 'missing RAW clock')
+    latency = {'C1.70': 34803328, 'C1.62': 35043328}[build]
+    pairs = list(zip(rows, rows[1:]))
+    return dict(
+        generation=all(b['fe'] == a['fe']+1 for a, b in pairs),
+        capture=all(b['count'] == a['count']+1 for a, b in pairs),
+        phase=all(r['t']-raw[r['fe']] == latency for r in rows),
+        interval=all(b['t']-a['t'] == raw[b['fe']]-raw[a['fe']] and
+                     b['t']-a['t'] in (40002224, 39989168) for a, b in pairs),
+        distinct=all(len({r['hashes'][p] for r in rows}) == len(rows) for p in (0, 1)),
+    )
+
+
 def audit(folder, master, monitor, seals, *, pilot=False, model=None, scene=None, alignment=False):
     cfg = json.loads((folder/'fixture.json').read_text())
     image = master.read_bytes()
@@ -383,7 +410,9 @@ def audit(folder, master, monitor, seals, *, pilot=False, model=None, scene=None
         result['outside_pool'] = [i+1 for i, record in enumerate(records) if not side_slot(record[2])]
         result['skipped'] = gaps([r[1] for r in records], selected, rejected, outputs)
         receipt(folder, n, [r[1] for r in records], result['skipped'], alignment)
-        result['continuous'] = 'PASS' if not result['skipped'] and result['fresh'] == n else 'FAIL'
+        complete = not result['skipped'] and result['fresh'] == n
+        timing = cadence(result['frames'], lines, build)
+        result['continuous'] = 'PASS' if complete and all(timing.values()) else 'FAIL'
     return result
 
 
