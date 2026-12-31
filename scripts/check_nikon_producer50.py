@@ -136,6 +136,43 @@ def descriptor(flags, depth, width=WIDTH):
     return ((1, 2) if wide else (2, 0)) + (((width*3//2 if wide else width)+15) & ~15,)
 
 
+def constructor_control(build, image):
+    """Isolate the stock constructor, not the full mode or a hardware test."""
+    from struct import pack_into
+    from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_PROT_READ, UC_PROT_EXEC
+    from unicorn.arm_const import (UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2,
+                                   UC_ARM_REG_LR, UC_ARM_REG_SP, UC_ARM_REG_PC)
+    stock(build, image)
+    start = CODE[build][0]
+    machine = Uc(UC_ARCH_ARM, UC_MODE_THUMB)
+    machine.mem_map(BASE, (len(image)+4095) & ~4095, UC_PROT_READ | UC_PROT_EXEC)
+    machine.mem_write(BASE, image)
+    buf, cfg, stack = 0x60000000, 0x60002000, 0x60010000
+    machine.mem_map(buf, stack-buf)
+    controls = []
+    for flags, depth in [(5, 0), (1, 0), (5, 1), (1, 1)]:
+        data = bytearray(stack-buf)
+        pack_into('<I', data, 4, buf+0x1000)
+        pack_into('<I', data, 0x1000, 0xedb82c00)
+        data[0x2000] = 1
+        data[0x2000+0xac] = flags
+        data[0x2000+0x46c] = depth
+        data[0x2000+0x4d4:0x2000+0x4d7] = bytes([4, 1, 5])
+        machine.mem_write(buf, bytes(data))
+        for reg, value in [(UC_ARM_REG_R0, buf), (UC_ARM_REG_R1, cfg), (UC_ARM_REG_R2, 0x1a),
+                           (UC_ARM_REG_LR, BASE | 1), (UC_ARM_REG_SP, stack)]:
+            machine.reg_write(reg, value)
+        machine.emu_start(start | 1, BASE, count=2000)
+        require(machine.reg_read(UC_ARM_REG_PC) == BASE, 'constructor did not return')
+        entry = machine.mem_read(buf, 104)
+        a, b, py, pc, width, height = unpack_from('<BB4H', entry, 0x18)
+        y, c = unpack_from('<2I', entry, 0x2c)
+        require((a, b, py) == descriptor(flags, depth) and (width, height) == (WIDTH, HEIGHT)
+                and py == pc and y == 0xedb82c00 and c-y == py*height, 'constructor output')
+        controls.append([flags, depth, a, b, py, pc, width, height, c-y])
+    return controls
+
+
 def registers(data, pairs):
     require(len(data) == 0x6000, 'MIPU snapshot length')
 
@@ -156,6 +193,9 @@ def check_output(lines, row):
     w8 = row['w8'][2:].encode()
     y = row['w2'][2:].encode()
     c = f"{int(row['w2'], 16)+0x33b900:x}".encode()
+    # A rejected, unaligned W3 can leave W1 as the first pixel reader.
+    # Require the actual trace failure and the distinct W1 and W2 cache paths.
+    w1_first = bool(int(lines[0].split()[13], 16) & 127)
     expected = [
         b'R47 win 8 1 0 342420 3024 3024 2014 1130',
         b'R47 path 54 1 2 8 0 w2<36<29<(10000000)14<3d<2d<(10000000)w8',
@@ -164,6 +204,13 @@ def check_output(lines, row):
         b'R47 run %s 54 2 0 %s %s 2880 1080 2880 2880 1080 1080 0 w2<36<29<(10000000)14*'
         % (stamp, y, c),
     ]
+    if w1_first:
+        require(any(s.startswith(b'R47 path 49 0 -1 -1 0 window 3 outside DRAM or implausible:')
+                    for s in lines) and not any(s.startswith(b'I49 '+stamp+b' 49 ') for s in lines),
+                'unexplained missing W3')
+        expected.insert(2, b'I49 %s 53 1 79352 5507362' % stamp)
+        expected[-2] = b'I49 %s 54 2 17 440' % stamp
+        expected[-1] = expected[-1].replace(b'14*', b'14<3d<2d*')
     require([entry for entry in lines if entry in expected] == expected, 'W8 → W2 route')
 
 
@@ -189,12 +236,23 @@ def request_rows(writes, request, frame):
     return pairs
 
 
+def remember(latest, address, event):
+    """Retain the actual final writer, including overlapping same-byte stores."""
+    line, pc, width, value = event
+    for i in range(width):
+        latest[address+i] = (line, pc, address, width, (value >> (8*i)) & 255)
+
+
+def bytes_at(latest, addr, size):
+    return tuple(latest.get(addr+i) for i in range(size))
+
+
 def observe(folder, build, request, dims, rows):
     boot = {Path(p).name: h for h, p in
             (s.split(maxsplit=1) for s in (folder/'boot.sha').read_text().splitlines())}
     targets = {v['take']: v for v in rows}
     writes, shapes, jobs, stores, gens, results = {}, {}, {}, {}, {}, []
-    sources, transfers = {}, {}
+    latest, transfers, origin = {}, {}, {}
     reads, copied_words = {}, {}
     constructor = CODE[build][0]
     copy = 0x1035d1f8 if build == 'C1.70' else 0x1035c2a0
@@ -212,20 +270,20 @@ def observe(folder, build, request, dims, rows):
                 block.clear()
             if block:
                 block.append(raw.strip())
-            if raw.startswith(b'L49 '):
+            if raw.startswith(b'L49 ') and not setup:
                 fields = raw.split()
                 address = int(fields[4], 16)
+                event = line, int(fields[3], 16), int(fields[5]), int(fields[6], 16)
+                remember(latest, address, event)
                 if request <= address < request+0x390:
-                    writes[address] = line, int(fields[3], 16), int(fields[5]), int(fields[6], 16)
-                    if writes[address][1] in (copy+8, copy+16):
-                        copied_words[address] = writes[address]
-                elif not setup:
-                    pc = int(fields[3], 16)
-                    if constructor <= pc < constructor+0x400:
-                        sources[address] = line, pc, int(fields[5]), int(fields[6], 16)
+                    writes[address] = event
+                    if event[1] in (copy+8, copy+16):
+                        copied_words.setdefault(address, []).append(event)
             elif raw.startswith(b'G49 ') and not setup:
                 v = raw.split()
-                reads.setdefault(int(v[4], 16), []).append((line, int(v[3], 16), int(v[5]), int(v[6], 16)))
+                addr, pc, size, data = int(v[4], 16), int(v[3], 16), int(v[5]), int(v[6], 16)
+                if pc in (copy, copy+12):
+                    reads.setdefault(addr, []).append((line, pc, size, data, bytes_at(latest, addr, size)))
             elif raw.startswith(b'FC 0 sshape49 '):
                 r = [int(x, 16) for x in raw.split()[3:]]
                 if r[10] == 0x1a and r[5] == PITCH:
@@ -235,15 +293,22 @@ def observe(folder, build, request, dims, rows):
                 dest, source, size = map(lambda x: int(x, 16), raw.split()[3:6])
                 if request+0x1ac <= dest < request+0x34c:
                     require(size == 0x68 and source in shapes, 'MIPU request copy')
+                    require(dest not in transfers and (dest-request-0x1ac) % 0x68 == 0, 'copy slot')
                     shapes[dest] = shapes[source]
                     for offset, pc, width, value in (
                             (0x18, 0x212, 1, 1), (0x19, 0x214, 1, 2),
                             (0x1a, 0x3ce, 2, PITCH), (0x1c, 0x388, 2, PITCH),
+                            (0x1e, 0x256, 2, WIDTH), (0x20, 0x25a, 2, HEIGHT),
+                            (0x22, 0x25e, 2, WIDTH), (0x24, 0x262, 2, HEIGHT),
+                            (0x26, 0x268, 2, 4), (0x28, 0x26c, 2, 4),
                             (0x2c, 0x39a, 4, shapes[source][1]),
                             (0x30, 0x3b4, 4, shapes[source][1]+GAP)):
-                        n, writer, size, data = sources[source+offset]
-                        require(n < line and (writer, size, data) == (constructor+pc, width, value),
-                                'descriptor writer')
+                        addr = source+offset
+                        last = bytes_at(latest, addr, width)
+                        require(last[0] and last[0][0] < line and all(
+                            x == (last[0][0], constructor+pc, addr, width, value >> (8*i) & 255)
+                            for i, x in enumerate(last)), 'descriptor writer')
+                    origin[dest] = bytes_at(latest, source+0x18, 28)
                     transfers[dest] = line, source
             elif raw.startswith(b'P49 ') and b' start49 ' in raw:
                 v = raw.split()
@@ -252,8 +317,24 @@ def observe(folder, build, request, dims, rows):
                     pairs = request_rows(writes, request, int(v[3], 16))
                     for dest, (start_line, source) in transfers.items():
                         for offset in range(0x18, 0x34, 4):
-                            m, writer, width, copied = copied_words[dest+offset]
-                            (n, pc, size, data), = [r for r in reads[source+offset] if start_line < r[0] < m]
+                            copies = [e for e in copied_words[dest+offset] if start_line < e[0]]
+                            require(len(copies) == 1, 'repeated descriptor copy')
+                            m, writer, width, copied = copies[0]
+                            (n, pc, size, data, seen), = [r for r in reads[source+offset] if start_line < r[0] < m]
+                            require(seen == origin[dest][offset-0x18:offset-0x14] and all(seen)
+                                    and int.from_bytes(bytes(b[4] for b in seen), 'little') == data,
+                                    'source overwritten before read')
+                            for j, last in enumerate(bytes_at(latest, dest+offset, 4)):
+                                pos = offset+j
+                                # Nikon clears the two 16-bit offsets after the copy.
+                                if 0x26 <= pos < 0x2a:
+                                    delta = pos & ~1
+                                    fix = CODE[build][6]+0x198+(delta-0x26)*2
+                                    require(last and m < last[0] < line and
+                                            last[1:] == (fix, dest+delta, 2, 0), 'offset clear')
+                                else:
+                                    require(last == (m, writer, dest+offset, 4, copied >> (8*j) & 255),
+                                            'copied descriptor overwritten')
                             require(start_line < n < m and pc in (copy, copy+12)
                                     and writer == (copy+8 if pc == copy else copy+16)
                                     and size == width == 4 and copied == data, f"request transfer {n} → {m}")

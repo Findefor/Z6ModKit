@@ -34,3 +34,14 @@ class ProducerTest(unittest.TestCase):
     def test_rejects_wrong_build(self):
         with self.assertRaisesRegex(ValueError, 'EG master'):
             producer.stock('C1.70', bytes(0x1000))
+
+    def test_partial_same_value_ends_store(self):
+        latest = {}
+        addr = 0xc235f16c
+        producer.remember(latest, addr, (1, 0x1035d200, 4, 0xedb82c00))
+        before = producer.bytes_at(latest, addr, 4)
+        producer.remember(latest, addr+1, (4, 0x10300000, 1, 0x2c))
+        after = producer.bytes_at(latest, addr, 4)
+        self.assertEqual(bytes(x[4] for x in before), bytes(x[4] for x in after))
+        self.assertNotEqual(before, after)
+        self.assertEqual([x[0] for x in after], [1, 4, 1, 1])

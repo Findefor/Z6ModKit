@@ -26,7 +26,16 @@ ABI = {
 NORMAL = ',r@35.4,r@35.56,r@36.8,r@37.92'
 LONG = ',r@35,r@39.12'
 OFF = ',m@39.5,left@40.1,right@40.7,right@41.3,down@41.9,ret@42.5,left@43.1,m@43.7'
+TRACE50 = '600b830e5e6e383730a165f4cbe1d8475366fff518808c106b6aca70e866d7f6'
+WATCH50 = '90cdfe76c599f3227f1485ac7f715848fdb322ae1eb2292cd8d8928054c10803'
+RING170 = 'cbe35bc088e7bec6a5437a13cf2be4e2a18bb5310342a41e92c35373c7b924b8'
+RING162 = '9b6b3f46c0c1b0a27848197f537f5d8b2d631b71ac248f7f4d4e23d64727a98b'
+BOUNDARY = {'170N99': 99, '170N101': 101, '162N100': 100, '162N101': 101}
 RUNS = {
+    '162N101': ('C1.62', RING162, ',r@35,r@39.16', OFF),
+    '170N99': ('C1.70', RING170, ',r@35,r@39.08', OFF),
+    '162N100': ('C1.62', RING162, LONG, OFF),
+    '170N101': ('C1.70', RING170, ',r@35,r@39.16', OFF),
     '162Long': ('C1.62', '81589c04e1996c3ebfe2be1770402c7daee0d63a879566847a787687fe5ba61c', LONG, OFF),
     '170Long': ('C1.70', 'fd21ccc55fe6b3075a3626ddf3e72cb9fad01477d46a2c9598fdb9cc5b414db0', LONG, OFF),
     '162U': ('C1.62', '81589c04e1996c3ebfe2be1770402c7daee0d63a879566847a787687fe5ba61c', NORMAL, OFF),
@@ -69,11 +78,18 @@ def sealed(folder, master, seal):
     lane, guest, presses, off = RUNS[recipe[0]]
     control = recipe[0] == '170R'
     monitor = OLD_MODEL if control else MONITOR if recipe[0] in ('170T', '170S') else ALL_SLOTS
+    if recipe[0] in BOUNDARY or folder.name in BOUNDARY:
+        require(recipe[0] == folder.name, 'different counter contract')
+        n = BOUNDARY[recipe[0]]
+        model = 'trace' if n == 101 else 'allslots'
+        require(recipe == [folder.name, 'ring', model, str(n)], 'mixed counter experiment')
+        if model == 'trace':
+            monitor = TRACE50
     keys = direct.KEYS + presses + off
 
     def pins(build, _):
         require(build == lane, 'wrong guest version')
-        return [('menu.bin', guest), ('n48.so', OBSERVER)]
+        return [('menu.bin', guest), ('n48.so', WATCH50 if monitor == TRACE50 else OBSERVER)]
 
     lines, image, cfg, witness, _ = nef.preview_boot(
         folder, master, [pairs[i][0] for i in (0, 1, 3, 4)], monitor=monitor, pins=pins, keys=keys)
@@ -168,7 +184,7 @@ def menu(folder, build, times):
     ui = list(struct.iter_unpack('<16I', (folder/'ui.bin').read_bytes()))
     count, old, restored, status, calls, error, banks, total = ui[0][:8]
     require(0 < count < 256 and old == restored == {'C1.70': 0x1024736f, 'C1.62': 0x10247233}[build]
-            and not status and calls and not error and not banks and 0 < total <= 100, 'unclean menu exit')
+            and not status and calls and not error and not banks and 0 < total <= BOUNDARY.get(folder.name, 100), 'unclean menu exit')
     events = ui[1:1+count]
     edges = [r for r in events if r[0] == 10]
     require(len(edges) == len(times) and all(0 <= r[1]-t*48000 < 480000
@@ -324,7 +340,7 @@ def audit(folder, master, seal, model, scene):
     stores = set(markers)
     # Old observer did not cover three packet slots. Retain the real
     # write callback, complete source and FAT proofs but flag that gap.
-    full_dma = cfg['binary'] == ALL_SLOTS
+    full_dma = cfg['binary'] in (ALL_SLOTS, TRACE50)
     dma_count = 0
     for job in jobs:
         _, _, t, a, n, _ = job['out']
@@ -354,7 +370,7 @@ def audit(folder, master, seal, model, scene):
     elif len(times) == 2:
         require(phase == 35293496, 'different pre-registered 162U phase')
     payloads, results = {}, []
-    targets = (100,) if len(times) == 2 else (1, 25)
+    targets = (BOUNDARY.get(folder.name, 100),) if len(times) == 2 else (1, 25)
     for clip, (start, end, group) in enumerate(sessions(events, rows, targets), 1):
         # Eight ticks before REC cover both hardware-model banks.
         before = waits[start[7]-8:start[7]]

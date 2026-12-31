@@ -4,7 +4,6 @@ import ctypes as ct
 import json
 from pathlib import Path
 import subprocess
-import sys
 
 import numpy as np
 
@@ -146,14 +145,15 @@ def audit(folder, master, scene, model, scratch):
     report.update(search(run, raw, codes, baseline))
     report['spatial'] = spatial(run, raw, codes)
     report['status'] = 'PASS'
+    verify(report)
     return report
 
 
 def verify(report):
-    """Check all retained coordinates, point codes and plane identities."""
+    """Check internal consistency only. A report alone never reruns a collision."""
     require(report['status'] == 'PASS' and len(report['planes']) == 4, 'incomplete report')
     lane = {'C1.70': '170T', 'C1.62': '162U'}[report['build']]
-    require((report['fe'], report['seal']) == RUNS[lane] and
+    require((report['fe'], report['seal']) == RUNS[lane] and report['dev'] == report['fe']+2 and
             samples.MASTERS[report['build']] == report['master'], 'wrong build or seal')
     collisions = report['collisions']
     require(set(collisions) == {f'{name}.{bit}' for name in ('Y', 'Cb', 'Cr')
@@ -164,6 +164,8 @@ def verify(report):
         require(case['raw'] != report['raw'] and case['before'] != case['after'],
                 'same input')
         require(len(case['planes']) == 4 and len(case['site']) == 2, 'missing witness')
+        y, x = case['site']
+        require(y in range(28, 1108, 2) and x in range(50, 1970, 2), 'outside active tap')
         for quad in (case['before'], case['after']):
             require(np.shape(quad) == (2, 2) and np.all((np.asarray(quad) >= 0) &
                                                        (np.asarray(quad) <= 4095)), 'invalid RAW')
@@ -189,8 +191,15 @@ def verify(report):
             'invalid phase controls')
     for phase in phases:
         require(len(phase['planes']) == 4, 'missing phase plane')
-        a, b = phase['first']
-        require(all(x != y for x, y in zip(a[1:], b[1:])), 'no vertical chroma')
+        verify_triplets(phase['first'])
+
+
+def verify_triplets(first):
+    triplets = np.asarray(first)
+    require(triplets.shape == (2, 3) and triplets.dtype.kind in 'iu' and
+            np.all((0 <= triplets) & (triplets <= 4095)), 'invalid phase samples')
+    a, b = triplets
+    require(all(x != y for x, y in zip(a[1:], b[1:])), 'no vertical chroma')
 
 
 def proof(base, variant, channel, bit):

@@ -37,6 +37,12 @@ def fixture(n):
 
 
 class Tail50(unittest.TestCase):
+    def test_y_copy_outside_publication(self):
+        ui, rows = fixture(101)
+        struct.pack_into('<I', rows, 101*256+24, 0xffffffff)
+        with self.assertRaises(ValueError):
+            tail.session(ui, rows, 'C1.70', 101)
+
     def test_boundaries(self):
         for n in tail.COUNTS:
             self.assertEqual(len(tail.session(*fixture(n), 'C1.70', n)[-1]), n)

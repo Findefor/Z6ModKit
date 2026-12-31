@@ -43,3 +43,9 @@ class Precision50(unittest.TestCase):
     def test_raw_padding(self):
         raw = bytes([0x55]) * (3040*1138)
         self.assertEqual(p.packed(raw, p.unpack_raw12(raw)), raw)
+
+    def test_no_vacuous_vertical_chroma(self):
+        p.verify_triplets([[1, 2, 3], [1, 4, 5]])
+        for sample in ([[], []], [[0, 0, 0], [1, 1, 0]], [[0, 1, 0], [0, 2, 4096]]):
+            with self.assertRaises(ValueError):
+                p.verify_triplets(sample)

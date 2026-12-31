@@ -52,7 +52,7 @@ def session(ui, witness, build, expected):
     for j, (marker, row) in enumerate(zip(events[5:-4], rows), 1):
         check(marker[2:6] == (2, 3, 0, 2) and marker[7] == row[23] == start[7]+3+j
               and marker[8:12] == (j,)*4 and marker[13] == j+3 and row[0] == j
-              and row[22] == 1 and start[1] < row[4] <= row[5] <= row[7] <= row[20]
+              and row[22] == 1 and start[1] < row[4] <= row[5] < row[6] < row[7] <= row[20]
               <= marker[1] < stop[1], 'missing or early request, late publication')
     return start, stop, dispatch, closed, idle, rows
 
@@ -177,6 +177,48 @@ def audit(folder, seal, build, expected):
                 observed=stop[13], issued=stop[8], taken=stop[9], produced=stop[10],
                 consumed=stop[11], legacy_guard_would_block=expected > 100,
                 legacy_first_blocked_work=rows[100][57] if expected > 100 else None, tail=tail)
+
+
+def counter_control(original, variant):
+    """Run only the queue test up through mark(31), return or first witness store.
+
+    Thumb offsets apply to the pinned *offline guest* binaries, not Nikon ROM.
+    Do not infer the result from a previously recorded STOP.
+    """
+    from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB
+    from unicorn.arm_const import UC_ARM_REG_R7, UC_ARM_REG_PC, UC_ARM_REG_R0
+    import check_nikon_movie49 as movie
+    results = {}
+    for kind, blob, pin, start, empty, saved in (
+            ('original', original, movie.RUNS['170Long'][1], 0x43cc, 0x43ee, 0x4416),
+            ('ring', variant, movie.RING170, 0x43dc, 0x44d2, 0x4406)):
+        check(sha256(blob).hexdigest() == pin, 'wrong menu image')
+        findings = []
+        for n, pending in ((98, 1), (99, 1), (100, 0), (100, 1), (110, 1)):
+            uc = Uc(UC_ARCH_ARM, UC_MODE_THUMB)
+            base = 0xd1000000
+            uc.mem_map(base, 0x10000)
+            uc.mem_write(base, blob)
+            uc.mem_write(base+0x1920, struct.pack('<3I', n, n+pending, n))
+            uc.reg_write(UC_ARM_REG_R7, base+0x18f0)
+            blocked = kind == 'original' and n >= 100 and pending
+            end = 0x43fc if blocked else saved if pending else empty
+            uc.emu_start(base+start+1, base+end, count=32)
+            check(uc.reg_read(UC_ARM_REG_PC) == base+end, 'unexpected branch')
+            reason, = struct.unpack('<I', uc.mem_read(base+0x1900, 4))
+            freeze, = struct.unpack('<I', uc.mem_read(base+0x1918, 4))
+            journal = bytes(uc.mem_read(base+0x7000, 0x6f00))
+            expected = bytearray(len(journal))
+            if blocked:
+                check(reason == 11 and uc.reg_read(UC_ARM_REG_R0) == 31, 'not BACKLOG')
+            else:
+                check(not reason, 'spurious STOP')
+                if pending:
+                    struct.pack_into('<I', expected, 256*(1+n%110), n+1)
+            check(journal == expected and freeze == int(pending and not blocked), 'wrong journal store')
+            findings.append((n, pending, reason, freeze))
+        results[kind] = findings
+    return results
 
 
 if __name__ == '__main__':
